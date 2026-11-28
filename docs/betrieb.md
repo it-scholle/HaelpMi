@@ -116,7 +116,8 @@ Die Zuordnung Gerät → VMID, Rolle und Raumnummer steht nur in `ci/e2e/geraete
 `ci/e2e/geraete.sh` übersetzt die Auswahl eines Laufs (z. B. `a,b,c`) daraus für Workflow, Reset,
 Relay und Stopp. Ein weiteres Gerät (D) heißt: Klon der Vorlage mit Snapshot `clean-base`, Runner
 mit Label `vm-d` registrieren, Zeile in `geraete.json`, `VM_<vmid>_IP` in `e2e.conf` und die VM in
-die Rechte des Tokens aufnehmen. VM 9110 (`haelpmi-manual`) ist für Handtests und gehört nicht zum
+die Rechte des Tokens aufnehmen. VM 9110 (`haelpmi-manual`) und ihre Klone 9111/9112 sind für Handtests
+(Abschnitt „Handtest-VMs“) und gehören nicht zum
 Workflow.
 
 Orchestrator einrichten:
@@ -175,3 +176,75 @@ installiert kein SDK; bei einer neuen Vorlage von Hand als Admin:
 `winget install --id Microsoft.DotNet.SDK.10 --exact --silent --accept-package-agreements --accept-source-agreements`.
 Prüfen: `dotnet --list-sdks` zeigt `10.0.404` (oder neuer), `dotnet --list-runtimes` zeigt
 `Microsoft.WindowsDesktop.App 10.0.x`.
+
+## Handtest-VMs
+
+Für Handtests mit 1 Admin und 2 Usern auf pve-nzxt, getrennt von der E2E-Umgebung (9100–9103
+bleiben unberührt):
+
+| VM | Name | Rolle |
+|---|---|---|
+| 9110 | `haelpmi-manual` | Admin; hier werden die Installer gebaut |
+| 9111 | `haelpmi-manual-2` | User (Vollklon von 9110) |
+| 9112 | `haelpmi-manual-3` | User (Vollklon von 9110) |
+
+Skripte unter `ci/manual/`:
+
+| Skript | Wo | Zweck |
+|---|---|---|
+| `pve-handtest-einrichten.sh klonen\|ips\|snapshot\|zuruecksetzen` | PVE-Host, root | Klone anlegen (onboot 0, eindeutige MACs), IPs anzeigen, Snapshot `sauber`, Rücksetzen; `--trocken`, `--help` |
+| `handtest-vm-einrichten.ps1` | jede VM, Administrator | Rechnername, RDP mit NLA nur aus dem Heimnetz, SSH-Schlüssel bzw. SSH-Freigabe für 9110, mitgeklontes HälpMi entfernen; `-Pruefen` |
+| `verteilen.ps1` | 9110, normales Konto | Installer per scp an 9111/9112 |
+
+Die PowerShell-Skripte laufen mit Windows PowerShell 5.1 und PowerShell 7. Aufruf jeweils mit
+`powershell -ExecutionPolicy Bypass -File <skript> …` (bzw. `pwsh`). Auf die VMs kommen sie am
+einfachsten über das Repo auf 9110: vor dem Klonen dort aktualisieren, dann haben die Klone sie
+auch. Sonst direkt von GitHub laden, z. B.
+`Invoke-WebRequest https://raw.githubusercontent.com/it-scholle/HaelpMi/develop/ci/manual/handtest-vm-einrichten.ps1 -OutFile handtest-vm-einrichten.ps1`.
+
+Einmalige Einrichtung:
+
+1. PVE-Host: `pve-handtest-einrichten.sh ips` und die IP von 9110 notieren (sie bleibt gleich).
+   Dann `pve-handtest-einrichten.sh --trocken klonen` ansehen und `pve-handtest-einrichten.sh klonen`
+   ausführen. Das fährt 9110 herunter, legt die Vollklone an (Tag `haelpmi-handtest`) und setzt
+   bei allen drei onboot 0. Belegt etwas anderes 9111 oder 9112, bricht das Skript ohne Änderung ab.
+2. Nur 9111 und 9112 starten (`qm start 9111`, `qm start 9112`), 9110 bleibt aus: Ist auf 9110
+   HälpMi installiert, haben die Klone bis zum nächsten Schritt dieselbe Geräte-ID und würden sich
+   als 9110 ausgeben. In der PVE-Konsole als Administrator, je VM mit eigenem Namen:
+   `handtest-vm-einrichten.ps1 -Rolle User -Rechnername HM-MANUAL-2 -QuellIp <IP von 9110> -HaelpMiEntfernen`,
+   danach `Restart-Computer`. `-HaelpMiEntfernen` deinstalliert ein mitgeklontes HälpMi still und
+   löscht `%ProgramData%\HaelpMi` (Geräte-ID, Rolle Admin, Geräteliste von 9110). Eine später auf dem
+   Klon installierte User-Version erkennt das Skript als eigene und lässt sie stehen.
+3. 9110 starten, als Administrator:
+   `handtest-vm-einrichten.ps1 -Rolle Admin -Rechnername $env:COMPUTERNAME`. Es legt bei Bedarf
+   `%USERPROFILE%\.ssh\id_ed25519` an und gibt den fertigen Aufruf mit `-QuellSchluessel '…'` aus.
+4. Diesen Aufruf auf 9111 und 9112 ausführen (per RDP, Zwischenablage geht; Rechnername jeweils
+   anpassen). Die SSH-Regel `OpenSSH-Server-In-TCP` bekommt die IP von 9110 zusätzlich zu den
+   schon erlaubten Adressen; war sie auf „Any“ und aktiv, bleibt sie so.
+5. Prüfen von 9110 aus: `ssh <konto>@<IP von 9111> hostname`. Erst wenn alle drei mit `-Pruefen`
+   nichts mehr melden: `pve-handtest-einrichten.sh snapshot`. Das fährt alle drei herunter, legt
+   je den Snapshot `sauber` an und lässt sie aus.
+
+IPs der Klone: Sie bekommen neue MACs und damit per DHCP neue IPs. `pve-handtest-einrichten.sh ips`
+fragt sie über den QEMU-Gast-Agent ab (VM muss laufen); dieselben Werte zeigt die PVE-Oberfläche
+unter VM → Übersicht → IPs. Antwortet der Gast-Agent nicht, stehen sie in der DHCP-Liste des
+Routers bzw. in der VM unter `ipconfig`.
+
+Installer verteilen (auf 9110, Konto mit dem SSH-Schlüssel; das Zielkonto muss auf den Klonen
+Administrator sein):
+
+```powershell
+.\ci\manual\verteilen.ps1 -ZielIps <IP 9111>,<IP 9112> -InstallerOrdner <Ordner mit dem User-Installer>
+# oder von Hand je Datei:
+scp -i $env:USERPROFILE\.ssh\id_ed25519 .\HaelpMi-Setup.exe <konto>@<IP 9111>:Downloads/
+```
+
+Die Dateien landen im Ordner `Downloads` des Zielkontos. Nur den User-Installer schicken.
+
+RDP vom Mac: „Windows App“ (App Store) → „+“ → „PC hinzufügen“ → PC-Name = IP der VM,
+Benutzerkonto = Windows-Konto der VM. RDP ist nur aus dem Heimnetz offen (Standard
+`10.10.0.0/16`, sonst `-Heimnetz` beim Einrichten) und verlangt NLA, also ein Konto mit Kennwort.
+
+Zurücksetzen: `pve-handtest-einrichten.sh zuruecksetzen` fährt alle drei herunter und setzt sie auf
+`sauber` zurück; danach von Hand starten. Die IPs bleiben gleich (gleiche MAC). HälpMi und die
+Installer müssen danach neu installiert bzw. verteilt werden.
