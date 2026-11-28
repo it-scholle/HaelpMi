@@ -116,9 +116,8 @@ Die Zuordnung Gerät → VMID, Rolle und Raumnummer steht nur in `ci/e2e/geraete
 `ci/e2e/geraete.sh` übersetzt die Auswahl eines Laufs (z. B. `a,b,c`) daraus für Workflow, Reset,
 Relay und Stopp. Ein weiteres Gerät (D) heißt: Klon der Vorlage mit Snapshot `clean-base`, Runner
 mit Label `vm-d` registrieren, Zeile in `geraete.json`, `VM_<vmid>_IP` in `e2e.conf` und die VM in
-die Rechte des Tokens aufnehmen. VM 9110 (`haelpmi-manual`) und ihre Klone 9111/9112 sind für Handtests
-(Abschnitt „Handtest-VMs“) und gehören nicht zum
-Workflow.
+die Rechte des Tokens aufnehmen. VM 9110 (`haelpmi-manual`) und ihre Klone 9111/9112 sind für
+Handtests (Abschnitt „Handtest-VMs“) und gehören nicht zum Workflow.
 
 Orchestrator einrichten:
 
@@ -200,7 +199,8 @@ Die PowerShell-Skripte laufen mit Windows PowerShell 5.1 und PowerShell 7. Aufru
 `powershell -ExecutionPolicy Bypass -File <skript> …` (bzw. `pwsh`). Auf die VMs kommen sie am
 einfachsten über das Repo auf 9110: vor dem Klonen dort aktualisieren, dann haben die Klone sie
 auch. Sonst direkt von GitHub laden, z. B.
-`Invoke-WebRequest https://raw.githubusercontent.com/it-scholle/HaelpMi/develop/ci/manual/handtest-vm-einrichten.ps1 -OutFile handtest-vm-einrichten.ps1`.
+`Invoke-WebRequest https://raw.githubusercontent.com/it-scholle/HaelpMi/develop/ci/manual/handtest-vm-einrichten.ps1 -OutFile handtest-vm-einrichten.ps1`
+(vor dem Merge statt `develop` den Branch `chore/249-handtest-vms`).
 
 Einmalige Einrichtung:
 
@@ -212,15 +212,20 @@ Einmalige Einrichtung:
    HälpMi installiert, haben die Klone bis zum nächsten Schritt dieselbe Geräte-ID und würden sich
    als 9110 ausgeben. In der PVE-Konsole als Administrator, je VM mit eigenem Namen:
    `handtest-vm-einrichten.ps1 -Rolle User -Rechnername HM-MANUAL-2 -QuellIp <IP von 9110> -HaelpMiEntfernen`,
-   danach `Restart-Computer`. `-HaelpMiEntfernen` deinstalliert ein mitgeklontes HälpMi still und
+   danach `Restart-Computer`. Dieser erste Lauf meldet „SSH-Schlüssel der Admin-VM“ als „VON HAND“
+   und endet mit Exit 1; das ist erwartet, der Schlüssel kommt in Schritt 4. `-HaelpMiEntfernen` deinstalliert ein mitgeklontes HälpMi still und
    löscht `%ProgramData%\HaelpMi` (Geräte-ID, Rolle Admin, Geräteliste von 9110). Eine später auf dem
-   Klon installierte User-Version erkennt das Skript als eigene und lässt sie stehen.
+   Klon installierte User-Version erkennt das Skript als eigene und lässt sie stehen, sofern sie
+   erst nach dem Neustart (mit dem neuen Rechnernamen) installiert wurde.
 3. 9110 starten, als Administrator:
    `handtest-vm-einrichten.ps1 -Rolle Admin -Rechnername $env:COMPUTERNAME`. Es legt bei Bedarf
    `%USERPROFILE%\.ssh\id_ed25519` an und gibt den fertigen Aufruf mit `-QuellSchluessel '…'` aus.
 4. Diesen Aufruf auf 9111 und 9112 ausführen (per RDP, Zwischenablage geht; Rechnername jeweils
    anpassen). Die SSH-Regel `OpenSSH-Server-In-TCP` bekommt die IP von 9110 zusätzlich zu den
-   schon erlaubten Adressen; war sie auf „Any“ und aktiv, bleibt sie so.
+   schon erlaubten Adressen; war sie auf „Any“ und aktiv, bleibt sie so und das Skript weist darauf
+   hin. War sshd schon auf 9110 eingerichtet, tragen die Klone dieselben SSH-Hostschlüssel; für
+   eigene: `Stop-Service sshd; Remove-Item C:\ProgramData\ssh\ssh_host_*; Start-Service sshd`
+   (der Dienst erzeugt neue) und auf 9110 den alten Eintrag mit `ssh-keygen -R <IP>` entfernen.
 5. Prüfen von 9110 aus: `ssh <konto>@<IP von 9111> hostname`. Erst wenn alle drei mit `-Pruefen`
    nichts mehr melden: `pve-handtest-einrichten.sh snapshot`. Das fährt alle drei herunter, legt
    je den Snapshot `sauber` an und lässt sie aus.
@@ -236,15 +241,18 @@ Administrator sein):
 ```powershell
 .\ci\manual\verteilen.ps1 -ZielIps <IP 9111>,<IP 9112> -InstallerOrdner <Ordner mit dem User-Installer>
 # oder von Hand je Datei:
-scp -i $env:USERPROFILE\.ssh\id_ed25519 .\HaelpMi-Setup.exe <konto>@<IP 9111>:Downloads/
+scp -i $env:USERPROFILE\.ssh\id_ed25519 .\HaelpMi-Setup-<Version>.exe <konto>@<IP 9111>:Downloads/
 ```
 
-Die Dateien landen im Ordner `Downloads` des Zielkontos. Nur den User-Installer schicken.
+Die Dateien landen im Ordner `Downloads` des Zielkontos. `verteilen.ps1` schickt standardmäßig
+`HaelpMi-Setup-*.exe` und lässt den Admin-Installer (`HaelpMi-Setup-Admin-*.exe`) immer aus.
 
 RDP vom Mac: „Windows App“ (App Store) → „+“ → „PC hinzufügen“ → PC-Name = IP der VM,
 Benutzerkonto = Windows-Konto der VM. RDP ist nur aus dem Heimnetz offen (Standard
 `10.10.0.0/16`, sonst `-Heimnetz` beim Einrichten) und verlangt NLA, also ein Konto mit Kennwort.
 
-Zurücksetzen: `pve-handtest-einrichten.sh zuruecksetzen` fährt alle drei herunter und setzt sie auf
-`sauber` zurück; danach von Hand starten. Die IPs bleiben gleich (gleiche MAC). HälpMi und die
+Zurücksetzen: `pve-handtest-einrichten.sh zuruecksetzen` fragt nach (Bestätigung mit `ja`, ohne
+Rückfrage `--ja`), fährt alle drei herunter und setzt sie auf `sauber` zurück; danach von Hand
+starten. Auf 9110 geht dabei alles seit dem Snapshot verloren, auch ungepushte Arbeit und gebaute
+Installer; mit `--nur-klone` bleibt 9110 unberührt. Die IPs bleiben gleich (gleiche MAC). HälpMi und die
 Installer müssen danach neu installiert bzw. verteilt werden.

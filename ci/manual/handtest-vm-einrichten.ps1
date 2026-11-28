@@ -76,6 +76,10 @@ if ($Rolle -eq 'Admin' -and ($QuellIp -or $QuellSchluessel -or $HaelpMiEntfernen
     throw '-QuellIp, -QuellSchluessel und -HaelpMiEntfernen gibt es nur bei Rolle User.'
 }
 $QuellSchluessel = $QuellSchluessel.Trim()
+# Schutz vor dem Aufruf auf der Admin-VM selbst: -HaelpMiEntfernen löscht dort sonst Gruppen und Geräteliste.
+if ($Rolle -eq 'User' -and @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue).IPAddress -contains $QuellIp) {
+    throw "Diese VM hat selbst die Adresse $QuellIp - das ist die Admin-VM. Hier mit -Rolle Admin aufrufen."
+}
 if ($QuellSchluessel -and $QuellSchluessel -notmatch '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp\d+) [A-Za-z0-9+/=]+( .*)?$') {
     throw '-QuellSchluessel ist keine öffentliche SSH-Schlüsselzeile (erwartet "ssh-ed25519 AAAA… kommentar").'
 }
@@ -160,7 +164,8 @@ if ($Rolle -eq 'Admin') {
           $null -ne $s -and $s.StartType -eq 'Automatic' -and $s.Status -eq 'Running' } `
         { Set-Service sshd -StartupType Automatic; Start-Service sshd }
 
-    # Ein abgeschalteter Regel mit "Any" würde beim Einschalten SSH für alle öffnen; dann nur die Quelle.
+    # Eine abgeschaltete Regel mit "Any" würde beim Einschalten SSH für alle öffnen; dann nur die Quelle.
+    # Eine aktive Regel mit "Any" bleibt, wie sie ist (nichts entfernen); das Skript warnt am Ende.
     Schritt "Firewall OpenSSH-Server-In-TCP aktiv, erlaubt zusätzlich $QuellIp" `
         { $r = Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue
           if (-not $r -or $r.Enabled -ne 'True') { return $false }
@@ -201,7 +206,8 @@ if ($Rolle -eq 'Admin') {
     # AppId aus installer/HaelpMiCommon.iss.inc; Admin- und User-Installer teilen sie.
     $deinstallSchluessel = @(
         'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}_is1'
-        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}_is1')
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}_is1'
+        'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}_is1')
     $haelpMiDaten = Join-Path $env:ProgramData 'HaelpMi'
     # Mitgeklont heißt: settings.json oder deployment.json tragen die Rolle Admin (Models.Role:
     # User = 0, Admin = 1), oder settings.json nennt einen anderen Rechnernamen (der Installer
@@ -232,11 +238,13 @@ if ($Rolle -eq 'Admin') {
               $bis = (Get-Date).AddMinutes(2)
               while ((Test-Path $k) -and (Get-Date) -lt $bis) { Start-Sleep -Seconds 1 }
               if (Test-Path $k) { throw 'HälpMi ist nach 2 Minuten noch installiert. Über Einstellungen > Apps deinstallieren.' }
+              # Der Schlüssel verschwindet vor dem Aufräumen von ProgramData; erst das Ende der Kopie abwarten.
+              while ((Get-Process -Name '_iu*', 'unins*' -ErrorAction SilentlyContinue) -and (Get-Date) -lt $bis) { Start-Sleep -Seconds 1 }
           }
           if (Test-Path $haelpMiDaten) { Remove-Item $haelpMiDaten -Recurse -Force } }.GetNewClosure()
     } else { $null }
     Schritt 'Keine mitgeklonte HälpMi-Identität (Geräte-ID, Rechnername oder Admin-Rolle der Admin-VM)' $istFrei $setzeFrei `
-        'Erneut mit -HaelpMiEntfernen aufrufen (deinstalliert HälpMi still und löscht %ProgramData%\HaelpMi), danach den User-Installer installieren.'
+        'Erneut mit -HaelpMiEntfernen aufrufen (deinstalliert HälpMi still und löscht %ProgramData%\HaelpMi), danach neu starten und erst dann den User-Installer installieren.'
 }
 
 # --- Ausführen -------------------------------------------------------------------------------
@@ -277,6 +285,13 @@ if ($aktiverName -ne $Rechnername -and -not $Pruefen) {
     Write-Host "Neustart nötig, damit der Rechnername $Rechnername gilt: Restart-Computer" -ForegroundColor Yellow
 }
 
+if ($Rolle -eq 'User') {
+    $sshRegel = Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue
+    if ($sshRegel -and $sshRegel.Enabled -eq 'True' -and (& $fernadressen 'OpenSSH-Server-In-TCP') -contains 'Any') {
+        Write-Host 'Hinweis: SSH ist aus jedem Netz erlaubt (Regel OpenSSH-Server-In-TCP auf "Any"); das Skript schränkt das nicht ein.' -ForegroundColor Yellow
+    }
+}
+
 if ($Rolle -eq 'Admin' -and (Test-Path "$SchluesselDatei.pub")) {
     $pub = (Get-Content "$SchluesselDatei.pub" -TotalCount 1).Trim()
     $ip = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
@@ -285,7 +300,7 @@ if ($Rolle -eq 'Admin' -and (Test-Path "$SchluesselDatei.pub")) {
     Write-Host ''
     Write-Host "IPv4 dieser VM: $($ip -join ', ')"
     Write-Host 'Auf jeder User-VM als Administrator (Rechnername und IP anpassen):'
-    Write-Host ".\handtest-vm-einrichten.ps1 -Rolle User -Rechnername <NAME> -QuellIp <IP dieser VM> -QuellSchluessel '$pub'"
+    Write-Host "powershell -ExecutionPolicy Bypass -File .\handtest-vm-einrichten.ps1 -Rolle User -Rechnername <NAME> -QuellIp <IP dieser VM> -QuellSchluessel '$pub'"
 }
 
 if ($offen.Count -gt 0) { exit 1 }

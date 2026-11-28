@@ -15,7 +15,8 @@
     Ordner mit den zu verteilenden Dateien.
 
 .PARAMETER Muster
-    Welche Dateien aus dem Ordner. Standard *.exe. Den Admin-Installer nicht mitschicken.
+    Welche Dateien aus dem Ordner. Standard HaelpMi-Setup-*.exe; der Admin-Installer
+    (HaelpMi-Setup-Admin-*.exe) wird immer ausgelassen.
 
 .PARAMETER ZielNutzer
     Konto auf den User-VMs (muss Administrator sein). Standard: das eigene Konto.
@@ -33,7 +34,7 @@
 param(
     [Parameter(Mandatory)][ValidatePattern('^\d{1,3}(\.\d{1,3}){3}$')][string[]]$ZielIps,
     [Parameter(Mandatory)][string]$InstallerOrdner,
-    [string]$Muster = '*.exe',
+    [string]$Muster = 'HaelpMi-Setup-*.exe',
     [string]$ZielNutzer = $env:USERNAME,
     [string]$ZielOrdner = 'Downloads',
     [string]$SchluesselDatei = (Join-Path $env:USERPROFILE '.ssh\id_ed25519')
@@ -44,7 +45,7 @@ $ErrorActionPreference = 'Stop'
 if (-not (Test-Path $SchluesselDatei)) {
     throw "SSH-Schlüssel $SchluesselDatei fehlt. Zuerst handtest-vm-einrichten.ps1 -Rolle Admin ausführen."
 }
-$dateien = @(Get-ChildItem -Path $InstallerOrdner -Filter $Muster -File)
+$dateien = @(Get-ChildItem -Path $InstallerOrdner -Filter $Muster -File | Where-Object Name -NotLike 'HaelpMi-Setup-Admin-*')
 if ($dateien.Count -eq 0) { throw "Keine Dateien '$Muster' in $InstallerOrdner." }
 
 # BatchMode: ohne funktionierenden Schlüssel sofort abbrechen statt nach einem Kennwort zu fragen.

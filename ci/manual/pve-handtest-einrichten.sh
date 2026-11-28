@@ -5,7 +5,7 @@
 #   pve-handtest-einrichten.sh [Optionen] klonen         Quelle herunterfahren, Vollklone anlegen, onboot 0
 #   pve-handtest-einrichten.sh [Optionen] ips            IPv4-Adressen aller drei VMs (Gast-Agent)
 #   pve-handtest-einrichten.sh [Optionen] snapshot       VMs herunterfahren, Snapshot anlegen, VMs bleiben aus
-#   pve-handtest-einrichten.sh [Optionen] zuruecksetzen  alle drei auf den Snapshot zurücksetzen (bleiben aus)
+#   pve-handtest-einrichten.sh [Optionen] zuruecksetzen  auf den Snapshot zurücksetzen (bleiben aus), fragt nach
 #
 # Optionen:
 #   --trocken            nur ausgeben, was geändert würde (Lesezugriffe laufen trotzdem)
@@ -14,6 +14,8 @@
 #   --klon <vmid>=<name> Default 9111=haelpmi-manual-2 und 9112=haelpmi-manual-3 (mehrfach angeben)
 #   --storage <name>     Ziel-Storage der Klone (Default: wie die Quelle)
 #   --snapshot <name>    Default sauber
+#   --nur-klone          zuruecksetzen: die Quelle (Admin-VM) nicht zurücksetzen
+#   --ja                 zuruecksetzen ohne Rückfrage
 #
 # Idempotent: Klone, die dieses Skript angelegt hat (Tag haelpmi-handtest), werden nicht erneut
 # geklont. Belegt eine andere VM oder ein Container eine Klon-ID, bricht das Skript ab.
@@ -26,6 +28,8 @@ KLONE=()
 STORAGE=''
 SNAPSHOT=sauber
 TROCKEN=0
+NUR_KLONE=0
+JA=0
 TAG=haelpmi-handtest
 SHUTDOWN_TIMEOUT=300
 PVE_ETC="${PVE_ETC:-/etc/pve}"
@@ -48,6 +52,8 @@ befehl=''
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --trocken) TROCKEN=1 ;;
+        --nur-klone) NUR_KLONE=1 ;;
+        --ja) JA=1 ;;
         --quelle) QUELLE="${2:?--quelle braucht eine VMID}"; shift ;;
         --quell-name) QUELL_NAME="${2:?--quell-name braucht einen Namen}"; shift ;;
         --klon) KLONE+=("${2:?--klon braucht <vmid>=<name>}"); shift ;;
@@ -84,7 +90,12 @@ ist_qemu_lokal() { [[ -f "$PVE_ETC/qemu-server/$1.conf" ]]; }
 conf_wert() { qm config "$1" | sed -n "s/^$2: //p"; }
 vm_status() { qm status "$1" | awk '{print $2}'; }
 hat_tag() { conf_wert "$1" tags | tr -s ';,' '\n' | grep -qx "$TAG"; }
-hat_snapshot() { qm listsnapshot "$1" | grep -Eq "(^|[[:space:]])$SNAPSHOT([[:space:]]|$)"; }
+# listsnapshot: je Zeile "`-> <name> <datum> <beschreibung>"; nur der Name zählt.
+hat_snapshot() {
+    local liste
+    liste="$(qm listsnapshot "$1")"
+    awk -v s="$SNAPSHOT" '{ sub(/^.*-> /, "") } $1 == s { gefunden = 1 } END { exit !gefunden }' <<<"$liste"
+}
 macs() { qm config "$1" | grep -E '^net[0-9]+:' | grep -oE '([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}' | tr '[:lower:]' '[:upper:]' || true; }
 smbios_uuid() { conf_wert "$1" smbios1 | grep -oE 'uuid=[0-9a-fA-F-]+' | cut -d= -f2 || true; }
 
@@ -108,7 +119,7 @@ herunterfahren() { # <vmid>
         log "VM $id ist schon aus."
         return 0
     fi
-    aendere qm shutdown "$id" --timeout "$SHUTDOWN_TIMEOUT"
+    aendere qm shutdown "$id" --timeout "$SHUTDOWN_TIMEOUT" || true
     [[ "$TROCKEN" == 1 || "$(vm_status "$id")" == stopped ]] \
         || abbruch "VM $id ist nach ${SHUTDOWN_TIMEOUT}s nicht aus. In Windows nachsehen (offene Dialoge?), dann erneut starten."
 }
@@ -164,11 +175,18 @@ klonen() {
     local id
     for id in "${klon_ids[@]}"; do
         if id_belegt "$id" && ! pruefe_klon_eigen "$id"; then
-            abbruch "ID $id ist schon belegt (nicht als '${klon_name[$id]}' mit Tag $TAG). Nichts geändert."
+            local hinweis=''
+            # Abbruch zwischen "qm clone" und dem Tag: dann passt nur der Name.
+            ist_qemu_lokal "$id" && [[ "$(conf_wert "$id" name)" == "${klon_name[$id]}" ]] \
+                && hinweis=" Ist es ein abgebrochener Klon dieses Skripts: qm set $id --tags $TAG, dann erneut."
+            abbruch "ID $id ist schon belegt (nicht als '${klon_name[$id]}' mit Tag $TAG). Nichts geändert.$hinweis"
         fi
     done
 
-    herunterfahren "$QUELLE"
+    local fehlt=0
+    for id in "${klon_ids[@]}"; do pruefe_klon_eigen "$id" || fehlt=1; done
+    # Läuft die Admin-VM und sind alle Klone schon da, wird sie nicht unnötig heruntergefahren.
+    [[ "$fehlt" == 0 ]] || herunterfahren "$QUELLE"
     onboot_aus "$QUELLE"
     for id in "${klon_ids[@]}"; do
         if pruefe_klon_eigen "$id"; then
@@ -229,12 +247,21 @@ snapshot() {
 
 zuruecksetzen() {
     pruefe_quelle
-    local id
-    for id in "${alle_ids[@]}"; do
+    local id ziele=("${alle_ids[@]}")
+    [[ "$NUR_KLONE" == 0 ]] || ziele=("${klon_ids[@]}")
+    for id in "${ziele[@]}"; do
         [[ "$id" == "$QUELLE" ]] || pruefe_klon_eigen "$id" || abbruch "VM $id ist kein Handtest-Klon dieses Skripts."
         hat_snapshot "$id" || abbruch "VM $id hat keinen Snapshot $SNAPSHOT."
     done
-    for id in "${alle_ids[@]}"; do
+    if [[ "$JA" == 0 && "$TROCKEN" == 0 ]]; then
+        echo "Zurücksetzen auf '$SNAPSHOT': ${ziele[*]}. Alles, was auf diesen VMs seit dem Snapshot" >&2
+        echo "entstanden ist, geht verloren (auf der Admin-VM auch ungepushte Arbeit und gebaute Installer;" >&2
+        echo "mit --nur-klone bleibt sie unberührt). Fortfahren? Zum Bestätigen 'ja' eingeben:" >&2
+        local antwort
+        read -r antwort
+        [[ "$antwort" == ja ]] || abbruch "abgebrochen, nichts geändert."
+    fi
+    for id in "${ziele[@]}"; do
         herunterfahren "$id"
         aendere qm rollback "$id" "$SNAPSHOT"
     done
