@@ -240,6 +240,9 @@ if ($Rolle -eq 'Admin') {
               if (Test-Path $k) { throw 'HälpMi ist nach 2 Minuten noch installiert. Über Einstellungen > Apps deinstallieren.' }
               # Der Schlüssel verschwindet vor dem Aufräumen von ProgramData; erst das Ende der Kopie abwarten.
               while ((Get-Process -Name '_iu*', 'unins*' -ErrorAction SilentlyContinue) -and (Get-Date) -lt $bis) { Start-Sleep -Seconds 1 }
+              if (Get-Process -Name '_iu*', 'unins*' -ErrorAction SilentlyContinue) {
+                  throw 'Ein Deinstallationsprogramm läuft nach 2 Minuten noch. Abwarten und das Skript erneut starten.'
+              }
           }
           if (Test-Path $haelpMiDaten) { Remove-Item $haelpMiDaten -Recurse -Force } }.GetNewClosure()
     } else { $null }

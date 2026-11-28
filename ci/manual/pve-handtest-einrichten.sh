@@ -94,7 +94,7 @@ hat_tag() { conf_wert "$1" tags | tr -s ';,' '\n' | grep -qx "$TAG"; }
 hat_snapshot() {
     local liste
     liste="$(qm listsnapshot "$1")"
-    awk -v s="$SNAPSHOT" '{ sub(/^.*-> /, "") } $1 == s { gefunden = 1 } END { exit !gefunden }' <<<"$liste"
+    awk -v s="$SNAPSHOT" '{ sub(/^[^-]*-> /, "") } $1 == s { gefunden = 1 } END { exit !gefunden }' <<<"$liste"
 }
 macs() { qm config "$1" | grep -E '^net[0-9]+:' | grep -oE '([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}' | tr '[:lower:]' '[:upper:]' || true; }
 smbios_uuid() { conf_wert "$1" smbios1 | grep -oE 'uuid=[0-9a-fA-F-]+' | cut -d= -f2 || true; }
@@ -258,7 +258,7 @@ zuruecksetzen() {
         echo "entstanden ist, geht verloren (auf der Admin-VM auch ungepushte Arbeit und gebaute Installer;" >&2
         echo "mit --nur-klone bleibt sie unberührt). Fortfahren? Zum Bestätigen 'ja' eingeben:" >&2
         local antwort
-        read -r antwort
+        read -r antwort || abbruch "keine Eingabe, nichts geändert. Ohne Rückfrage: --ja."
         [[ "$antwort" == ja ]] || abbruch "abgebrochen, nichts geändert."
     fi
     for id in "${ziele[@]}"; do

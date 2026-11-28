@@ -15,8 +15,8 @@
     Ordner mit den zu verteilenden Dateien.
 
 .PARAMETER Muster
-    Welche Dateien aus dem Ordner. Standard HaelpMi-Setup-*.exe; der Admin-Installer
-    (HaelpMi-Setup-Admin-*.exe) wird immer ausgelassen.
+    Welche Dateien aus dem Ordner. Standard HaelpMi-*Setup*.exe (der User-Installer heißt
+    HaelpMi-User-Setup.exe); Admin-Installer (HaelpMi-Setup-Admin-*.exe) werden immer ausgelassen.
 
 .PARAMETER ZielNutzer
     Konto auf den User-VMs (muss Administrator sein). Standard: das eigene Konto.
@@ -28,13 +28,13 @@
     Privater SSH-Schlüssel. Standard: %USERPROFILE%\.ssh\id_ed25519.
 
 .EXAMPLE
-    .\verteilen.ps1 -ZielIps 10.10.1.61,10.10.1.62 -InstallerOrdner C:\HaelpMi-Build\User
+    .\verteilen.ps1 -ZielIps 10.10.1.61,10.10.1.62 -InstallerOrdner $env:USERPROFILE\Downloads
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidatePattern('^\d{1,3}(\.\d{1,3}){3}$')][string[]]$ZielIps,
     [Parameter(Mandatory)][string]$InstallerOrdner,
-    [string]$Muster = 'HaelpMi-Setup-*.exe',
+    [string]$Muster = 'HaelpMi-*Setup*.exe',
     [string]$ZielNutzer = $env:USERNAME,
     [string]$ZielOrdner = 'Downloads',
     [string]$SchluesselDatei = (Join-Path $env:USERPROFILE '.ssh\id_ed25519')

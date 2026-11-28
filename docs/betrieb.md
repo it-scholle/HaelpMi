@@ -199,8 +199,7 @@ Die PowerShell-Skripte laufen mit Windows PowerShell 5.1 und PowerShell 7. Aufru
 `powershell -ExecutionPolicy Bypass -File <skript> …` (bzw. `pwsh`). Auf die VMs kommen sie am
 einfachsten über das Repo auf 9110: vor dem Klonen dort aktualisieren, dann haben die Klone sie
 auch. Sonst direkt von GitHub laden, z. B.
-`Invoke-WebRequest https://raw.githubusercontent.com/it-scholle/HaelpMi/develop/ci/manual/handtest-vm-einrichten.ps1 -OutFile handtest-vm-einrichten.ps1`
-(vor dem Merge statt `develop` den Branch `chore/249-handtest-vms`).
+`Invoke-WebRequest https://raw.githubusercontent.com/it-scholle/HaelpMi/develop/ci/manual/handtest-vm-einrichten.ps1 -OutFile handtest-vm-einrichten.ps1`.
 
 Einmalige Einrichtung:
 
@@ -222,8 +221,9 @@ Einmalige Einrichtung:
    `%USERPROFILE%\.ssh\id_ed25519` an und gibt den fertigen Aufruf mit `-QuellSchluessel '…'` aus.
 4. Diesen Aufruf auf 9111 und 9112 ausführen (per RDP, Zwischenablage geht; Rechnername jeweils
    anpassen). Die SSH-Regel `OpenSSH-Server-In-TCP` bekommt die IP von 9110 zusätzlich zu den
-   schon erlaubten Adressen; war sie auf „Any“ und aktiv, bleibt sie so und das Skript weist darauf
-   hin. War sshd schon auf 9110 eingerichtet, tragen die Klone dieselben SSH-Hostschlüssel; für
+   schon erlaubten Adressen. Steht sie auf „Any“ und ist aktiv, bleibt sie so und das Skript weist
+   darauf hin; SSH ist dann aus jedem Netz erreichbar. Das ist der Normalfall, wenn das Skript den
+   OpenSSH-Server erst installiert (Windows legt die Regel mit „Any“ an). War sshd schon auf 9110 eingerichtet, tragen die Klone dieselben SSH-Hostschlüssel; für
    eigene: `Stop-Service sshd; Remove-Item C:\ProgramData\ssh\ssh_host_*; Start-Service sshd`
    (der Dienst erzeugt neue) und auf 9110 den alten Eintrag mit `ssh-keygen -R <IP>` entfernen.
 5. Prüfen von 9110 aus: `ssh <konto>@<IP von 9111> hostname`. Erst wenn alle drei mit `-Pruefen`
@@ -239,13 +239,15 @@ Installer verteilen (auf 9110, Konto mit dem SSH-Schlüssel; das Zielkonto muss 
 Administrator sein):
 
 ```powershell
-.\ci\manual\verteilen.ps1 -ZielIps <IP 9111>,<IP 9112> -InstallerOrdner <Ordner mit dem User-Installer>
+.\ci\manual\verteilen.ps1 -ZielIps <IP 9111>,<IP 9112> -InstallerOrdner $env:USERPROFILE\Downloads
 # oder von Hand je Datei:
-scp -i $env:USERPROFILE\.ssh\id_ed25519 .\HaelpMi-Setup-<Version>.exe <konto>@<IP 9111>:Downloads/
+scp -i $env:USERPROFILE\.ssh\id_ed25519 .\HaelpMi-User-Setup.exe <konto>@<IP 9111>:Downloads/
 ```
 
-Die Dateien landen im Ordner `Downloads` des Zielkontos. `verteilen.ps1` schickt standardmäßig
-`HaelpMi-Setup-*.exe` und lässt den Admin-Installer (`HaelpMi-Setup-Admin-*.exe`) immer aus.
+Den User-Installer exportiert das Admin-Dashboard auf 9110 als `HaelpMi-User-Setup.exe` nach
+`Downloads`. Er landet auf den Klonen im Ordner `Downloads` des Zielkontos. `verteilen.ps1`
+schickt standardmäßig `HaelpMi-*Setup*.exe` und lässt Admin-Installer (`HaelpMi-Setup-Admin-*.exe`)
+immer aus.
 
 RDP vom Mac: „Windows App“ (App Store) → „+“ → „PC hinzufügen“ → PC-Name = IP der VM,
 Benutzerkonto = Windows-Konto der VM. RDP ist nur aus dem Heimnetz offen (Standard
