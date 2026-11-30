@@ -212,7 +212,8 @@ Einmalige Einrichtung:
    als 9110 ausgeben. In der PVE-Konsole als Administrator, je VM mit eigenem Namen:
    `handtest-vm-einrichten.ps1 -Rolle User -Rechnername HM-MANUAL-2 -QuellIp <IP von 9110> -HaelpMiEntfernen`,
    danach `Restart-Computer`. Dieser erste Lauf meldet „SSH-Schlüssel der Admin-VM“ als „VON HAND“
-   und endet mit Exit 1; das ist erwartet, der Schlüssel kommt in Schritt 4. `-HaelpMiEntfernen` deinstalliert ein mitgeklontes HälpMi still und
+   und endet mit Exit 1; das ist erwartet, der Schlüssel kommt in Schritt 4. SSH ist schon nach
+   diesem Lauf nur noch aus dem Heimnetz und von 9110 erreichbar (Einzelheiten in Schritt 4). `-HaelpMiEntfernen` deinstalliert ein mitgeklontes HälpMi still und
    löscht `%ProgramData%\HaelpMi` (Geräte-ID, Rolle Admin, Geräteliste von 9110). Eine später auf dem
    Klon installierte User-Version erkennt das Skript als eigene und lässt sie stehen, sofern sie
    erst nach dem Neustart (mit dem neuen Rechnernamen) installiert wurde.
@@ -223,14 +224,16 @@ Einmalige Einrichtung:
    anpassen). Die SSH-Regel `OpenSSH-Server-In-TCP` erlaubt danach genau das Heimnetz (`-Heimnetz`,
    Standard `10.10.0.0/16`, damit SSH und RDP vom Mac weiter gehen) und die IP von 9110; „Any“
    (so legt Windows die Regel beim Installieren des OpenSSH-Servers an) und andere Einträge werden
-   ersetzt. Findet das Skript weitere aktive Freigaben für Port 22 oder `sshd.exe`, die mehr
-   erlauben, nennt es sie und meldet „VON HAND“; es ändert sie nicht. Wenn sie nur SSH freigeben:
-   `Disable-NetFirewallRule -Name <Name>`. War sshd schon auf 9110 eingerichtet, tragen die Klone dieselben SSH-Hostschlüssel; für
+   ersetzt. Findet das Skript weitere aktive Freigaben für `sshd.exe` oder für TCP-Port 22 (auch
+   als Bereich) ohne Bindung an ein Programm, die mehr erlauben, nennt es sie und meldet „VON HAND“;
+   es ändert sie nicht. Wenn sie nur SSH freigeben: `Disable-NetFirewallRule -Name <Name>`.
+   War sshd schon auf 9110 eingerichtet, tragen die Klone dieselben SSH-Hostschlüssel; für
    eigene: `Stop-Service sshd; Remove-Item C:\ProgramData\ssh\ssh_host_*; Start-Service sshd`
    (der Dienst erzeugt neue) und auf 9110 den alten Eintrag mit `ssh-keygen -R <IP>` entfernen.
-5. Prüfen von 9110 aus: `ssh <konto>@<IP von 9111> hostname`. Das Skript muss auf allen drei VMs
-   vor dem Snapshot gelaufen sein, sonst steht im Snapshot `sauber` noch die offene SSH-Regel.
-   Erst wenn alle drei mit `-Pruefen` nichts mehr melden: `pve-handtest-einrichten.sh snapshot`. Das fährt alle drei herunter, legt
+5. Prüfen von 9110 aus: `ssh <konto>@<IP von 9111> hostname`. Das Skript muss auf 9111 und 9112
+   vor dem Snapshot gelaufen sein, sonst steht im Snapshot `sauber` noch die offene SSH-Regel
+   (auf 9110 mit Rolle Admin fasst es SSH nicht an). Erst wenn alle drei mit `-Pruefen` nichts
+   mehr melden: `pve-handtest-einrichten.sh snapshot`. Das fährt alle drei herunter, legt
    je den Snapshot `sauber` an und lässt sie aus.
 
 IPs der Klone: Sie bekommen neue MACs und damit per DHCP neue IPs. `pve-handtest-einrichten.sh ips`

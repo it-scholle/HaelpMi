@@ -179,20 +179,31 @@ if ($Rolle -eq 'Admin') {
                   -Direction Inbound -Protocol TCP -LocalPort 22 -Action Allow -RemoteAddress $sshErlaubt | Out-Null
           } }.GetNewClosure()
 
-    # Andere aktive Freigaben für Port 22 oder sshd.exe würden die Einschränkung aushebeln. Ob sie
-    # dieselbe Aufgabe haben, lässt sich nicht sicher erkennen; deshalb nur melden, nicht ändern.
-    # Eine Regel, die nur Adressen aus der Erlaubtliste zulässt, stört nicht.
+    # Andere aktive Freigaben für SSH würden die Einschränkung aushebeln. Ob sie dieselbe Aufgabe
+    # haben, lässt sich nicht sicher erkennen; deshalb nur melden, nicht ändern. Treffer: Programm
+    # sshd.exe, oder TCP-Port 22 (auch als Bereich oder "Any") ohne Bindung an Programm, Dienst oder
+    # App-Paket. Eine Regel, die nur Adressen aus der Erlaubtliste zulässt, stört nicht.
     $weitereSshRegeln = {
-        Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True -ErrorAction SilentlyContinue |
-            Where-Object Name -NE 'OpenSSH-Server-In-TCP' |
-            Where-Object {
-                $port = $_ | Get-NetFirewallPortFilter
-                $programm = ($_ | Get-NetFirewallApplicationFilter).Program
-                $trifft = ($port.Protocol -in 'TCP', 'Any' -and @($port.LocalPort) -match '^(22|Any)$') -or
-                    $programm -like '*\sshd.exe'
-                $adressen = @(($_ | Get-NetFirewallAddressFilter).RemoteAddress | ForEach-Object { & $normalisiere $_ })
-                $trifft -and @($adressen | Where-Object { $_ -notin $sshSoll }).Count -gt 0
-            }
+        $regeln = @(Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True -ErrorAction SilentlyContinue |
+            Where-Object Name -NE 'OpenSSH-Server-In-TCP')
+        if ($regeln.Count -eq 0) { return }
+        # Filter einmal gesammelt holen; einzeln je Regel dauert das bei über hundert Regeln zu lange.
+        $ports = @{}; Get-NetFirewallPortFilter -All | ForEach-Object { $ports[$_.InstanceID] = $_ }
+        $programme = @{}; Get-NetFirewallApplicationFilter -All | ForEach-Object { $programme[$_.InstanceID] = $_ }
+        $dienste = @{}; Get-NetFirewallServiceFilter -All | ForEach-Object { $dienste[$_.InstanceID] = $_ }
+        foreach ($r in $regeln) {
+            $port = $ports[$r.InstanceID]
+            $programm = $programme[$r.InstanceID]
+            $istSshd = "$($programm.Program)" -like '*\sshd.exe'
+            $ungebunden = "$($programm.Program)" -eq 'Any' -and [string]::IsNullOrEmpty($programm.Package) -and
+                "$($dienste[$r.InstanceID].Service)" -eq 'Any'
+            $port22 = "$($port.Protocol)" -in 'TCP', 'Any' -and @(@($port.LocalPort) | Where-Object {
+                $_ -in '22', 'Any' -or ($_ -match '^(\d+)-(\d+)$' -and [int]$Matches[1] -le 22 -and [int]$Matches[2] -ge 22)
+            }).Count -gt 0
+            if (-not ($istSshd -or ($ungebunden -and $port22))) { continue }
+            $adressen = @(($r | Get-NetFirewallAddressFilter).RemoteAddress | ForEach-Object { & $normalisiere $_ })
+            if (@($adressen | Where-Object { $_ -notin $sshSoll }).Count -gt 0) { $r }
+        }
     }.GetNewClosure()
     Schritt 'Keine weitere eingehende SSH-Freigabe (Port 22 oder sshd.exe) über die Erlaubtliste hinaus' `
         { $gefunden = @(& $weitereSshRegeln)
