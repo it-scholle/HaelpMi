@@ -13,9 +13,9 @@
     SSH-Schlüssel für die Verteilung an und gibt den öffentlichen Teil samt Aufruf für die
     User-VMs aus.
 
-    Rolle User (Klone): erlaubt SSH zusätzlich von -QuellIp (an die bestehende Erlaubtliste
-    angehängt, nichts entfernt) und trägt -QuellSchluessel in administrators_authorized_keys
-    ein. Ist HälpMi aus der Quell-VM mitgeklont, trägt der Klon deren Geräte-ID
+    Rolle User (Klone): beschränkt die SSH-Regel OpenSSH-Server-In-TCP auf genau -Heimnetz und
+    -QuellIp (ersetzt "Any" und andere Einträge), meldet weitere eingehende SSH-Freigaben und
+    trägt -QuellSchluessel in administrators_authorized_keys ein. Ist HälpMi aus der Quell-VM mitgeklont, trägt der Klon deren Geräte-ID
     (%ProgramData%\HaelpMi\settings.json) und deren Rolle (deployment.json im
     Installationsordner). Beides würde sich im Netz als dasselbe Gerät ausgeben. Mit
     -HaelpMiEntfernen wird HälpMi still deinstalliert und %ProgramData%\HaelpMi gelöscht;
@@ -31,7 +31,7 @@
     Jede VM braucht einen eigenen; die Änderung wirkt erst nach einem Neustart.
 
 .PARAMETER Heimnetz
-    Netze, aus denen RDP erlaubt ist (CIDR). Standard 10.10.0.0/16.
+    Netze, aus denen RDP erlaubt ist, bei Rolle User auch SSH (CIDR). Standard 10.10.0.0/16.
 
 .PARAMETER QuellIp
     IPv4-Adresse der Admin-VM (Quelle der Installer). Pflicht bei Rolle User.
@@ -164,22 +164,42 @@ if ($Rolle -eq 'Admin') {
           $null -ne $s -and $s.StartType -eq 'Automatic' -and $s.Status -eq 'Running' } `
         { Set-Service sshd -StartupType Automatic; Start-Service sshd }
 
-    # Eine abgeschaltete Regel mit "Any" würde beim Einschalten SSH für alle öffnen; dann nur die Quelle.
-    # Eine aktive Regel mit "Any" bleibt, wie sie ist (nichts entfernen); das Skript warnt am Ende.
-    Schritt "Firewall OpenSSH-Server-In-TCP aktiv, erlaubt zusätzlich $QuellIp" `
+    # Erlaubt sind genau Heimnetz (Zugang vom Mac) und Admin-VM; alles andere, auch "Any", wird ersetzt.
+    $sshErlaubt = @(@($Heimnetz) + $QuellIp | Select-Object -Unique)
+    $sshSoll = @($sshErlaubt | ForEach-Object { & $normalisiere $_ } | Sort-Object -Unique)
+    Schritt "Firewall OpenSSH-Server-In-TCP aktiv, nur von $($sshErlaubt -join ', ')" `
         { $r = Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue
           if (-not $r -or $r.Enabled -ne 'True') { return $false }
-          $ist = @(& $fernadressen 'OpenSSH-Server-In-TCP' | ForEach-Object { & $normalisiere $_ })
-          $ist -contains 'Any' -or $ist -contains $QuellIp }.GetNewClosure() `
-        { $r = Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue
-          if (-not $r) {
+          $ist = @(& $fernadressen 'OpenSSH-Server-In-TCP' | ForEach-Object { & $normalisiere $_ } | Sort-Object -Unique)
+          ($ist -join ',') -eq ($sshSoll -join ',') }.GetNewClosure() `
+        { if (Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue) {
+              Set-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -RemoteAddress $sshErlaubt -Enabled True
+          } else {
               New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH SSH Server (sshd)' `
-                  -Direction Inbound -Protocol TCP -LocalPort 22 -Action Allow -RemoteAddress $QuellIp | Out-Null
-              return
-          }
-          $ist = @(& $fernadressen 'OpenSSH-Server-In-TCP')
-          $neu = if ($ist -contains 'Any') { @($QuellIp) } else { @($ist) + $QuellIp }
-          Set-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -RemoteAddress $neu -Enabled True }.GetNewClosure()
+                  -Direction Inbound -Protocol TCP -LocalPort 22 -Action Allow -RemoteAddress $sshErlaubt | Out-Null
+          } }.GetNewClosure()
+
+    # Andere aktive Freigaben für Port 22 oder sshd.exe würden die Einschränkung aushebeln. Ob sie
+    # dieselbe Aufgabe haben, lässt sich nicht sicher erkennen; deshalb nur melden, nicht ändern.
+    # Eine Regel, die nur Adressen aus der Erlaubtliste zulässt, stört nicht.
+    $weitereSshRegeln = {
+        Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True -ErrorAction SilentlyContinue |
+            Where-Object Name -NE 'OpenSSH-Server-In-TCP' |
+            Where-Object {
+                $port = $_ | Get-NetFirewallPortFilter
+                $programm = ($_ | Get-NetFirewallApplicationFilter).Program
+                $trifft = ($port.Protocol -in 'TCP', 'Any' -and @($port.LocalPort) -match '^(22|Any)$') -or
+                    $programm -like '*\sshd.exe'
+                $adressen = @(($_ | Get-NetFirewallAddressFilter).RemoteAddress | ForEach-Object { & $normalisiere $_ })
+                $trifft -and @($adressen | Where-Object { $_ -notin $sshSoll }).Count -gt 0
+            }
+    }.GetNewClosure()
+    Schritt 'Keine weitere eingehende SSH-Freigabe (Port 22 oder sshd.exe) über die Erlaubtliste hinaus' `
+        { $gefunden = @(& $weitereSshRegeln)
+          foreach ($g in $gefunden) { Write-Host "               gefunden: $($g.Name) ($($g.DisplayName))" -ForegroundColor Yellow }
+          $gefunden.Count -eq 0 }.GetNewClosure() `
+        $null `
+        'Die genannten Regeln prüfen und, wenn sie nur SSH freigeben, mit Disable-NetFirewallRule -Name <Name> abschalten.'
 
     $schluesselDatei = 'C:\ProgramData\ssh\administrators_authorized_keys'
     if ($QuellSchluessel) {
@@ -286,13 +306,6 @@ Write-Host ("{0} Schritte: {1} schon erfüllt, {2} gesetzt, {3} offen" -f $ergeb
 $aktiverName = (Get-ItemProperty "$nameSchluessel\ActiveComputerName").ComputerName
 if ($aktiverName -ne $Rechnername -and -not $Pruefen) {
     Write-Host "Neustart nötig, damit der Rechnername $Rechnername gilt: Restart-Computer" -ForegroundColor Yellow
-}
-
-if ($Rolle -eq 'User') {
-    $sshRegel = Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue
-    if ($sshRegel -and $sshRegel.Enabled -eq 'True' -and (& $fernadressen 'OpenSSH-Server-In-TCP') -contains 'Any') {
-        Write-Host 'Hinweis: SSH ist aus jedem Netz erlaubt (Regel OpenSSH-Server-In-TCP auf "Any"); das Skript schränkt das nicht ein.' -ForegroundColor Yellow
-    }
 }
 
 if ($Rolle -eq 'Admin' -and (Test-Path "$SchluesselDatei.pub")) {

@@ -192,7 +192,7 @@ Skripte unter `ci/manual/`:
 | Skript | Wo | Zweck |
 |---|---|---|
 | `pve-handtest-einrichten.sh klonen\|ips\|snapshot\|zuruecksetzen` | PVE-Host, root | Klone anlegen (onboot 0, eindeutige MACs), IPs anzeigen, Snapshot `sauber`, Rücksetzen; `--trocken`, `--help` |
-| `handtest-vm-einrichten.ps1` | jede VM, Administrator | Rechnername, RDP mit NLA nur aus dem Heimnetz, SSH-Schlüssel bzw. SSH-Freigabe für 9110, mitgeklontes HälpMi entfernen; `-Pruefen` |
+| `handtest-vm-einrichten.ps1` | jede VM, Administrator | Rechnername, RDP mit NLA nur aus dem Heimnetz, SSH-Schlüssel bzw. SSH nur aus Heimnetz und von 9110, mitgeklontes HälpMi entfernen; `-Pruefen` |
 | `verteilen.ps1` | 9110, normales Konto | Installer per scp an 9111/9112 |
 
 Die PowerShell-Skripte laufen mit Windows PowerShell 5.1 und PowerShell 7. Aufruf jeweils mit
@@ -220,14 +220,17 @@ Einmalige Einrichtung:
    `handtest-vm-einrichten.ps1 -Rolle Admin -Rechnername $env:COMPUTERNAME`. Es legt bei Bedarf
    `%USERPROFILE%\.ssh\id_ed25519` an und gibt den fertigen Aufruf mit `-QuellSchluessel '…'` aus.
 4. Diesen Aufruf auf 9111 und 9112 ausführen (per RDP, Zwischenablage geht; Rechnername jeweils
-   anpassen). Die SSH-Regel `OpenSSH-Server-In-TCP` bekommt die IP von 9110 zusätzlich zu den
-   schon erlaubten Adressen. Steht sie auf „Any“ und ist aktiv, bleibt sie so und das Skript weist
-   darauf hin; SSH ist dann aus jedem Netz erreichbar. Das ist der Normalfall, wenn das Skript den
-   OpenSSH-Server erst installiert (Windows legt die Regel mit „Any“ an). War sshd schon auf 9110 eingerichtet, tragen die Klone dieselben SSH-Hostschlüssel; für
+   anpassen). Die SSH-Regel `OpenSSH-Server-In-TCP` erlaubt danach genau das Heimnetz (`-Heimnetz`,
+   Standard `10.10.0.0/16`, damit SSH und RDP vom Mac weiter gehen) und die IP von 9110; „Any“
+   (so legt Windows die Regel beim Installieren des OpenSSH-Servers an) und andere Einträge werden
+   ersetzt. Findet das Skript weitere aktive Freigaben für Port 22 oder `sshd.exe`, die mehr
+   erlauben, nennt es sie und meldet „VON HAND“; es ändert sie nicht. Wenn sie nur SSH freigeben:
+   `Disable-NetFirewallRule -Name <Name>`. War sshd schon auf 9110 eingerichtet, tragen die Klone dieselben SSH-Hostschlüssel; für
    eigene: `Stop-Service sshd; Remove-Item C:\ProgramData\ssh\ssh_host_*; Start-Service sshd`
    (der Dienst erzeugt neue) und auf 9110 den alten Eintrag mit `ssh-keygen -R <IP>` entfernen.
-5. Prüfen von 9110 aus: `ssh <konto>@<IP von 9111> hostname`. Erst wenn alle drei mit `-Pruefen`
-   nichts mehr melden: `pve-handtest-einrichten.sh snapshot`. Das fährt alle drei herunter, legt
+5. Prüfen von 9110 aus: `ssh <konto>@<IP von 9111> hostname`. Das Skript muss auf allen drei VMs
+   vor dem Snapshot gelaufen sein, sonst steht im Snapshot `sauber` noch die offene SSH-Regel.
+   Erst wenn alle drei mit `-Pruefen` nichts mehr melden: `pve-handtest-einrichten.sh snapshot`. Das fährt alle drei herunter, legt
    je den Snapshot `sauber` an und lässt sie aus.
 
 IPs der Klone: Sie bekommen neue MACs und damit per DHCP neue IPs. `pve-handtest-einrichten.sh ips`
