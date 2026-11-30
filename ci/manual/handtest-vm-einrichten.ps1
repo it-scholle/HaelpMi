@@ -181,7 +181,7 @@ if ($Rolle -eq 'Admin') {
 
     # Andere aktive Freigaben für SSH würden die Einschränkung aushebeln. Ob sie dieselbe Aufgabe
     # haben, lässt sich nicht sicher erkennen; deshalb nur melden, nicht ändern. Treffer: Programm
-    # sshd.exe, oder TCP-Port 22 (auch als Bereich oder "Any") ohne Bindung an Programm, Dienst oder
+    # sshd.exe bzw. Dienst sshd, oder TCP-Port 22 (auch als Bereich oder "Any") ohne Bindung an Programm, Dienst oder
     # App-Paket. Eine Regel, die nur Adressen aus der Erlaubtliste zulässt, stört nicht.
     $weitereSshRegeln = {
         $regeln = @(Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True -ErrorAction SilentlyContinue |
@@ -194,7 +194,7 @@ if ($Rolle -eq 'Admin') {
         foreach ($r in $regeln) {
             $port = $ports[$r.InstanceID]
             $programm = $programme[$r.InstanceID]
-            $istSshd = "$($programm.Program)" -like '*\sshd.exe'
+            $istSshd = "$($programm.Program)" -like '*\sshd.exe' -or "$($dienste[$r.InstanceID].Service)" -eq 'sshd'
             $ungebunden = "$($programm.Program)" -eq 'Any' -and [string]::IsNullOrEmpty($programm.Package) -and
                 "$($dienste[$r.InstanceID].Service)" -eq 'Any'
             $port22 = "$($port.Protocol)" -in 'TCP', 'Any' -and @(@($port.LocalPort) | Where-Object {

@@ -213,7 +213,8 @@ Einmalige Einrichtung:
    `handtest-vm-einrichten.ps1 -Rolle User -Rechnername HM-MANUAL-2 -QuellIp <IP von 9110> -HaelpMiEntfernen`,
    danach `Restart-Computer`. Dieser erste Lauf meldet „SSH-Schlüssel der Admin-VM“ als „VON HAND“
    und endet mit Exit 1; das ist erwartet, der Schlüssel kommt in Schritt 4. SSH ist schon nach
-   diesem Lauf nur noch aus dem Heimnetz und von 9110 erreichbar (Einzelheiten in Schritt 4). `-HaelpMiEntfernen` deinstalliert ein mitgeklontes HälpMi still und
+   diesem Lauf nur noch aus dem Heimnetz und von 9110 erreichbar, sofern es keine weitere
+   SSH-Freigabe als „VON HAND“ meldet (Einzelheiten in Schritt 4). `-HaelpMiEntfernen` deinstalliert ein mitgeklontes HälpMi still und
    löscht `%ProgramData%\HaelpMi` (Geräte-ID, Rolle Admin, Geräteliste von 9110). Eine später auf dem
    Klon installierte User-Version erkennt das Skript als eigene und lässt sie stehen, sofern sie
    erst nach dem Neustart (mit dem neuen Rechnernamen) installiert wurde.
@@ -224,8 +225,8 @@ Einmalige Einrichtung:
    anpassen). Die SSH-Regel `OpenSSH-Server-In-TCP` erlaubt danach genau das Heimnetz (`-Heimnetz`,
    Standard `10.10.0.0/16`, damit SSH und RDP vom Mac weiter gehen) und die IP von 9110; „Any“
    (so legt Windows die Regel beim Installieren des OpenSSH-Servers an) und andere Einträge werden
-   ersetzt. Findet das Skript weitere aktive Freigaben für `sshd.exe` oder für TCP-Port 22 (auch
-   als Bereich) ohne Bindung an ein Programm, die mehr erlauben, nennt es sie und meldet „VON HAND“;
+   ersetzt. Findet das Skript weitere aktive Freigaben für `sshd.exe` (Programm oder Dienst) oder
+   für TCP-Port 22 (auch als Bereich) ohne Bindung an Programm, Dienst oder App-Paket, die mehr erlauben, nennt es sie und meldet „VON HAND“;
    es ändert sie nicht. Wenn sie nur SSH freigeben: `Disable-NetFirewallRule -Name <Name>`.
    War sshd schon auf 9110 eingerichtet, tragen die Klone dieselben SSH-Hostschlüssel; für
    eigene: `Stop-Service sshd; Remove-Item C:\ProgramData\ssh\ssh_host_*; Start-Service sshd`
