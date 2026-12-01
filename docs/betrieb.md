@@ -212,6 +212,7 @@ und wird deshalb nie still als Admin übernommen. Menüpunkte:
 | 3 | Installer an 9111/9112 verteilen (`verteilen.ps1`) | Admin |
 | 4 | Schlüsselzeile für die User-VMs anzeigen | Admin |
 | 5 | IP dieser VM anzeigen | beide |
+| 6 | Leitstand-Zugang eintragen (`leitstand-zugang.ps1`, siehe „Leitstand-Zugang“ unten) | beide |
 
 Eingegebene Werte liegen in `C:\HaelpMi-Handtest\werte.json`. Abweichender Ordner: `$env:HM_ORDNER`
 vor der Zeile setzen. GitHub hält die Dateien bis zu etwa 5 Minuten im Zwischenspeicher; ein
@@ -241,6 +242,8 @@ Skripte unter `ci/manual/`:
 | `handtest-vm-einrichten.ps1` | jede VM, Administrator | Rechnername, RDP mit NLA nur aus dem Heimnetz, SSH-Schlüssel bzw. SSH nur aus Heimnetz und von 9110, mitgeklontes HälpMi entfernen; `-Pruefen` |
 | `verteilen.ps1` | 9110, Konto mit dem SSH-Schlüssel (ohne Adminrechte; über das Menü erhöht mit demselben Konto; ohne Menü eine eigene Kopie außerhalb von `C:\HaelpMi-Handtest` nutzen, den Ordner können nur Administratoren lesen) | Installer per scp an 9111/9112 |
 | `hm.ps1`, `handtest-menue.ps1` | jede VM, Administrator | Ein-Zeilen-Start und Menü (siehe oben) |
+| `leitstand-zugang.ps1`, `leitstand-handtest.pub` | jede VM, Administrator (über das Menü) | Öffentlichen Leitstand-Schlüssel eintragen, SSH vom Leitstand freigeben |
+| `handtest-fern.sh` | Leitstand (Linux) | Prüfen, Verteilen, stilles Installieren und Deinstallieren, Logs (siehe unten) |
 
 Die PowerShell-Skripte laufen mit Windows PowerShell 5.1 und PowerShell 7. Aufruf jeweils mit
 `powershell -ExecutionPolicy Bypass -File <skript> …` (bzw. `pwsh`). Auf die VMs kommen sie am
@@ -312,3 +315,74 @@ Rückfrage `--ja`), fährt alle drei herunter und setzt sie auf `sauber` zurück
 starten. Auf 9110 geht dabei alles seit dem Snapshot verloren, auch ungepushte Arbeit und gebaute
 Installer; mit `--nur-klone` bleibt 9110 unberührt. Die IPs bleiben gleich (gleiche MAC). HälpMi und die
 Installer müssen danach neu installiert bzw. verteilt werden.
+
+### Leitstand-Zugang
+
+Eine Entwickler-Session auf dem Leitstand-Rechner verteilt und installiert HälpMi per SSH auf den
+Handtest-VMs. Sie hat dafür ein eigenes Schlüsselpaar nur für diese VMs; der geheime Teil liegt
+allein auf dem Leitstand, der öffentliche als `ci/manual/leitstand-handtest.pub` im Repo
+(Kommentar `leitstand-handtest`). Proxmox (Starten, Snapshots), die E2E-VMs 9100–9103 und
+Firewall-Änderungen gehören nicht dazu.
+
+Einrichten (einmal, von Hand an den VMs):
+
+1. Auf 9110 das Handtest-Menü starten (Ein-Zeilen-Zeile oben) und „6 Leitstand-Zugang eintragen“
+   wählen. Es fragt die IP des Leitstands (Vorschlag `10.10.31.6`) und die IPs von 9111/9112 und
+   zeigt vor dem Ändern, was es tut. Auf 9110 und danach per SSH (Verteil-Schlüssel von 9110, siehe
+   „Einrichten“) auf 9111/9112:
+   - OpenSSH-Server installieren, falls er fehlt, Dienst automatisch und gestartet. Installiert
+     dieser Lauf ihn erst, schaltet er die dabei von Windows für alle Adressen angelegte Regel
+     `OpenSSH-Server-In-TCP` ab.
+   - Den Schlüssel an `C:\ProgramData\ssh\administrators_authorized_keys` anhängen (Rechte nur
+     Administratoren und SYSTEM).
+   - Eigene Firewall-Regel `HaelpMi-Leitstand-SSH-In`: TCP 22 nur von der Leitstand-IP. Andere
+     Regeln und vorhandene Schlüssel bleiben unverändert; eine neue IP wird nur angehängt.
+     `handtest-vm-einrichten.ps1` meldet diese Regel nicht als weitere SSH-Freigabe.
+2. Klappt der SSH-Weg zu einer User-VM nicht, dort im Menü denselben Punkt lokal wählen.
+3. Das Menü zeigt am Ende SSH-Konto und IPs; diese an den Leitstand schicken.
+
+Zurücknehmen: auf der VM `Disable-NetFirewallRule -Name HaelpMi-Leitstand-SSH-In` und die Zeile
+`… leitstand-handtest` aus `administrators_authorized_keys` löschen; Zurücksetzen auf `sauber`
+entfernt beides ebenfalls, wenn der Snapshot älter ist.
+
+Auf dem Leitstand (`ci/manual/handtest-fern.sh`, Werte in `~/.config/haelpmi-handtest/fern.conf`,
+`--trocken` zeigt nur, was passieren würde):
+
+```bash
+handtest-fern.sh merken --admin <IP 9110> --user <IP 9111>,<IP 9112> --nutzer <Windows-Konto>
+handtest-fern.sh pruefen              # SSH, Rechnername, HälpMi-Version, Rolle, Agent
+handtest-fern.sh verteilen            # User-Installer von 9110 holen und auf 9111/9112 kopieren
+handtest-fern.sh installieren         # dort still installieren bzw. aktualisieren
+handtest-fern.sh logs <IP> [zeilen]   # Logdateien und Ende von agent.log, config.log, crash.log, Installer-Log
+handtest-fern.sh deinstallieren <IP>  # still deinstallieren, löscht %ProgramData%\HaelpMi (9110 nur mit --auch-admin)
+handtest-fern.sh installieren-admin HaelpMi-Setup-Admin-<version>.exe   # Update auf 9110
+```
+
+Zusammenhang der Installer: Der Install-Creator baut zuerst den User-Installer und bettet ihn mit
+derselben Kundengruppe in den Admin-Installer ein. Nach der Installation liegt er auf 9110 als
+`HaelpMi-User-Setup.exe` im Installationsordner; „User-Installer exportieren“ im Dashboard kopiert
+nur diese Datei nach `Downloads`. `verteilen` holt sie direkt von dort, ein Klick im Dashboard ist
+nicht nötig. Die Installer aus dem E2E-Workflow taugen nicht: Jeder Lauf hat eine eigene
+Test-Kundengruppe, die nicht zu 9110 passt.
+
+Stille Erstinstallation: Ohne `%ProgramData%\HaelpMi\settings.json` bricht der Installer still ab
+(Raumangaben fehlen). `installieren` schreibt sie deshalb vorher wie der E2E-Test (neue Geräte-ID,
+Rechnername, Raum aus `--raum`, Raumnummer aus `--raumnummer` oder dem Rechnernamen, Rolle User).
+Bei einem Update bleibt die vorhandene unverändert.
+
+Ablauf je neuer Entwicklungsversion:
+
+| Schritt | Wer | Wie |
+|---|---|---|
+| Admin-Installer bauen | Repo-Owner | Install-Creator unter Windows (Oberfläche); ohne Installer-Passwort, sonst scheitert die stille Installation |
+| Erstinstallation auf 9110 | Repo-Owner | an der VM (Raumangaben im Assistenten) |
+| Update auf 9110 | Repo-Owner oder Leitstand | an der VM, oder Datei auf den Leitstand legen und `installieren-admin` |
+| User-Installer verteilen und installieren | Leitstand | `verteilen`, `installieren` |
+| Gruppen, Alarm-Profile, Geräte zuordnen | Repo-Owner | nur im Admin-Dashboard |
+| Alarm auslösen, Popup und Ton prüfen | Repo-Owner | nur an der VM (Hotkey, Oberfläche) |
+
+Grenzen: Der Installer startet Agent und Konfiguration in der SSH-Sitzung, die keinen sichtbaren
+Desktop hat. `installieren` beendet sie dort und stößt den Autostart-Task `HaelpMi Agent` an. Ob
+der Task so in einer angemeldeten Sitzung startet, ist auf den VMs noch nicht geprüft; das
+Skript meldet, in welcher Sitzung der Agent läuft. Läuft er in keiner, startet er bei der nächsten
+Windows-Anmeldung.

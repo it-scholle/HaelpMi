@@ -182,10 +182,11 @@ if ($Rolle -eq 'Admin') {
     # Andere aktive Freigaben für SSH würden die Einschränkung aushebeln. Ob sie dieselbe Aufgabe
     # haben, lässt sich nicht sicher erkennen; deshalb nur melden, nicht ändern. Treffer: Programm
     # sshd.exe bzw. Dienst sshd, oder TCP-Port 22 (auch als Bereich oder "Any") ohne Bindung an Programm, Dienst oder
-    # App-Paket. Eine Regel, die nur Adressen aus der Erlaubtliste zulässt, stört nicht.
+    # App-Paket. Eine Regel, die nur Adressen aus der Erlaubtliste zulässt, stört nicht. Ausgenommen ist
+    # HaelpMi-Leitstand-SSH-In von leitstand-zugang.ps1; sie erlaubt nur den Leitstand.
     $weitereSshRegeln = {
         $regeln = @(Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True -ErrorAction SilentlyContinue |
-            Where-Object Name -NE 'OpenSSH-Server-In-TCP')
+            Where-Object Name -NotIn 'OpenSSH-Server-In-TCP', 'HaelpMi-Leitstand-SSH-In')
         if ($regeln.Count -eq 0) { return }
         # Filter einmal gesammelt holen; einzeln je Regel dauert das bei über hundert Regeln zu lange.
         $ports = @{}; Get-NetFirewallPortFilter -All | ForEach-Object { $ports[$_.InstanceID] = $_ }

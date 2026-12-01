@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Menü für die Handtest-VMs: Einrichten, Installer verteilen, Status prüfen, IP anzeigen.
+    Menü für die Handtest-VMs: Einrichten, Installer verteilen, Status prüfen, IP anzeigen, Leitstand-Zugang eintragen.
 
 .DESCRIPTION
     Wird von hm.ps1 gestartet (Ein-Zeilen-Aufruf, siehe docs/betrieb.md, Abschnitt
@@ -25,6 +25,8 @@ $exe = Join-Path $PSHOME $(if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh.exe
 $ipMuster = '^\d{1,3}(\.\d{1,3}){3}$'
 $schluesselMuster = '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp\d+) [A-Za-z0-9+/=]+( .*)?$'
 $nameMuster = '^(?![0-9]+$)[A-Za-z0-9-]{1,15}$'
+# Nur Vorschlag beim ersten Mal; die eingegebene IP merkt sich werte.json.
+$leitstandIpVorschlag = '10.10.31.6'
 
 $vms = @(
     [pscustomobject]@{ Nr = '1'; Vm = '9110'; Rolle = 'Admin'; Name = '' }
@@ -182,24 +184,60 @@ function Zeige-Schluessel {
     Write-Host (Get-Content $pub -TotalCount 1).Trim() -ForegroundColor Cyan
 }
 
-function Verteilen {
+# -File reicht Arrays nicht weiter; Skripte mit IP-Listen laufen deshalb über -Command.
+function Starte-MitListe([string]$Skript, [string]$Argumente, [string]$Anzeige) {
+    $pfad = Join-Path $ordner $Skript
+    if (-not (Test-Path $pfad)) {
+        Write-Host "$Skript fehlt in $ordner. Die Ein-Zeilen-Zeile erneut ausführen, sie lädt die Skripte nach." -ForegroundColor Red
+        return
+    }
+    Write-Host ''
+    Write-Host "> $Skript $Anzeige" -ForegroundColor DarkGray
+    & $exe -NoProfile -ExecutionPolicy Bypass -Command "try { & '$($pfad -replace "'", "''")' $Argumente; exit `$LASTEXITCODE } catch { Write-Host `$_.Exception.Message -ForegroundColor Red; exit 1 }"
+    if ($LASTEXITCODE -eq 0) { Write-Host 'Fertig.' -ForegroundColor Green }
+    else { Write-Host "Beendet mit Code $LASTEXITCODE; Hinweise stehen oben." -ForegroundColor Yellow }
+}
+
+function Frage-ZielIps {
     $w = Lies-Werte
     $vorschlag = if ($w.ZielIps) { @($w.ZielIps) -join ',' } else { '' }
     $zielIps = Frage 'IPv4 von 9111 und 9112, mit Komma getrennt' $vorschlag '^\s*\d{1,3}(\.\d{1,3}){3}(\s*,\s*\d{1,3}(\.\d{1,3}){3})*\s*$' `
         'Bitte z. B. 10.10.1.61,10.10.1.62 eingeben.'
     $ips = @($zielIps -split ',' | ForEach-Object { $_.Trim() })
     Merke 'ZielIps' $ips
+    , $ips
+}
+
+function Verteilen {
+    $ips = Frage-ZielIps
+    $w = Lies-Werte
     $standardOrdner = if ($w.InstallerOrdner) { "$($w.InstallerOrdner)" } else { Join-Path $env:USERPROFILE 'Downloads' }
     $installerOrdner = Frage 'Ordner mit HaelpMi-User-Setup.exe' $standardOrdner
     Merke 'InstallerOrdner' $installerOrdner
-    # -File reicht Arrays nicht weiter; verteilen.ps1 bekommt die IPs deshalb einzeln über -Command.
     $ipListe = ($ips | ForEach-Object { "'$_'" }) -join ','
-    $pfad = Join-Path $ordner 'verteilen.ps1'
+    Starte-MitListe 'verteilen.ps1' "-ZielIps $ipListe -InstallerOrdner '$($installerOrdner -replace "'", "''")'" `
+        "-ZielIps $($ips -join ',') -InstallerOrdner $installerOrdner"
+}
+
+# Auf 9110 zusätzlich für 9111/9112 über den vorhandenen Verteil-Schlüssel, auf User-VMs nur lokal.
+function Leitstand-Zugang($Vm) {
+    $w = Lies-Werte
+    $vorschlag = if ($w.LeitstandIp) { "$($w.LeitstandIp)" } else { $leitstandIpVorschlag }
+    $leitstandIp = Frage 'IPv4 des Leitstands' $vorschlag $ipMuster 'Bitte eine IPv4-Adresse wie 10.10.31.6 eingeben.'
+    Merke 'LeitstandIp' $leitstandIp
     Write-Host ''
-    Write-Host "> verteilen.ps1 -ZielIps $($ips -join ',') -InstallerOrdner $installerOrdner" -ForegroundColor DarkGray
-    & $exe -NoProfile -ExecutionPolicy Bypass -Command "try { & '$($pfad -replace "'", "''")' -ZielIps $ipListe -InstallerOrdner '$($installerOrdner -replace "'", "''")'; exit `$LASTEXITCODE } catch { Write-Host `$_.Exception.Message -ForegroundColor Red; exit 1 }"
-    if ($LASTEXITCODE -eq 0) { Write-Host 'Fertig.' -ForegroundColor Green }
-    else { Write-Host "Beendet mit Code $LASTEXITCODE; Hinweise stehen oben." -ForegroundColor Yellow }
+    Write-Host "Das ändert die Firewall dieser VM: Regel HaelpMi-Leitstand-SSH-In erlaubt SSH (TCP 22) von $leitstandIp." -ForegroundColor Yellow
+    Write-Host 'Es wird nur angehängt, keine andere Regel und kein vorhandener Schlüssel wird entfernt.' -ForegroundColor Yellow
+    $argumente = "-LeitstandIp '$leitstandIp'"
+    $anzeige = "-LeitstandIp $leitstandIp"
+    if ($Vm.Rolle -eq 'Admin') {
+        Write-Host 'Danach dasselbe auf 9111 und 9112 (per SSH mit dem Schlüssel dieser VM).' -ForegroundColor Yellow
+        $ips = Frage-ZielIps
+        $argumente += " -ZielIps $(($ips | ForEach-Object { "'$_'" }) -join ',')"
+        $anzeige += " -ZielIps $($ips -join ',')"
+    }
+    if (-not (JaNein 'Jetzt eintragen?')) { return }
+    Starte-MitListe 'leitstand-zugang.ps1' $argumente $anzeige
 }
 
 function Zeige-Ip {
@@ -223,6 +261,8 @@ $punkte = @(
         Aktion = { Zeige-Schluessel } }
     [pscustomobject]@{ Taste = '5'; Text = 'IP dieser VM anzeigen'; Rollen = 'Admin', 'User'
         Aktion = { Zeige-Ip } }
+    [pscustomobject]@{ Taste = '6'; Text = 'Leitstand-Zugang eintragen (SSH-Schlüssel und Firewall-Regel)'; Rollen = 'Admin', 'User'
+        Aktion = { Leitstand-Zugang $vm } }
 )
 $sichtbar = @($punkte | Where-Object { $_.Rollen -contains $vm.Rolle })
 

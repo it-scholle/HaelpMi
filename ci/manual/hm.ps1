@@ -18,7 +18,7 @@
     $repo = 'it-scholle/HaelpMi'
     $zweig = if ($env:HM_ZWEIG) { $env:HM_ZWEIG } else { 'develop' }
     $ordner = if ($env:HM_ORDNER) { $env:HM_ORDNER } else { 'C:\HaelpMi-Handtest' }
-    $dateien = @('handtest-menue.ps1', 'handtest-vm-einrichten.ps1', 'verteilen.ps1')
+    $dateien = @('handtest-menue.ps1', 'handtest-vm-einrichten.ps1', 'verteilen.ps1', 'leitstand-zugang.ps1', 'leitstand-handtest.pub')
 
     if ($zweig -notmatch '^[A-Za-z0-9._/-]+$' -or $zweig -match '\.\.') {
         Write-Host "HM_ZWEIG '$zweig' ist kein gueltiger Branch-Name. Mit Remove-Item Env:HM_ZWEIG zuruecksetzen." -ForegroundColor Red
