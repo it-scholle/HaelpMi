@@ -36,9 +36,14 @@
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
     if (-not (Test-Path $ordner)) { New-Item -ItemType Directory -Path $ordner | Out-Null }
+    elseif ($env:HM_ORDNER -and (Get-ChildItem $ordner -Force | Where-Object { $_.Name -notin ($dateien + 'werte.json') -and $_.Name -notlike '*.neu' })) {
+        Write-Host "HM_ORDNER $ordner enthaelt fremde Dateien; dessen Rechte werden nicht umgestellt. Einen eigenen, leeren Ordner angeben." -ForegroundColor Red
+        return
+    }
     # Die Skripte laufen erhoeht; ein unter C:\ geerbtes "Authenticated Users: Aendern" wuerde
     # normalen Konten erlauben, sie oder werte.json (SSH-Schluessel) unterzuschieben.
-    $null = icacls $ordner /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F'
+    $null = icacls $ordner /setowner '*S-1-5-32-544' /T
+    if ($LASTEXITCODE -eq 0) { $null = icacls $ordner /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' }
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Rechte auf $ordner liessen sich nicht setzen (icacls $LASTEXITCODE). Ordner loeschen und erneut versuchen." -ForegroundColor Red
         return
@@ -62,9 +67,14 @@
         }
     }
     if (-not $fehler) {
-        foreach ($datei in $dateien) {
-            $ziel = Join-Path $ordner $datei
-            Move-Item -Path "$ziel.neu" -Destination $ziel -Force
+        try {
+            foreach ($datei in $dateien) {
+                $ziel = Join-Path $ordner $datei
+                Move-Item -Path "$ziel.neu" -Destination $ziel -Force
+            }
+        } catch {
+            Write-Host "Austausch der Skripte abgebrochen ($($_.Exception.Message)). Die Zeile erneut einfuegen; bleibt es dabei, $ordner loeschen." -ForegroundColor Red
+            return
         }
     } else {
         foreach ($datei in $dateien) { Remove-Item (Join-Path $ordner "$datei.neu") -ErrorAction SilentlyContinue }

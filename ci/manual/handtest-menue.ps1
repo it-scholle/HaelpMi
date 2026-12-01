@@ -74,7 +74,11 @@ function Kommender-Rechnername {
     (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\ComputerName\ComputerName').ComputerName
 }
 
-function Eigene-Uuid { "$((Get-CimInstance Win32_ComputerSystemProduct).UUID)" }
+# Leer, wenn WMI nicht antwortet; dann wird die Rolle nur abgefragt.
+function Eigene-Uuid {
+    try { "$((Get-CimInstance Win32_ComputerSystemProduct).UUID)" }
+    catch { Write-Host "SMBIOS-UUID nicht lesbar ($($_.Exception.Message)); bitte die VM von Hand wählen." -ForegroundColor Yellow; '' }
+}
 
 function Eigene-Ips {
     @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
@@ -101,7 +105,7 @@ function Bestimme-Vm {
     $w = Lies-Werte
     $uuid = Eigene-Uuid
     $name = Kommender-Rechnername
-    $erkannt = if ($w.AdminUuid -and $w.AdminUuid -eq $uuid) { $vms[0] } else { $vms | Where-Object { $_.Name -and $_.Name -eq $name } }
+    $erkannt = if ($uuid -and $w.AdminUuid -eq $uuid) { $vms[0] } else { $vms | Where-Object { $_.Name -and $_.Name -eq $name } }
     if ($erkannt -and (JaNein "Erkannt: VM $($erkannt.Vm), Rolle $($erkannt.Rolle) (Rechnername $name). Stimmt das?")) {
         return $erkannt
     }
@@ -110,13 +114,20 @@ function Bestimme-Vm {
         Write-Host 'Welche VM ist das?'
         foreach ($v in $vms) { Write-Host ("  {0}  {1}  {2}" -f $v.Nr, $v.Vm, $v.Rolle) }
         $gewaehlt = $vms | Where-Object Nr -EQ (Frage 'Nummer' '' '^[123]$' 'Bitte 1, 2 oder 3 eingeben.')
-        if ($gewaehlt.Rolle -ne 'Admin') { return $gewaehlt }
+        if ($gewaehlt.Rolle -ne 'Admin') {
+            # Auf 9110 selbst würde „HälpMi entfernen“ Gruppen und Geräteliste löschen.
+            if ($uuid -and $w.AdminUuid -eq $uuid -and
+                -not (JaNein 'Diese VM wurde schon als Admin 9110 gewählt (gleiche UUID). Trotzdem User?' $false)) {
+                continue
+            }
+            return $gewaehlt
+        }
         # werte.json von 9110 mit fremder UUID: Diese VM ist ein Klon von 9110.
-        if ($w.AdminUuid -and $w.AdminUuid -ne $uuid -and
+        if ($w.AdminUuid -and $uuid -and $w.AdminUuid -ne $uuid -and
             -not (JaNein 'Diese VM sieht nach einem Klon von 9110 aus (andere UUID als beim letzten Admin-Lauf). Trotzdem Admin?' $false)) {
             continue
         }
-        Merke 'AdminUuid' $uuid
+        if ($uuid) { Merke 'AdminUuid' $uuid }
         return $gewaehlt
     }
 }

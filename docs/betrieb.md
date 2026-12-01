@@ -185,10 +185,11 @@ einfügen (Start → Rechtsklick → „Terminal (Administrator)“):
 irm https://raw.githubusercontent.com/it-scholle/HaelpMi/develop/ci/manual/hm.ps1 | iex
 ```
 
-Solange #249 nicht in `develop` ist, vom Ticket-Branch:
+Von einem anderen Branch (z. B. einem Ticket-Branch vor dem Merge), `<branch>` an beiden Stellen
+ersetzen:
 
 ```powershell
-$env:HM_ZWEIG='chore/249-handtest-vms'; irm https://raw.githubusercontent.com/it-scholle/HaelpMi/chore/249-handtest-vms/ci/manual/hm.ps1 | iex
+$env:HM_ZWEIG='<branch>'; irm https://raw.githubusercontent.com/it-scholle/HaelpMi/<branch>/ci/manual/hm.ps1 | iex
 ```
 
 Die Zeile lädt `hm.ps1`, das die Skripte aus `ci/manual/` nach `C:\HaelpMi-Handtest` holt und
@@ -196,7 +197,8 @@ ein Menü startet. Den Branch bestimmt allein `HM_ZWEIG` (sonst `develop`), nich
 zweite Zeile setzt deshalb beides. `HM_ZWEIG` gilt bis zum Schließen des Fensters, danach wieder
 `develop`. Die Skripte werden bei jedem Aufruf neu geladen, alle oder keines; schlägt das fehl,
 laufen die vorhandenen weiter. Den Ordner dürfen nur Administratoren und SYSTEM ändern (das Skript
-setzt die Rechte), weil die Skripte erhöht laufen.
+setzt Besitzer und Rechte), weil die Skripte erhöht laufen. Ein eigener Ordner über `HM_ORDNER`
+muss neu oder leer sein.
 
 Rolle: Auf 9111/9112 fragt das Menü beim ersten Mal nach der VM; nach dem Einrichten heißen sie
 `HM-MANUAL-2`/`-3` und werden daran erkannt. 9110 behält seinen Namen; dort einmal „1 Admin“
@@ -237,7 +239,7 @@ Skripte unter `ci/manual/`:
 |---|---|---|
 | `pve-handtest-einrichten.sh klonen\|ips\|snapshot\|zuruecksetzen` | PVE-Host, root | Klone anlegen (onboot 0, eindeutige MACs), IPs anzeigen, Snapshot `sauber`, Rücksetzen; `--trocken`, `--help` |
 | `handtest-vm-einrichten.ps1` | jede VM, Administrator | Rechnername, RDP mit NLA nur aus dem Heimnetz, SSH-Schlüssel bzw. SSH nur aus Heimnetz und von 9110, mitgeklontes HälpMi entfernen; `-Pruefen` |
-| `verteilen.ps1` | 9110, Konto mit dem SSH-Schlüssel (ohne Adminrechte; über das Menü erhöht mit demselben Konto) | Installer per scp an 9111/9112 |
+| `verteilen.ps1` | 9110, Konto mit dem SSH-Schlüssel (ohne Adminrechte; über das Menü erhöht mit demselben Konto; ohne Menü eine eigene Kopie außerhalb von `C:\HaelpMi-Handtest` nutzen, den Ordner können nur Administratoren lesen) | Installer per scp an 9111/9112 |
 | `hm.ps1`, `handtest-menue.ps1` | jede VM, Administrator | Ein-Zeilen-Start und Menü (siehe oben) |
 
 Die PowerShell-Skripte laufen mit Windows PowerShell 5.1 und PowerShell 7. Aufruf jeweils mit
