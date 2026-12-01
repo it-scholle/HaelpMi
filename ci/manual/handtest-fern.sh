@@ -49,7 +49,7 @@ Befehle:
   deinstallieren <ip>... [--auch-admin]
                         HälpMi still deinstallieren (löscht auch %ProgramData%\\HaelpMi);
                         die Admin-VM nur mit --auch-admin
-  logs <ip> [<zeilen>]  Logdateien auflisten und das Ende von agent.log, config.log, crash.log
+  logs <ip> [<zeilen>]  Logdateien in %ProgramData%\\HaelpMi auflisten und das Ende von agent.log, config.log, crash.log
                         sowie des letzten Installer-Logs zeigen (Standard 40 Zeilen)
 
 --trocken zeigt, was passieren würde, ohne SSH-Verbindung.
@@ -57,6 +57,7 @@ EOF
 }
 
 fehler() { echo "FEHLER: $*" >&2; exit 1; }
+wert_da() { [[ $# -ge 2 && "$2" != --* ]] || fehler "$1 braucht einen Wert."; }
 hinweis() { echo "$*" >&2; }
 
 lade_konfig() {
@@ -146,11 +147,11 @@ befehl_merken() {
   local admin='' user='' nutzer='' schluessel="$SSH_SCHLUESSEL" raum="$RAUM"
   while (($#)); do
     case "$1" in
-      --admin) admin="${2:-}"; shift 2 ;;
-      --user) user="${2:-}"; shift 2 ;;
-      --nutzer) nutzer="${2:-}"; shift 2 ;;
-      --schluessel) schluessel="${2:-}"; shift 2 ;;
-      --raum) raum="${2:-}"; shift 2 ;;
+      --admin) wert_da "$@"; admin="$2"; shift 2 ;;
+      --user) wert_da "$@"; user="$2"; shift 2 ;;
+      --nutzer) wert_da "$@"; nutzer="$2"; shift 2 ;;
+      --schluessel) wert_da "$@"; schluessel="$2"; shift 2 ;;
+      --raum) wert_da "$@"; raum="$2"; shift 2 ;;
       *) fehler "Unbekannte Option $1" ;;
     esac
   done
@@ -281,7 +282,11 @@ if (-not (Test-Path $einstellungen)) {
 }
 $vorher = if ($installiert) { $installiert.DisplayVersion } else { "-" }
 $log = Join-Path $fern "installer.log"
-$p = Start-Process $setupPfad -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$log`"" -Wait -PassThru
+# Nur auf den Installer warten: -Wait von Windows PowerShell 5.1 wartet auch auf alle Nachfahren,
+# darunter der dauerhaft laufende Agent aus [Run].
+$p = Start-Process $setupPfad -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$log`"" -PassThru
+$null = $p.Handle
+if (-not $p.WaitForExit(600000)) { throw "Installer laeuft laenger als 10 Minuten; Log: $log" }
 if ($p.ExitCode -ne 0) { throw "Installer endete mit $($p.ExitCode); Log: $log (logs-Befehl zeigt es)" }
 Start-Sleep -Seconds 5
 $eigen = (Get-Process -Id $PID).SessionId
@@ -293,6 +298,7 @@ $schluessel = @("HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$appI
 if (-not $schluessel) { throw "Installer meldete Erfolg, aber HaelpMi ist nicht registriert; Log: $log" }
 $installiert = Get-ItemProperty $schluessel
 "installiert: $vorher -> $($installiert.DisplayVersion), Rolle $(Rolle)"
+# ANNAHME: Der Autostart-Task (Principal Gruppe Benutzer) startet auf Anforderung in der angemeldeten Sitzung.
 schtasks.exe /Run /TN "HaelpMi Agent" | Out-Null
 Start-Sleep -Seconds 5
 $s = @(Get-Process HaelpMi.Agent -ErrorAction SilentlyContinue | Where-Object SessionId -NE $eigen | ForEach-Object { $_.SessionId })
@@ -305,8 +311,8 @@ befehl_installieren() {
   local ips=() raum="$RAUM" raumnummer=''
   while (($#)); do
     case "$1" in
-      --raum) raum="${2:-}"; shift 2 ;;
-      --raumnummer) raumnummer="${2:-}"; shift 2 ;;
+      --raum) wert_da "$@"; raum="$2"; shift 2 ;;
+      --raumnummer) wert_da "$@"; raumnummer="$2"; shift 2 ;;
       -*) fehler "Unbekannte Option $1" ;;
       *) ips+=("$1"); shift ;;
     esac
@@ -339,12 +345,13 @@ befehl_installieren_admin() {
   name="$(basename "$datei")"
   [[ "$name" =~ ^HaelpMi-Setup-Admin-[0-9A-Za-z.+-]+\.exe$ ]] || fehler "'$name' sieht nicht nach einem Admin-Installer aus (HaelpMi-Setup-Admin-<version>.exe)."
   echo "== Admin-VM $ADMIN_IP"
-  ps_auf "$ADMIN_IP" "Zielordner anlegen" <<<"$PS_VORSPANN"'New-Item -ItemType Directory -Force -Path $fern | Out-Null'
-  scp_nach "$ADMIN_IP" "$datei"
+  ps_auf "$ADMIN_IP" "Zielordner anlegen" <<<"$PS_VORSPANN"'New-Item -ItemType Directory -Force -Path $fern | Out-Null' ||
+    fehler "Admin-VM $ADMIN_IP nicht erreichbar; erst: $(basename "$0") pruefen $ADMIN_IP"
+  scp_nach "$ADMIN_IP" "$datei" || fehler "Kopieren auf $ADMIN_IP fehlgeschlagen."
   ps_auf "$ADMIN_IP" "Admin-Installer still aktualisieren" <<<"$PS_VORSPANN
 if ((Rolle) -ne 'Admin') { throw \"Auf dieser VM ist HaelpMi mit Rolle \$(Rolle) installiert, nicht Admin.\" }
 \$Setup = $(ps_text "$name"); \$Raum = ''; \$Raumnummer = ''; \$NurUpdate = \$true
-$PS_INSTALLIEREN"
+$PS_INSTALLIEREN" || fehler "Update auf $ADMIN_IP fehlgeschlagen; Details: $(basename "$0") logs $ADMIN_IP"
   echo "Weiter mit: $(basename "$0") verteilen && $(basename "$0") installieren"
 }
 

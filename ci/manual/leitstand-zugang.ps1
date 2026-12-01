@@ -64,13 +64,17 @@ $eintragen = {
     $ErrorActionPreference = 'Stop'
     function Meldung([string]$Status, [string]$Text) { Write-Output ('{0,-14} {1}' -f $Status, $Text) }
 
-    $neuInstalliert = $false
     if (Get-Service sshd -ErrorAction SilentlyContinue) {
         Meldung 'war schon so' 'OpenSSH-Server installiert'
     } else {
         Get-WindowsCapability -Online -Name 'OpenSSH.Server*' | Add-WindowsCapability -Online | Out-Null
+        # Windows legt dabei eine Regel fuer alle Adressen an. Sofort abschalten, bevor ein spaeterer
+        # Schritt scheitern kann; eine schon vorher vorhandene Regel bleibt, wie sie ist.
+        if (Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue) {
+            Disable-NetFirewallRule -Name 'OpenSSH-Server-In-TCP'
+            Meldung 'gesetzt' 'Neu entstandene Regel OpenSSH-Server-In-TCP (alle Adressen) abgeschaltet'
+        }
         if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) { throw 'OpenSSH-Server liess sich nicht installieren (Windows-Update erreichbar?).' }
-        $neuInstalliert = $true
         Meldung 'gesetzt' 'OpenSSH-Server installiert'
     }
     $dienst = Get-Service sshd
@@ -82,11 +86,11 @@ $eintragen = {
         Meldung 'gesetzt' 'SSH-Dienst automatisch und gestartet'
     }
 
-    # Windows legt beim Installieren eine Regel fuer alle Adressen an. Nur die gerade eben
-    # entstandene wird abgeschaltet; eine schon vorher vorhandene bleibt, wie sie ist.
-    if ($neuInstalliert -and (Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue)) {
-        Disable-NetFirewallRule -Name 'OpenSSH-Server-In-TCP'
-        Meldung 'gesetzt' 'Neu entstandene Regel OpenSSH-Server-In-TCP (alle Adressen) abgeschaltet'
+    # Nur melden, nicht aendern: eine vorhandene offene Regel hat jemand bewusst so gelassen.
+    $offen = Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue
+    if ($offen -and $offen.Enabled -eq 'True' -and @(($offen | Get-NetFirewallAddressFilter).RemoteAddress) -contains 'Any') {
+        Meldung 'HINWEIS' 'Regel OpenSSH-Server-In-TCP erlaubt SSH von ALLEN Adressen (unveraendert gelassen).'
+        Meldung '' 'Abschalten, falls nicht gewollt: Disable-NetFirewallRule -Name OpenSSH-Server-In-TCP'
     }
 
     $regelName = 'HaelpMi-Leitstand-SSH-In'

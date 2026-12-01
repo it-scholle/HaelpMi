@@ -338,6 +338,9 @@ Einrichten (einmal, von Hand an den VMs):
    - Eigene Firewall-Regel `HaelpMi-Leitstand-SSH-In`: TCP 22 nur von der Leitstand-IP. Andere
      Regeln und vorhandene Schlüssel bleiben unverändert; eine neue IP wird nur angehängt.
      `handtest-vm-einrichten.ps1` meldet diese Regel nicht als weitere SSH-Freigabe.
+   Ist `OpenSSH-Server-In-TCP` schon vorher für alle Adressen offen, bleibt sie so; das Skript
+   weist darauf hin. Auf 9111/9112 erlaubt `OpenSSH-Server-In-TCP` den Leitstand ohnehin schon über
+   das Heimnetz (Standard `10.10.0.0/16`); die eigene Regel schadet dort nicht.
 2. Klappt der SSH-Weg zu einer User-VM nicht, dort im Menü denselben Punkt lokal wählen.
 3. Das Menü zeigt am Ende SSH-Konto und IPs; diese an den Leitstand schicken.
 
@@ -381,8 +384,13 @@ Ablauf je neuer Entwicklungsversion:
 | Gruppen, Alarm-Profile, Geräte zuordnen | Repo-Owner | nur im Admin-Dashboard |
 | Alarm auslösen, Popup und Ton prüfen | Repo-Owner | nur an der VM (Hotkey, Oberfläche) |
 
+`installieren` und `deinstallieren` führen den Installer bzw. Deinstaller aus; dieser legt wie
+bei jeder Installation die HälpMi-eigenen Programmregeln der Firewall an bzw. entfernt sie. `logs`
+liest nur `%ProgramData%\HaelpMi`, nicht `Z:\HaelpMi-Logs`.
+
 Grenzen: Der Installer startet Agent und Konfiguration in der SSH-Sitzung, die keinen sichtbaren
 Desktop hat. `installieren` beendet sie dort und stößt den Autostart-Task `HaelpMi Agent` an. Ob
 der Task so in einer angemeldeten Sitzung startet, ist auf den VMs noch nicht geprüft; das
 Skript meldet, in welcher Sitzung der Agent läuft. Läuft er in keiner, startet er bei der nächsten
-Windows-Anmeldung.
+Windows-Anmeldung. Ebenfalls ungeprüft: dass die stille Installation in der SSH-Sitzung
+durchläuft (siehe `docs/STATUS.md`, „Offene Annahmen“).

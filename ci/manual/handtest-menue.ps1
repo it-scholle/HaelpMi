@@ -230,8 +230,7 @@ function Leitstand-Zugang($Vm) {
     Write-Host 'Es wird nur angehängt, keine andere Regel und kein vorhandener Schlüssel wird entfernt.' -ForegroundColor Yellow
     $argumente = "-LeitstandIp '$leitstandIp'"
     $anzeige = "-LeitstandIp $leitstandIp"
-    if ($Vm.Rolle -eq 'Admin') {
-        Write-Host 'Danach dasselbe auf 9111 und 9112 (per SSH mit dem Schlüssel dieser VM).' -ForegroundColor Yellow
+    if ($Vm.Rolle -eq 'Admin' -and (JaNein 'Danach auch auf 9111 und 9112 eintragen (per SSH mit dem Schlüssel dieser VM)?')) {
         $ips = Frage-ZielIps
         $argumente += " -ZielIps $(($ips | ForEach-Object { "'$_'" }) -join ',')"
         $anzeige += " -ZielIps $($ips -join ',')"
