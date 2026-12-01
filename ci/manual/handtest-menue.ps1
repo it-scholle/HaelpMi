@@ -1,0 +1,207 @@
+﻿#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Menü für die Handtest-VMs: Einrichten, Installer verteilen, Status prüfen, IP anzeigen.
+
+.DESCRIPTION
+    Wird von hm.ps1 gestartet (Ein-Zeilen-Aufruf, siehe docs/betrieb.md, Abschnitt
+    „Handtest-VMs“). Erkennt die Rolle über den Rechnernamen (HM-MANUAL-1 = 9110 Admin,
+    HM-MANUAL-2/-3 = 9111/9112 User), sonst fragt es nach. Die Rolle wird nicht gespeichert,
+    weil Klone sonst die gespeicherte Rolle von 9110 erben würden.
+
+    Eingegebene Werte (IP der Admin-VM, Schlüsselzeile, Ziel-IPs, Installer-Ordner) merkt es sich
+    in werte.json neben diesem Skript und schlägt sie beim nächsten Mal vor.
+#>
+[CmdletBinding()]
+param()
+
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+
+$ordner = $PSScriptRoot
+$werteDatei = Join-Path $ordner 'werte.json'
+$exe = Join-Path $PSHOME $(if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh.exe' } else { 'powershell.exe' })
+$ipMuster = '^\d{1,3}(\.\d{1,3}){3}$'
+
+$vms = @(
+    [pscustomobject]@{ Nr = '1'; Vm = '9110'; Rolle = 'Admin'; Name = 'HM-MANUAL-1' }
+    [pscustomobject]@{ Nr = '2'; Vm = '9111'; Rolle = 'User'; Name = 'HM-MANUAL-2' }
+    [pscustomobject]@{ Nr = '3'; Vm = '9112'; Rolle = 'User'; Name = 'HM-MANUAL-3' }
+)
+
+function Lies-Werte {
+    if (-not (Test-Path $werteDatei)) { return @{} }
+    try {
+        $w = @{}
+        (Get-Content $werteDatei -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $w[$_.Name] = $_.Value }
+        $w
+    } catch {
+        Write-Host "werte.json ist unlesbar und wird ignoriert ($($_.Exception.Message)). Bei Bedarf löschen: $werteDatei" -ForegroundColor Yellow
+        @{}
+    }
+}
+
+function Merke([string]$Name, $Wert) {
+    $w = Lies-Werte
+    $w[$Name] = $Wert
+    $w | ConvertTo-Json | Set-Content $werteDatei -Encoding UTF8
+}
+
+# Fragt mit Vorschlag; Enter übernimmt ihn. Wiederholt, bis die Eingabe zum Muster passt.
+function Frage([string]$Text, [string]$Vorschlag = '', [string]$Muster = '.+', [string]$FehlerText = 'Ungültige Eingabe.') {
+    while ($true) {
+        $anzeige = if ($Vorschlag) { "$Text [$Vorschlag]" } else { $Text }
+        $eingabe = (Read-Host $anzeige).Trim()
+        if (-not $eingabe) { $eingabe = $Vorschlag }
+        if ($eingabe -match $Muster) { return $eingabe }
+        Write-Host $FehlerText -ForegroundColor Yellow
+    }
+}
+
+function JaNein([string]$Text, [bool]$Standard = $true) {
+    $vorschlag = if ($Standard) { 'J/n' } else { 'j/N' }
+    $eingabe = (Read-Host "$Text [$vorschlag]").Trim()
+    if (-not $eingabe) { return $Standard }
+    $eingabe -match '^[jJyY]'
+}
+
+# Der Name nach dem nächsten Neustart zählt: Nach dem Einrichten steht der neue Name schon dort.
+function Kommender-Rechnername {
+    (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\ComputerName\ComputerName').ComputerName
+}
+
+function Eigene-Ips {
+    @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+        Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |
+        Select-Object -ExpandProperty IPAddress)
+}
+
+function Starte-Skript([string]$Skript, [string[]]$Argumente) {
+    $pfad = Join-Path $ordner $Skript
+    if (-not (Test-Path $pfad)) {
+        Write-Host "$Skript fehlt in $ordner. Die Ein-Zeilen-Zeile erneut ausführen, sie lädt die Skripte nach." -ForegroundColor Red
+        return
+    }
+    Write-Host ''
+    Write-Host "> $Skript $($Argumente -join ' ')" -ForegroundColor DarkGray
+    & $exe -NoProfile -ExecutionPolicy Bypass -File $pfad @Argumente
+    $code = $LASTEXITCODE
+    Write-Host ''
+    if ($code -eq 0) { Write-Host 'Fertig, ohne offene Punkte.' -ForegroundColor Green }
+    else { Write-Host "Beendet mit Code ${code}: oben stehen die offenen Punkte (gelb oder rot)." -ForegroundColor Yellow }
+}
+
+function Bestimme-Vm {
+    $name = Kommender-Rechnername
+    $erkannt = $vms | Where-Object Name -EQ $name
+    if ($erkannt -and (JaNein "Erkannt über den Rechnernamen $name`: VM $($erkannt.Vm), Rolle $($erkannt.Rolle). Stimmt das?")) {
+        return $erkannt
+    }
+    Write-Host ''
+    Write-Host 'Welche VM ist das?'
+    foreach ($v in $vms) { Write-Host ("  {0}  {1}  {2}" -f $v.Nr, $v.Vm, $v.Rolle) }
+    $nr = Frage 'Nummer' '' '^[123]$' 'Bitte 1, 2 oder 3 eingeben.'
+    $vms | Where-Object Nr -EQ $nr
+}
+
+function Argumente-Einrichten($Vm, [bool]$NurPruefen) {
+    $w = Lies-Werte
+    if ($Vm.Rolle -eq 'Admin') {
+        # Die Admin-VM behält ihren Namen, sofern er nicht schon gesetzt wurde.
+        $name = Frage 'Rechnername dieser VM' (Kommender-Rechnername) '^(?![0-9]+$)[A-Za-z0-9-]{1,15}$' `
+            'Höchstens 15 Zeichen: Buchstaben, Ziffern, Bindestrich.'
+        $argumente = @('-Rolle', 'Admin', '-Rechnername', $name)
+        if ($NurPruefen) { $argumente += '-Pruefen' }
+        return , $argumente
+    }
+    $quellIp = Frage 'IPv4 der Admin-VM 9110 (dort Menüpunkt „IP anzeigen“)' "$($w.QuellIp)" $ipMuster 'Bitte eine IPv4-Adresse wie 10.10.1.50 eingeben.'
+    Merke 'QuellIp' $quellIp
+    $argumente = @('-Rolle', 'User', '-Rechnername', $Vm.Name, '-QuellIp', $quellIp)
+    $schluessel = "$($w.QuellSchluessel)"
+    if (-not $NurPruefen) {
+        Write-Host 'Schlüsselzeile der Admin-VM (dort Menüpunkt „Schlüsselzeile anzeigen“, beginnt mit ssh-ed25519).'
+        $eingabe = Frage 'Einfügen, Enter = bisherige bzw. später nachtragen' $(if ($schluessel) { 'bisherige' } else { 'später' }) '.*'
+        if ($eingabe -notin 'bisherige', 'später') {
+            if ($eingabe -notmatch '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp\d+) [A-Za-z0-9+/=]+( .*)?$') {
+                throw 'Das ist keine öffentliche SSH-Schlüsselzeile (erwartet "ssh-ed25519 AAAA… kommentar"). Bitte die ganze Zeile von 9110 kopieren.'
+            }
+            $schluessel = $eingabe
+            Merke 'QuellSchluessel' $schluessel
+        }
+    }
+    if ($schluessel -and $schluessel -notin 'bisherige', 'später') { $argumente += @('-QuellSchluessel', $schluessel) }
+    if ($NurPruefen) {
+        $argumente += '-Pruefen'
+    } elseif (JaNein 'Mitgeklontes HälpMi von 9110 entfernen, falls vorhanden? (Eine hier nach dem Umbenennen installierte User-Version bleibt.)') {
+        $argumente += '-HaelpMiEntfernen'
+    }
+    , $argumente
+}
+
+function Zeige-Schluessel {
+    $pub = Join-Path $env:USERPROFILE '.ssh\id_ed25519.pub'
+    if (-not (Test-Path $pub)) {
+        Write-Host 'Noch kein Schlüssel. Zuerst „Einrichten“ ausführen, das legt ihn an.' -ForegroundColor Yellow
+        return
+    }
+    Write-Host ''
+    Write-Host 'Diese Zeile auf 9111 und 9112 bei „Einrichten“ einfügen (markieren, Rechtsklick kopiert):'
+    Write-Host (Get-Content $pub -TotalCount 1).Trim() -ForegroundColor Cyan
+}
+
+function Verteilen {
+    $w = Lies-Werte
+    $vorschlag = if ($w.ZielIps) { @($w.ZielIps) -join ',' } else { '' }
+    $zielIps = Frage 'IPv4 von 9111 und 9112, mit Komma getrennt' $vorschlag '^\s*\d{1,3}(\.\d{1,3}){3}(\s*,\s*\d{1,3}(\.\d{1,3}){3})*\s*$' `
+        'Bitte z. B. 10.10.1.61,10.10.1.62 eingeben.'
+    $ips = @($zielIps -split ',' | ForEach-Object { $_.Trim() })
+    Merke 'ZielIps' $ips
+    $standardOrdner = if ($w.InstallerOrdner) { "$($w.InstallerOrdner)" } else { Join-Path $env:USERPROFILE 'Downloads' }
+    $installerOrdner = Frage 'Ordner mit HaelpMi-User-Setup.exe' $standardOrdner
+    Merke 'InstallerOrdner' $installerOrdner
+    # -File reicht Arrays nicht weiter; verteilen.ps1 bekommt die IPs deshalb einzeln über -Command.
+    $ipListe = ($ips | ForEach-Object { "'$_'" }) -join ','
+    $pfad = Join-Path $ordner 'verteilen.ps1'
+    Write-Host ''
+    Write-Host "> verteilen.ps1 -ZielIps $($ips -join ',') -InstallerOrdner $installerOrdner" -ForegroundColor DarkGray
+    & $exe -NoProfile -ExecutionPolicy Bypass -Command "try { & '$($pfad -replace "'", "''")' -ZielIps $ipListe -InstallerOrdner '$($installerOrdner -replace "'", "''")'; exit `$LASTEXITCODE } catch { Write-Host `$_.Exception.Message -ForegroundColor Red; exit 1 }"
+    if ($LASTEXITCODE -eq 0) { Write-Host 'Fertig.' -ForegroundColor Green }
+    else { Write-Host "Beendet mit Code $LASTEXITCODE; Hinweise stehen oben." -ForegroundColor Yellow }
+}
+
+function Zeige-Ip {
+    Write-Host ''
+    Write-Host "Rechnername: $env:COMPUTERNAME (nach Neustart: $(Kommender-Rechnername))"
+    Write-Host "IPv4 dieser VM: $((Eigene-Ips) -join ', ')" -ForegroundColor Cyan
+}
+
+# --- Hauptschleife ----------------------------------------------------------------------------
+
+$vm = Bestimme-Vm
+# Menüpunkte als Liste, damit ein weiterer Punkt nur ein Eintrag ist.
+$punkte = @(
+    [pscustomobject]@{ Taste = '1'; Text = 'Einrichten'; Rollen = 'Admin', 'User'
+        Aktion = { Starte-Skript 'handtest-vm-einrichten.ps1' (Argumente-Einrichten $vm $false) } }
+    [pscustomobject]@{ Taste = '2'; Text = 'Status prüfen (ändert nichts)'; Rollen = 'Admin', 'User'
+        Aktion = { Starte-Skript 'handtest-vm-einrichten.ps1' (Argumente-Einrichten $vm $true) } }
+    [pscustomobject]@{ Taste = '3'; Text = 'Installer an 9111/9112 verteilen'; Rollen = 'Admin'
+        Aktion = { Verteilen } }
+    [pscustomobject]@{ Taste = '4'; Text = 'Schlüsselzeile für die User-VMs anzeigen'; Rollen = 'Admin'
+        Aktion = { Zeige-Schluessel } }
+    [pscustomobject]@{ Taste = '5'; Text = 'IP dieser VM anzeigen'; Rollen = 'Admin', 'User'
+        Aktion = { Zeige-Ip } }
+)
+$sichtbar = @($punkte | Where-Object { $_.Rollen -contains $vm.Rolle })
+
+while ($true) {
+    Write-Host ''
+    Write-Host "HälpMi-Handtest – VM $($vm.Vm), Rolle $($vm.Rolle), Skripte in $ordner" -ForegroundColor Cyan
+    foreach ($p in $sichtbar) { Write-Host "  $($p.Taste)  $($p.Text)" }
+    Write-Host '  0  Beenden'
+    $wahl = (Read-Host 'Nummer').Trim()
+    if ($wahl -eq '0') { break }
+    $punkt = $sichtbar | Where-Object Taste -EQ $wahl
+    if (-not $punkt) { Write-Host "Bitte eine der angezeigten Nummern eingeben." -ForegroundColor Yellow; continue }
+    try { & $punkt.Aktion }
+    catch { Write-Host "Fehler: $($_.Exception.Message)" -ForegroundColor Red }
+}

@@ -326,7 +326,9 @@ if ($Rolle -eq 'Admin' -and (Test-Path "$SchluesselDatei.pub")) {
         Select-Object -ExpandProperty IPAddress)
     Write-Host ''
     Write-Host "IPv4 dieser VM: $($ip -join ', ')"
-    Write-Host 'Auf jeder User-VM als Administrator (Rechnername und IP anpassen):'
+    Write-Host 'Auf jeder User-VM im Handtest-Menü „Einrichten“ wählen und diese Schlüsselzeile einfügen:'
+    Write-Host $pub
+    Write-Host 'Oder ohne Menü als Administrator (Rechnername und IP anpassen):'
     Write-Host "powershell -ExecutionPolicy Bypass -File .\handtest-vm-einrichten.ps1 -Rolle User -Rechnername <NAME> -QuellIp <IP dieser VM> -QuellSchluessel '$pub'"
 }
 

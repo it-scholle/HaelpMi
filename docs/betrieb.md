@@ -178,6 +178,43 @@ Prüfen: `dotnet --list-sdks` zeigt `10.0.404` (oder neuer), `dotnet --list-runt
 
 ## Handtest-VMs
 
+Auf jeder Handtest-VM (9110, 9111, 9112) dieselbe Zeile in eine PowerShell **als Administrator**
+einfügen (Start → Rechtsklick → „Terminal (Administrator)“):
+
+```powershell
+irm https://raw.githubusercontent.com/it-scholle/HaelpMi/develop/ci/manual/hm.ps1 | iex
+```
+
+Solange #249 nicht in `develop` ist, vom Ticket-Branch:
+
+```powershell
+$env:HM_ZWEIG='chore/249-handtest-vms'; irm https://raw.githubusercontent.com/it-scholle/HaelpMi/chore/249-handtest-vms/ci/manual/hm.ps1 | iex
+```
+
+Die Zeile lädt `hm.ps1`, das die Skripte aus `ci/manual/` desselben Branches nach
+`C:\HaelpMi-Handtest` holt (bei jedem Aufruf neu; schlägt das fehl, laufen die vorhandenen weiter)
+und ein Menü startet. Die Rolle erkennt es am Rechnernamen (`HM-MANUAL-1` = 9110 Admin,
+`HM-MANUAL-2`/`-3` = 9111/9112 User) und fragt sonst nach, z. B. auf frischen Klonen. Menüpunkte:
+
+| Nr. | Punkt | Rolle |
+|---|---|---|
+| 1 | Einrichten (`handtest-vm-einrichten.ps1`; fragt IP der Admin-VM und Schlüsselzeile ab und merkt sie sich) | beide |
+| 2 | Status prüfen (`-Pruefen`, ändert nichts) | beide |
+| 3 | Installer an 9111/9112 verteilen (`verteilen.ps1`) | Admin |
+| 4 | Schlüsselzeile für die User-VMs anzeigen | Admin |
+| 5 | IP dieser VM anzeigen | beide |
+
+Eingegebene Werte liegen in `C:\HaelpMi-Handtest\werte.json`. Abweichender Ordner: `$env:HM_ORDNER`
+vor der Zeile setzen. GitHub hält die Dateien bis zu etwa 5 Minuten im Zwischenspeicher; ein
+gerade gepushter Stand kommt also eventuell erst danach an.
+
+Sicherheit: `irm … | iex` führt Code aus dem Netz aus. Deshalb lädt `hm.ps1` nur aus diesem Repo
+(fest eingetragen) und nur aus dem Branch der Zeile bzw. `HM_ZWEIG`; nie eine Zeile mit anderer
+Adresse verwenden. Wer auf `develop` pushen kann, kann damit Code auf den Handtest-VMs ausführen;
+die VMs sind Wegwerf-Testsysteme ohne echte Daten.
+
+Die Einzelschritte unten gelten weiter; das Menü ruft dieselben Skripte auf.
+
 Für Handtests mit 1 Admin und 2 Usern auf pve-nzxt, getrennt von der E2E-Umgebung (9100–9103
 bleiben unberührt):
 
@@ -194,6 +231,7 @@ Skripte unter `ci/manual/`:
 | `pve-handtest-einrichten.sh klonen\|ips\|snapshot\|zuruecksetzen` | PVE-Host, root | Klone anlegen (onboot 0, eindeutige MACs), IPs anzeigen, Snapshot `sauber`, Rücksetzen; `--trocken`, `--help` |
 | `handtest-vm-einrichten.ps1` | jede VM, Administrator | Rechnername, RDP mit NLA nur aus dem Heimnetz, SSH-Schlüssel bzw. SSH nur aus Heimnetz und von 9110, mitgeklontes HälpMi entfernen; `-Pruefen` |
 | `verteilen.ps1` | 9110, normales Konto | Installer per scp an 9111/9112 |
+| `hm.ps1`, `handtest-menue.ps1` | jede VM, Administrator | Ein-Zeilen-Start und Menü (siehe oben) |
 
 Die PowerShell-Skripte laufen mit Windows PowerShell 5.1 und PowerShell 7. Aufruf jeweils mit
 `powershell -ExecutionPolicy Bypass -File <skript> …` (bzw. `pwsh`). Auf die VMs kommen sie am
