@@ -1,7 +1,8 @@
 # Starter fuer die Handtest-VMs. Aufruf in einer PowerShell als Administrator:
 #   irm https://raw.githubusercontent.com/it-scholle/HaelpMi/develop/ci/manual/hm.ps1 | iex
-# Laedt die Skripte aus ci/manual/ desselben Branches in einen festen Ordner, aktualisiert sie
-# bei jedem Aufruf und startet das Menue (handtest-menue.ps1).
+# Laedt die Skripte aus ci/manual/ in einen festen Ordner, aktualisiert sie bei jedem Aufruf
+# und startet das Menue (handtest-menue.ps1). Der Branch kommt aus HM_ZWEIG, sonst develop,
+# unabhaengig von der URL, mit der diese Datei geladen wurde.
 #
 # Bewusst nur ASCII und ohne #Requires/param: Der Text laeuft per Invoke-Expression, nicht als
 # Datei; ein BOM, Umlaute oder ein "exit" wuerden dort die Konsole stoeren bzw. schliessen.
@@ -30,29 +31,45 @@
         return
     }
 
-    # Windows PowerShell 5.1 bietet je nach .NET-Stand TLS 1.2 nicht von selbst an.
+    # Fuer die weiteren Downloads; die Ein-Zeilen-Zeile selbst braucht TLS 1.2 schon vorher
+    # (auf aktuellem Windows 10/11 ist es Standard).
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
     if (-not (Test-Path $ordner)) { New-Item -ItemType Directory -Path $ordner | Out-Null }
+    # Die Skripte laufen erhoeht; ein unter C:\ geerbtes "Authenticated Users: Aendern" wuerde
+    # normalen Konten erlauben, sie oder werte.json (SSH-Schluessel) unterzuschieben.
+    $null = icacls $ordner /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F'
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Rechte auf $ordner liessen sich nicht setzen (icacls $LASTEXITCODE). Ordner loeschen und erneut versuchen." -ForegroundColor Red
+        return
+    }
+
     $basis = "https://raw.githubusercontent.com/$repo/$zweig/ci/manual"
+    if ($zweig -ne 'develop') {
+        Write-Host "Achtung: Lade vom Branch $zweig statt develop (HM_ZWEIG). Zurueck: Remove-Item Env:HM_ZWEIG" -ForegroundColor Yellow
+    }
     Write-Host "Lade Skripte von $repo, Branch $zweig nach $ordner ..."
-    $fehlgeschlagen = @()
+    # Erst alle laden, dann alle tauschen: kein Mix aus neuen und alten Skripten.
+    $fehler = ''
     foreach ($datei in $dateien) {
-        $ziel = Join-Path $ordner $datei
-        $neu = "$ziel.neu"
         try {
             # Als Datei laden statt als Text: so bleibt das BOM erhalten, das Windows PowerShell 5.1
             # fuer die Umlaute in den Skripten braucht.
-            Invoke-WebRequest -Uri "$basis/$datei" -OutFile $neu -UseBasicParsing
-            Move-Item -Path $neu -Destination $ziel -Force
+            Invoke-WebRequest -Uri "$basis/$datei" -OutFile (Join-Path $ordner "$datei.neu") -UseBasicParsing
         } catch {
-            Remove-Item $neu -ErrorAction SilentlyContinue
-            $fehlgeschlagen += "$datei ($($_.Exception.Message))"
+            $fehler = "$datei ($($_.Exception.Message))"
+            break
         }
     }
-    if ($fehlgeschlagen.Count -gt 0) {
-        Write-Host "Nicht aktualisiert: $($fehlgeschlagen -join '; ')" -ForegroundColor Yellow
-        Write-Host 'Netz und Branch pruefen. Vorhandene Dateien im Ordner bleiben in Gebrauch:' -ForegroundColor Yellow
+    if (-not $fehler) {
+        foreach ($datei in $dateien) {
+            $ziel = Join-Path $ordner $datei
+            Move-Item -Path "$ziel.neu" -Destination $ziel -Force
+        }
+    } else {
+        foreach ($datei in $dateien) { Remove-Item (Join-Path $ordner "$datei.neu") -ErrorAction SilentlyContinue }
+        Write-Host "Nicht aktualisiert: $fehler" -ForegroundColor Yellow
+        Write-Host 'Netz und Branch pruefen. Die vorhandenen Dateien im Ordner bleiben in Gebrauch:' -ForegroundColor Yellow
         foreach ($datei in $dateien) {
             $pfad = Join-Path $ordner $datei
             if (Test-Path $pfad) {

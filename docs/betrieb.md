@@ -191,15 +191,22 @@ Solange #249 nicht in `develop` ist, vom Ticket-Branch:
 $env:HM_ZWEIG='chore/249-handtest-vms'; irm https://raw.githubusercontent.com/it-scholle/HaelpMi/chore/249-handtest-vms/ci/manual/hm.ps1 | iex
 ```
 
-Die Zeile lädt `hm.ps1`, das die Skripte aus `ci/manual/` desselben Branches nach
-`C:\HaelpMi-Handtest` holt (bei jedem Aufruf neu; schlägt das fehl, laufen die vorhandenen weiter)
-und ein Menü startet. Die Rolle erkennt es am Rechnernamen (`HM-MANUAL-1` = 9110 Admin,
-`HM-MANUAL-2`/`-3` = 9111/9112 User) und fragt sonst nach, z. B. auf frischen Klonen. Menüpunkte:
+Die Zeile lädt `hm.ps1`, das die Skripte aus `ci/manual/` nach `C:\HaelpMi-Handtest` holt und
+ein Menü startet. Den Branch bestimmt allein `HM_ZWEIG` (sonst `develop`), nicht die URL; die
+zweite Zeile setzt deshalb beides. `HM_ZWEIG` gilt bis zum Schließen des Fensters, danach wieder
+`develop`. Die Skripte werden bei jedem Aufruf neu geladen, alle oder keines; schlägt das fehl,
+laufen die vorhandenen weiter. Den Ordner dürfen nur Administratoren und SYSTEM ändern (das Skript
+setzt die Rechte), weil die Skripte erhöht laufen.
+
+Rolle: Auf 9111/9112 fragt das Menü beim ersten Mal nach der VM; nach dem Einrichten heißen sie
+`HM-MANUAL-2`/`-3` und werden daran erkannt. 9110 behält seinen Namen; dort einmal „1 Admin“
+wählen, danach erkennt das Menü sie an ihrer SMBIOS-UUID. Ein Klon von 9110 hat eine andere UUID
+und wird deshalb nie still als Admin übernommen. Menüpunkte:
 
 | Nr. | Punkt | Rolle |
 |---|---|---|
 | 1 | Einrichten (`handtest-vm-einrichten.ps1`; fragt IP der Admin-VM und Schlüsselzeile ab und merkt sie sich) | beide |
-| 2 | Status prüfen (`-Pruefen`, ändert nichts) | beide |
+| 2 | Status prüfen (`-Pruefen`, ändert nichts; nimmt die gemerkten Werte) | beide |
 | 3 | Installer an 9111/9112 verteilen (`verteilen.ps1`) | Admin |
 | 4 | Schlüsselzeile für die User-VMs anzeigen | Admin |
 | 5 | IP dieser VM anzeigen | beide |
@@ -209,7 +216,7 @@ vor der Zeile setzen. GitHub hält die Dateien bis zu etwa 5 Minuten im Zwischen
 gerade gepushter Stand kommt also eventuell erst danach an.
 
 Sicherheit: `irm … | iex` führt Code aus dem Netz aus. Deshalb lädt `hm.ps1` nur aus diesem Repo
-(fest eingetragen) und nur aus dem Branch der Zeile bzw. `HM_ZWEIG`; nie eine Zeile mit anderer
+(fest eingetragen) und nur aus `develop` bzw. dem Branch in `HM_ZWEIG`; nie eine Zeile mit anderer
 Adresse verwenden. Wer auf `develop` pushen kann, kann damit Code auf den Handtest-VMs ausführen;
 die VMs sind Wegwerf-Testsysteme ohne echte Daten.
 
@@ -230,7 +237,7 @@ Skripte unter `ci/manual/`:
 |---|---|---|
 | `pve-handtest-einrichten.sh klonen\|ips\|snapshot\|zuruecksetzen` | PVE-Host, root | Klone anlegen (onboot 0, eindeutige MACs), IPs anzeigen, Snapshot `sauber`, Rücksetzen; `--trocken`, `--help` |
 | `handtest-vm-einrichten.ps1` | jede VM, Administrator | Rechnername, RDP mit NLA nur aus dem Heimnetz, SSH-Schlüssel bzw. SSH nur aus Heimnetz und von 9110, mitgeklontes HälpMi entfernen; `-Pruefen` |
-| `verteilen.ps1` | 9110, normales Konto | Installer per scp an 9111/9112 |
+| `verteilen.ps1` | 9110, Konto mit dem SSH-Schlüssel (ohne Adminrechte; über das Menü erhöht mit demselben Konto) | Installer per scp an 9111/9112 |
 | `hm.ps1`, `handtest-menue.ps1` | jede VM, Administrator | Ein-Zeilen-Start und Menü (siehe oben) |
 
 Die PowerShell-Skripte laufen mit Windows PowerShell 5.1 und PowerShell 7. Aufruf jeweils mit
