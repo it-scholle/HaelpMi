@@ -223,8 +223,8 @@ public partial class App : System.Windows.Application
         }
 
         StartBackgroundServices();
-        ShowLicenseReminderToastIfNeeded(isPostInstallStart);
-        _licenseRecheckTimer = new System.Threading.Timer(_ => Dispatcher.BeginInvoke(ReloadLicense));
+        ShowLicenseReminderToastIfNeeded(isPostInstallStart, "Start");
+        _licenseRecheckTimer = new System.Threading.Timer(_ => Dispatcher.BeginInvoke(() => ReloadLicense("Timer")));
         ScheduleLicenseRecheck();
         // Issue #61-Nachtrag: bewusst unconditional (kein isPostInstallStart-Filter wie
         // oben) - eine frische Installation hat nie Removed=true (neue DeviceId, siehe
@@ -265,48 +265,78 @@ public partial class App : System.Windows.Application
     // Im laufenden Betrieb (ReloadLicense) erscheint der Hinweis nur bei einer neuen Warnstufe,
     // dann auch trotz "Später erinnern". Sitzungen ohne Dashboard-Recht (User-Geräte) bekommen
     // nur bei abgelaufener Lizenz einen eigenen Text ohne "Dashboard öffnen".
-    private void ShowLicenseReminderToastIfNeeded(bool isPostInstallStart)
+    /// <param name="anlass">Für das Betriebs-Log, z. B. „Start“ oder „Timer“.</param>
+    private void ShowLicenseReminderToastIfNeeded(bool isPostInstallStart, string anlass)
     {
-        var warning = LicenseWarningEvaluator.Evaluate(_license, DateTime.UtcNow);
+        var now = DateTime.UtcNow;
+        var warning = LicenseWarningEvaluator.Evaluate(_license, now);
         var previous = _lastLicenseWarningLevel;
         _lastLicenseWarningLevel = warning.Level;
+        var nextCheck = LicenseRecheckSchedule.NextCheckUtc(_license, now);
         if (isPostInstallStart)
         {
+            BetriebsLog.Info(LicenseCheckLog.Modul, LicenseCheckLog.Pruefung(
+                anlass, _license, previous, warning.Level, hinweisFaellig: false, "Start durch den Installer", nextCheck, now));
             return;
         }
 
         var mayOpenDashboard = DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment.Role);
-        if (!LicenseReminderTrigger.ShouldShow(previous, warning.Level, isUserDevice: !mayOpenDashboard, LicenseReminderStateStore.IsSnoozed(DateTime.UtcNow)))
+        var due = LicenseReminderTrigger.ShouldShow(previous, warning.Level, isUserDevice: !mayOpenDashboard, LicenseReminderStateStore.IsSnoozed(now));
+        BetriebsLog.Info(LicenseCheckLog.Modul, LicenseCheckLog.Pruefung(anlass, _license, previous, warning.Level, due, null, nextCheck, now));
+        if (!due)
         {
-            if (previous is not null && previous != warning.Level)
+            if (previous is not null && previous != warning.Level && _licenseReminderToast is { } offen)
             {
-                _licenseReminderToast?.Close();
+                BetriebsLog.Info(LicenseCheckLog.Modul, LicenseCheckLog.HinweisGeschlossen(previous.Value, warning.Level));
+                offen.Close();
             }
 
             return;
         }
 
         _licenseReminderToast?.Close();
-        _licenseReminderToast = new LicenseReminderToastWindow(warning, mayOpenDashboard ? OpenDashboardDirectly : null);
-        // Ein älterer, gerade ausblendender Toast darf beim Schließen nicht den Verweis auf diesen löschen.
-        _licenseReminderToast.Closed += (sender, _) =>
+        LicenseReminderToastWindow toast;
+        try
         {
-            if (ReferenceEquals(_licenseReminderToast, sender))
+            toast = new LicenseReminderToastWindow(warning, mayOpenDashboard ? OpenDashboardDirectly : null);
+            // Ein älterer, gerade ausblendender Toast darf beim Schließen nicht den Verweis auf diesen löschen.
+            toast.Closed += (sender, _) =>
             {
-                _licenseReminderToast = null;
-            }
-        };
-        _licenseReminderToast.Show();
+                if (ReferenceEquals(_licenseReminderToast, sender))
+                {
+                    _licenseReminderToast = null;
+                }
+            };
+            _licenseReminderToast = toast;
+            toast.Show();
+        }
+        // Der Agent soll weiterlaufen; der Hinweis kommt bei der nächsten neuen Warnstufe oder beim nächsten Start wieder.
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException)
+        {
+            _licenseReminderToast = null;
+            BetriebsLog.Warnung(LicenseCheckLog.Modul, LicenseCheckLog.HinweisNichtAngezeigt(warning.Level, $"Fenster ließ sich nicht öffnen ({ex.GetType().Name})"), ex);
+            return;
+        }
+
+        if (toast.IsVisible)
+        {
+            BetriebsLog.Info(LicenseCheckLog.Modul, LicenseCheckLog.HinweisAngezeigt(warning.Level, mayOpenDashboard));
+        }
+        else
+        {
+            BetriebsLog.Warnung(LicenseCheckLog.Modul, LicenseCheckLog.HinweisNichtAngezeigt(warning.Level, "Fenster ist nach dem Öffnen nicht sichtbar"));
+        }
     }
 
     /// <summary>Lizenz neu lesen und wie beim Start bewerten (Sperre, Hinweis); nur auf dem UI-Thread.</summary>
-    private void ReloadLicense()
+    /// <param name="anlass">Für das Betriebs-Log, z. B. „Timer“ oder „Lizenz eingespielt“.</param>
+    private void ReloadLicense(string anlass)
     {
         try
         {
             _license = LicenseRuntime.LoadCurrent(_deployment.CustomerGroupId, Convert.FromHexString(_deployment.LicensePublicKeyHex));
             RefreshLicenseLimitState();
-            ShowLicenseReminderToastIfNeeded(isPostInstallStart: false);
+            ShowLicenseReminderToastIfNeeded(isPostInstallStart: false, anlass);
         }
         catch (Exception ex)
         {
@@ -340,7 +370,7 @@ public partial class App : System.Windows.Application
         Dispatcher.BeginInvoke(() =>
         {
             _licenseReminderToast?.Close();
-            ReloadLicense();
+            ReloadLicense("Lizenz eingespielt");
         });
 
         // Nutzerwunsch 07.09.2026 ("Update soll sofort an alle Geräte verteilt werden"): der
@@ -393,7 +423,7 @@ public partial class App : System.Windows.Application
 
         // Lesen gleich hier für die Audit-Zeile; Hinweis und Timer auf dem UI-Thread (wir sind im Discovery-Empfang).
         _license = LicenseRuntime.LoadCurrent(_deployment.CustomerGroupId, Convert.FromHexString(_deployment.LicensePublicKeyHex));
-        Dispatcher.BeginInvoke(ReloadLicense);
+        Dispatcher.BeginInvoke(() => ReloadLicense("Lizenz von Peer übernommen"));
         _auditLog.Append($"Lizenz von Peer deviceId={info.DeviceId} übernommen (IssuedAtUtc={_license.License?.IssuedAtUtc:O})");
 
         // Weiterverbreiten (Gossip-Welle, wie Config-Sync): Peers, die diesen direkten
