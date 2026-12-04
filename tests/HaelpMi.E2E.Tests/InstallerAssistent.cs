@@ -95,6 +95,19 @@ internal static class InstallerAssistent
         return FuehreDurchAsync(prozess, zielProgramm, optionen);
     }
 
+    /// <summary>Bedient einen Installer bzw. Deinstaller, den die App selbst gestartet hat (z. B. „Jetzt deinstallieren“).</summary>
+    public static async Task<AssistentErgebnis> BedieneGestartetenAsync(string programm, AssistentOptionen optionen)
+    {
+        var bis = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (Pids(null, programm).Count == 0)
+        {
+            Assert.True(DateTime.UtcNow < bis, $"{programm} startete nicht binnen 30 s.");
+            await Task.Delay(TimeSpan.FromMilliseconds(300));
+        }
+
+        return await FuehreDurchAsync(null, programm, optionen);
+    }
+
     private static async Task<AssistentErgebnis> FuehreDurchAsync(Process? gestartet, string programm, AssistentOptionen optionen)
     {
         var ergebnis = new AssistentErgebnis();

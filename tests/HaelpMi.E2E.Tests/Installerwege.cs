@@ -241,11 +241,22 @@ internal static class Installerwege
         await HaelpMiApp.StarteAgentAsync();
     }
 
-    private static async Task DeinstalliereAsync(string geraet, string fall, bool datenEntfernen)
+    private static Task DeinstalliereAsync(string geraet, string fall, bool datenEntfernen)
     {
         var verknuepfung = DeinstallVerknuepfung();
-        var log = Path.Combine(Artefakte.Ordner, $"deinstaller-{geraet}-t32-{fall}.log");
-        var ergebnis = await InstallerAssistent.StarteVerknuepfungUndFuehreDurchAsync(verknuepfung, "unins000", new AssistentOptionen
+        return PruefeDeinstallationAsync(fall, datenEntfernen, verknuepfung,
+            optionen => InstallerAssistent.StarteVerknuepfungUndFuehreDurchAsync(verknuepfung, "unins000", optionen));
+    }
+
+    /// <summary>Deinstaller, den die App gestartet hat (Hinweis „Jetzt deinstallieren“), bedienen und das Ergebnis prüfen.</summary>
+    public static Task DeinstallierenLaeuftAsync(string geraet, string fall, bool datenEntfernen) =>
+        PruefeDeinstallationAsync(fall, datenEntfernen, DeinstallVerknuepfung(),
+            optionen => InstallerAssistent.BedieneGestartetenAsync("unins000", optionen));
+
+    private static async Task PruefeDeinstallationAsync(string fall, bool datenEntfernen, string verknuepfung,
+        Func<AssistentOptionen, Task<AssistentErgebnis>> bedienen)
+    {
+        var ergebnis = await bedienen(new AssistentOptionen
         {
             Dialoge =
             [
@@ -253,7 +264,7 @@ internal static class Installerwege
                 new Dialogregel(TextDeinstallierenBestaetigen, Antwort.Ja),
                 new Dialogregel(TextDeinstalliert, Antwort.OK),
             ],
-            Log = log,
+            Log = "(Deinstaller ohne /LOG; Diagnose in HaelpMi-uninstall-diagnostics.log)",
         });
         Assert.True(ergebnis.Dialoge.Any(d => d.Contains(TextDatenEntfernen, StringComparison.Ordinal)),
             $"Deinstallation ({fall}): keine Rückfrage „{TextDatenEntfernen} …“. Meldungen: {string.Join(" / ", ergebnis.Dialoge)}");

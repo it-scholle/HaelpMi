@@ -1,0 +1,296 @@
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
+using FlaUI.Core.WindowsAPI;
+using HaelpMi.Core.Licensing;
+using HaelpMi.Core.Models;
+using HaelpMi.Core.Storage;
+using Xunit;
+using static HaelpMi.E2E.Tests.HaelpMiApp;
+using static HaelpMi.E2E.Tests.ZweiGeraete;
+
+namespace HaelpMi.E2E.Tests;
+
+/// <summary>
+/// Dashboard-Aktionen über die Oberfläche, die T6 bis T9 nicht berühren (Inventar D3, D6 bis D9, D11, D13 bis D16, L2,
+/// L3, docs/wissen/kundenaktionen-e2e.md). Arbeitet mit eigenem Profil und eigener Gruppe und löscht beide am Ende.
+/// </summary>
+internal static class Dashboardwege
+{
+    private const string ProfilName = "E2E-T35";
+    private const string GruppenName = "E2E-T35-Gruppe";
+    private const string Alarmtext = "E2E-T35 Alarmtext";
+
+    private static readonly TimeSpan SpeicherTimeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// T35: Alarmtext, Räume und Gruppen als Sender, Räume als Empfänger, Anzeige „Nutzer / Gerät / Beides“,
+    /// „Empfängerliste übertragen“ mit „Abbrechen“ und „Auswahl übernehmen“, „Rückgängig“, Profil und Gruppe löschen.
+    /// </summary>
+    public static async Task ProfileUndGruppenAsync(string raumB)
+    {
+        using var app = new HaelpMiApp();
+        await app.SchliesseSenderBannerAsync();
+        var seite = DashboardSeite.Oeffne(app);
+
+        seite.WaehleTab("Gruppen");
+        var gruppe = await seite.NeueGruppeAsync();
+        await seite.SetzeTextAsync("GroupNameBox", GruppenName, c => c.DeviceGroups.Any(g => g.Id == gruppe && g.Name == GruppenName), "GroupStatusText");
+
+        seite.WaehleTab("Alarm-Profile");
+        var profil = await seite.NeuesProfilAsync();
+        await seite.SetzeTextAsync("ProfileNameBox", ProfilName, c => Profil(c, profil)?.Name == ProfilName);
+        await seite.SetzeTextAsync("ProfileTextBox", Alarmtext, c => Profil(c, profil)?.Text == Alarmtext);
+
+        // Raum A als Sender, Raum B als Empfänger. Raum-Einträge heißen „<Raum> (<Nummer>)“.
+        var raumA = $"{E2EUmgebung.Raum} ({E2EUmgebung.Raumnummer})";
+        await seite.KlickeListenEintragAsync("SenderRoomsList", n => n.StartsWith(raumA, StringComparison.Ordinal), $"Sender-Raum {raumA}",
+            () => seite.HatListenEintraege("RecipientRoomsList"));
+        await seite.KlickeListenEintragAsync("RecipientRoomsList", n => n.StartsWith(raumB + " (", StringComparison.Ordinal), $"Empfänger-Raum {raumB}",
+            () => Zuordnungen(profil, EntityKind.Room).Any(r => r.Recipients.Any(e => e.Kind == EntityKind.Room)));
+        await WarteBisAsync(() => Zuordnungen(profil, EntityKind.Room).Any(r => r.Recipients.Any(e => e.Kind == EntityKind.Room)), SpeicherTimeout,
+            "Raum A → Raum B ist nach dem Klick nicht in shared-config.json gespeichert.");
+
+        // Gruppe als Sender, ein Nutzer (B) als Empfänger.
+        await seite.KlickeListenEintragAsync("SenderGroupsList", n => n.Contains(GruppenName, StringComparison.Ordinal), $"Sender-Gruppe {GruppenName}");
+        await Task.Delay(500);
+        await seite.KlickeListenEintragAsync("RecipientUsersList", n => n.Contains($"({raumB})", StringComparison.Ordinal), "Empfänger B",
+            () => Zuordnungen(profil, EntityKind.Group).Any(r => r.Recipients.Any(e => e.Kind == EntityKind.Device)));
+        await WarteBisAsync(() => Zuordnungen(profil, EntityKind.Group).Any(r => r.Recipients.Any(e => e.Kind == EntityKind.Device)), SpeicherTimeout,
+            "Gruppe → B ist nach dem Klick nicht in shared-config.json gespeichert.");
+
+        await PruefeAnzeigeModiAsync(seite);
+
+        // Übertragen-Modus mit Abbrechen: nichts ändert sich.
+        await seite.KlickeListenEintragAsync("SenderRoomsList", n => n.StartsWith(raumA, StringComparison.Ordinal), $"Sender-Raum {raumA}");
+        var vorUebertragen = Zuordnungen(profil, EntityKind.Group).SelectMany(r => r.Recipients).ToList();
+        seite.Element("TransferRecipientsButton").AsButton().Invoke();
+        await WarteBisAsync(() => Sichtbar(seite, "TransferCancelButton"), TimeSpan.FromSeconds(5), "„Empfängerliste übertragen“ zeigt keinen Übertragen-Modus.");
+        seite.Element("TransferCancelButton").AsButton().Invoke();
+        await WarteBisAsync(() => Sichtbar(seite, "TransferRecipientsButton"), TimeSpan.FromSeconds(5), "„Abbrechen“ beendet den Übertragen-Modus nicht.");
+        Assert.Equal(vorUebertragen, Zuordnungen(profil, EntityKind.Group).SelectMany(r => r.Recipients).ToList());
+
+        // Übertragen auf die Gruppe: deren Empfänger werden die von Raum A (Raum B).
+        seite.Element("TransferRecipientsButton").AsButton().Invoke();
+        await WarteBisAsync(() => Sichtbar(seite, "TransferApplyButton"), TimeSpan.FromSeconds(5), "Übertragen-Modus erscheint nicht.");
+        await seite.KlickeListenEintragAsync("SenderGroupsList", n => n.Contains(GruppenName, StringComparison.Ordinal), $"Ziel-Gruppe {GruppenName}");
+        seite.Element("TransferApplyButton").AsButton().Invoke();
+        await WarteBisAsync(() => Zuordnungen(profil, EntityKind.Group).Any(r => r.Recipients.Any(e => e.Kind == EntityKind.Room)), SpeicherTimeout,
+            () => $"„Auswahl übernehmen“ überträgt die Empfänger von Raum A nicht auf die Gruppe (Status: „{seite.Statustext()}“).");
+        Assert.Contains("übertragen", seite.Statustext(), StringComparison.Ordinal);
+
+        // Rückgängig nimmt die Übertragung zurück.
+        seite.Element("UndoProfileButton").AsButton().Invoke();
+        await WarteBisAsync(() => Zuordnungen(profil, EntityKind.Group).SelectMany(r => r.Recipients).SequenceEqual(vorUebertragen), SpeicherTimeout,
+            () => $"„Rückgängig“ stellt die Empfänger der Gruppe nicht wieder her (Status: „{seite.Statustext()}“).");
+
+        // Löschen. „Rückgängig“ nach dem Löschen prüft T35 nicht: danach ist ein anderes Profil gewählt (Produktbefund im PR).
+        await seite.WaehleProfilAsync(ProfilName);
+        seite.Element("DeleteProfileIconButton").AsButton().Invoke();
+        await WarteBisAsync(() => LiesConfig()?.AlarmProfiles.Any(p => p.Id == profil) == false, SpeicherTimeout, "Profil wurde nicht gelöscht.");
+
+        seite.WaehleTab("Gruppen");
+        await seite.KlickeListenEintragAsync("GroupsList", n => n == GruppenName, $"Gruppe {GruppenName}",
+            () => DashboardSeite.Wert(seite.Element("GroupNameBox")) == GruppenName);
+        await WarteBisAsync(() => seite.Element("DeleteGroupButton").IsEnabled, TimeSpan.FromSeconds(30), "„Löschen“ wird für die Gruppe nicht bedienbar (Edit-Lock?).");
+        seite.Element("DeleteGroupButton").AsButton().Invoke();
+        await WarteBisAsync(() => LiesConfig()?.DeviceGroups.Any(g => g.Id == gruppe) == false, SpeicherTimeout, "Gruppe wurde nicht gelöscht.");
+        BeendeKonfiguration();
+    }
+
+    private static async Task PruefeAnzeigeModiAsync(DashboardSeite seite)
+    {
+        var rechner = Environment.MachineName;
+        seite.Element("UserLabelModeDeviceButton").AsButton().Invoke();
+        await WarteBisAsync(() => seite.ListenNamen("SenderUsersList").Any(n => n.StartsWith(rechner + " (", StringComparison.OrdinalIgnoreCase)),
+            TimeSpan.FromSeconds(5), () => $"Anzeige „Gerät“ zeigt keinen Rechnernamen: {string.Join(" | ", seite.ListenNamen("SenderUsersList"))}");
+        seite.Element("UserLabelModeBothButton").AsButton().Invoke();
+        await WarteBisAsync(() => seite.ListenNamen("SenderUsersList").Any(n => n.Contains(" / " + rechner + " (", StringComparison.OrdinalIgnoreCase)),
+            TimeSpan.FromSeconds(5), () => $"Anzeige „Beides“ zeigt nicht „Nutzer / Rechner“: {string.Join(" | ", seite.ListenNamen("SenderUsersList"))}");
+        seite.Element("UserLabelModeUserButton").AsButton().Invoke();
+        await WarteBisAsync(() => !seite.ListenNamen("SenderUsersList").Any(n => n.Contains(" / ", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(5), "Anzeige „Nutzer“ zeigt weiter „Nutzer / Rechner“.");
+    }
+
+    /// <summary>
+    /// T36: Reiter „Geräte / Lizenz“: Notiz zu B (bleibt lokal), „User-Installer exportieren“ mit Hinweis und „Ordner
+    /// öffnen“, „Lizenz einspielen“ im Reiter mit ungültigem Schlüssel („Abbrechen“) und gültigem.
+    /// </summary>
+    public static async Task GeraeteReiterAsync(Guid b)
+    {
+        using var app = new HaelpMiApp();
+        var seite = DashboardSeite.Oeffne(app);
+        seite.WaehleTabPerId("DevicesTabItem");
+
+        // Notiz: Speichern beim Verlassen, nur lokal in devices.json.
+        const string notiz = "E2E-T36 Notiz";
+        var feld = ZeilenElement(seite, b, e => e.Properties.ControlType.ValueOrDefault == ControlType.Edit, "Notizfeld");
+        feld.Focus();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+        Keyboard.Type(notiz);
+        Keyboard.Type(VirtualKeyShort.TAB);
+        await WarteBisAsync(() => LiesGeraete().FirstOrDefault(d => d.DeviceId == b)?.Note == notiz, SpeicherTimeout, "Notiz zu B wurde nicht gespeichert.");
+
+        // Export: Hinweis mit Dateiname, Datei im Downloads-Ordner, „Ordner öffnen“ öffnet den Explorer.
+        var downloads = HaelpMi.Core.Interop.KnownFolders.GetDownloadsFolder();
+        var vorher = Directory.Exists(downloads) ? Directory.GetFiles(downloads, "*.exe").ToHashSet() : new HashSet<string>();
+        seite.Element("ExportUserInstallerButton").AsButton().Invoke();
+        Window? hinweis = null;
+        await WarteBisAsync(() => (hinweis = app.FindeFensterMitKind(KonfigProzess, "OpenFolderButton")) is not null, TimeSpan.FromSeconds(60),
+            () => $"Kein Hinweis „User-Installer exportiert“ (Status: „{SichtbarerText(seite.Fenster, "ExportStatusText")}“).");
+        var neu = Directory.GetFiles(downloads, "*.exe").Where(f => !vorher.Contains(f)).ToList();
+        Assert.True(neu.Count == 1 && new FileInfo(neu[0]).Length > 0, $"Export legte {neu.Count} neue .exe in {downloads} ab.");
+        var explorerVorher = ExplorerFenster(app);
+        Element(hinweis!, "OpenFolderButton").AsButton().Invoke();
+        await WarteBisAsync(() => ExplorerFenster(app) > explorerVorher, TimeSpan.FromSeconds(15), "„Ordner öffnen“ öffnet kein Explorer-Fenster.");
+        SchliesseExplorer(app);
+        File.Delete(neu[0]);
+
+        // Lizenz im Reiter: erst ein ungültiger Schlüssel (Meldung, „Abbrechen“), dann der gültige.
+        Element(seite.Fenster, "ImportLicenseFromDevicesTabButton").AsButton().Invoke();
+        var schluessel = await WarteAufElementAsync(app, "KeyTextBox", "Der Dialog „Lizenz einspielen“ öffnet sich nicht.");
+        schluessel.AsTextBox().Text = "kein Lizenzschlüssel";
+        (app.FindeElement(KonfigProzess, "ImportButton") ?? throw new InvalidOperationException("Knopf „Einspielen“ fehlt.")).AsButton().Invoke();
+        await WarteBisAsync(() => FehlerOderMeldung(app).Contains("nicht als Lizenzschlüssel erkannt", StringComparison.Ordinal), TimeSpan.FromSeconds(10),
+            () => $"Ungültiger Schlüssel: keine Meldung „nicht als Lizenzschlüssel erkannt“ (sichtbar: „{FehlerOderMeldung(app)}“).");
+        if (app.FindeDialogUeberall(KonfigProzess) is { } meldung)
+        {
+            BestaetigeDialog(meldung);
+        }
+
+        (app.FindeElement(KonfigProzess, "CancelButton") ?? throw new InvalidOperationException("Knopf „Abbrechen“ fehlt.")).AsButton().Invoke();
+        await WarteBisAsync(() => app.FindeElement(KonfigProzess, "KeyTextBox") is null, TimeSpan.FromSeconds(10), "„Abbrechen“ schließt „Lizenz einspielen“ nicht.");
+        Assert.Equal(LicenseStatus.Valid, Lizenz.Status().Status);
+
+        Element(seite.Fenster, "ImportLicenseFromDevicesTabButton").AsButton().Invoke();
+        schluessel = await WarteAufElementAsync(app, "KeyTextBox", "Der Dialog „Lizenz einspielen“ öffnet sich beim zweiten Mal nicht.");
+        schluessel.AsTextBox().Text = Lizenz.Schluesseltext(Lizenz.Gueltig);
+        (app.FindeElement(KonfigProzess, "ImportButton") ?? throw new InvalidOperationException("Knopf „Einspielen“ fehlt.")).AsButton().Invoke();
+        AutomationElement? bestaetigung = null;
+        await WarteBisAsync(() => (bestaetigung = app.FindeDialogUeberall(KonfigProzess)) is not null, TimeSpan.FromSeconds(10),
+            () => $"Keine Bestätigung nach „Einspielen“ (Fehlertext: „{FehlerOderMeldung(app)}“).");
+        BestaetigeDialog(bestaetigung!);
+        Assert.Equal(LicenseStatus.Valid, Lizenz.Status().Status);
+        BeendeKonfiguration();
+    }
+
+    /// <summary>
+    /// T37 auf A: C als deinstalliert markieren, Markierung aufheben, erneut markieren (C deinstalliert sich über den
+    /// Hinweis), danach C endgültig löschen. Gegenstück: <see cref="GeraetEntferntAufCAsync"/>.
+    /// </summary>
+    public static async Task GeraetEntfernenAufAAsync()
+    {
+        var c = await DeviceIdDerGegenseiteAsync("c");
+        Rendezvous.Signal("t37-a-bereit");
+        await Rendezvous.WaitForAsync("t37-c-bereit", GegenseiteTimeout);
+        await WarteAufGeraetAsync(c, DiscoveryTimeout);
+
+        using var app = new HaelpMiApp();
+        var seite = DashboardSeite.Oeffne(app);
+        seite.WaehleTabPerId("DevicesTabItem");
+
+        await KlickeZeilenKnopfAsync(seite, c, "Als deinstalliert markieren");
+        await WarteBisAsync(() => LiesGeraete().FirstOrDefault(d => d.DeviceId == c)?.Removed == true, SpeicherTimeout, "C ist nach dem Klick nicht als deinstalliert markiert.");
+        Rendezvous.Signal("t37-markiert");
+        await Rendezvous.WaitForAsync("t37-c-hinweis-da", ZweiGeraete.SchrittTimeout);
+
+        await KlickeZeilenKnopfAsync(seite, c, "Als deinstalliert markieren");
+        await WarteBisAsync(() => LiesGeraete().FirstOrDefault(d => d.DeviceId == c)?.Removed == false, SpeicherTimeout, "Markierung von C lässt sich nicht aufheben.");
+        Rendezvous.Signal("t37-aufgehoben");
+        await Rendezvous.WaitForAsync("t37-c-hinweis-weg", ZweiGeraete.SchrittTimeout);
+
+        await KlickeZeilenKnopfAsync(seite, c, "Als deinstalliert markieren");
+        Rendezvous.Signal("t37-markiert-2");
+        await Rendezvous.WaitForAsync("t37-c-deinstalliert", TimeSpan.FromMinutes(10));
+
+        await KlickeZeilenKnopfAsync(seite, c, "Gerät löschen");
+        await WarteBisAsync(() => LiesGeraete().All(d => d.DeviceId != c), SpeicherTimeout, "C steht nach „Gerät löschen“ noch in devices.json.");
+        BeendeKonfiguration();
+    }
+
+    /// <summary>T37 auf C: Hinweis „Jetzt deinstallieren“ erscheint und verschwindet mit der Markierung; der Knopf startet den Deinstaller.</summary>
+    public static async Task GeraetEntferntAufCAsync(Guid c)
+    {
+        // C ist seit T19 still (sonst spielte es in T6 bis T10 mit); A erreicht T37 erst gegen Ende der Suite.
+        await Rendezvous.WaitForAsync("t37-a-bereit", TimeSpan.FromMinutes(110));
+        await HaelpMiApp.StarteAgentAsync();
+        Rendezvous.Signal("t37-c-bereit", c.ToString());
+        using var app = new HaelpMiApp();
+
+        await Rendezvous.WaitForAsync("t37-markiert", GegenseiteTimeout);
+        var hinweis = app.WarteAuf(() => app.FindeToast("DeviceRemovedToastWindow"), "Hinweis „Jetzt deinstallieren“ nach der Markierung", TimeSpan.FromMinutes(2));
+        Rendezvous.Signal("t37-c-hinweis-da");
+
+        await Rendezvous.WaitForAsync("t37-aufgehoben", ZweiGeraete.SchrittTimeout);
+        await WarteBisAsync(() => app.FindeToast("DeviceRemovedToastWindow") is null, TimeSpan.FromMinutes(2),
+            "Hinweis „Jetzt deinstallieren“ bleibt nach dem Aufheben der Markierung stehen.");
+        Rendezvous.Signal("t37-c-hinweis-weg");
+
+        await Rendezvous.WaitForAsync("t37-markiert-2", ZweiGeraete.SchrittTimeout);
+        hinweis = app.WarteAuf(() => app.FindeToast("DeviceRemovedToastWindow"), "Hinweis „Jetzt deinstallieren“ nach erneuter Markierung", TimeSpan.FromMinutes(2));
+        Element(hinweis, "UninstallButton").AsButton().Invoke();
+        await Installerwege.DeinstallierenLaeuftAsync("C", "t37", datenEntfernen: true);
+        Rendezvous.Signal("t37-c-deinstalliert");
+    }
+
+    private static async Task KlickeZeilenKnopfAsync(DashboardSeite seite, Guid geraet, string name)
+    {
+        var knopf = ZeilenElement(seite, geraet,
+            e => e.Properties.ControlType.ValueOrDefault == ControlType.Button && e.Properties.Name.ValueOrDefault == name, $"Knopf „{name}“");
+        await WarteBisAsync(() => knopf.IsEnabled, TimeSpan.FromSeconds(10), $"Knopf „{name}“ in der Zeile von {geraet} ist gesperrt.");
+        seite.Fenster.SetForeground();
+        knopf.AsButton().Invoke();
+        await Task.Delay(500);
+    }
+
+    /// <summary>Element in der Zeile eines Geräts: gleiche Höhe wie dessen Schalter DeviceActiveToggle_&lt;Id&gt;.</summary>
+    private static AutomationElement ZeilenElement(DashboardSeite seite, Guid geraet, Func<AutomationElement, bool> passt, string beschreibung)
+    {
+        var schalter = seite.Element($"DeviceActiveToggle_{geraet}");
+        schalter.Patterns.ScrollItem.PatternOrDefault?.ScrollIntoView();
+        var zeile = schalter.BoundingRectangle;
+        var mitte = zeile.Top + (zeile.Height / 2);
+        var treffer = seite.Element("DevicesList").FindAllDescendants()
+            .Where(e => passt(e))
+            .FirstOrDefault(e => Math.Abs(e.BoundingRectangle.Top + (e.BoundingRectangle.Height / 2) - mitte) <= Math.Max(20, zeile.Height));
+        return treffer ?? throw new InvalidOperationException($"{beschreibung} in der Zeile von {geraet} nicht gefunden.");
+    }
+
+    private static List<RecipientAssignment> Zuordnungen(Guid profil, EntityKind senderArt) =>
+        Profil(LiesConfig(), profil)?.RecipientAssignments.Where(r => r.Sender.Kind == senderArt).ToList() ?? [];
+
+    private static AlarmProfile? Profil(SharedConfig? config, Guid id) => config?.AlarmProfiles.FirstOrDefault(p => p.Id == id);
+
+    private static bool Sichtbar(DashboardSeite seite, string id)
+    {
+        var element = seite.Fenster.FindFirstDescendant(cf => cf.ByAutomationId(id));
+        return element is not null && !element.IsOffscreen;
+    }
+
+    private static async Task<AutomationElement> WarteAufElementAsync(HaelpMiApp app, string id, string meldung)
+    {
+        AutomationElement? element = null;
+        await WarteBisAsync(() => (element = app.FindeElement(KonfigProzess, id)) is not null, TimeSpan.FromSeconds(10), meldung);
+        return element!;
+    }
+
+    /// <summary>Fehlertext im Dialog „Lizenz einspielen“ oder Text einer Meldung des Konfigurationsprogramms.</summary>
+    private static string FehlerOderMeldung(HaelpMiApp app)
+    {
+        var fehler = app.FindeElement(KonfigProzess, "ErrorText")?.Name ?? string.Empty;
+        var dialog = app.FindeDialogUeberall(KonfigProzess);
+        var meldung = dialog is null ? string.Empty : string.Join(" ", dialog.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Select(t => t.Name));
+        return $"{fehler} {meldung}".Trim();
+    }
+
+    private static int ExplorerFenster(HaelpMiApp app) =>
+        app.Automation.GetDesktop().FindAllChildren(cf => cf.ByClassName("CabinetWClass")).Length;
+
+    private static void SchliesseExplorer(HaelpMiApp app)
+    {
+        foreach (var fenster in app.Automation.GetDesktop().FindAllChildren(cf => cf.ByClassName("CabinetWClass")))
+        {
+            fenster.AsWindow().Close();
+        }
+    }
+}

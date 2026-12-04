@@ -16,4 +16,10 @@ public partial class GeraetCTests
     public Task T31_Update_UndDowngradeAbgelehnt() =>
         Artefakte.SichereAsync(nameof(T31_Update_UndDowngradeAbgelehnt),
             () => Installerwege.PruefeUpdateUndDowngradeAsync("C"));
+
+    /// <summary>Letzter Test auf C: A markiert C als deinstalliert, C deinstalliert sich über den Hinweis.</summary>
+    [Fact, TestPriority(200), Trait("Teil", DreiGeraete.Teil), Trait("Bereich", "Bedienung")]
+    public Task T37_Hinweis_JetztDeinstallieren() =>
+        Artefakte.SichereAsync(nameof(T37_Hinweis_JetztDeinstallieren),
+            () => Dashboardwege.GeraetEntferntAufCAsync(ZweiGeraete.EigeneDeviceId()), "t37");
 }

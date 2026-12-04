@@ -254,6 +254,6 @@ internal sealed class DashboardSeite
             .Prepend(eintrag.Properties.Name.ValueOrDefault ?? string.Empty)
             .ToList();
 
-    private static string Wert(AutomationElement feld) =>
+    public static string Wert(AutomationElement feld) =>
         feld.Patterns.Value.PatternOrDefault?.Value.ValueOrDefault ?? feld.Properties.Name.ValueOrDefault ?? string.Empty;
 }
