@@ -22,14 +22,6 @@ internal static class Erstinstallation
     public const string MarkeLaufzeitfehler = "[T27A]";
 
     private static readonly TimeSpan InstallerTimeout = TimeSpan.FromMinutes(10);
-    private static readonly TimeSpan SeitenTimeout = TimeSpan.FromSeconds(60);
-
-    // Beschriftungen aus compiler:Languages\German.isl ohne '&'; sie bestimmen, welcher Knopf weiterführt.
-    private static readonly string[] Weiterknoepfe = ["Weiter >", "Installieren", "Fertigstellen"];
-
-    // Fenstertitel aus German.isl (SetupWindowTitle "Setup - %1"); die Klasse ist der VCL-Name des Assistenten.
-    private const string AssistentKlasse = "TWizardForm";
-    private const string AssistentTitelAnfang = "Setup - ";
 
     public static async Task DeinstalliereUndInstalliereInteraktivAsync(Role rolle, string geraet)
     {
@@ -50,31 +42,11 @@ internal static class Erstinstallation
         var raum = E2EUmgebung.Raum + " T27";
         var raumnummer = E2EUmgebung.Raumnummer;
         var setupLog = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t27.log");
-        using var installer = Process.Start(new ProcessStartInfo(E2EUmgebung.InstallerPfad, $"/LOG=\"{setupLog}\"") { UseShellExecute = true })
-            ?? throw new InvalidOperationException($"{E2EUmgebung.InstallerPfad} ließ sich nicht starten.");
-        try
-        {
-            using var automation = new UIA3Automation();
-            await FuehreAssistentDurchAsync(automation, installer, raum, raumnummer, setupLog);
-        }
-        finally
-        {
-            if (!installer.HasExited)
-            {
-                // Hängt der Assistent (z. B. hinter einem Fehlerdialog), darf er die VM nicht blockieren.
-                try
-                {
-                    installer.Kill(entireProcessTree: true);
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException)
-                {
-                    // Darf die eigentliche Fehlermeldung (z. B. mit [T27A]) nicht ersetzen.
-                    Console.WriteLine($"T27: Installer ließ sich nicht beenden ({ex.Message}).");
-                }
-            }
-        }
+        var ergebnis = await InstallerAssistent.StarteUndFuehreDurchAsync(E2EUmgebung.InstallerPfad, $"/LOG=\"{setupLog}\"",
+            new AssistentOptionen { Raum = raum, Raumnummer = raumnummer, MarkeLaufzeitfehler = MarkeLaufzeitfehler, Log = setupLog });
 
-        Assert.True(installer.ExitCode == 0, $"Installer endete mit Exit-Code {installer.ExitCode}, Log: {setupLog}");
+        Assert.True(ergebnis.RaumSeiteGesehen, $"Die Raum-Seite wurde nicht angezeigt, obwohl keine settings.json vorlag (Log: {setupLog}).");
+        Assert.True(ergebnis.ExitCode == 0, $"Installer endete mit Exit-Code {ergebnis.ExitCode}, Log: {setupLog}");
         PruefeSetupLog(setupLog);
 
         Assert.True(File.Exists(AppPaths.SettingsFilePath), $"{AppPaths.SettingsFilePath} fehlt nach der Erstinstallation, Log: {setupLog}");
@@ -105,275 +77,26 @@ internal static class Erstinstallation
         await HaelpMiApp.StarteAgentAsync();
     }
 
-    /// <summary>
-    /// Klickt sich durch die Seiten, ohne ihre Reihenfolge festzuschreiben: Auf der Raum-Seite werden beide Felder
-    /// gefüllt, sonst führt der sichtbare Knopf „Weiter“, „Installieren“ bzw. „Fertigstellen“ weiter. Jeder Dialog des
-    /// Installers (Laufzeitfehler, Pflichtfeld-Meldung, …) beendet den Test mit seinem Text.
-    /// </summary>
-    private static async Task FuehreAssistentDurchAsync(UIA3Automation automation, Process installer, string raum, string raumnummer, string setupLog)
-    {
-        var raumSeiteGefuellt = false;
-        var frist = DateTime.UtcNow + InstallerTimeout;
-        var letzterFortschritt = DateTime.UtcNow;
-        var letzteGeklickteSeite = string.Empty;
-        var klicksAufSeite = 0;
-        while (!installer.HasExited)
-        {
-            Assert.True(DateTime.UtcNow < frist, $"Installer lief länger als {InstallerTimeout}, Log: {setupLog}");
-
-            var assistent = FindeAssistent(automation);
-            if (FindeFremdesFenster(automation, installer, assistent) is { } dialog)
-            {
-                var text = DialogText(dialog);
-                SchliesseDialog(dialog);
-                var marke = IstLaufzeitfehler(text) ? MarkeLaufzeitfehler + " " : string.Empty;
-                Assert.Fail($"{marke}Der Installer zeigte bei der Erstinstallation ohne settings.json einen Dialog: {text} (Log: {setupLog})");
-            }
-
-            if (assistent is not null && Gilt(() => Sichtbar(assistent, "Raumbezeichnung:")) && !raumSeiteGefuellt)
-            {
-                // Nach Lage statt nach UIA-Baumreihenfolge: Raumbezeichnung steht über der Raumnummer (InitializeWizard).
-                var felder = assistent.FindAllDescendants(cf => cf.ByControlType(ControlType.Edit))
-                    .Where(e => Gilt(() => !e.IsOffscreen)).OrderBy(e => e.BoundingRectangle.Top).ToList();
-                Assert.True(felder.Count == 2, $"Raum-Seite: {felder.Count} sichtbare Eingabefelder statt 2.");
-                felder[0].AsTextBox().Text = raum;
-                felder[1].AsTextBox().Text = raumnummer;
-                raumSeiteGefuellt = true;
-            }
-
-            if (assistent is not null && Weiterknopf(assistent) is { } knopf)
-            {
-                var seite = Seitenkennung(assistent);
-                Assert.True(seite != letzteGeklickteSeite || klicksAufSeite < 2,
-                    $"Der Assistent bleibt nach zwei Klicks ohne Meldung auf derselben Seite: {seite} (Log: {setupLog})");
-                try
-                {
-                    knopf.Invoke();
-                }
-                catch (Exception ex) when (IstUiaFehler(ex))
-                {
-                    // Seite wechselte zwischen Suchen und Klicken; die nächste Runde sieht den neuen Stand.
-                    await Task.Delay(TimeSpan.FromMilliseconds(300));
-                    continue;
-                }
-
-                klicksAufSeite = seite == letzteGeklickteSeite ? klicksAufSeite + 1 : 1;
-                letzteGeklickteSeite = seite;
-                letzterFortschritt = DateTime.UtcNow;
-                await WarteAufSeitenwechselAsync(automation, installer, assistent, seite);
-                continue;
-            }
-
-            // Während des Kopierens gibt es keinen Weiter-Knopf; verschwindet der Assistent ganz, hängt der Installer.
-            if (assistent is null && DateTime.UtcNow - letzterFortschritt > SeitenTimeout)
-            {
-                Assert.Fail($"Kein Fenster des Installers seit {SeitenTimeout} (Titel „{AssistentTitelAnfang}…“), Log: {setupLog}");
-            }
-
-            await Task.Delay(TimeSpan.FromMilliseconds(500));
-        }
-
-        Assert.True(raumSeiteGefuellt, $"Die Raum-Seite wurde nicht angezeigt, obwohl keine settings.json vorlag (Log: {setupLog}).");
-    }
-
-    /// <summary>
-    /// Invoke wirkt bei Win32-Knöpfen asynchron. Ohne Warten sähe die nächste Runde auf einer langsamen VM noch die alte
-    /// Seite und klickte ein zweites Mal, dann auf der leeren Raum-Seite. Ein Dialog oder das Prozessende beendet das Warten.
-    /// </summary>
-    private static async Task WarteAufSeitenwechselAsync(UIA3Automation automation, Process installer, AutomationElement assistent, string vorher)
-    {
-        var bis = DateTime.UtcNow + SeitenTimeout;
-        while (DateTime.UtcNow < bis && !installer.HasExited)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(300));
-            if (FindeFremdesFenster(automation, installer, assistent) is not null || Seitenkennung(assistent) != vorher)
-            {
-                return;
-            }
-        }
-    }
-
-    /// <summary>Sichtbare Texte des Assistenten; jede Seite hat eigene Überschrift und Beschreibung.</summary>
-    private static string Seitenkennung(AutomationElement assistent)
-    {
-        try
-        {
-            return string.Join("|", assistent.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
-                .Where(t => !t.IsOffscreen).Select(t => t.Properties.Name.ValueOrDefault));
-        }
-        catch (Exception ex) when (IstUiaFehler(ex))
-        {
-            // Fenster wird gerade umgebaut oder geschlossen: zählt als Wechsel.
-            return Guid.NewGuid().ToString();
-        }
-    }
-
-    private static void PruefeSetupLog(string setupLog)
+    /// <param name="settingsNeu">false bei Update/Reparatur: settings.json lag vor und bleibt unverändert.</param>
+    internal static void PruefeSetupLog(string setupLog, string marke = MarkeLaufzeitfehler, bool settingsNeu = true)
     {
         Assert.True(File.Exists(setupLog), $"{setupLog} fehlt.");
         var zeilen = File.ReadAllLines(setupLog);
-        var fehler = zeilen.Where(IstLaufzeitfehler).ToList();
-        Assert.True(fehler.Count == 0, $"{MarkeLaufzeitfehler} Setup-Log {setupLog} enthält Laufzeitfehler:\n{string.Join("\n", fehler)}");
-        foreach (var datei in new[] { "settings.json", "deployment.json" })
+        var fehler = zeilen.Where(InstallerAssistent.IstLaufzeitfehler).ToList();
+        Assert.True(fehler.Count == 0, $"{marke} Setup-Log {setupLog} enthält Laufzeitfehler:\n{string.Join("\n", fehler)}");
+        var erwartet = new List<string> { "Installationsdatei geschrieben: deployment.json" };
+        erwartet.Add(settingsNeu ? "Installationsdatei geschrieben: settings.json" : "Installationsdatei vorhanden, unverändert: settings.json");
+        foreach (var zeile in erwartet)
         {
-            Assert.True(zeilen.Any(z => z.Contains("Installationsdatei geschrieben: " + datei, StringComparison.Ordinal)),
-                $"Setup-Log {setupLog} enthält keine Zeile „Installationsdatei geschrieben: {datei}“.");
+            Assert.True(zeilen.Any(z => z.Contains(zeile, StringComparison.Ordinal)),
+                $"Setup-Log {setupLog} enthält keine Zeile „{zeile}“.");
         }
     }
 
-    // Inno meldet Ausnahmen im [Code] als "Runtime error (at …)" bzw. übersetzt, mit der Ausnahme (z. B. Access violation).
-    private static bool IstLaufzeitfehler(string text) =>
-        text.Contains("Runtime error", StringComparison.OrdinalIgnoreCase)
-        || text.Contains("Laufzeitfehler", StringComparison.OrdinalIgnoreCase)
-        || text.Contains("Access violation", StringComparison.OrdinalIgnoreCase)
-        || text.Contains("Zugriffsverletzung", StringComparison.OrdinalIgnoreCase);
-
     /// <summary>Gelesen als Text statt als Guid: Ein ungültiger Wert soll als Formatfehler sichtbar werden, nicht als Ladefehler.</summary>
-    private static string JsonDeviceId(string pfad)
+    internal static string JsonDeviceId(string pfad)
     {
         using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(pfad));
         return json.RootElement.TryGetProperty("DeviceId", out var wert) ? wert.GetString() ?? string.Empty : string.Empty;
     }
-
-    private static AutomationElement? FindeAssistent(UIA3Automation automation)
-    {
-        foreach (var fenster in automation.GetDesktop().FindAllChildren())
-        {
-            if (Gilt(() => fenster.Properties.ClassName.ValueOrDefault == AssistentKlasse
-                           || (fenster.Properties.Name.ValueOrDefault ?? string.Empty).StartsWith(AssistentTitelAnfang, StringComparison.Ordinal)))
-            {
-                return fenster;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Jedes sichtbare Fenster des Installers außer dem Assistenten (MessageBox #32770 oder eigenes VCL-Fenster), auch bevor
-    /// der Assistent existiert (Meldungen aus InitializeSetup) und auch, wenn es in UIA direkt unter dem Assistenten hängt.
-    /// Der Stub startet den eigentlichen Installer als Kopie „&lt;Name&gt;.tmp“; beide Prozesse zählen.
-    /// </summary>
-    private static AutomationElement? FindeFremdesFenster(UIA3Automation automation, Process installer, AutomationElement? assistent)
-    {
-        var pids = InstallerPids(installer);
-        var kandidaten = new List<AutomationElement>();
-        try
-        {
-            kandidaten.AddRange(automation.GetDesktop().FindAllChildren()
-                .Where(f => Gilt(() => pids.Contains(f.Properties.ProcessId.ValueOrDefault))));
-            if (assistent is not null)
-            {
-                kandidaten.AddRange(assistent.FindAllChildren());
-            }
-        }
-        catch (Exception ex) when (IstUiaFehler(ex))
-        {
-            return null;
-        }
-
-        return kandidaten.FirstOrDefault(f => Gilt(() => IstDialogfenster(f, assistent)));
-    }
-
-    // Delphi-Programme haben ein unsichtbares Anwendungsfenster (TApplication); es zählt nie als Dialog.
-    private static readonly string[] KeineDialogKlassen = [AssistentKlasse, "TApplication", "TMainForm"];
-
-    private static bool IstDialogfenster(AutomationElement fenster, AutomationElement? assistent)
-    {
-        if (fenster.Properties.ControlType.ValueOrDefault != ControlType.Window || fenster.IsOffscreen)
-        {
-            return false;
-        }
-
-        if (assistent is not null && fenster.Equals(assistent))
-        {
-            return false;
-        }
-
-        var rahmen = fenster.BoundingRectangle;
-        return rahmen.Width > 0 && rahmen.Height > 0
-               && !KeineDialogKlassen.Contains(fenster.Properties.ClassName.ValueOrDefault ?? string.Empty, StringComparer.Ordinal);
-    }
-
-    private static HashSet<int> InstallerPids(Process installer)
-    {
-        var name = Path.GetFileNameWithoutExtension(E2EUmgebung.InstallerPfad);
-        var pids = new HashSet<int> { installer.Id };
-        foreach (var p in Process.GetProcesses())
-        {
-            using (p)
-            {
-                if (p.ProcessName.Equals(name, StringComparison.OrdinalIgnoreCase)
-                    || p.ProcessName.Equals(name + ".tmp", StringComparison.OrdinalIgnoreCase))
-                {
-                    pids.Add(p.Id);
-                }
-            }
-        }
-
-        return pids;
-    }
-
-    private static string DialogText(AutomationElement dialog)
-    {
-        try
-        {
-            var texte = dialog.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
-                .Select(t => t.Properties.Name.ValueOrDefault).Where(t => !string.IsNullOrWhiteSpace(t));
-            return $"„{dialog.Properties.Name.ValueOrDefault}“: {string.Join(" | ", texte)}";
-        }
-        catch (Exception ex) when (IstUiaFehler(ex))
-        {
-            return $"(Text nicht lesbar: {ex.Message})";
-        }
-    }
-
-    private static void SchliesseDialog(AutomationElement dialog)
-    {
-        try
-        {
-            HaelpMiApp.BestaetigeDialog(dialog);
-        }
-        catch (Exception ex) when (IstUiaFehler(ex))
-        {
-            // Der Prozess wird danach ohnehin beendet; der Dialogtext ist schon gesichert.
-            Console.WriteLine($"T27: Dialog ließ sich nicht schließen ({ex.Message}).");
-        }
-    }
-
-    private static Button? Weiterknopf(AutomationElement assistent)
-    {
-        try
-        {
-            return assistent.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
-                .Where(k => Weiterknoepfe.Contains((k.Properties.Name.ValueOrDefault ?? string.Empty).Replace("&", string.Empty, StringComparison.Ordinal))
-                            && k.IsEnabled && !k.IsOffscreen)
-                .Select(k => k.AsButton())
-                .FirstOrDefault();
-        }
-        catch (Exception ex) when (IstUiaFehler(ex))
-        {
-            return null;
-        }
-    }
-
-    private static bool Sichtbar(AutomationElement wurzel, string name) =>
-        wurzel.FindAllDescendants(cf => cf.ByName(name)).Any(e => !e.IsOffscreen);
-
-    // Ein Fenster kann zwischen Suchen und Abfragen verschwinden; das zählt als "nicht da".
-    private static bool Gilt(Func<bool> bedingung)
-    {
-        try
-        {
-            return bedingung();
-        }
-        catch (Exception ex) when (IstUiaFehler(ex))
-        {
-            return false;
-        }
-    }
-
-    // FlaUI meldet ein verschwundenes oder gesperrtes Element mit eigenen Ausnahmen statt COMException.
-    private static bool IstUiaFehler(Exception ex) =>
-        ex is COMException or InvalidOperationException or ElementNotAvailableException or ElementNotEnabledException;
 }

@@ -15,29 +15,62 @@ internal static class Installation
 {
     private static readonly TimeSpan InstallerTimeout = TimeSpan.FromMinutes(10);
 
+    /// <summary>Fehlerbild-Marke: Laufzeitfehler des Installer-Skripts in T1 (Assistent).</summary>
+    public const string MarkeLaufzeitfehler = "[T1A]";
+
+    /// <summary>
+    /// T1: Installation wie beim Kunden per Doppelklick über den Assistenten (<see cref="Altstand.Kundenweg"/>), sonst still
+    /// mit vorab geschriebener settings.json. Liegt settings.json schon vor (C nach T30 mit dem Kundenstand), ist es ein
+    /// Update: keine Raum-Seite, Geräte-ID und Raum bleiben.
+    /// </summary>
     public static async Task InstalliereUndPruefeAsync(Role rolle, string geraet)
     {
         var installer = E2EUmgebung.InstallerPfad;
         Assert.True(File.Exists(installer), $"Installer fehlt: {installer}");
-        Assert.False(File.Exists(AppPaths.SettingsFilePath),
+        var update = E2EUmgebung.KundenstandInstaller is not null && File.Exists(AppPaths.SettingsFilePath);
+        Assert.True(update || !File.Exists(AppPaths.SettingsFilePath),
             "settings.json existiert schon - VM ist nicht auf clean-base, eine Erstinstallation lässt sich so nicht prüfen.");
 
         HaelpMiApp.BeendeAlles();
+        Directory.CreateDirectory(Artefakte.Ordner);
+        var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}.log");
         var gruppeAusLizenz = E2EUmgebung.LizenzPfad is { } lizenzDatei
             ? JsonFileStore.Load<License>(lizenzDatei)?.CustomerGroupId
             : null;
-        var vorgabe = SchreibeVorabEinstellungen(rolle, gruppeAusLizenz ?? Guid.Empty);
-        if (E2EUmgebung.LizenzPfad is { } lizenz)
-        {
-            // Wie beim Kunden: lizenz.json liegt vor dem ersten Agent-Start bereit (LicenseReader).
-            File.Copy(lizenz, AppPaths.LicenseFilePath, overwrite: true);
-        }
 
-        Directory.CreateDirectory(Artefakte.Ordner);
-        var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}.log");
-        var exitCode = await Prozess.UeberShellStartenUndWartenAsync(
-            installer, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{log}\"", InstallerTimeout);
-        Assert.True(exitCode == 0, $"Installer endete mit Exit-Code {exitCode}, Log: {log}");
+        OwnSettings? vorgabe;
+        var kundenweg = Altstand.Kundenweg("T1");
+        if (kundenweg)
+        {
+            vorgabe = update ? JsonFileStore.Load<OwnSettings>(AppPaths.SettingsFilePath) : null;
+            var ergebnis = await InstallerAssistent.StarteUndFuehreDurchAsync(installer, $"/LOG=\"{log}\"", new AssistentOptionen
+            {
+                Raum = update ? null : E2EUmgebung.Raum,
+                Raumnummer = update ? null : E2EUmgebung.Raumnummer,
+                // Einmal genügt, die Seite stammt aus dem gemeinsamen Skript.
+                PflichtfelderPruefen = !update && rolle == Role.Admin,
+                FertigHaken = rolle == Role.Admin ? "Dashboard öffnen" : "HälpMi Konfiguration öffnen",
+                MarkeLaufzeitfehler = MarkeLaufzeitfehler,
+                Log = log,
+            });
+            Assert.True(ergebnis.ExitCode == 0, $"Installer endete mit Exit-Code {ergebnis.ExitCode}, Log: {log}");
+            Assert.True(update || ergebnis.RaumSeiteGesehen, $"Die Raum-Seite fehlte bei der Erstinstallation, Log: {log}");
+            Assert.True(ergebnis.FertigHakenGesehen, $"Die Fertig-Seite mit dem Haken zum Öffnen kam nicht, Log: {log}");
+            Erstinstallation.PruefeSetupLog(log, MarkeLaufzeitfehler, settingsNeu: !update);
+        }
+        else
+        {
+            vorgabe = SchreibeVorabEinstellungen(rolle, gruppeAusLizenz ?? Guid.Empty);
+            if (E2EUmgebung.LizenzPfad is { } lizenz)
+            {
+                // Wie beim Kunden: lizenz.json liegt vor dem ersten Agent-Start bereit (LicenseReader).
+                File.Copy(lizenz, AppPaths.LicenseFilePath, overwrite: true);
+            }
+
+            var exitCode = await Prozess.UeberShellStartenUndWartenAsync(
+                installer, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{log}\"", InstallerTimeout);
+            Assert.True(exitCode == 0, $"Installer endete mit Exit-Code {exitCode}, Log: {log}");
+        }
 
         // FR-34: Machine-Scope unter Program Files und ProgramData.
         Assert.True(Directory.Exists(E2EUmgebung.ProgrammOrdner), $"{E2EUmgebung.ProgrammOrdner} fehlt.");
@@ -65,13 +98,25 @@ internal static class Installation
             Assert.Equal(gruppe, deployment.CustomerGroupId);
         }
 
-        // FR-3/FR-37: vorab geschriebene settings.json bleibt unverändert, DeviceId inklusive.
+        // FR-3/FR-37: Geräte-ID im Format 8-4-4-4-12, Raum aus der Raum-Seite; eine vorhandene settings.json bleibt unverändert.
+        Assert.True(System.Text.RegularExpressions.Regex.IsMatch(Erstinstallation.JsonDeviceId(AppPaths.SettingsFilePath),
+                "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"),
+            $"DeviceId in settings.json hat nicht das Format 8-4-4-4-12 (Hex), Log: {log}");
         var settings = JsonFileStore.Load<OwnSettings>(AppPaths.SettingsFilePath);
         Assert.NotNull(settings);
         Assert.NotEqual(Guid.Empty, settings!.DeviceId);
-        Assert.Equal(vorgabe.DeviceId, settings.DeviceId);
-        Assert.Equal(vorgabe.RoomName, settings.RoomName);
-        Assert.Equal(vorgabe.RoomNumber, settings.RoomNumber);
+        Assert.Equal(rolle, settings.Role);
+        if (vorgabe is not null)
+        {
+            Assert.Equal(vorgabe.DeviceId, settings.DeviceId);
+            Assert.Equal(vorgabe.RoomName, settings.RoomName);
+            Assert.Equal(vorgabe.RoomNumber, settings.RoomNumber);
+        }
+        else
+        {
+            Assert.Equal(E2EUmgebung.Raum, settings.RoomName);
+            Assert.Equal(E2EUmgebung.Raumnummer, settings.RoomNumber);
+        }
 
         // FR-4
         Assert.True(File.Exists(HaelpMiApp.VerknuepfungFuer(rolle)), $"Startmenü-Verknüpfung fehlt: {HaelpMiApp.VerknuepfungFuer(rolle)}");
@@ -100,7 +145,28 @@ internal static class Installation
         while (_abbruchNachInstallation is null && DateTime.UtcNow < bis);
 
         _t1HatErstinstallationBeobachtet = true;
+        if (kundenweg)
+        {
+            // Haken auf der Fertig-Seite (I4): Admin landet im Dashboard, User in der Konfiguration.
+            using var app = new HaelpMiApp();
+            try
+            {
+                app.WarteAufFenster(HaelpMiApp.KonfigProzess, HaelpMiApp.FenstertitelFuerVerknuepfung(rolle), null, TimeSpan.FromSeconds(30));
+            }
+            catch (TimeoutException)
+            {
+                Assert.Fail($"Nach „Fertigstellen“ mit Haken öffnete sich „{HaelpMiApp.FenstertitelFuerVerknuepfung(rolle)}“ nicht binnen 30 s.");
+            }
+        }
+
         HaelpMiApp.BeendeAlles();
+        if (kundenweg && E2EUmgebung.LizenzPfad is { } lizenzNachher)
+        {
+            // Der Assistent legt %ProgramData%\HaelpMi mit seinen Rechten an; die Lizenz kommt danach, vor dem rechtelosen Start.
+            // Wie der Kunde sie einspielt, prüft T9 (Dashboard) bzw. die Übernahme per Gossip.
+            File.Copy(lizenzNachher, AppPaths.LicenseFilePath, overwrite: true);
+        }
+
         await HaelpMiApp.StarteAgentAsync();
         Rendezvous.Signal($"{geraet.ToLowerInvariant()}-installiert", settings.DeviceId.ToString());
 

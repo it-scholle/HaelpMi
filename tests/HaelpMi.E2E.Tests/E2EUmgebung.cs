@@ -12,6 +12,14 @@ internal static class E2EUmgebung
     public static string InstallerPfad => Env("HAELPMI_E2E_INSTALLER")
         ?? throw new InvalidOperationException("HAELPMI_E2E_INSTALLER ist nicht gesetzt (Pfad zur Installer-exe für dieses Gerät).");
 
+    /// <summary>
+    /// User-Installer des Kundenstands (0.46.1, gleiche Kundengruppe) für den Update-Test T30, nur auf C und ohne
+    /// <c>produkt_ref</c>; sonst null. Der Workflow legt genau eine .exe in den Ordner aus HAELPMI_E2E_KUNDENSTAND.
+    /// </summary>
+    public static string? KundenstandInstaller => Env("HAELPMI_E2E_KUNDENSTAND") is { } ordner && Directory.Exists(ordner)
+        ? Directory.GetFiles(ordner, "*.exe").SingleOrDefault()
+        : null;
+
     /// <summary>Optional: lizenz.json der Test-Kundengruppe dieses Laufs, erzeugt vom Workflow (ci/e2e/testlizenz-erzeugen.ps1).</summary>
     public static string? LizenzPfad => Env("HAELPMI_E2E_LIZENZ");
 
