@@ -260,7 +260,7 @@ internal static class InstallerAssistent
             // Während des Kopierens gibt es keinen Weiter-Knopf; ohne jedes Fenster hängt der Installer.
             var fensterTimeout = assistentGesehen ? SeitenTimeout : ErstesFensterTimeout;
             if (assistent is null && DateTime.UtcNow - letzterFortschritt > fensterTimeout
-                && !automation.GetDesktop().FindAllChildren().Any(f => Gilt(() => pids.Contains(f.Properties.ProcessId.ValueOrDefault) && !f.IsOffscreen)))
+                && !automation.GetDesktop().FindAllChildren().Any(f => Gilt(() => pids.Contains(f.Properties.ProcessId.ValueOrDefault) && !Verdeckt(f))))
             {
                 Assert.Fail($"Kein Fenster des Installers seit {fensterTimeout}, Prozesse laufen noch (Log: {optionen.Log})");
             }
@@ -290,7 +290,7 @@ internal static class InstallerAssistent
     {
         // Nach Lage statt nach UIA-Baumreihenfolge: Raumbezeichnung steht über der Raumnummer (InitializeWizard).
         var felder = assistent.FindAllDescendants(cf => cf.ByControlType(ControlType.Edit))
-            .Where(e => Gilt(() => !e.IsOffscreen)).OrderBy(e => e.BoundingRectangle.Top).ToList();
+            .Where(e => Gilt(() => !Verdeckt(e))).OrderBy(e => e.BoundingRectangle.Top).ToList();
         Assert.True(felder.Count == 2, $"Raum-Seite: {felder.Count} sichtbare Eingabefelder statt 2.");
         return felder.Select(f => f.AsTextBox()).ToList();
     }
@@ -326,7 +326,7 @@ internal static class InstallerAssistent
     {
         // Über den Namen wie beim Weiter-Knopf; angehakt heißt Toggle-Zustand „On“.
         var treffer = assistent.FindAllDescendants()
-            .FirstOrDefault(k => Gilt(() => !k.IsOffscreen && Beschriftung(k).Contains(haken, StringComparison.Ordinal)));
+            .FirstOrDefault(k => Gilt(() => !Verdeckt(k) && Beschriftung(k).Contains(haken, StringComparison.Ordinal)));
         Assert.True(treffer is not null, $"Fertig-Seite ohne Haken „{haken}“; Elemente: {Elementliste(assistent)} (Log: {optionen.Log})");
         var zustand = treffer!.Patterns.Toggle.PatternOrDefault?.ToggleState.ValueOrDefault;
         Assert.True(zustand == ToggleState.On, $"Haken „{haken}“ ist auf der Fertig-Seite nicht vorausgewählt (Zustand {zustand?.ToString() ?? "ohne Toggle"}).");
@@ -458,7 +458,7 @@ internal static class InstallerAssistent
         try
         {
             return string.Join("|", assistent.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
-                .Where(t => !t.IsOffscreen).Select(t => t.Properties.Name.ValueOrDefault));
+                .Where(t => !Verdeckt(t)).Select(t => t.Properties.Name.ValueOrDefault));
         }
         catch (Exception ex) when (IstUiaFehler(ex))
         {
@@ -516,7 +516,7 @@ internal static class InstallerAssistent
 
     private static bool IstDialogfenster(AutomationElement fenster, AutomationElement? assistent)
     {
-        if (fenster.Properties.ControlType.ValueOrDefault != ControlType.Window || fenster.IsOffscreen)
+        if (fenster.Properties.ControlType.ValueOrDefault != ControlType.Window || Verdeckt(fenster))
         {
             return false;
         }
@@ -551,7 +551,7 @@ internal static class InstallerAssistent
         try
         {
             return assistent.FindAllDescendants()
-                .Where(k => Weiterknoepfe.Contains(Knopfname(k)) && k.IsEnabled && !k.IsOffscreen)
+                .Where(k => Gilt(() => Weiterknoepfe.Contains(Knopfname(k)) && k.IsEnabled && !Verdeckt(k)))
                 .OrderBy(k => k.Properties.ControlType.ValueOrDefault == ControlType.Button ? 0 : 1)
                 .FirstOrDefault();
         }
@@ -560,6 +560,9 @@ internal static class InstallerAssistent
             return null;
         }
     }
+
+    // Meldungsfenster (#32770) der Installer unterstützen IsOffscreen nicht; ohne Angabe zählt ein Element als sichtbar.
+    private static bool Verdeckt(AutomationElement element) => element.Properties.IsOffscreen.ValueOrDefault;
 
     private static string Zeit() => DateTime.Now.ToString("HH:mm:ss.fff");
 
@@ -572,7 +575,7 @@ internal static class InstallerAssistent
         {
             var fenster = automation.GetDesktop().FindAllChildren()
                 .Where(f => Gilt(() => pids.Contains(f.Properties.ProcessId.ValueOrDefault)))
-                .Select(f => $"{f.Properties.ClassName.ValueOrDefault}/„{f.Properties.Name.ValueOrDefault}“/{(Gilt(() => f.IsOffscreen) ? "verdeckt" : "sichtbar")}")
+                .Select(f => $"{f.Properties.ClassName.ValueOrDefault}/„{f.Properties.Name.ValueOrDefault}“/{(Gilt(() => Verdeckt(f)) ? "verdeckt" : "sichtbar")}")
                 .ToList();
             return fenster.Count == 0 ? "keine" : string.Join("; ", fenster);
         }
@@ -604,7 +607,7 @@ internal static class InstallerAssistent
         try
         {
             var elemente = assistent.FindAllDescendants()
-                .Where(e => Gilt(() => !e.IsOffscreen) && e.Properties.ControlType.ValueOrDefault is not ControlType.Text)
+                .Where(e => Gilt(() => !Verdeckt(e)) && e.Properties.ControlType.ValueOrDefault is not ControlType.Text)
                 .Take(40)
                 .Select(e => $"{e.Properties.ControlType.ValueOrDefault}/{e.Properties.ClassName.ValueOrDefault}/„{e.Properties.Name.ValueOrDefault}“"
                              + $"{(Gilt(() => e.IsEnabled) ? string.Empty : "/gesperrt")}");
@@ -620,7 +623,7 @@ internal static class InstallerAssistent
         (knopf.Properties.Name.ValueOrDefault ?? string.Empty).Replace("&", string.Empty, StringComparison.Ordinal).Trim();
 
     private static bool Sichtbar(AutomationElement wurzel, string name) =>
-        wurzel.FindAllDescendants(cf => cf.ByName(name)).Any(e => !e.IsOffscreen);
+        wurzel.FindAllDescendants(cf => cf.ByName(name)).Any(e => !Verdeckt(e));
 
     private static async Task WarteBisAsync(Func<bool> bedingung, TimeSpan timeout, string meldung)
     {
