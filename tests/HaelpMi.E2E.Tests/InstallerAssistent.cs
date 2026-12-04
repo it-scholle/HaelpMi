@@ -349,7 +349,8 @@ internal static class InstallerAssistent
 
     /// <summary>
     /// Prozesse des Installers bzw. Deinstallers: Der Stub startet sich als „&lt;Name&gt;.tmp“, der Deinstaller unins000.exe
-    /// als „_iu…tmp“ im Temp-Ordner. Alle zählen, auch bevor ein Fenster da ist.
+    /// seine zweite Phase als „_unins.tmp“ (ältere Inno-Versionen „_iu…tmp“) im Temp-Ordner. Alle zählen, auch bevor ein
+    /// Fenster da ist.
     /// </summary>
     private static HashSet<int> Pids(Process? gestartet, string programm)
     {
@@ -367,6 +368,7 @@ internal static class InstallerAssistent
                 if (name.Equals(programm, StringComparison.OrdinalIgnoreCase)
                     || name.Equals(programm + ".tmp", StringComparison.OrdinalIgnoreCase)
                     || name.StartsWith("unins0", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals("_unins.tmp", StringComparison.OrdinalIgnoreCase)
                     || (name.StartsWith("_iu", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)))
                 {
                     pids.Add(p.Id);

@@ -25,14 +25,14 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | I2 | Erstinstallation per Doppelklick wie I1 | User | T1 (B), T32 (B, nach vollständiger Deinstallation) | Kundenweg |
 | I3 | Raum-Seite mit leerem Pflichtfeld weiterklicken: Meldung „Bitte eine Raumbezeichnung/Raumnummer eingeben“, Seite bleibt | beide | T1 (A) | Kundenweg |
 | I4 | Haken auf der Fertig-Seite: „Dashboard öffnen“ (Admin) bzw. „HälpMi Konfiguration öffnen“ (User) ist vorausgewählt und öffnet das Fenster | beide | T1, T29, T30, T32 | Kundenweg |
-| I5 | Stille Erstinstallation ohne `settings.json` (`/VERYSILENT`, mit und ohne `/SUPPRESSMSGBOXES`): wird mit Grund abgelehnt, nichts installiert | beide | T28 (B) | Kundenweg |
+| I5 | Stille Erstinstallation ohne `settings.json` (`/VERYSILENT` mit Meldung; mit `/SUPPRESSMSGBOXES` ohne Meldung): wird abgelehnt, nichts installiert | beide | T28 (B; Skript gemeinsam für Admin und User) | Kundenweg |
 | I6 | Stille Installation bzw. Reparatur bei vorhandener `settings.json` (Softwareverteilung) | beide | T24 (A, stille Reparatur); mit `produkt_ref` T1 | Kundenweg |
 | I7 | Update vom Kundenstand 0.46.1 per Doppelklick bei laufendem Agent: keine Raum-Seite, Geräte-ID, Raum und Lizenz bleiben, genau ein Agent mit neuer Version, keine Firewall-Sperre | User | T30 (Kundenstand per Assistent), T1 (Update), T31 (Ergebnis), alle auf C | Kundenweg |
-| I8 | Gleiche Version erneut per Doppelklick: Rückfrage „Erneut installieren (Reparatur)?“ → Ja, Raum-Seite übersprungen, Geräte-ID bleibt | beide | T29 (A) | Kundenweg |
-| I9 | Reparatur-Rückfrage mit Nein: Installer endet, nichts geändert, Agent läuft weiter | beide | T29 (A) | Kundenweg |
+| I8 | Gleiche Version erneut per Doppelklick: Rückfrage „Erneut installieren (Reparatur)?“ → Ja, Raum-Seite übersprungen, Geräte-ID bleibt | beide | T29 (A; Skript gemeinsam) | Kundenweg |
+| I9 | Reparatur-Rückfrage mit Nein: Installer endet, nichts geändert, Agent läuft weiter | beide | T29 (A; Skript gemeinsam) | Kundenweg |
 | I10 | Älteren Installer starten (Downgrade): Meldung „neuere Version“, Abbruch, nichts geändert | beide | T31 (C, 0.46.1 nach dem Update) | Kundenweg |
-| I11 | Deinstallation über Startmenü „HälpMi entfernen“, Rückfrage „Einstellungen entfernen?“ → Nein: Programm, Aufgabe und Startmenü weg, `settings.json` bleibt | beide | T32 (B) | Kundenweg |
-| I12 | Neuinstallation nach I11 per Doppelklick: Raum-Seite übersprungen, Geräte-ID gleich | beide | T32 (B) | Kundenweg |
+| I11 | Deinstallation über Startmenü „HälpMi entfernen“, Rückfrage „Einstellungen entfernen?“ → Nein: Programm, Aufgabe und Startmenü weg, `settings.json` bleibt | beide | T32 (B; Skript gemeinsam) | Kundenweg |
+| I12 | Neuinstallation nach I11 per Doppelklick: Raum-Seite übersprungen, Geräte-ID gleich | beide | T32 (B; Skript gemeinsam) | Kundenweg |
 | I13 | Deinstallation wie I11, Rückfrage → Ja: alles entfernt (Programm, Daten, Aufgabe, Firewall-Regeln); ebenso über den Hinweis „Jetzt deinstallieren“ | beide | T32 (B, danach Neuinstallation mit Raum-Seite), T37 (C) | Kundenweg |
 | I14 | Installer mit Kundenpasswort (optional) | beide | – | Lücke: braucht eine eigene Installer-Variante im Build-Job (Entscheidung offen) |
 | I15 | Autostart bei Windows-Anmeldung | beide | T1 prüft die Aufgabe, die Tests starten sie per `schtasks /Run` | Ausnahme: eine echte Ab-/Anmeldung trennt die Runner-Sitzung; Handtest 9e |
@@ -131,6 +131,7 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
   Löschen ist aber ein anderes Profil bzw. keine Gruppe gewählt, „Rückgängig“ wirkt dann auf das andere Profil bzw.
   gar nicht. Das Löschen lässt sich so nicht zurücknehmen.
 - Ein vom System oder einem anderen Programm belegtes Tastenkürzel meldet der Agent nur im `audit.log` (F5).
+- Der Admin- und User-Installer zeigt bei `/VERYSILENT /SUPPRESSMSGBOXES` auf einem neuen Gerät die Meldung „nicht unbeaufsichtigt“ trotzdem (`MsgBox` statt `SuppressibleMsgBox`) und wartet auf „OK“; eine Softwareverteilung hängt dort (T28, Marke `[T28S]`).
 - „Erneut suchen“ im Einstellungsfenster gibt außer dem kurz gesperrten Knopf keine Rückmeldung.
 
 ## Zählung

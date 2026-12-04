@@ -26,6 +26,10 @@ internal static class E2EUmgebung
     /// <summary>Tag oder Commit, aus dem Agent und Installer dieses Laufs gebaut wurden; null = Stand des PR (Workflow-Input produkt_ref).</summary>
     public static string? ProduktRef => Env("HAELPMI_E2E_PRODUKT_REF");
 
+    /// <summary>true, wenn <paramref name="geraet"/> (z. B. „a“) an diesem Lauf beteiligt ist (Workflow-Input vms).</summary>
+    public static bool MitGeraet(string geraet) =>
+        (Env("HAELPMI_E2E_GERAETE") ?? string.Empty).Split(',', StringSplitOptions.TrimEntries).Contains(geraet, StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Anzahl Zyklen für T10 (Workflow-Input zyklen), Default 25.</summary>
     public static int Zyklen => int.TryParse(Env("HAELPMI_E2E_ZYKLEN"), out var n) && n > 0 ? n : 25;
 

@@ -66,7 +66,7 @@ internal static class Altstand
 
     /// <summary>
     /// true, wenn <paramref name="test"/> den Installer wie ein Kunde über den Assistenten bedienen soll. Mit
-    /// <c>produkt_ref</c> nicht: Stände vor dem Fix für #254, mit Inno Setup ab 7.1 gebaut, stürzen im Assistenten ab, jeder
+    /// <c>produkt_ref</c> nicht: Stände vor dem Fix des Installer-Absturzes bei der Erstinstallation, mit Inno Setup ab 7.1 gebaut, stürzen im Assistenten ab, jeder
     /// Negativtest gegen sie wäre schon an der Installation rot. Dann installiert T1 still mit vorab geschriebener
     /// settings.json (Testvorbereitung) und die übrigen Kundenweg-Installationen entfallen, außer der Test steht in
     /// <c>erwartet_rot</c>.
@@ -74,7 +74,7 @@ internal static class Altstand
     /// <param name="test">T-Kürzel ohne Fehlerbild-Buchstaben, z. B. „T1“.</param>
     public static bool Kundenweg(string test)
     {
-        if (E2EUmgebung.ProduktRef is null || ErwartetRot().Contains(test))
+        if (E2EUmgebung.ProduktRef is null || ErwartetRot().Contains(test) || ErwartetRot().Contains(test + "A"))
         {
             return true;
         }

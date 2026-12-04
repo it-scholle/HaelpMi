@@ -17,9 +17,19 @@ public partial class GeraetATests
         });
 
     [Fact, TestPriority(164), Trait("Teil", ZweiGeraete.Teil), Trait("Bereich", "Bedienung")]
-    public Task T36_Dashboard_GeraeteReiter() =>
-        Artefakte.SichereAsync(nameof(T36_Dashboard_GeraeteReiter), async () =>
-            await Dashboardwege.GeraeteReiterAsync(await DeviceIdDerGegenseiteAsync("b")));
+    public async Task T36_Dashboard_GeraeteReiter()
+    {
+        try
+        {
+            await Artefakte.SichereAsync(nameof(T36_Dashboard_GeraeteReiter), async () =>
+                await Dashboardwege.GeraeteReiterAsync(await DeviceIdDerGegenseiteAsync("b")));
+        }
+        finally
+        {
+            // Auch nach einem Fehlschlag: B wartet in T34 darauf, bevor es Raum und Installation ändert.
+            Rendezvous.Signal(Dashboardwege.MarkeAFertig);
+        }
+    }
 
     /// <summary>Nach T29, vor T27: C wird dabei deinstalliert und gelöscht.</summary>
     [Fact, TestPriority(167), Trait("Teil", DreiGeraete.Teil), Trait("Bereich", "Bedienung")]

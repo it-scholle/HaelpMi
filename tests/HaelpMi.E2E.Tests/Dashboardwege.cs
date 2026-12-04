@@ -21,6 +21,9 @@ internal static class Dashboardwege
     private const string GruppenName = "E2E-T35-Gruppe";
     private const string Alarmtext = "E2E-T35 Alarmtext";
 
+    /// <summary>A ist mit T35 und T36 fertig; erst dann ändert B Raum (T34) und Installation (T32).</summary>
+    public const string MarkeAFertig = "t36-a-fertig";
+
     private static readonly TimeSpan SpeicherTimeout = TimeSpan.FromSeconds(15);
 
     /// <summary>

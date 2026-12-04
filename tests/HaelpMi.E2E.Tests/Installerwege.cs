@@ -45,10 +45,15 @@ internal static class Installerwege
         PruefeNichtsInstalliert("mit Meldungen");
 
         var logOhne = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t28-suppress.log");
-        var exitOhne = await Prozess.UeberShellStartenUndWartenAsync(E2EUmgebung.InstallerPfad,
-            $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{logOhne}\"", TimeSpan.FromMinutes(5));
-        Assert.True(exitOhne != 0, $"Stille Erstinstallation mit /SUPPRESSMSGBOXES endete mit Exit-Code 0 (Log: {logOhne}).");
+        // Eine Meldung trotz /SUPPRESSMSGBOXES wird beantwortet, damit kein Installer hängen bleibt und T1 stört.
+        var ohne = await InstallerAssistent.StarteUndFuehreDurchAsync(E2EUmgebung.InstallerPfad,
+            $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{logOhne}\"",
+            new AssistentOptionen { Dialoge = [new Dialogregel(TextSilentAbgelehnt, Antwort.OK)], Log = logOhne });
         PruefeNichtsInstalliert("mit /SUPPRESSMSGBOXES");
+        Assert.True(ohne.ExitCode is not null and not 0, $"Stille Erstinstallation mit /SUPPRESSMSGBOXES endete mit Exit-Code {ohne.ExitCode} (Log: {logOhne}).");
+        Assert.True(ohne.Dialoge.Count == 0,
+            $"[T28S] Stille Erstinstallation mit /SUPPRESSMSGBOXES zeigt trotzdem die Meldung „{TextSilentAbgelehnt}“ und wartet auf „OK“; " +
+            $"eine Softwareverteilung bliebe dort ohne Ende stehen (Log: {logOhne}).");
     }
 
     private static void PruefeNichtsInstalliert(string fall)

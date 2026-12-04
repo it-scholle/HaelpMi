@@ -31,7 +31,13 @@ internal static class Installation
         Assert.True(update || !File.Exists(AppPaths.SettingsFilePath),
             "settings.json existiert schon - VM ist nicht auf clean-base, eine Erstinstallation lässt sich so nicht prüfen.");
 
-        HaelpMiApp.BeendeAlles();
+        var kundenweg = Altstand.Kundenweg("T1");
+        if (!(update && kundenweg))
+        {
+            // Beim Update läuft der alte Agent wie beim Kunden weiter; der Installer muss ihn selbst beenden.
+            HaelpMiApp.BeendeAlles();
+        }
+
         Directory.CreateDirectory(Artefakte.Ordner);
         var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}.log");
         var gruppeAusLizenz = E2EUmgebung.LizenzPfad is { } lizenzDatei
@@ -39,7 +45,6 @@ internal static class Installation
             : null;
 
         OwnSettings? vorgabe;
-        var kundenweg = Altstand.Kundenweg("T1");
         if (kundenweg)
         {
             vorgabe = update ? JsonFileStore.Load<OwnSettings>(AppPaths.SettingsFilePath) : null;
@@ -160,7 +165,7 @@ internal static class Installation
         }
 
         HaelpMiApp.BeendeAlles();
-        if (kundenweg && E2EUmgebung.LizenzPfad is { } lizenzNachher)
+        if (kundenweg && !update && E2EUmgebung.LizenzPfad is { } lizenzNachher)
         {
             // Der Assistent legt %ProgramData%\HaelpMi mit seinen Rechten an; die Lizenz kommt danach, vor dem rechtelosen Start.
             // Wie der Kunde sie einspielt, prüft T9 (Dashboard) bzw. die Übernahme per Gossip.

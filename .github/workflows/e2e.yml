@@ -116,7 +116,7 @@ jobs:
       # innosetup-7.1.1-x64.exe, Digest laut GitHub-Release is-7_1_1 (jrsoftware/issrc).
       INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
       # Kundenstand für den Update-Test T30 auf C. Mit Inno Setup vor 7.1 gebaut wie beim Kunden: mit 7.1 stürzt
-      # dieser Stand bei der Erstinstallation ab (#252). Digest von innosetup-7.0.2-x64.exe laut GitHub-Release is-7_0_2.
+      # dieser Stand bei der Erstinstallation ab. Digest von innosetup-7.0.2-x64.exe laut GitHub-Release is-7_0_2.
       KUNDENSTAND_REF: v0.46.1
       KUNDENSTAND_VERSION: 0.46.1
       KUNDENSTAND_INNO_VERSION: 7.0.2
