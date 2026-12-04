@@ -47,6 +47,73 @@ internal static class Artefakte
         return ziel;
     }
 
+    /// <summary>
+    /// Diagnose im Moment eines Befunds, noch bevor der Test aufräumt oder die Lizenz zurückwechselt: zuerst Screenshot,
+    /// dann die Fensterliste des Agents und das Ende der Betriebs-Logs, danach Logs und Daten wie bei <see cref="Sammle"/>.
+    /// </summary>
+    public static string SammleSofort(string testName, HaelpMiApp app)
+    {
+        var ziel = Path.Combine(Ordner, $"{DateTime.Now:yyyyMMdd-HHmmss}-{testName}-sofort");
+        Directory.CreateDirectory(ziel);
+
+        Versuche(ziel, () => Capture.Screen().ToFile(Path.Combine(ziel, "bildschirm.png")));
+        Versuche(ziel, () => File.WriteAllText(Path.Combine(ziel, "fenster.txt"), app.FensterListe(HaelpMiApp.AgentProzess)));
+        Versuche(ziel, () => File.WriteAllText(Path.Combine(ziel, "log-ende.txt"), LogEnde(LogEndeZeilen)));
+
+        foreach (var ordner in E2EUmgebung.LogOrdner())
+        {
+            Versuche(ziel, () => KopiereDateien(ordner, "*.log", ziel));
+        }
+
+        Versuche(ziel, () => KopiereDateien(E2EUmgebung.DatenOrdner, "*.json", Path.Combine(ziel, "daten")));
+        return ziel;
+    }
+
+    private const int LogEndeZeilen = 200;
+
+    private static string LogEnde(int zeilen)
+    {
+        var text = new System.Text.StringBuilder();
+        foreach (var ordner in E2EUmgebung.LogOrdner().Where(Directory.Exists))
+        {
+            foreach (var datei in Directory.GetFiles(ordner, "*.log"))
+            {
+                try
+                {
+                    AnhaengenLogEnde(text, datei, zeilen);
+                }
+                catch (IOException ex)
+                {
+                    text.AppendLine($"=== {datei}: nicht lesbar ({ex.Message}) ===");
+                }
+            }
+        }
+
+        return text.ToString();
+    }
+
+    private static void AnhaengenLogEnde(System.Text.StringBuilder text, string datei, int zeilen)
+    {
+        // Der Agent schreibt weiter; nur lesend und mit geteiltem Zugriff öffnen.
+        using var stream = new FileStream(datei, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var leser = new StreamReader(stream);
+        var ende = new Queue<string>();
+        while (leser.ReadLine() is { } zeile)
+        {
+            ende.Enqueue(zeile);
+            if (ende.Count > zeilen)
+            {
+                ende.Dequeue();
+            }
+        }
+
+        text.AppendLine($"=== {datei} (letzte {ende.Count} Zeilen) ===");
+        foreach (var zeile in ende)
+        {
+            text.AppendLine(zeile);
+        }
+    }
+
     // Die Installer legen Programmregeln an ("HälpMi Agent", beim Admin zusätzlich "HälpMi Konfiguration"),
     // ältere Stände Portregeln nur für 51500/51501; für Vergleichsläufe werden beide Arten aufgelistet.
     private const string NetzwerkDiagnose = """

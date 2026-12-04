@@ -30,6 +30,11 @@ public partial class GeraetBTests
                 var pid = AgentPid();
                 await PruefeBefundAsync(befunde, () => ErwarteAblaufHinweisAsync(app, "T17", "ohne Neustart",
                     ablauf - DateTime.UtcNow + TimeSpan.FromSeconds(60)));
+                if (befunde.Count > 0)
+                {
+                    _ausgabe.WriteLine($"T17: Hinweis auf B fehlt oder passt nicht, Diagnose sofort gesichert unter {Artefakte.SammleSofort(nameof(T17_Regression181_HinweisOhneNeustart), app)}");
+                }
+
                 if (AgentPid() != pid)
                 {
                     befunde.Add($"Der Agent auf B wurde während T17 neu gestartet (PID {pid} -> {AgentPid()}); der Nachweis gilt nur ohne Neustart.");

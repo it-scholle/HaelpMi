@@ -112,7 +112,7 @@ public partial class GeraetATests
             await ErwarteErinnerungAsync(app, befunde, "L4",
                 t => Regex.IsMatch(t, @"^Lizenz seit \d+ Tag\(en\) abgelaufen") && t.Contains("Bearbeitung ist bis dahin gesperrt", StringComparison.Ordinal),
                 "'Lizenz seit … abgelaufen … Bearbeitung ist bis dahin gesperrt …'");
-            (banner, bearbeitbar) = await DashboardLizenzstandAsync(app, "L4");
+            (banner, bearbeitbar) = await DashboardLizenzstandAsync(app, "L4", befunde);
             if (bearbeitbar)
             {
                 befunde.Add($"Produktbefund L4: mit abgelaufener Lizenz ist 'Neues Alarm-Profil' nicht gesperrt (Banner '{banner}').");
@@ -151,10 +151,30 @@ public partial class GeraetATests
         }
     }
 
+    /// <param name="befundeToast">Gesetzt: wie ein Admin über „Dashboard öffnen“ im Erinnerungs-Toast statt über das Startmenü (L7);
+    /// fehlt der Toast, ist das ein Befund und das Startmenü springt ein.</param>
     /// <returns>Sichtbarer Text des Lizenz-Banners und ob "Neues Alarm-Profil" bedienbar ist.</returns>
-    private async Task<(string Banner, bool Bearbeitbar)> DashboardLizenzstandAsync(HaelpMiApp app, string stufe)
+    private async Task<(string Banner, bool Bearbeitbar)> DashboardLizenzstandAsync(HaelpMiApp app, string stufe, List<string>? befundeToast = null)
     {
-        var seite = DashboardSeite.Oeffne(app);
+        DashboardSeite seite;
+        BeendeKonfiguration();
+        if (befundeToast is not null && app.FindeToast(ErinnerungsToast) is { } toast)
+        {
+            Element(toast, "OpenButton").AsButton().Invoke();
+            seite = DashboardSeite.Uebernimm(app);
+            await PruefeBefundAsync(befundeToast, () => WarteBisAsync(() => app.FindeToast(ErinnerungsToast) is null, TimeSpan.FromSeconds(5),
+                $"Produktbefund {stufe}: der Erinnerungs-Toast schließt sich nach „Dashboard öffnen“ nicht."));
+        }
+        else
+        {
+            if (befundeToast is not null)
+            {
+                befundeToast.Add($"Produktbefund {stufe}: kein Erinnerungs-Toast mit „Dashboard öffnen“, Dashboard über das Startmenü geöffnet.");
+            }
+
+            seite = DashboardSeite.Oeffne(app);
+        }
+
         seite.WaehleTab("Alarm-Profile");
         await Task.Delay(1000);
         var banner = SichtbarerText(seite.Fenster, "LicenseWarningText");
