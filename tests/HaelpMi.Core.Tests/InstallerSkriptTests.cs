@@ -56,6 +56,23 @@ public class InstallerSkriptTests
         Assert.Contains("Result := False;", rumpf);
     }
 
+    /// <summary>
+    /// Ohne Meldung (/SUPPRESSMSGBOXES) bleibt nur das Setup-Log. Es muss auch ohne /LOG entstehen, sonst ist der Abbruchgrund
+    /// einer Softwareverteilung nicht mehr nachvollziehbar.
+    /// </summary>
+    [Theory]
+    [InlineData("HaelpMi.iss")]
+    [InlineData("HaelpMi-Admin.iss")]
+    public void SetupLog_WirdAuchOhneLogSchalterGeschrieben(string skript)
+    {
+        var zeilen = File.ReadAllLines(Path.Combine(InstallerOrdner, skript)).Select(z => OhneKommentar(z).Trim()).ToList();
+        var start = zeilen.IndexOf("[Setup]");
+        Assert.True(start >= 0, $"[Setup] fehlt in {skript}.");
+        var abschnitt = zeilen.Skip(start + 1).TakeWhile(z => !z.StartsWith('[')).ToList();
+
+        Assert.Contains(abschnitt, z => Regex.IsMatch(z, @"^SetupLogging\s*=\s*yes$", RegexOptions.IgnoreCase));
+    }
+
     private static string OhneKommentar(string zeile)
     {
         if (zeile.TrimStart().StartsWith(';'))

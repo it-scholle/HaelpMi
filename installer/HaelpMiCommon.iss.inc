@@ -270,7 +270,7 @@ begin
   // interaktiv beantworten. Bei einem Update/einer Reparatur (settings.json existiert
   // bereits) wird die Seite ohnehin übersprungen (ShouldSkipPage) und silent bleibt erlaubt.
   // Mit /SUPPRESSMSGBOXES kommt keine Meldung, sonst hinge eine Softwareverteilung am OK; der Grund
-  // steht dann nur im Log (/LOG), Setup endet mit Exit-Code 1 (InitializeSetup = False).
+  // steht dann nur im Setup-Log (SetupLogging=yes bzw. /LOG), Setup endet mit Exit-Code 1 (InitializeSetup = False).
   if Result and WizardSilent() and not FileExists(ExpandConstant('{commonappdata}\HaelpMi\settings.json')) then
   begin
     Log('Abbruch: Erstinstallation ohne settings.json braucht Raumbezeichnung und Raumnummer und ist unbeaufsichtigt nicht möglich.');

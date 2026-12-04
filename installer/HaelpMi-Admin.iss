@@ -42,6 +42,9 @@ ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 UninstallDisplayIcon={app}\{#MyAgentExeName}
 SetupIconFile=haelpmi_icon.ico
+; Setup-Log immer schreiben (%TEMP%\Setup Log JJJJ-MM-TT #NNN.txt), nicht nur mit /LOG: bricht eine
+; stille Installation mit /SUPPRESSMSGBOXES ab, steht der Grund sonst nirgends.
+SetupLogging=yes
 ; Siehe HaelpMi.iss für die ausführliche Begründung - identisches Vorgehen hier.
 CloseApplications=no
 #if InstallerPassword != ""

@@ -66,6 +66,9 @@ ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 UninstallDisplayIcon={app}\{#MyAgentExeName}
 SetupIconFile=haelpmi_icon.ico
+; Setup-Log immer schreiben (%TEMP%\Setup Log JJJJ-MM-TT #NNN.txt), nicht nur mit /LOG: bricht eine
+; stille Installation mit /SUPPRESSMSGBOXES ab, steht der Grund sonst nirgends.
+SetupLogging=yes
 ; Nutzerwunsch 06.08.2026: die "Schließe die Anwendungen automatisch"-Rückfrage von Inno's
 ; eingebautem Restart Manager spart sich der Nutzer. Erster Versuch war CloseApplications=
 ; force - das unterdrückt die Rückfrage NICHT: Inno's Restart-Manager-Erkennung (und die
