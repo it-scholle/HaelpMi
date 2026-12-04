@@ -73,6 +73,92 @@ public class InstallerSkriptTests
         Assert.Contains(abschnitt, z => Regex.IsMatch(z, @"^SetupLogging\s*=\s*yes$", RegexOptions.IgnoreCase));
     }
 
+    /// <summary>
+    /// Reparatur-Rückfrage und Downgrade-Sperre hängen daran, dass GetInstalledVersion den Uninstall-Schlüssel findet,
+    /// den Inno aus AppId anlegt. In AppId= ist „{{“ das Escape für „{“, in einem Pascal-String im [Code] nicht.
+    /// </summary>
+    [Theory]
+    [InlineData("HaelpMi.iss")]
+    [InlineData("HaelpMi-Admin.iss")]
+    public void GetInstalledVersion_LiestDenUninstallSchluesselDenInnoAnlegt(string skript)
+    {
+        var defines = IsppDefines();
+        var schluesselName = Expandiere(AppIdVon(skript), defines).Replace("{{", "{", StringComparison.Ordinal);
+
+        var treffer = Regex.Match(Prozedur(InnoCode(), "GetInstalledVersion", "function"), @"KeyPath := '([^']*)';");
+        Assert.True(treffer.Success, "KeyPath in GetInstalledVersion nicht gefunden - Test an das Skript anpassen.");
+
+        Assert.Equal($@"Software\Microsoft\Windows\CurrentVersion\Uninstall\{schluesselName}_is1", Expandiere(treffer.Groups[1].Value, defines));
+    }
+
+    /// <summary>Mit einer anderen AppId erkennt der Installer bestehende Installationen nicht mehr als dasselbe Produkt.</summary>
+    [Theory]
+    [InlineData("HaelpMi.iss")]
+    [InlineData("HaelpMi-Admin.iss")]
+    public void AppId_BleibtUnveraendert(string skript)
+    {
+        Assert.Equal("{{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}", Expandiere(AppIdVon(skript), IsppDefines()));
+    }
+
+    private static string AppIdVon(string skript)
+    {
+        var zeile = File.ReadAllLines(Path.Combine(InstallerOrdner, skript))
+            .Select(z => OhneKommentar(z).Trim())
+            .FirstOrDefault(z => z.StartsWith("AppId=", StringComparison.OrdinalIgnoreCase));
+        Assert.True(zeile is not null, $"AppId= fehlt in {skript}.");
+        return zeile["AppId=".Length..].Trim();
+    }
+
+    /// <summary>
+    /// #define-Werte aus HaelpMiCommon.iss.inc, soweit sie aus String-Literalen und schon bekannten Namen mit „+“
+    /// bestehen (das deckt MyAppId ab); alles andere bleibt unaufgelöst.
+    /// </summary>
+    private static Dictionary<string, string> IsppDefines()
+    {
+        var defines = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var zeile in File.ReadAllLines(Path.Combine(InstallerOrdner, "HaelpMiCommon.iss.inc")))
+        {
+            var define = Regex.Match(zeile, @"^\s*#define\s+(\w+)\s+(.+?)\s*$");
+            if (!define.Success)
+            {
+                continue;
+            }
+
+            var wert = new System.Text.StringBuilder();
+            var aufgeloest = true;
+            foreach (var teil in define.Groups[2].Value.Split('+').Select(t => t.Trim()))
+            {
+                if (teil.Length >= 2 && teil[0] == '"' && teil[^1] == '"')
+                {
+                    wert.Append(teil[1..^1]);
+                }
+                else if (defines.TryGetValue(teil, out var bekannt))
+                {
+                    wert.Append(bekannt);
+                }
+                else
+                {
+                    aufgeloest = false;
+                    break;
+                }
+            }
+
+            if (aufgeloest)
+            {
+                defines[define.Groups[1].Value] = wert.ToString();
+            }
+        }
+
+        return defines;
+    }
+
+    private static string Expandiere(string text, Dictionary<string, string> defines) =>
+        Regex.Replace(text, @"\{#(\w+)\}", m =>
+        {
+            Assert.True(defines.TryGetValue(m.Groups[1].Value, out var wert), $"#define {m.Groups[1].Value} nicht auflösbar - Test an das Skript anpassen.");
+            return wert!;
+        });
+
     private static string OhneKommentar(string zeile)
     {
         if (zeile.TrimStart().StartsWith(';'))
