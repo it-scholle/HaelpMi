@@ -36,7 +36,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      # 8.0 für Stände vor der Umstellung auf .NET 10 (z. B. 0.46.x), 10.0 für aktuelle Stände und die Lizenzerzeugung.
+      # Die Stände haben keine global.json: gebaut wird mit dem neuesten SDK (10.0), auch net8.0-Stände (0.46.x).
+      # 8.0 liefert dazu die passende Laufzeit; 10.0 braucht die Lizenzerzeugung (lädt HaelpMi.Core in PowerShell).
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |

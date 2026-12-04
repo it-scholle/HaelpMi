@@ -177,8 +177,9 @@ foreach ($stand in $konfiguration.Staende) {
     $info.Add("Stand $($stand.Version) ($($stand.Kennzeichen))")
     $info.Add("  Ref:        $($stand.Ref)")
     $info.Add("  Commit:     $($stand.Sha)")
-    $info.Add("  Inno Setup: $($stand.InnoGeprueft) (laut ISCC "Compiler engine version" geprüft)")
+    $info.Add("  Inno Setup: $($stand.InnoGeprueft) (laut ISCC-Zeile 'Compiler engine version' geprüft)")
     $info.Add("  Nutzlast:   $($stand.Projekte -join ', ')")
+    $info.Add("  .NET-SDK:   $(dotnet --version) (ohne global.json im Stand baut immer das neueste SDK)")
     $info.Add("  Admin:      $($stand.Admin)")
     $info.Add("  User:       $($stand.User)")
 }
@@ -186,7 +187,8 @@ foreach ($stand in $konfiguration.Staende) {
 
 $summen = Get-ChildItem -LiteralPath $Ausgabe -File | Sort-Object Name |
     ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" }
-[IO.File]::WriteAllLines((Join-Path $Ausgabe 'SHA256SUMS.txt'), $summen, [Text.UTF8Encoding]::new($false))
+# LF statt CRLF, damit sha256sum -c unter Linux die Dateinamen ohne angehängtes CR liest.
+[IO.File]::WriteAllText((Join-Path $Ausgabe 'SHA256SUMS.txt'), ($summen -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
 
 $info | Write-Host
 if ($env:GITHUB_STEP_SUMMARY) {
