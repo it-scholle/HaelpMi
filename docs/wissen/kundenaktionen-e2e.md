@@ -17,6 +17,12 @@ Spalte „Stand“:
 
 Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 
+Installer und Deinstaller laufen erhöht (beim Kunden nach der UAC-Abfrage), der Test-Runner auf den VMs nicht.
+Windows lässt UI Automation nicht von einem Prozess mit niedrigerer Integritätsstufe auf einen erhöhten zugreifen
+(UIPI). Der `InstallerAssistent` startet deshalb die Test-Assembly als erhöhten Hilfsprozess
+(`dotnet HaelpMi.E2E.Tests.dll assistent …`), der den Installer startet und wie ein Kunde bedient. Die übrigen
+Fenster (Agent, Einstellungen, Dashboard) laufen wie beim Kunden ohne Adminrechte und werden direkt bedient.
+
 ## Installer
 
 | # | Aktion | Rolle | Testfall | Stand |
@@ -109,7 +115,7 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | L4 | Ohne Lizenz: Erinnerung, Sperre, Banner; Selbsttest geht | beide | T9 L1 | Kundenweg (Lizenzdatei-Wechsel ist Testvorbereitung) |
 | L5 | Bald ablaufend: Warnung, „Später erinnern“ | Admin | T9 L3 | Kundenweg |
 | L6 | Abgelaufen: Soft-Expiry, Hinweise | beide | T9 L4, T17 | Kundenweg |
-| L7 | Erinnerungs- bzw. Kontingent-Hinweis „Dashboard öffnen“ | Admin | – | Lücke: gehört in T9 L3 (dort liegt der Zustand vor); nächster Schritt |
+| L7 | Erinnerungs- bzw. Kontingent-Hinweis „Dashboard öffnen“ | Admin | T9 L4 (Erinnerungs-Toast) | Kundenweg (Kontingent-Hinweis: siehe L8) |
 | L8 | Kontingent überschritten: Hinweis je Gerät „Gelesen“ | Admin | – | Lücke: braucht eine Lizenz mit Kontingent 1 im Build-Job (Entscheidung offen) |
 | L9 | Lizenz-Übernahme vom Peer (automatisch) | beide | T9, T14 | Kundenweg (keine Bedienung) |
 
@@ -131,7 +137,7 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
   Löschen ist aber ein anderes Profil bzw. keine Gruppe gewählt, „Rückgängig“ wirkt dann auf das andere Profil bzw.
   gar nicht. Das Löschen lässt sich so nicht zurücknehmen.
 - Ein vom System oder einem anderen Programm belegtes Tastenkürzel meldet der Agent nur im `audit.log` (F5).
-- Der Admin- und User-Installer zeigt bei `/VERYSILENT /SUPPRESSMSGBOXES` auf einem neuen Gerät die Meldung „nicht unbeaufsichtigt“ trotzdem (`MsgBox` statt `SuppressibleMsgBox`) und wartet auf „OK“; eine Softwareverteilung hängt dort (T28, Marke `[T28S]`).
+- Der Admin- und User-Installer zeigt bei `/VERYSILENT /SUPPRESSMSGBOXES` auf einem neuen Gerät die Meldung „nicht unbeaufsichtigt“ trotzdem (`MsgBox` statt `SuppressibleMsgBox`) und wartet auf „OK“; eine Softwareverteilung hängt dort (T28, Marke `[T28S]`). Behoben in #263; bis dahin ist T28 auf B erwartet rot.
 - „Erneut suchen“ im Einstellungsfenster gibt außer dem kurz gesperrten Knopf keine Rückmeldung.
 
 ## Zählung
@@ -139,8 +145,8 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | Stand | Aktionen | Kundenweg | nur Abkürzung | Lücke | Ausnahme |
 |---|---|---|---|---|---|
 | vor #259 (develop plus T27 aus #255) | 70 | 26 | 3 | 35 | 6 |
-| mit #259 | 71 | 59 | 0 | 5 | 7 |
+| mit #259 | 71 | 60 | 0 | 4 | 7 |
 
 Mit #259 kam I16 (UAC-Abfrage) als Ausnahme dazu. Offene Lücken: I14 (Kundenpasswort), D18 (Edit-Lock zweier Admins),
-L7 (Hinweis „Dashboard öffnen“), L8 (Kontingent-Hinweis „Gelesen“), F5 (belegtes Tastenkürzel, wartet auf Produktentscheidung).
+L8 (Kontingent-Hinweis „Gelesen“), F5 (belegtes Tastenkürzel, wartet auf Produktentscheidung).
 Ob ein Fall auf den VMs wirklich grün läuft, steht im PR (E2E-Lauf).

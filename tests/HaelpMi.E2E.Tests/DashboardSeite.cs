@@ -39,6 +39,16 @@ internal sealed class DashboardSeite
         return new DashboardSeite(fenster);
     }
 
+    /// <summary>Dashboard, das ein anderer Weg geöffnet hat (z. B. „Dashboard öffnen“ im Erinnerungs-Toast).</summary>
+    public static DashboardSeite Uebernimm(HaelpMiApp app)
+    {
+        var fenster = app.WarteAufFenster(KonfigProzess, FenstertitelFuerVerknuepfung(Role.Admin), null, FensterTimeout);
+        fenster.Patterns.Window.PatternOrDefault?.SetWindowVisualState(WindowVisualState.Maximized);
+        fenster.SetForeground();
+        Thread.Sleep(500);
+        return new DashboardSeite(fenster);
+    }
+
     public AutomationElement Element(string automationId) => HaelpMiApp.Element(Fenster, automationId);
 
     public void WaehleTab(string kopf)
