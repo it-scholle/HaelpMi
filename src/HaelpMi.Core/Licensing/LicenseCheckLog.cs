@@ -11,7 +11,7 @@ public static class LicenseCheckLog
 {
     public const string Modul = "Lizenz";
 
-    /// <param name="anlass">Was die Prüfung ausgelöst hat, z. B. „Start“ oder „Nachprüfung“.</param>
+    /// <param name="anlass">Was die Prüfung ausgelöst hat, z. B. „Start“ oder „Timer“.</param>
     /// <param name="vorher">Zuletzt ausgewertete Warnstufe; <c>null</c> bei der ersten Prüfung nach dem Start.</param>
     /// <param name="ohneHinweisGrund">Warum kein Hinweis fällig ist, obwohl er sonst geprüft würde (z. B. Installer-Start); sonst <c>null</c>.</param>
     public static string Pruefung(
@@ -32,6 +32,9 @@ public static class LicenseCheckLog
 
     public static string HinweisAngezeigt(LicenseWarningLevel stufe, bool mitDashboardKnopf) =>
         $"Lizenz-Hinweis angezeigt (Warnstufe {stufe}, {(mitDashboardKnopf ? "mit" : "ohne")} „Dashboard öffnen“).";
+
+    public static string HinweisGeschlossen(LicenseWarningLevel vorher, LicenseWarningLevel jetzt) =>
+        $"Offener Lizenz-Hinweis geschlossen, Warnstufe {vorher} -> {jetzt}.";
 
     /// <param name="grund">Kurzer technischer Grund, ohne Nutzerinhalte.</param>
     public static string HinweisNichtAngezeigt(LicenseWarningLevel stufe, string grund) =>

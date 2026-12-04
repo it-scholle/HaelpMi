@@ -285,9 +285,10 @@ public partial class App : System.Windows.Application
         BetriebsLog.Info(LicenseCheckLog.Modul, LicenseCheckLog.Pruefung(anlass, _license, previous, warning.Level, due, null, nextCheck, now));
         if (!due)
         {
-            if (previous is not null && previous != warning.Level)
+            if (previous is not null && previous != warning.Level && _licenseReminderToast is { } offen)
             {
-                _licenseReminderToast?.Close();
+                BetriebsLog.Info(LicenseCheckLog.Modul, LicenseCheckLog.HinweisGeschlossen(previous.Value, warning.Level));
+                offen.Close();
             }
 
             return;

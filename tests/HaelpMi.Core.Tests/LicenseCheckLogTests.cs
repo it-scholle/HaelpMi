@@ -74,6 +74,8 @@ public sealed class LicenseCheckLogTests : IDisposable
             LicenseCheckLog.HinweisAngezeigt(LicenseWarningLevel.Expired, mitDashboardKnopf: false));
         Assert.Equal("Lizenz-Hinweis fällig (Warnstufe Expired), aber nicht angezeigt: Fenster ist nach dem Öffnen nicht sichtbar.",
             LicenseCheckLog.HinweisNichtAngezeigt(LicenseWarningLevel.Expired, "Fenster ist nach dem Öffnen nicht sichtbar"));
+        Assert.Equal("Offener Lizenz-Hinweis geschlossen, Warnstufe ExpiringSoon -> None.",
+            LicenseCheckLog.HinweisGeschlossen(LicenseWarningLevel.ExpiringSoon, LicenseWarningLevel.None));
     }
 
     [Fact]
