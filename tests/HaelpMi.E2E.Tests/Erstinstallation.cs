@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
+using FlaUI.Core.Exceptions;
 using FlaUI.UIA3;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Storage;
@@ -114,12 +115,14 @@ internal static class Erstinstallation
         var raumSeiteGefuellt = false;
         var frist = DateTime.UtcNow + InstallerTimeout;
         var letzterFortschritt = DateTime.UtcNow;
+        var letzteGeklickteSeite = string.Empty;
+        var klicksAufSeite = 0;
         while (!installer.HasExited)
         {
             Assert.True(DateTime.UtcNow < frist, $"Installer lief länger als {InstallerTimeout}, Log: {setupLog}");
 
             var assistent = FindeAssistent(automation);
-            if (assistent is not null && FindeFremdesFenster(automation, assistent) is { } dialog)
+            if (FindeFremdesFenster(automation, installer, assistent) is { } dialog)
             {
                 var text = DialogText(dialog);
                 SchliesseDialog(dialog);
@@ -141,7 +144,21 @@ internal static class Erstinstallation
             if (assistent is not null && Weiterknopf(assistent) is { } knopf)
             {
                 var seite = Seitenkennung(assistent);
-                knopf.Invoke();
+                klicksAufSeite = seite == letzteGeklickteSeite ? klicksAufSeite + 1 : 1;
+                letzteGeklickteSeite = seite;
+                Assert.True(klicksAufSeite <= 2,
+                    $"Der Assistent bleibt nach zwei Klicks ohne Meldung auf derselben Seite: {seite} (Log: {setupLog})");
+                try
+                {
+                    knopf.Invoke();
+                }
+                catch (Exception ex) when (IstUiaFehler(ex))
+                {
+                    // Seite wechselte zwischen Suchen und Klicken; die nächste Runde sieht den neuen Stand.
+                    await Task.Delay(TimeSpan.FromMilliseconds(300));
+                    continue;
+                }
+
                 letzterFortschritt = DateTime.UtcNow;
                 await WarteAufSeitenwechselAsync(automation, installer, assistent, seite);
                 continue;
@@ -169,7 +186,7 @@ internal static class Erstinstallation
         while (DateTime.UtcNow < bis && !installer.HasExited)
         {
             await Task.Delay(TimeSpan.FromMilliseconds(300));
-            if (FindeFremdesFenster(automation, assistent) is not null || Seitenkennung(assistent) != vorher)
+            if (FindeFremdesFenster(automation, installer, assistent) is not null || Seitenkennung(assistent) != vorher)
             {
                 return;
             }
@@ -184,7 +201,7 @@ internal static class Erstinstallation
             return string.Join("|", assistent.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
                 .Where(t => !t.IsOffscreen).Select(t => t.Properties.Name.ValueOrDefault));
         }
-        catch (COMException)
+        catch (Exception ex) when (IstUiaFehler(ex))
         {
             // Fenster wird gerade umgebaut oder geschlossen: zählt als Wechsel.
             return Guid.NewGuid().ToString();
@@ -233,38 +250,67 @@ internal static class Erstinstallation
     }
 
     /// <summary>
-    /// Jedes sichtbare Fenster des Installer-Prozesses außer dem Assistenten (MessageBox #32770 oder ein eigenes VCL-Fenster),
-    /// auch wenn es in UIA unter dem Assistenten hängt.
+    /// Jedes sichtbare Fenster des Installers außer dem Assistenten (MessageBox #32770 oder eigenes VCL-Fenster), auch bevor
+    /// der Assistent existiert (Meldungen aus InitializeSetup) und auch, wenn es in UIA direkt unter dem Assistenten hängt.
+    /// Der Stub startet den eigentlichen Installer als Kopie „&lt;Name&gt;.tmp“; beide Prozesse zählen.
     /// </summary>
-    private static AutomationElement? FindeFremdesFenster(UIA3Automation automation, AutomationElement assistent)
+    private static AutomationElement? FindeFremdesFenster(UIA3Automation automation, Process installer, AutomationElement? assistent)
     {
-        int pid;
+        var pids = InstallerPids(installer);
+        var kandidaten = new List<AutomationElement>();
         try
         {
-            pid = assistent.Properties.ProcessId.ValueOrDefault;
+            kandidaten.AddRange(automation.GetDesktop().FindAllChildren()
+                .Where(f => Gilt(() => pids.Contains(f.Properties.ProcessId.ValueOrDefault))));
+            if (assistent is not null)
+            {
+                kandidaten.AddRange(assistent.FindAllChildren());
+            }
         }
-        catch (COMException)
+        catch (Exception ex) when (IstUiaFehler(ex))
         {
             return null;
         }
 
-        foreach (var fenster in automation.GetDesktop().FindAllChildren())
+        return kandidaten.FirstOrDefault(f => Gilt(() => IstDialogfenster(f, assistent)));
+    }
+
+    // Delphi-Programme haben ein unsichtbares Anwendungsfenster (TApplication); es zählt nie als Dialog.
+    private static readonly string[] KeineDialogKlassen = [AssistentKlasse, "TApplication", "TMainForm"];
+
+    private static bool IstDialogfenster(AutomationElement fenster, AutomationElement? assistent)
+    {
+        if (fenster.Properties.ControlType.ValueOrDefault != ControlType.Window || fenster.IsOffscreen)
         {
-            if (Gilt(() => fenster.Properties.ProcessId.ValueOrDefault == pid && !fenster.Equals(assistent)
-                           && fenster.Properties.ControlType.ValueOrDefault == ControlType.Window && !fenster.IsOffscreen))
+            return false;
+        }
+
+        if (assistent is not null && fenster.Equals(assistent))
+        {
+            return false;
+        }
+
+        var rahmen = fenster.BoundingRectangle;
+        return rahmen.Width > 0 && rahmen.Height > 0
+               && !KeineDialogKlassen.Contains(fenster.Properties.ClassName.ValueOrDefault ?? string.Empty, StringComparer.Ordinal);
+    }
+
+    private static HashSet<int> InstallerPids(Process installer)
+    {
+        var name = Path.GetFileNameWithoutExtension(E2EUmgebung.InstallerPfad);
+        var pids = new HashSet<int> { installer.Id };
+        foreach (var p in Process.GetProcesses())
+        {
+            using (p)
             {
-                return fenster;
+                if (p.ProcessName.StartsWith(name, StringComparison.OrdinalIgnoreCase))
+                {
+                    pids.Add(p.Id);
+                }
             }
         }
 
-        try
-        {
-            return assistent.FindFirstDescendant(cf => cf.ByControlType(ControlType.Window));
-        }
-        catch (COMException)
-        {
-            return null;
-        }
+        return pids;
     }
 
     private static string DialogText(AutomationElement dialog)
@@ -275,7 +321,7 @@ internal static class Erstinstallation
                 .Select(t => t.Properties.Name.ValueOrDefault).Where(t => !string.IsNullOrWhiteSpace(t));
             return $"„{dialog.Properties.Name.ValueOrDefault}“: {string.Join(" | ", texte)}";
         }
-        catch (COMException ex)
+        catch (Exception ex) when (IstUiaFehler(ex))
         {
             return $"(Text nicht lesbar: {ex.Message})";
         }
@@ -287,7 +333,7 @@ internal static class Erstinstallation
         {
             HaelpMiApp.BestaetigeDialog(dialog);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or COMException)
+        catch (Exception ex) when (IstUiaFehler(ex))
         {
             // Der Prozess wird danach ohnehin beendet; der Dialogtext ist schon gesichert.
             Console.WriteLine($"T27: Dialog ließ sich nicht schließen ({ex.Message}).");
@@ -304,7 +350,7 @@ internal static class Erstinstallation
                 .Select(k => k.AsButton())
                 .FirstOrDefault();
         }
-        catch (COMException)
+        catch (Exception ex) when (IstUiaFehler(ex))
         {
             return null;
         }
@@ -320,9 +366,13 @@ internal static class Erstinstallation
         {
             return bedingung();
         }
-        catch (Exception ex) when (ex is COMException or InvalidOperationException)
+        catch (Exception ex) when (IstUiaFehler(ex))
         {
             return false;
         }
     }
+
+    // FlaUI meldet ein verschwundenes oder gesperrtes Element mit eigenen Ausnahmen statt COMException.
+    private static bool IstUiaFehler(Exception ex) =>
+        ex is COMException or InvalidOperationException or ElementNotAvailableException or ElementNotEnabledException;
 }
