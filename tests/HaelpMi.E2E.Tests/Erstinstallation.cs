@@ -144,9 +144,7 @@ internal static class Erstinstallation
             if (assistent is not null && Weiterknopf(assistent) is { } knopf)
             {
                 var seite = Seitenkennung(assistent);
-                klicksAufSeite = seite == letzteGeklickteSeite ? klicksAufSeite + 1 : 1;
-                letzteGeklickteSeite = seite;
-                Assert.True(klicksAufSeite <= 2,
+                Assert.True(seite != letzteGeklickteSeite || klicksAufSeite < 2,
                     $"Der Assistent bleibt nach zwei Klicks ohne Meldung auf derselben Seite: {seite} (Log: {setupLog})");
                 try
                 {
@@ -159,6 +157,8 @@ internal static class Erstinstallation
                     continue;
                 }
 
+                klicksAufSeite = seite == letzteGeklickteSeite ? klicksAufSeite + 1 : 1;
+                letzteGeklickteSeite = seite;
                 letzterFortschritt = DateTime.UtcNow;
                 await WarteAufSeitenwechselAsync(automation, installer, assistent, seite);
                 continue;
@@ -303,7 +303,8 @@ internal static class Erstinstallation
         {
             using (p)
             {
-                if (p.ProcessName.StartsWith(name, StringComparison.OrdinalIgnoreCase))
+                if (p.ProcessName.Equals(name, StringComparison.OrdinalIgnoreCase)
+                    || p.ProcessName.Equals(name + ".tmp", StringComparison.OrdinalIgnoreCase))
                 {
                     pids.Add(p.Id);
                 }
