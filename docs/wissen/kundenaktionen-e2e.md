@@ -21,32 +21,33 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 
 | # | Aktion | Rolle | Testfall | Stand |
 |---|---|---|---|---|
-| I1 | Erstinstallation per Doppelklick: Assistent, Raum-Seite ausfüllen, Installieren, Fertigstellen | Admin | T27 (nach stiller Deinstallation am Suite-Ende); ab #259 T1 | Kundenweg |
-| I2 | Erstinstallation per Doppelklick wie I1 | User | ab #259 T1 auf B und C | Kundenweg |
-| I3 | Raum-Seite mit leerem Pflichtfeld weiterklicken: Meldung „Bitte eine Raumbezeichnung/Raumnummer eingeben“, Seite bleibt | beide | ab #259 T1 (A) | Kundenweg |
-| I4 | Haken auf der Fertig-Seite: „Dashboard öffnen“ (Admin) bzw. „HälpMi Konfiguration öffnen“ (User) öffnet das Fenster | beide | ab #259 T1 | Kundenweg |
-| I5 | Stille Erstinstallation ohne `settings.json` (`/VERYSILENT`): wird abgelehnt, nichts installiert | beide | ab #259 T28 | Kundenweg |
-| I6 | Stille Installation mit vorab verteilter `settings.json` (Softwareverteilung) | beide | bis #259 T1, ab #259 T29 (Reparatur/Verteilung still) | Kundenweg |
-| I7 | Update vom Kundenstand 0.46.1 per Doppelklick: keine Raum-Seite, Geräte-ID, Raum, Profile und Lizenz bleiben, genau ein Agent mit neuer Version | beide | ab #259 T30 (C, Upgrade 0.46.1 → aktuell) | Kundenweg |
-| I8 | Gleiche Version erneut per Doppelklick: Rückfrage „Erneut installieren (Reparatur)?“ → Ja, Raum-Seite übersprungen | beide | ab #259 T29 (A); T24 still | Kundenweg |
-| I9 | Reparatur-Rückfrage mit Nein: Installer endet, nichts geändert | beide | ab #259 T29 (A) | Kundenweg |
-| I10 | Älteren Installer starten (Downgrade): Meldung, Abbruch | beide | ab #259 T30 (C, 0.46.1 nach dem Update) | Kundenweg |
-| I11 | Deinstallation über Startmenü „HälpMi deinstallieren“, Rückfrage „Einstellungen entfernen?“ → Nein: Programm weg, `%ProgramData%\HaelpMi` bleibt | beide | ab #259 T31 (B) | Kundenweg |
-| I12 | Neuinstallation nach I11 per Doppelklick: Raum-Seite übersprungen, Geräte-ID gleich | beide | ab #259 T31 (B) | Kundenweg |
-| I13 | Deinstallation wie I11, Rückfrage → Ja: alles entfernt (Programm, Daten, Aufgabe, Firewall-Regeln) | beide | ab #259 T31 (B, danach Neuinstallation per Assistent); T27 still | Kundenweg |
-| I14 | Installer mit Kundenpasswort (optional) | beide | – | Lücke: braucht eine eigene Installer-Variante im Build-Job, Vorschlag im PR |
+| I1 | Erstinstallation per Doppelklick: Assistent, Raum-Seite ausfüllen, Installieren, Fertigstellen | Admin | T1 (A), T27 | Kundenweg |
+| I2 | Erstinstallation per Doppelklick wie I1 | User | T1 (B), T32 (B, nach vollständiger Deinstallation) | Kundenweg |
+| I3 | Raum-Seite mit leerem Pflichtfeld weiterklicken: Meldung „Bitte eine Raumbezeichnung/Raumnummer eingeben“, Seite bleibt | beide | T1 (A) | Kundenweg |
+| I4 | Haken auf der Fertig-Seite: „Dashboard öffnen“ (Admin) bzw. „HälpMi Konfiguration öffnen“ (User) ist vorausgewählt und öffnet das Fenster | beide | T1, T29, T30, T32 | Kundenweg |
+| I5 | Stille Erstinstallation ohne `settings.json` (`/VERYSILENT`, mit und ohne `/SUPPRESSMSGBOXES`): wird mit Grund abgelehnt, nichts installiert | beide | T28 (B) | Kundenweg |
+| I6 | Stille Installation bzw. Reparatur bei vorhandener `settings.json` (Softwareverteilung) | beide | T24 (A, stille Reparatur); mit `produkt_ref` T1 | Kundenweg |
+| I7 | Update vom Kundenstand 0.46.1 per Doppelklick bei laufendem Agent: keine Raum-Seite, Geräte-ID, Raum und Lizenz bleiben, genau ein Agent mit neuer Version, keine Firewall-Sperre | User | T30 (Kundenstand per Assistent), T1 (Update), T31 (Ergebnis), alle auf C | Kundenweg |
+| I8 | Gleiche Version erneut per Doppelklick: Rückfrage „Erneut installieren (Reparatur)?“ → Ja, Raum-Seite übersprungen, Geräte-ID bleibt | beide | T29 (A) | Kundenweg |
+| I9 | Reparatur-Rückfrage mit Nein: Installer endet, nichts geändert, Agent läuft weiter | beide | T29 (A) | Kundenweg |
+| I10 | Älteren Installer starten (Downgrade): Meldung „neuere Version“, Abbruch, nichts geändert | beide | T31 (C, 0.46.1 nach dem Update) | Kundenweg |
+| I11 | Deinstallation über Startmenü „HälpMi entfernen“, Rückfrage „Einstellungen entfernen?“ → Nein: Programm, Aufgabe und Startmenü weg, `settings.json` bleibt | beide | T32 (B) | Kundenweg |
+| I12 | Neuinstallation nach I11 per Doppelklick: Raum-Seite übersprungen, Geräte-ID gleich | beide | T32 (B) | Kundenweg |
+| I13 | Deinstallation wie I11, Rückfrage → Ja: alles entfernt (Programm, Daten, Aufgabe, Firewall-Regeln); ebenso über den Hinweis „Jetzt deinstallieren“ | beide | T32 (B, danach Neuinstallation mit Raum-Seite), T37 (C) | Kundenweg |
+| I14 | Installer mit Kundenpasswort (optional) | beide | – | Lücke: braucht eine eigene Installer-Variante im Build-Job (Entscheidung offen) |
 | I15 | Autostart bei Windows-Anmeldung | beide | T1 prüft die Aufgabe, die Tests starten sie per `schtasks /Run` | Ausnahme: eine echte Ab-/Anmeldung trennt die Runner-Sitzung; Handtest 9e |
+| I16 | UAC-Abfrage beim Start des Installers | beide | – | Ausnahme: auf den Test-VMs erhöht Windows ohne Abfrage (`ConsentPromptBehaviorAdmin=0`), die Abfrage läuft auf dem sicheren Desktop und ist nicht automatisierbar |
 
 ## Startmenü, Tray-Symbol, Tastenkürzel
 
 | # | Aktion | Rolle | Testfall | Stand |
 |---|---|---|---|---|
 | S1 | Startmenü „HälpMi Dashboard“ | Admin | T2 | Kundenweg |
-| S2 | Startmenü „HälpMi Konfiguration“ | User | ab #259 T32 (B) | Kundenweg |
-| S3 | Tray-Symbol Doppelklick: öffnet die Konfiguration | beide | ab #259 T32 | Kundenweg |
-| S4 | Tray-Menü „HälpMi konfigurieren“ | beide | ab #259 T32 | Kundenweg |
-| S5 | Tray-Menü „Dashboard öffnen“ (nur Admin; beim User fehlt der Eintrag) | beide | ab #259 T32 | Kundenweg |
-| S6 | Tray-Menü „Über HälpMi“: Info-Fenster mit Version, „Schließen“ | beide | ab #259 T32 | Kundenweg |
+| S2 | Startmenü „HälpMi Konfiguration“ | User | T33 (B) | Kundenweg |
+| S3 | Tray-Symbol Doppelklick: öffnet die Konfiguration | beide | T33 (A, B) | Kundenweg |
+| S4 | Tray-Menü „HälpMi konfigurieren“ | beide | T33 (A, B) | Kundenweg |
+| S5 | Tray-Menü „Dashboard öffnen“ (nur Admin; beim User fehlt der Eintrag) | beide | T33 (A, B) | Kundenweg |
+| S6 | Tray-Menü „Über HälpMi“: Info-Fenster mit Version, „Schließen“ | beide | T33 (A, B) | Kundenweg |
 | S7 | Alarm per Tastenkürzel | beide | T5, T6, T7, T12 u. a. | Kundenweg |
 
 ## Alarmfenster und Sender-Banner
@@ -69,11 +70,11 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | E1 | Selbsttest | beide | T3 | Kundenweg |
 | E2 | Selbsttest ohne Alarm-Profil: Meldung, „Ja“ öffnet das Dashboard | Admin | T21 | Kundenweg |
 | E3 | „Meine Alarme“ auswählen: Kürzel und Empfänger | beide | T7 | Kundenweg |
-| E4 | Raum/Raumnummer anklicken: Hinweis „nur Admin“ → „Verstanden“; Änderung speichern beim Verlassen | beide | ab #259 T33 | Kundenweg |
-| E5 | Raum leeren und Feld verlassen: wird nicht gespeichert | beide | ab #259 T33 | Kundenweg |
-| E6 | Eingangston wählen | beide | ab #259 T33 | Kundenweg |
-| E7 | „Erneut suchen“ | beide | ab #259 T33 | Kundenweg |
-| E8 | Knopf „Admin-Dashboard öffnen“ (nur Admin sichtbar) | Admin | ab #259 T33 | Kundenweg |
+| E4 | Raum/Raumnummer anklicken: Hinweis „nur Admin“ → „Verstanden“; Änderung speichern beim Verlassen | beide | T34 (A, B) | Kundenweg |
+| E5 | Raum leeren und Feld verlassen: wird nicht gespeichert | beide | T34 (A, B) | Kundenweg |
+| E6 | Eingangston wählen | beide | T34 (A, B) | Kundenweg |
+| E7 | „Erneut suchen“ | beide | T34 (A, B) | Kundenweg |
+| E8 | Knopf „Admin-Dashboard öffnen“ (nur Admin sichtbar) | Admin | T34 (A) | Kundenweg |
 
 ## Admin-Dashboard
 
@@ -81,20 +82,20 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 |---|---|---|---|
 | D1 | Neues Alarm-Profil | T6 | Kundenweg |
 | D2 | Profilname, Schwelle, Tastenkürzel ändern (Speichern beim Verlassen) | T6, T7 | Kundenweg |
-| D3 | Alarmtext ändern | ab #259 T34 | Kundenweg |
+| D3 | Alarmtext ändern | T35 | Kundenweg |
 | D4 | Sender und Empfänger: Nutzer | T6 | Kundenweg |
 | D5 | Empfänger: Gruppe | T6 | Kundenweg |
-| D6 | Sender: Räume, Gruppen; Empfänger: Räume | ab #259 T34 | Kundenweg |
-| D7 | Anzeige „Nutzer / Gerät / Beides“ | ab #259 T34 | Kundenweg |
-| D8 | „Empfängerliste übertragen“ → „Auswahl übernehmen“ bzw. „Abbrechen“ | ab #259 T34 | Kundenweg |
-| D9 | Alarm-Profil löschen, „Rückgängig“ | ab #259 T34 | Kundenweg |
+| D6 | Sender: Räume, Gruppen; Empfänger: Räume | T35 | Kundenweg |
+| D7 | Anzeige „Nutzer / Gerät / Beides“ | T35 | Kundenweg |
+| D8 | „Empfängerliste übertragen“ → „Auswahl übernehmen“ bzw. „Abbrechen“ | T35 | Kundenweg |
+| D9 | „Rückgängig“ nach einer Änderung; Alarm-Profil löschen | T35 | Kundenweg; „Rückgängig“ nach dem Löschen: Produktbefund, siehe unten |
 | D10 | Neue Gruppe, Name, Geräte | T6 | Kundenweg |
-| D11 | Gruppe löschen, „Rückgängig“ | ab #259 T34 | Kundenweg |
+| D11 | Gruppe löschen | T35 | Kundenweg; „Rückgängig“ nach dem Löschen: Produktbefund, siehe unten |
 | D12 | Gerät aktivieren/deaktivieren (Geräte / Lizenz) | T8, T15, T16 | Kundenweg |
-| D13 | Notiz zu einem Gerät | ab #259 T35 | Kundenweg |
-| D14 | Gerät „Als deinstalliert markieren“ und Markierung aufheben | ab #259 T35 | Kundenweg |
-| D15 | Gerät löschen; das Gerät zeigt „Jetzt deinstallieren“ | ab #259 T35 (Löschen von C, Hinweis auf C) | Kundenweg |
-| D16 | „User-Installer exportieren“, Hinweis „Ordner öffnen“ | ab #259 T35 | Kundenweg |
+| D13 | Notiz zu einem Gerät | T36 | Kundenweg |
+| D14 | Gerät „Als deinstalliert markieren“ und Markierung aufheben; das Gerät zeigt bzw. schließt „Jetzt deinstallieren“ | T37 (A markiert C) | Kundenweg |
+| D15 | Gerät löschen | T37 (A löscht C) | Kundenweg |
+| D16 | „User-Installer exportieren“, Hinweis „Ordner öffnen“ | T36 | Kundenweg |
 | D17 | Reiter „Updates“ (Freigeben, Nächste Stufe, Stoppen, Rückgängig) | – | Ausnahme: Reiter ist ausgeblendet, Update-Pipeline inaktiv (AGENTS.md Teil B) |
 | D18 | Zwei Admins bearbeiten denselben Datensatz (Exklusiv-Edit-Lock) | – | Lücke: die Suite hat ein Admin-Gerät; Vorschlag: B als zweites Admin-Gerät in einem eigenen Lauf |
 
@@ -103,27 +104,42 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | # | Aktion | Rolle | Testfall | Stand |
 |---|---|---|---|---|
 | L1 | Lizenz einspielen (Kopfzeile des Dashboards) | Admin | T9 L2 | Kundenweg |
-| L2 | Lizenz einspielen im Reiter „Geräte / Lizenz“ | Admin | ab #259 T36 | Kundenweg |
-| L3 | Ungültigen Schlüssel einspielen: Meldung „nicht als Lizenzschlüssel erkannt“; „Abbrechen“ | Admin | ab #259 T36 | Kundenweg |
+| L2 | Lizenz einspielen im Reiter „Geräte / Lizenz“ | Admin | T36 | Kundenweg |
+| L3 | Ungültigen Schlüssel einspielen: Meldung „nicht als Lizenzschlüssel erkannt“; „Abbrechen“ | Admin | T36 | Kundenweg |
 | L4 | Ohne Lizenz: Erinnerung, Sperre, Banner; Selbsttest geht | beide | T9 L1 | Kundenweg (Lizenzdatei-Wechsel ist Testvorbereitung) |
 | L5 | Bald ablaufend: Warnung, „Später erinnern“ | Admin | T9 L3 | Kundenweg |
 | L6 | Abgelaufen: Soft-Expiry, Hinweise | beide | T9 L4, T17 | Kundenweg |
-| L7 | Erinnerungs-Toast „Dashboard öffnen“ | Admin | ab #259 T36 | Kundenweg |
-| L8 | Kontingent überschritten: Hinweis je Gerät „Gelesen“ | Admin | – | Lücke: braucht eine Lizenz mit Kontingent 1 im Build-Job, Vorschlag im PR |
+| L7 | Erinnerungs- bzw. Kontingent-Hinweis „Dashboard öffnen“ | Admin | – | Lücke: gehört in T9 L3 (dort liegt der Zustand vor); nächster Schritt |
+| L8 | Kontingent überschritten: Hinweis je Gerät „Gelesen“ | Admin | – | Lücke: braucht eine Lizenz mit Kontingent 1 im Build-Job (Entscheidung offen) |
 | L9 | Lizenz-Übernahme vom Peer (automatisch) | beide | T9, T14 | Kundenweg (keine Bedienung) |
 
 ## Fehlerwege ohne eigene Bedienung
 
 | # | Situation | Testfall | Stand |
 |---|---|---|---|
-| F1 | Laufzeitfehler im Installer (#252/#254) | T27 (Marke `[T27A]`), ab #259 jede Assistenten-Installation | Kundenweg |
+| F1 | Laufzeitfehler im Installer (#252/#254) | T1 (`[T1A]`), T27 (`[T27A]`), T29, T30, T32 | Kundenweg |
 | F2 | Agent startet ohne `deployment.json`: „Installation unvollständig“ | T25 | Kundenweg |
 | F3 | Beschädigte `settings.json`: Meldung mit Lösungsweg „neu installieren/reparieren“ | – | Ausnahme: Fehlerinjektion, keine Kundenaktion; Unit-Tests `SettingsStore` |
 | F4 | `HaelpMi.Config.exe` fehlt: „Start fehlgeschlagen“ | – | Ausnahme wie F3 |
-| F5 | Tastenkürzel von einem anderen Programm belegt | – | Lücke, Produktbefund: der Fehler landet nur im `audit.log`, der Nutzer erfährt nichts (siehe PR) |
+| F5 | Tastenkürzel von einem anderen Programm belegt | – | Lücke, Produktbefund: der Fehler landet nur im `audit.log`, der Nutzer erfährt nichts |
+
+## Produktbefunde aus dem Inventar
+
+- „Gerät löschen“ im Reiter „Geräte / Lizenz“ löscht sofort und endgültig, ohne Bestätigung (AGENTS.md Teil A, UI:
+  gefährliche Aktionen brauchen eine Bestätigung).
+- Alarm-Profil und Gruppe werden ohne Bestätigung gelöscht; laut Code deckt „Rückgängig“ ein Versehen ab. Nach dem
+  Löschen ist aber ein anderes Profil bzw. keine Gruppe gewählt, „Rückgängig“ wirkt dann auf das andere Profil bzw.
+  gar nicht. Das Löschen lässt sich so nicht zurücknehmen.
+- Ein vom System oder einem anderen Programm belegtes Tastenkürzel meldet der Agent nur im `audit.log` (F5).
+- „Erneut suchen“ im Einstellungsfenster gibt außer dem kurz gesperrten Knopf keine Rückmeldung.
 
 ## Zählung
 
-Stand vor #259 (develop plus T27 aus #255): 70 Aktionen, davon 26 über den Kundenweg, 3 nur als
-Abkürzung (I2, I8, I13), 35 Lücken, 6 Ausnahmen. „ab #259“ markiert die Fälle, die #259 ergänzt; den
-erreichten Stand nach #259 hält der PR fest.
+| Stand | Aktionen | Kundenweg | nur Abkürzung | Lücke | Ausnahme |
+|---|---|---|---|---|---|
+| vor #259 (develop plus T27 aus #255) | 70 | 26 | 3 | 35 | 6 |
+| mit #259 | 71 | 59 | 0 | 5 | 7 |
+
+Mit #259 kam I16 (UAC-Abfrage) als Ausnahme dazu. Offene Lücken: I14 (Kundenpasswort), D18 (Edit-Lock zweier Admins),
+L7 (Hinweis „Dashboard öffnen“), L8 (Kontingent-Hinweis „Gelesen“), F5 (belegtes Tastenkürzel, wartet auf Produktentscheidung).
+Ob ein Fall auf den VMs wirklich grün läuft, steht im PR (E2E-Lauf).

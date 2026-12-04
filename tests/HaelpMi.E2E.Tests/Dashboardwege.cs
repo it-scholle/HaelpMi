@@ -212,7 +212,7 @@ internal static class Dashboardwege
     public static async Task GeraetEntferntAufCAsync(Guid c)
     {
         // C ist seit T19 still (sonst spielte es in T6 bis T10 mit); A erreicht T37 erst gegen Ende der Suite.
-        await Rendezvous.WaitForAsync("t37-a-bereit", TimeSpan.FromMinutes(110));
+        await Rendezvous.WaitForAsync("t37-a-bereit", TimeSpan.FromMinutes(90));
         await HaelpMiApp.StarteAgentAsync();
         Rendezvous.Signal("t37-c-bereit", c.ToString());
         using var app = new HaelpMiApp();
