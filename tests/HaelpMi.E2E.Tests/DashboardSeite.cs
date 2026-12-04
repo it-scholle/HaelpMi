@@ -99,7 +99,8 @@ internal sealed class DashboardSeite
     /// Liste, die Klickpunkte und was dort jeweils lag. So ist ein verlorener Klick (Test) von einem Klick zu unterscheiden,
     /// der ankommt, aber nichts bewirkt (Produkt).
     /// </param>
-    public async Task KlickeListenEintragAsync(string listId, Func<string, bool> passt, string beschreibung, Func<bool>? wirkung = null,
+    /// <returns>Klickpunkte und was dort jeweils lag, für Fehlermeldungen zu Klicks ohne prüfbare Wirkung.</returns>
+    public async Task<string> KlickeListenEintragAsync(string listId, Func<string, bool> passt, string beschreibung, Func<bool>? wirkung = null,
         bool wirkungPflicht = false)
     {
         var klicks = new List<string>();
@@ -113,17 +114,14 @@ internal sealed class DashboardSeite
             Fenster.SetForeground();
             eintrag!.Patterns.ScrollItem.PatternOrDefault?.ScrollIntoView();
             Thread.Sleep(200);
-            if (wirkungPflicht)
-            {
-                klicks.Add($"Klick {versuch}: {Klickziel(eintrag)}");
-            }
+            klicks.Add($"Klick {versuch}: {Klickziel(eintrag)}");
 
             eintrag.Click();
             Thread.Sleep(300);
 
             if (wirkung is null)
             {
-                return;
+                return string.Join(" / ", klicks);
             }
 
             var bis = DateTime.UtcNow + TimeSpan.FromSeconds(5);
@@ -131,7 +129,7 @@ internal sealed class DashboardSeite
             {
                 if (wirkung())
                 {
-                    return;
+                    return string.Join(" / ", klicks);
                 }
 
                 await Task.Delay(250);
@@ -145,7 +143,7 @@ internal sealed class DashboardSeite
                                 $"{string.Join(" / ", klicks)}. Danach: {Bedienelemente(listId)}");
                 }
 
-                return;
+                return string.Join(" / ", klicks);
             }
         }
     }
@@ -188,7 +186,7 @@ internal sealed class DashboardSeite
           $"/AutomationId „{e.Properties.AutomationId.ValueOrDefault}“";
 
     /// <summary>Zustand der Liste und der Bedienelemente, an denen eine Sender-Auswahl zu erkennen wäre.</summary>
-    private string Bedienelemente(string listId)
+    public string Bedienelemente(string listId)
     {
         string Lies(Func<string> wert)
         {

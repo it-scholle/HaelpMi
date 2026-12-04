@@ -50,7 +50,7 @@ internal static class Dashboardwege
         await seite.KlickeListenEintragAsync("SenderRoomsList", n => n.StartsWith(raumA, StringComparison.Ordinal), $"Sender-Raum {raumA}",
             () => seite.HatListenEintraege("RecipientRoomsList"));
         await seite.KlickeListenEintragAsync("RecipientRoomsList", n => n.StartsWith(raumB + " (", StringComparison.Ordinal), $"Empfänger-Raum {raumB}",
-            () => Zuordnungen(profil, EntityKind.Room).Any(r => r.Recipients.Any(e => e.Kind == EntityKind.Room)));
+            () => Zuordnungen(profil, EntityKind.Room).Any(r => r.Recipients.Any(e => e.Kind == EntityKind.Room)), wirkungPflicht: true);
         await WarteBisAsync(() => Zuordnungen(profil, EntityKind.Room).Any(r => r.Recipients.Any(e => e.Kind == EntityKind.Room)), SpeicherTimeout,
             "Raum A → Raum B ist nach dem Klick nicht in shared-config.json gespeichert.");
 
@@ -68,8 +68,14 @@ internal static class Dashboardwege
 
         await PruefeAnzeigeModiAsync(seite);
 
+        // Raum A wieder als Sender. Gruppe und Raum A haben beide Empfänger, der Wechsel allein ist für UIA unsichtbar. Deshalb
+        // zuerst ein Nutzer ohne Empfänger (sperrt „Empfängerliste übertragen“), dann Raum A (gibt den Knopf wieder frei).
+        await seite.KlickeListenEintragAsync("SenderUsersList", _ => true, "Sender-Nutzer ohne Empfänger",
+            () => !seite.Element("TransferRecipientsButton").IsEnabled, wirkungPflicht: true);
+        await seite.KlickeListenEintragAsync("SenderRoomsList", n => n.StartsWith(raumA, StringComparison.Ordinal), $"Sender-Raum {raumA}",
+            () => seite.Element("TransferRecipientsButton").IsEnabled, wirkungPflicht: true);
+
         // Übertragen-Modus mit Abbrechen: nichts ändert sich.
-        await seite.KlickeListenEintragAsync("SenderRoomsList", n => n.StartsWith(raumA, StringComparison.Ordinal), $"Sender-Raum {raumA}");
         var vorUebertragen = Zuordnungen(profil, EntityKind.Group).SelectMany(r => r.Recipients).ToList();
         seite.Element("TransferRecipientsButton").AsButton().Invoke();
         await WarteBisAsync(() => Sichtbar(seite, "TransferCancelButton"), TimeSpan.FromSeconds(5), "„Empfängerliste übertragen“ zeigt keinen Übertragen-Modus.");
@@ -80,10 +86,15 @@ internal static class Dashboardwege
         // Übertragen auf die Gruppe: deren Empfänger werden die von Raum A (Raum B).
         seite.Element("TransferRecipientsButton").AsButton().Invoke();
         await WarteBisAsync(() => Sichtbar(seite, "TransferApplyButton"), TimeSpan.FromSeconds(5), "Übertragen-Modus erscheint nicht.");
-        await seite.KlickeListenEintragAsync("SenderGroupsList", n => n.Contains(GruppenName, StringComparison.Ordinal), $"Ziel-Gruppe {GruppenName}");
+        // Der Ziel-Klick schaltet nur die Markierung um, für UIA unsichtbar; ein zweiter Klick nähme ihn zurück. Deshalb kein
+        // Wiederholen, sondern Klickpunkt und Listenzustand in der Fehlermeldung.
+        var zielKlick = await seite.KlickeListenEintragAsync("SenderGroupsList", n => n.Contains(GruppenName, StringComparison.Ordinal),
+            $"Ziel-Gruppe {GruppenName}");
+        var vorUebernehmen = seite.Bedienelemente("SenderGroupsList");
         seite.Element("TransferApplyButton").AsButton().Invoke();
         await WarteBisAsync(() => Zuordnungen(profil, EntityKind.Group).Any(r => r.Recipients.Any(e => e.Kind == EntityKind.Room)), SpeicherTimeout,
-            () => $"„Auswahl übernehmen“ überträgt die Empfänger von Raum A nicht auf die Gruppe (Status: „{seite.Statustext()}“).");
+            () => $"„Auswahl übernehmen“ überträgt die Empfänger von Raum A nicht auf die Gruppe (Status: „{seite.Statustext()}“). " +
+                  $"Ziel-Klick: {zielKlick}. Vor „Auswahl übernehmen“: {vorUebernehmen}. Zuordnungen: {ZuordnungenText(profil)}");
         Assert.Contains("übertragen", seite.Statustext(), StringComparison.Ordinal);
 
         // Rückgängig nimmt die Übertragung zurück.
