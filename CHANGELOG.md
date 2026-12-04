@@ -14,6 +14,7 @@ Release-Kandidat für die erste freigegebene Version; wird nach Freigabe als 1.0
 ### Verbessert
 - HälpMi läuft auf .NET 10 (Langzeit-Support bis November 2028) statt .NET 8; die Laufzeit ist im Installer enthalten, eine eigene .NET-Installation ist nicht nötig (#154)
 - Einheitliche Linien-Symbole; Symbol-Schaltflächen haben eine Textalternative für Screenreader (#151)
+- Screenreader lesen in Dashboard, Einstellungen und Statusfenster die Einträge von Listen und Auswahlfeldern mit ihrem Namen vor (z. B. den Gruppennamen) statt eines internen Typnamens; die Listen selbst haben einen Namen (#270)
 - Die Versionsnummer im Installer und im Programm stimmt immer überein (#168)
 - Ein Gerät, das in einem Alarm-Profil nicht als Sender eingetragen ist, reagiert auf dessen Tastenkürzel nicht mehr und zeigt keine Meldung (#232)
 ### Behoben

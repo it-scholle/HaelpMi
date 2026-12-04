@@ -180,6 +180,25 @@
         </Setter>
     </Style>
 
+    <!-- Zugängliche Namen für Einträge aus ItemsSource: UI Automation nennt einen Eintrag sonst
+         nach ToString() des Datenobjekts (Typname bzw. alle Felder eines Records);
+         DisplayMemberPath und ItemTemplate ändern daran nichts. -->
+    <Style x:Key="NameComboBoxItemStyle" TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+    </Style>
+    <Style x:Key="DisplayNameComboBoxItemStyle" TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+        <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
+    </Style>
+    <Style x:Key="TextComboBoxItemStyle" TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+        <Setter Property="AutomationProperties.Name" Value="{Binding}" />
+    </Style>
+    <Style x:Key="TextItemContainerStyle" TargetType="ContentPresenter">
+        <Setter Property="AutomationProperties.Name" Value="{Binding}" />
+    </Style>
+    <Style x:Key="DisplayNameItemContainerStyle" TargetType="ContentPresenter">
+        <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
+    </Style>
+
     <Style TargetType="ComboBox">
         <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
