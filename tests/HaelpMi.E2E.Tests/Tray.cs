@@ -22,7 +22,7 @@ internal static class Tray
     private static readonly string[] TrayKlassen = ["Shell_TrayWnd", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland"];
 
     // Beschriftung des Überlauf-Knopfs (Windows 10/11, deutsch und englisch).
-    private static readonly string[] UeberlaufNamen = ["Ausgeblendete Symbole anzeigen", "Show hidden icons", "Weitere Symbole anzeigen"];
+    private static readonly string[] UeberlaufNamen = ["Ausgeblendete Symbole anzeigen", "Ausgeblendete Symbole einblenden", "Show hidden icons", "Weitere Symbole anzeigen"];
 
     public static AutomationElement FindeSymbol(UIA3Automation automation)
     {
