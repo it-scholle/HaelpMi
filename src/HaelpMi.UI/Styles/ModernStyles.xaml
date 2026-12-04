@@ -195,6 +195,9 @@
     <Style x:Key="TextItemContainerStyle" TargetType="ContentPresenter">
         <Setter Property="AutomationProperties.Name" Value="{Binding}" />
     </Style>
+    <Style x:Key="DisplayNameItemContainerStyle" TargetType="ContentPresenter">
+        <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
+    </Style>
 
     <Style TargetType="ComboBox">
         <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />

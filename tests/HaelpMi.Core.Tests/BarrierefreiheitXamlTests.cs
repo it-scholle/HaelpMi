@@ -21,16 +21,21 @@ public class BarrierefreiheitXamlTests
         ["ListBox", "ListView", "ComboBox", "TreeView", "ItemsControl", "DataGrid"];
 
     // Diese Elemente direkt im Steuerelement heißen, die Einträge stehen fest im XAML und haben
-    // dort ihren Text; geprüft werden nur Listen, die ihre Einträge per ItemsSource/Items.Add bekommen.
+    // dort ihren Text; ihre Einträge prüft nur Eintraege_HabenZugaenglichenNamen nicht.
     private static readonly HashSet<string> FesteEintraege =
         ["ListBoxItem", "ListViewItem", "ComboBoxItem", "TreeViewItem"];
 
     private static readonly string RepoRoot = FindRepoRoot();
 
-    public static TheoryData<string> Listen()
+    public static TheoryData<string> Listen() => Daten(AlleListen());
+
+    public static TheoryData<string> ListenMitGebundenenEintraegen() =>
+        Daten(AlleListen().Where(x => !x.Element.Elements().Any(k => FesteEintraege.Contains(k.Name.LocalName))));
+
+    private static TheoryData<string> Daten(IEnumerable<(string Datei, XElement Element)> listen)
     {
         var daten = new TheoryData<string>();
-        foreach (var (datei, element) in AlleListen())
+        foreach (var (datei, element) in listen)
         {
             daten.Add(Bezeichnung(datei, element));
         }
@@ -46,7 +51,7 @@ public class BarrierefreiheitXamlTests
     }
 
     [Theory]
-    [MemberData(nameof(Listen))]
+    [MemberData(nameof(ListenMitGebundenenEintraegen))]
     public void Eintraege_HabenZugaenglichenNamen(string liste)
     {
         var (datei, element) = Finde(liste);
@@ -78,8 +83,7 @@ public class BarrierefreiheitXamlTests
             .OrderBy(f => f, StringComparer.Ordinal)
             .SelectMany(f => XDocument.Load(f, LoadOptions.SetLineInfo).Descendants()
                 .Where(e => e.Name.Namespace == Presentation
-                    && ListenSteuerelemente.Contains(e.Name.LocalName)
-                    && !e.Elements().Any(k => FesteEintraege.Contains(k.Name.LocalName)))
+                    && ListenSteuerelemente.Contains(e.Name.LocalName))
                 .Select(e => (f, e)));
 
     private static string Bezeichnung(string datei, XElement element)

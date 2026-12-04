@@ -62,9 +62,6 @@
             <Style x:Key="GroupListItemStyle" TargetType="ListBoxItem">
                 <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
             </Style>
-            <Style x:Key="DisplayNameItemContainerStyle" TargetType="ContentPresenter">
-                <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
-            </Style>
             <Style x:Key="DeviceRowContainerStyle" TargetType="ContentPresenter">
                 <Setter Property="AutomationProperties.Name">
                     <Setter.Value>
