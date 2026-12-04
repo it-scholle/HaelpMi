@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
+using System.Text.Json;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Exceptions;
@@ -49,16 +51,51 @@ internal sealed class AssistentErgebnis
     public bool FertigHakenGesehen { get; set; }
 
     /// <summary>Texte der beantworteten Meldungen in ihrer Reihenfolge.</summary>
-    public List<string> Dialoge { get; } = [];
+    public List<string> Dialoge { get; set; } = [];
 
     /// <summary>Exit-Code des direkt gestarteten Prozesses; null, wenn er nicht bekannt ist (Start über eine Verknüpfung).</summary>
     public int? ExitCode { get; set; }
+
+    /// <summary>Gefundene Fenster, Seiten und Klicks; steht bei einem Fehlschlag in der Meldung.</summary>
+    public List<string> Protokoll { get; set; } = [];
+
+    /// <summary>Fehlermeldung aus dem erhöhten Hilfsprozess; null, wenn die Bedienung durchlief.</summary>
+    public string? Fehler { get; set; }
+}
+
+internal enum AuftragArt
+{
+    Installer,
+    Verknuepfung,
+    Gestartet,
+}
+
+/// <summary>Was der erhöhte Hilfsprozess bedienen soll; als JSON-Datei übergeben.</summary>
+internal sealed class AssistentAuftrag
+{
+    public AuftragArt Art { get; init; }
+
+    /// <summary>Installer-.exe, Verknüpfung (.lnk) oder bei <see cref="AuftragArt.Gestartet"/> leer.</summary>
+    public string Ziel { get; init; } = string.Empty;
+
+    public string Argumente { get; init; } = string.Empty;
+
+    /// <summary>Prozessname ohne .exe, dessen Fenster bedient werden (z. B. „unins000“).</summary>
+    public string Programm { get; init; } = string.Empty;
+
+    public required AssistentOptionen Optionen { get; init; }
 }
 
 /// <summary>
 /// Bedient Assistent und Meldungen der Inno-Setup-Installer und des Deinstallers über UI Automation, wie ein Kunde:
 /// Raum-Seite ausfüllen, „Weiter“, „Installieren“ bzw. „Fertigstellen“ klicken und erwartete Meldungen beantworten. Die
 /// Seitenfolge ist nicht festgeschrieben. Jede nicht erwartete Meldung beendet den Test mit ihrem Text.
+/// <para>
+/// Installer und Deinstaller laufen erhöht (beim Kunden nach der UAC-Abfrage, auf den Test-VMs ohne Abfrage), der
+/// Runner mit eingeschränktem Token. Windows sperrt UI Automation von niedriger zu höherer Integritätsstufe (UIPI), der
+/// Assistent wäre sichtbar, aber nicht bedienbar. Läuft der Test nicht erhöht, startet er sich deshalb selbst als erhöhten
+/// Hilfsprozess (<see cref="Programm"/>), der den Installer startet und bedient; Auftrag und Ergebnis gehen als JSON-Datei.
+/// </para>
 /// </summary>
 internal static class InstallerAssistent
 {
@@ -79,24 +116,111 @@ internal static class InstallerAssistent
     // kein Dialog. Beide zählen nie als Meldung.
     private static readonly string[] KeineDialogKlassen = [AssistentKlasse, "TApplication", "TMainForm", "TUninstallProgressForm"];
 
+    // Reserve über die Gesamtzeit hinaus für Start des Hilfsprozesses und Aufräumen der Installer-Reste.
+    private static readonly TimeSpan HilfsprozessReserve = TimeSpan.FromMinutes(2);
+
+    private static readonly JsonSerializerOptions JsonOptionen = new() { WriteIndented = true };
+
     /// <summary>Startet einen Installer wie per Doppelklick (Shell); <paramref name="argumente"/> nur für das Setup-Log.</summary>
-    public static Task<AssistentErgebnis> StarteUndFuehreDurchAsync(string exe, string argumente, AssistentOptionen optionen)
-    {
-        var prozess = Process.Start(new ProcessStartInfo(exe, argumente) { UseShellExecute = true })
-            ?? throw new InvalidOperationException($"{exe} ließ sich nicht starten.");
-        return FuehreDurchAsync(prozess, Path.GetFileNameWithoutExtension(exe), optionen);
-    }
+    public static Task<AssistentErgebnis> StarteUndFuehreDurchAsync(string exe, string argumente, AssistentOptionen optionen) =>
+        AusfuehrenAsync(new AssistentAuftrag
+        {
+            Art = AuftragArt.Installer, Ziel = exe, Argumente = argumente,
+            Programm = Path.GetFileNameWithoutExtension(exe), Optionen = optionen,
+        });
 
     /// <summary>Startet eine Startmenü-Verknüpfung (z. B. „HälpMi entfernen“) und bedient, was der Installer bzw. Deinstaller zeigt.</summary>
     public static Task<AssistentErgebnis> StarteVerknuepfungUndFuehreDurchAsync(string lnk, string zielProgramm, AssistentOptionen optionen)
     {
         Assert.True(File.Exists(lnk), $"Startmenü-Verknüpfung fehlt: {lnk}");
-        var prozess = Process.Start(new ProcessStartInfo(lnk) { UseShellExecute = true });
-        return FuehreDurchAsync(prozess, zielProgramm, optionen);
+        return AusfuehrenAsync(new AssistentAuftrag { Art = AuftragArt.Verknuepfung, Ziel = lnk, Programm = zielProgramm, Optionen = optionen });
     }
 
     /// <summary>Bedient einen Installer bzw. Deinstaller, den die App selbst gestartet hat (z. B. „Jetzt deinstallieren“).</summary>
-    public static async Task<AssistentErgebnis> BedieneGestartetenAsync(string programm, AssistentOptionen optionen)
+    public static Task<AssistentErgebnis> BedieneGestartetenAsync(string programm, AssistentOptionen optionen) =>
+        AusfuehrenAsync(new AssistentAuftrag { Art = AuftragArt.Gestartet, Programm = programm, Optionen = optionen });
+
+    /// <summary>Einstieg des erhöhten Hilfsprozesses: Auftrag lesen, bedienen, Ergebnis schreiben (auch im Fehlerfall).</summary>
+    public static async Task<int> HilfsprozessAsync(string auftragPfad, string ergebnisPfad)
+    {
+        var ergebnis = new AssistentErgebnis();
+        try
+        {
+            var auftrag = JsonSerializer.Deserialize<AssistentAuftrag>(File.ReadAllText(auftragPfad), JsonOptionen)
+                ?? throw new InvalidOperationException($"Auftrag {auftragPfad} ist leer.");
+            ergebnis = await FuehreAusAsync(auftrag, ergebnis);
+        }
+        catch (Exception ex)
+        {
+            // Assert-Meldungen unverändert durchreichen; alles andere mit Stacktrace, der Test sieht sonst nichts davon.
+            ergebnis.Fehler = ex is Xunit.Sdk.XunitException ? ex.Message : ex.ToString();
+        }
+
+        var tmp = ergebnisPfad + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(ergebnis, JsonOptionen));
+        File.Move(tmp, ergebnisPfad, overwrite: true);
+        return ergebnis.Fehler is null ? 0 : 1;
+    }
+
+    private static async Task<AssistentErgebnis> AusfuehrenAsync(AssistentAuftrag auftrag)
+    {
+        if (IstErhoeht())
+        {
+            return await FuehreAusAsync(auftrag, new AssistentErgebnis());
+        }
+
+        var ordner = Path.Combine(Path.GetTempPath(), "haelpmi-e2e-assistent", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(ordner);
+        var auftragPfad = Path.Combine(ordner, "auftrag.json");
+        var ergebnisPfad = Path.Combine(ordner, "ergebnis.json");
+        File.WriteAllText(auftragPfad, JsonSerializer.Serialize(auftrag, JsonOptionen));
+
+        var start = new ProcessStartInfo(DotnetHost(), $"\"{typeof(InstallerAssistent).Assembly.Location}\" {Programm.AssistentBefehl} \"{auftragPfad}\" \"{ergebnisPfad}\"")
+        {
+            UseShellExecute = true,
+            Verb = "runas",
+            WindowStyle = ProcessWindowStyle.Hidden,
+        };
+        using var hilfe = Process.Start(start) ?? throw new InvalidOperationException("Erhöhter Hilfsprozess ließ sich nicht starten.");
+        var bis = DateTime.UtcNow + Gesamtzeit + HilfsprozessReserve;
+        int? exitHilfe = null;
+        while (!File.Exists(ergebnisPfad) && DateTime.UtcNow < bis && exitHilfe is null)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+            exitHilfe = BeendetMit(hilfe);
+        }
+
+        // Das Ergebnis wird vor dem Prozessende geschrieben; nach dem Ende kurz nachsehen.
+        if (exitHilfe is not null && !File.Exists(ergebnisPfad))
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1));
+        }
+
+        Assert.True(File.Exists(ergebnisPfad),
+            $"Der erhöhte Hilfsprozess lieferte kein Ergebnis ({(exitHilfe is { } code ? $"beendet mit Exit-Code {code}" : $"nach {Gesamtzeit + HilfsprozessReserve}")}; "
+            + $"{auftrag.Art} {auftrag.Ziel} {auftrag.Programm}, Log: {auftrag.Optionen.Log}).");
+        var antwort = JsonSerializer.Deserialize<AssistentErgebnis>(File.ReadAllText(ergebnisPfad), JsonOptionen)
+            ?? throw new InvalidOperationException($"Ergebnis {ergebnisPfad} ist leer.");
+        if (antwort.Fehler is { } fehler)
+        {
+            Assert.Fail($"{fehler}\nAblauf im Hilfsprozess:\n{string.Join("\n", antwort.Protokoll.TakeLast(25))}");
+        }
+
+        return antwort;
+    }
+
+    private static Task<AssistentErgebnis> FuehreAusAsync(AssistentAuftrag auftrag, AssistentErgebnis ergebnis) => auftrag.Art switch
+    {
+        AuftragArt.Installer => FuehreDurchAsync(
+            Process.Start(new ProcessStartInfo(auftrag.Ziel, auftrag.Argumente) { UseShellExecute = true })
+                ?? throw new InvalidOperationException($"{auftrag.Ziel} ließ sich nicht starten."),
+            auftrag.Programm, auftrag.Optionen, ergebnis),
+        AuftragArt.Verknuepfung => FuehreDurchAsync(
+            Process.Start(new ProcessStartInfo(auftrag.Ziel) { UseShellExecute = true }), auftrag.Programm, auftrag.Optionen, ergebnis),
+        _ => BedieneLaufendenAsync(auftrag.Programm, auftrag.Optionen, ergebnis),
+    };
+
+    private static async Task<AssistentErgebnis> BedieneLaufendenAsync(string programm, AssistentOptionen optionen, AssistentErgebnis ergebnis)
     {
         var bis = DateTime.UtcNow + TimeSpan.FromSeconds(30);
         while (Pids(null, programm).Count == 0)
@@ -105,12 +229,35 @@ internal static class InstallerAssistent
             await Task.Delay(TimeSpan.FromMilliseconds(300));
         }
 
-        return await FuehreDurchAsync(null, programm, optionen);
+        return await FuehreDurchAsync(null, programm, optionen, ergebnis);
     }
 
-    private static async Task<AssistentErgebnis> FuehreDurchAsync(Process? gestartet, string programm, AssistentOptionen optionen)
+    private static int? BeendetMit(Process prozess)
     {
-        var ergebnis = new AssistentErgebnis();
+        try
+        {
+            return prozess.HasExited ? prozess.ExitCode : null;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // Handle ohne Abfragerecht auf den erhöhten Prozess: dann zählt nur die Ergebnisdatei bzw. die Frist.
+            return null;
+        }
+    }
+
+    private static bool IstErhoeht()
+    {
+        using var identitaet = WindowsIdentity.GetCurrent();
+        return new WindowsPrincipal(identitaet).IsInRole(WindowsBuiltInRole.Administrator);
+    }
+
+    // dotnet test setzt DOTNET_HOST_PATH auf das laufende dotnet; sonst über PATH wie im Workflow.
+    private static string DotnetHost() =>
+        Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } pfad && File.Exists(pfad) ? pfad : "dotnet";
+
+    private static async Task<AssistentErgebnis> FuehreDurchAsync(Process? gestartet, string programm, AssistentOptionen optionen, AssistentErgebnis ergebnis)
+    {
+        ergebnis.Protokoll.Add($"{Zeit()} Start {programm}{(gestartet is null ? string.Empty : $" (PID {gestartet.Id})")}, erhöht: {IstErhoeht()}");
         using var automation = new UIA3Automation();
         try
         {
@@ -140,6 +287,8 @@ internal static class InstallerAssistent
         var ohneProzessSeit = (DateTime?)null;
         var letzteGeklickteSeite = string.Empty;
         var klicksAufSeite = 0;
+        var letzteProtokollSeite = string.Empty;
+        var letzteFensterliste = DateTime.MinValue;
         while (true)
         {
             Assert.True(DateTime.UtcNow < frist, $"Installer lief länger als {Gesamtzeit}, Log: {optionen.Log}");
@@ -159,6 +308,12 @@ internal static class InstallerAssistent
 
             ohneProzessSeit = null;
             var assistent = FindeAssistent(automation, pids);
+            if (assistent is null && DateTime.UtcNow - letzteFensterliste > TimeSpan.FromSeconds(15))
+            {
+                letzteFensterliste = DateTime.UtcNow;
+                ergebnis.Protokoll.Add($"{Zeit()} Kein Assistent; PIDs {string.Join(",", pids)}; Fenster: {Fensterliste(automation, pids)}");
+            }
+
             if (FindeDialog(automation, pids, assistent) is { } dialog)
             {
                 BeantworteDialog(dialog, optionen, ergebnis);
@@ -175,9 +330,23 @@ internal static class InstallerAssistent
                 await FuelleRaumSeiteAsync(automation, pids, assistent, optionen, ergebnis);
             }
 
-            if (assistent is not null && Weiterknopf(assistent) is { } knopf)
+            var knopf = assistent is null ? null : Weiterknopf(assistent);
+            if (assistent is not null && knopf is null && Seitenkennung(assistent) is var ohneKnopf && ohneKnopf != letzteProtokollSeite)
+            {
+                letzteProtokollSeite = ohneKnopf;
+                ergebnis.Protokoll.Add($"{Zeit()} Seite ohne Weiter-Knopf: {Kurz(ohneKnopf)}");
+            }
+
+            if (assistent is not null && knopf is not null)
             {
                 var seite = Seitenkennung(assistent);
+                if (seite != letzteProtokollSeite)
+                {
+                    letzteProtokollSeite = seite;
+                    ergebnis.Protokoll.Add($"{Zeit()} Seite: {Kurz(seite)}");
+                }
+
+                ergebnis.Protokoll.Add($"{Zeit()} Klick „{Beschriftung(knopf)}“");
                 Assert.True(seite != letzteGeklickteSeite || klicksAufSeite < 2,
                     $"Der Assistent bleibt nach zwei Klicks ohne Meldung auf derselben Seite: {seite} (Log: {optionen.Log})");
                 if (optionen.FertigHaken is { } haken && Beschriftung(knopf) == "Fertigstellen")
@@ -294,7 +463,8 @@ internal static class InstallerAssistent
             Assert.Fail($"Unerwartete Meldung des Installers: {text} (Log: {optionen.Log})");
         }
 
-        Klicke(dialog, regel!.Antwort);
+        ergebnis.Protokoll.Add($"{Zeit()} Meldung {Kurz(text)} → {regel!.Antwort}");
+        Klicke(dialog, regel.Antwort);
         ergebnis.Dialoge.Add(text);
     }
 
@@ -502,6 +672,27 @@ internal static class InstallerAssistent
         catch (Exception ex) when (IstUiaFehler(ex))
         {
             return null;
+        }
+    }
+
+    private static string Zeit() => DateTime.Now.ToString("HH:mm:ss.fff");
+
+    private static string Kurz(string text) => text.Length <= 200 ? text : text[..200] + "…";
+
+    /// <summary>Sichtbare und unsichtbare Fenster der Installer-Prozesse, für das Protokoll.</summary>
+    private static string Fensterliste(UIA3Automation automation, HashSet<int> pids)
+    {
+        try
+        {
+            var fenster = automation.GetDesktop().FindAllChildren()
+                .Where(f => Gilt(() => pids.Contains(f.Properties.ProcessId.ValueOrDefault)))
+                .Select(f => $"{f.Properties.ClassName.ValueOrDefault}/„{f.Properties.Name.ValueOrDefault}“/{(Gilt(() => f.IsOffscreen) ? "verdeckt" : "sichtbar")}")
+                .ToList();
+            return fenster.Count == 0 ? "keine" : string.Join("; ", fenster);
+        }
+        catch (Exception ex) when (IstUiaFehler(ex))
+        {
+            return $"nicht lesbar ({ex.Message})";
         }
     }
 

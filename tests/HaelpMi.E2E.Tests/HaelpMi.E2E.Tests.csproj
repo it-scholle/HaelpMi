@@ -7,6 +7,8 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <RootNamespace>HaelpMi.E2E.Tests</RootNamespace>
+    <!-- Eigener Einstieg (Programm.cs) für den erhöhten Hilfsprozess des Installer-Assistenten. -->
+    <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
 
   <ItemGroup>
