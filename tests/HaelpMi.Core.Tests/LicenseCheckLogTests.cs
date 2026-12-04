@@ -79,7 +79,7 @@ public sealed class LicenseCheckLogTests : IDisposable
     }
 
     [Fact]
-    public void LogZeile_EnthaeltWederSchluesselNochSignaturNochKundengruppe()
+    public async Task LogZeile_EnthaeltWederSchluesselNochSignaturNochKundengruppe()
     {
         var ergebnis = Ergebnis(LicenseStatus.Expired, Jetzt.AddSeconds(-1));
         var log = new BetriebsLog(new BetriebsLogOptionen(_ordner, "agent"));
@@ -88,7 +88,7 @@ public sealed class LicenseCheckLogTests : IDisposable
             LicenseWarningLevel.Expired, hinweisFaellig: true, null, Jetzt.AddDays(1), Jetzt));
         log.Schreibe(LogStufe.Info, LicenseCheckLog.Modul, LicenseCheckLog.HinweisAngezeigt(LicenseWarningLevel.Expired, mitDashboardKnopf: true));
         log.Schreibe(LogStufe.Warnung, LicenseCheckLog.Modul, LicenseCheckLog.HinweisNichtAngezeigt(LicenseWarningLevel.Expired, "Test"));
-        Assert.True(log.Aufraeumen.Wait(TimeSpan.FromSeconds(10)), "Aufräumen nicht nach 10 s fertig.");
+        await log.Aufraeumen.WaitAsync(TimeSpan.FromSeconds(10));
 
         var zeilen = File.ReadAllLines(Path.Combine(_ordner, "agent.log"));
         Assert.Equal(3, zeilen.Length);
