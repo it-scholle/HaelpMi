@@ -24,8 +24,12 @@ internal static class Erstinstallation
     private static readonly TimeSpan InstallerTimeout = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan SeitenTimeout = TimeSpan.FromSeconds(60);
 
+    // Bis zum ersten Fenster: der Stub entpackt das ganze Setup (~60 MB) nach %TEMP%, auf den VMs dauerte das bis 26 s.
+    private static readonly TimeSpan ErstesFensterTimeout = TimeSpan.FromMinutes(3);
+
     // Beschriftungen aus compiler:Languages\German.isl ohne '&'; sie bestimmen, welcher Knopf weiterführt.
-    private static readonly string[] Weiterknoepfe = ["Weiter >", "Installieren", "Fertigstellen"];
+    // Verglichen wird ohne „>“ und Leerzeichen am Ende, die Inno-Versionen schreiben „Weiter >“ unterschiedlich.
+    private static readonly string[] Weiterknoepfe = ["Weiter", "Installieren", "Fertigstellen"];
 
     // Fenstertitel aus German.isl (SetupWindowTitle "Setup - %1"); die Klasse ist der VCL-Name des Assistenten.
     private const string AssistentKlasse = "TWizardForm";
@@ -114,6 +118,7 @@ internal static class Erstinstallation
     private static async Task FuehreAssistentDurchAsync(UIA3Automation automation, Process installer, string raum, string raumnummer, string setupLog)
     {
         var raumSeiteGefuellt = false;
+        var fensterGesehen = false;
         var frist = DateTime.UtcNow + InstallerTimeout;
         var letzterFortschritt = DateTime.UtcNow;
         var letzteGeklickteSeite = string.Empty;
@@ -123,6 +128,7 @@ internal static class Erstinstallation
             Assert.True(DateTime.UtcNow < frist, $"Installer lief länger als {InstallerTimeout}, Log: {setupLog}");
 
             var assistent = FindeAssistent(automation);
+            fensterGesehen |= assistent is not null;
             if (FindeFremdesFenster(automation, installer, assistent) is { } dialog)
             {
                 var text = DialogText(dialog);
@@ -135,7 +141,7 @@ internal static class Erstinstallation
             {
                 // Nach Lage statt nach UIA-Baumreihenfolge: Raumbezeichnung steht über der Raumnummer (InitializeWizard).
                 var felder = assistent.FindAllDescendants(cf => cf.ByControlType(ControlType.Edit))
-                    .Where(e => Gilt(() => !e.IsOffscreen)).OrderBy(e => e.BoundingRectangle.Top).ToList();
+                    .Where(e => Gilt(() => !Verdeckt(e))).OrderBy(e => e.BoundingRectangle.Top).ToList();
                 Assert.True(felder.Count == 2, $"Raum-Seite: {felder.Count} sichtbare Eingabefelder statt 2.");
                 felder[0].AsTextBox().Text = raum;
                 felder[1].AsTextBox().Text = raumnummer;
@@ -149,7 +155,7 @@ internal static class Erstinstallation
                     $"Der Assistent bleibt nach zwei Klicks ohne Meldung auf derselben Seite: {seite} (Log: {setupLog})");
                 try
                 {
-                    knopf.Invoke();
+                    Druecke(knopf);
                 }
                 catch (Exception ex) when (IstUiaFehler(ex))
                 {
@@ -166,9 +172,10 @@ internal static class Erstinstallation
             }
 
             // Während des Kopierens gibt es keinen Weiter-Knopf; verschwindet der Assistent ganz, hängt der Installer.
-            if (assistent is null && DateTime.UtcNow - letzterFortschritt > SeitenTimeout)
+            var fensterTimeout = fensterGesehen ? SeitenTimeout : ErstesFensterTimeout;
+            if (assistent is null && DateTime.UtcNow - letzterFortschritt > fensterTimeout)
             {
-                Assert.Fail($"Kein Fenster des Installers seit {SeitenTimeout} (Titel „{AssistentTitelAnfang}…“), Log: {setupLog}");
+                Assert.Fail($"Kein Fenster des Installers seit {fensterTimeout} (Titel „{AssistentTitelAnfang}…“), Log: {setupLog}");
             }
 
             await Task.Delay(TimeSpan.FromMilliseconds(500));
@@ -200,7 +207,7 @@ internal static class Erstinstallation
         try
         {
             return string.Join("|", assistent.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
-                .Where(t => !t.IsOffscreen).Select(t => t.Properties.Name.ValueOrDefault));
+                .Where(t => !Verdeckt(t)).Select(t => t.Properties.Name.ValueOrDefault));
         }
         catch (Exception ex) when (IstUiaFehler(ex))
         {
@@ -318,7 +325,7 @@ internal static class Erstinstallation
 
     private static bool IstDialogfenster(AutomationElement fenster, AutomationElement? assistent)
     {
-        if (fenster.Properties.ControlType.ValueOrDefault != ControlType.Window || fenster.IsOffscreen)
+        if (fenster.Properties.ControlType.ValueOrDefault != ControlType.Window || Verdeckt(fenster))
         {
             return false;
         }
@@ -379,14 +386,14 @@ internal static class Erstinstallation
         }
     }
 
-    private static Button? Weiterknopf(AutomationElement assistent)
+    /// <summary>Über den Namen statt nur den Steuerelementtyp: je nach Inno-Version und Stil meldet UIA den Knopf nicht als Button.</summary>
+    private static AutomationElement? Weiterknopf(AutomationElement assistent)
     {
         try
         {
-            return assistent.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
-                .Where(k => Weiterknoepfe.Contains((k.Properties.Name.ValueOrDefault ?? string.Empty).Replace("&", string.Empty, StringComparison.Ordinal))
-                            && k.IsEnabled && !k.IsOffscreen)
-                .Select(k => k.AsButton())
+            return assistent.FindAllDescendants()
+                .Where(k => Gilt(() => Weiterknoepfe.Contains(Knopfname(k)) && k.IsEnabled && !Verdeckt(k)))
+                .OrderBy(k => k.Properties.ControlType.ValueOrDefault == ControlType.Button ? 0 : 1)
                 .FirstOrDefault();
         }
         catch (Exception ex) when (IstUiaFehler(ex))
@@ -395,8 +402,28 @@ internal static class Erstinstallation
         }
     }
 
+    // Meldungsfenster (#32770) der Installer unterstützen IsOffscreen nicht; ohne Angabe zählt ein Element als sichtbar.
+    private static bool Verdeckt(AutomationElement element) => element.Properties.IsOffscreen.ValueOrDefault;
+
+    private static string Knopfname(AutomationElement knopf) =>
+        (knopf.Properties.Name.ValueOrDefault ?? string.Empty).Replace("&", string.Empty, StringComparison.Ordinal).Trim()
+            .Replace('\u00A0', ' ').TrimEnd('>', '›', ' ');
+
+    /// <summary>Invoke, wo UIA es anbietet; sonst ein echter Mausklick wie beim Kunden.</summary>
+    private static void Druecke(AutomationElement knopf)
+    {
+        if (knopf.Patterns.Invoke.PatternOrDefault is { } invoke)
+        {
+            invoke.Invoke();
+        }
+        else
+        {
+            knopf.Click();
+        }
+    }
+
     private static bool Sichtbar(AutomationElement wurzel, string name) =>
-        wurzel.FindAllDescendants(cf => cf.ByName(name)).Any(e => !e.IsOffscreen);
+        wurzel.FindAllDescendants(cf => cf.ByName(name)).Any(e => !Verdeckt(e));
 
     // Ein Fenster kann zwischen Suchen und Abfragen verschwinden; das zählt als "nicht da".
     private static bool Gilt(Func<bool> bedingung)
@@ -413,5 +440,6 @@ internal static class Erstinstallation
 
     // FlaUI meldet ein verschwundenes oder gesperrtes Element mit eigenen Ausnahmen statt COMException.
     private static bool IstUiaFehler(Exception ex) =>
-        ex is COMException or InvalidOperationException or ElementNotAvailableException or ElementNotEnabledException;
+        ex is COMException or InvalidOperationException or ElementNotAvailableException or ElementNotEnabledException
+            or PropertyNotSupportedException;
 }
