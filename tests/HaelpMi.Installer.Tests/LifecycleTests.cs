@@ -284,8 +284,9 @@ public class LifecycleTests
     private static string ReadAppId(string installerPath)
     {
         var incPath = Path.Combine(InstallerPaths.RepoRoot, "installer", "HaelpMiCommon.iss.inc");
-        var line = File.ReadAllLines(incPath).First(l => l.TrimStart().StartsWith("#define MyAppId", StringComparison.Ordinal));
-        // Zeile hat die Form: #define MyAppId "{{4B6C0A6E-...}}" - äußere Anführungszeichen entfernen.
+        // MyAppGuid, nicht MyAppId: dort steht die Klammer für AppId= als Inno-Escape doppelt ("{{"), der
+        // Registry-Schlüssel hat sie einfach. Zeile hat die Form: #define MyAppGuid "{4B6C0A6E-...}".
+        var line = File.ReadAllLines(incPath).First(l => l.TrimStart().StartsWith("#define MyAppGuid ", StringComparison.Ordinal));
         var start = line.IndexOf('"') + 1;
         var end = line.LastIndexOf('"');
         return line[start..end];
