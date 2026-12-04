@@ -84,6 +84,12 @@ internal sealed class AssistentAuftrag
     public string Programm { get; init; } = string.Empty;
 
     public required AssistentOptionen Optionen { get; init; }
+
+    /// <summary>Datei, die der Hilfsprozess anlegt, sobald er bedienbereit ist; erst dann startet der Test den Installer.</summary>
+    public string? BereitDatei { get; init; }
+
+    /// <summary>Datei, die der Test anlegt, wenn der von ihm gestartete Prozess schon beendet ist (z. B. stiller Abbruch).</summary>
+    public string? StarterBeendetDatei { get; init; }
 }
 
 /// <summary>
@@ -94,7 +100,13 @@ internal sealed class AssistentAuftrag
 /// Installer und Deinstaller laufen erhöht (beim Kunden nach der UAC-Abfrage, auf den Test-VMs ohne Abfrage), der
 /// Runner mit eingeschränktem Token. Windows sperrt UI Automation von niedriger zu höherer Integritätsstufe (UIPI), der
 /// Assistent wäre sichtbar, aber nicht bedienbar. Läuft der Test nicht erhöht, startet er sich deshalb selbst als erhöhten
-/// Hilfsprozess (<see cref="Programm"/>), der den Installer startet und bedient; Auftrag und Ergebnis gehen als JSON-Datei.
+/// Hilfsprozess (<see cref="Programm"/>), der die Fenster bedient; Auftrag und Ergebnis gehen als JSON-Datei.
+/// </para>
+/// <para>
+/// Installer und Verknüpfung startet weiter der Test selbst, wie der Kunde aus der Shell: Nur dann starten die
+/// postinstall-Einträge (runasoriginaluser) Agent und Konfiguration ohne Adminrechte. Aus einem erhöhten Prozess
+/// gestartet, liefen sie erhöht und wären für die Folgetests ebenso gesperrt. Der Hilfsprozess bekommt eine frische
+/// Umgebung (runas); er liest deshalb nur den Auftrag, keine Umgebungsvariablen und kein <see cref="E2EUmgebung"/>.
 /// </para>
 /// </summary>
 internal static class InstallerAssistent
@@ -118,6 +130,9 @@ internal static class InstallerAssistent
 
     // Reserve über die Gesamtzeit hinaus für Start des Hilfsprozesses und Aufräumen der Installer-Reste.
     private static readonly TimeSpan HilfsprozessReserve = TimeSpan.FromMinutes(2);
+
+    // dotnet-Start des Hilfsprozesses auf einer langsamen VM.
+    private static readonly TimeSpan HilfsprozessStart = TimeSpan.FromSeconds(60);
 
     private static readonly JsonSerializerOptions JsonOptionen = new() { WriteIndented = true };
 
@@ -148,7 +163,12 @@ internal static class InstallerAssistent
         {
             var auftrag = JsonSerializer.Deserialize<AssistentAuftrag>(File.ReadAllText(auftragPfad), JsonOptionen)
                 ?? throw new InvalidOperationException($"Auftrag {auftragPfad} ist leer.");
-            ergebnis = await FuehreAusAsync(auftrag, ergebnis);
+            if (auftrag.BereitDatei is { } bereit)
+            {
+                File.WriteAllText(bereit, string.Empty);
+            }
+
+            ergebnis = await BedieneLaufendenAsync(auftrag, ergebnis);
         }
         catch (Exception ex)
         {
@@ -166,14 +186,28 @@ internal static class InstallerAssistent
     {
         if (IstErhoeht())
         {
-            return await FuehreAusAsync(auftrag, new AssistentErgebnis());
+            var ergebnis = new AssistentErgebnis();
+            try
+            {
+                return await FuehreDurchAsync(Starte(auftrag), auftrag.Programm, auftrag.Optionen, ergebnis);
+            }
+            catch (Xunit.Sdk.XunitException ex)
+            {
+                Assert.Fail($"{ex.Message}\nAblauf:\n{string.Join("\n", ergebnis.Protokoll.TakeLast(25))}");
+                throw;
+            }
         }
 
         var ordner = Path.Combine(Path.GetTempPath(), "haelpmi-e2e-assistent", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(ordner);
         var auftragPfad = Path.Combine(ordner, "auftrag.json");
         var ergebnisPfad = Path.Combine(ordner, "ergebnis.json");
-        File.WriteAllText(auftragPfad, JsonSerializer.Serialize(auftrag, JsonOptionen));
+        var hilfsauftrag = new AssistentAuftrag
+        {
+            Art = AuftragArt.Gestartet, Programm = auftrag.Programm, Optionen = auftrag.Optionen,
+            BereitDatei = Path.Combine(ordner, "bereit"), StarterBeendetDatei = Path.Combine(ordner, "starter-beendet"),
+        };
+        File.WriteAllText(auftragPfad, JsonSerializer.Serialize(hilfsauftrag, JsonOptionen));
 
         var start = new ProcessStartInfo(DotnetHost(), $"\"{typeof(InstallerAssistent).Assembly.Location}\" {Programm.AssistentBefehl} \"{auftragPfad}\" \"{ergebnisPfad}\"")
         {
@@ -182,11 +216,24 @@ internal static class InstallerAssistent
             WindowStyle = ProcessWindowStyle.Hidden,
         };
         using var hilfe = Process.Start(start) ?? throw new InvalidOperationException("Erhöhter Hilfsprozess ließ sich nicht starten.");
+        var bereitBis = DateTime.UtcNow + HilfsprozessStart;
+        while (!File.Exists(hilfsauftrag.BereitDatei) && !File.Exists(ergebnisPfad) && BeendetMit(hilfe) is null)
+        {
+            Assert.True(DateTime.UtcNow < bereitBis, $"Der erhöhte Hilfsprozess meldete sich nicht binnen {HilfsprozessStart} (Auftrag {auftragPfad}).");
+            await Task.Delay(TimeSpan.FromMilliseconds(200));
+        }
+
+        using var gestartet = File.Exists(hilfsauftrag.BereitDatei) ? Starte(auftrag) : null;
         var bis = DateTime.UtcNow + Gesamtzeit + HilfsprozessReserve;
         int? exitHilfe = null;
         while (!File.Exists(ergebnisPfad) && DateTime.UtcNow < bis && exitHilfe is null)
         {
             await Task.Delay(TimeSpan.FromMilliseconds(500));
+            if (gestartet is not null && BeendetMit(gestartet) is not null && !File.Exists(hilfsauftrag.StarterBeendetDatei))
+            {
+                File.WriteAllText(hilfsauftrag.StarterBeendetDatei!, string.Empty);
+            }
+
             exitHilfe = BeendetMit(hilfe);
         }
 
@@ -198,7 +245,7 @@ internal static class InstallerAssistent
 
         Assert.True(File.Exists(ergebnisPfad),
             $"Der erhöhte Hilfsprozess lieferte kein Ergebnis ({(exitHilfe is { } code ? $"beendet mit Exit-Code {code}" : $"nach {Gesamtzeit + HilfsprozessReserve}")}; "
-            + $"{auftrag.Art} {auftrag.Ziel} {auftrag.Programm}, Log: {auftrag.Optionen.Log}).");
+            + $"{auftrag.Art} {auftrag.Ziel} {auftrag.Programm}, Log: {auftrag.Optionen.Log}). Läuft er noch, kann der Test ihn ohne Adminrechte nicht beenden.");
         var antwort = JsonSerializer.Deserialize<AssistentErgebnis>(File.ReadAllText(ergebnisPfad), JsonOptionen)
             ?? throw new InvalidOperationException($"Ergebnis {ergebnisPfad} ist leer.");
         if (antwort.Fehler is { } fehler)
@@ -206,30 +253,42 @@ internal static class InstallerAssistent
             Assert.Fail($"{fehler}\nAblauf im Hilfsprozess:\n{string.Join("\n", antwort.Protokoll.TakeLast(25))}");
         }
 
+        if (gestartet is not null)
+        {
+            gestartet.WaitForExit(TimeSpan.FromSeconds(10));
+            antwort.ExitCode = BeendetMit(gestartet);
+        }
+
         return antwort;
     }
 
-    private static Task<AssistentErgebnis> FuehreAusAsync(AssistentAuftrag auftrag, AssistentErgebnis ergebnis) => auftrag.Art switch
+    /// <summary>Wie der Kunde aus der Shell; null bei <see cref="AuftragArt.Gestartet"/> (die App startete den Prozess selbst).</summary>
+    private static Process? Starte(AssistentAuftrag auftrag) => auftrag.Art switch
     {
-        AuftragArt.Installer => FuehreDurchAsync(
-            Process.Start(new ProcessStartInfo(auftrag.Ziel, auftrag.Argumente) { UseShellExecute = true })
-                ?? throw new InvalidOperationException($"{auftrag.Ziel} ließ sich nicht starten."),
-            auftrag.Programm, auftrag.Optionen, ergebnis),
-        AuftragArt.Verknuepfung => FuehreDurchAsync(
-            Process.Start(new ProcessStartInfo(auftrag.Ziel) { UseShellExecute = true }), auftrag.Programm, auftrag.Optionen, ergebnis),
-        _ => BedieneLaufendenAsync(auftrag.Programm, auftrag.Optionen, ergebnis),
+        AuftragArt.Installer => Process.Start(new ProcessStartInfo(auftrag.Ziel, auftrag.Argumente) { UseShellExecute = true })
+            ?? throw new InvalidOperationException($"{auftrag.Ziel} ließ sich nicht starten."),
+        AuftragArt.Verknuepfung => Process.Start(new ProcessStartInfo(auftrag.Ziel) { UseShellExecute = true }),
+        _ => null,
     };
 
-    private static async Task<AssistentErgebnis> BedieneLaufendenAsync(string programm, AssistentOptionen optionen, AssistentErgebnis ergebnis)
+    /// <summary>Im Hilfsprozess: auf die Prozesse des Programms warten und sie bedienen.</summary>
+    private static async Task<AssistentErgebnis> BedieneLaufendenAsync(AssistentAuftrag auftrag, AssistentErgebnis ergebnis)
     {
         var bis = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (Pids(null, programm).Count == 0)
+        while (Pids(null, auftrag.Programm).Count == 0)
         {
-            Assert.True(DateTime.UtcNow < bis, $"{programm} startete nicht binnen 30 s.");
-            await Task.Delay(TimeSpan.FromMilliseconds(300));
+            if (auftrag.StarterBeendetDatei is { } beendet && File.Exists(beendet))
+            {
+                // Still abgebrochen, bevor ein Fenster kam; ob das gewollt ist, prüft der Aufrufer (Exit-Code, Meldungen).
+                ergebnis.Protokoll.Add($"{Zeit()} {auftrag.Programm} war beendet, bevor der Hilfsprozess ihn sah.");
+                return ergebnis;
+            }
+
+            Assert.True(DateTime.UtcNow < bis, $"{auftrag.Programm} startete nicht binnen 30 s.");
+            await Task.Delay(TimeSpan.FromMilliseconds(200));
         }
 
-        return await FuehreDurchAsync(null, programm, optionen, ergebnis);
+        return await FuehreDurchAsync(null, auftrag.Programm, auftrag.Optionen, ergebnis);
     }
 
     private static int? BeendetMit(Process prozess)

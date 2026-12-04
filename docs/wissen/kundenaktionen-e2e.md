@@ -20,8 +20,9 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 Installer und Deinstaller laufen erhöht (beim Kunden nach der UAC-Abfrage), der Test-Runner auf den VMs nicht.
 Windows lässt UI Automation nicht von einem Prozess mit niedrigerer Integritätsstufe auf einen erhöhten zugreifen
 (UIPI). Der `InstallerAssistent` startet deshalb die Test-Assembly als erhöhten Hilfsprozess
-(`dotnet HaelpMi.E2E.Tests.dll assistent …`), der den Installer startet und wie ein Kunde bedient. Die übrigen
-Fenster (Agent, Einstellungen, Dashboard) laufen wie beim Kunden ohne Adminrechte und werden direkt bedient.
+(`dotnet HaelpMi.E2E.Tests.dll assistent …`), der die Fenster des Installers wie ein Kunde bedient. Den Installer
+bzw. die Verknüpfung startet weiter der Test selbst aus der Shell; nur so starten Agent und Konfiguration nach der
+Installation (postinstall, `runasoriginaluser`) wie beim Kunden ohne Adminrechte und bleiben für die Folgetests bedienbar.
 
 ## Installer
 
