@@ -20,4 +20,4 @@ Das Artefakt enthält je Stand `NUR-ZUM-TESTEN_HaelpMi-Admin-Setup-…` und `…
 ## Inno-Version
 Stände vor dem Fix #252/#254 (`StringFromGUID2` mit GUID als Wert-Parameter) stürzen mit Inno Setup ab 7.1.0 bei
 der Erstinstallation ab. Ein Nachbau des Kundenstands 0.46.1 entsteht deshalb mit 7.0.2. Die tatsächlich verwendete
-Version prüft das Skript am Banner von ISCC.
+Version prüft das Skript an der ISCC-Ausgabe „Compiler engine version“.

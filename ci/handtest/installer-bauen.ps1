@@ -90,7 +90,8 @@ function Iscc([string] $Exe, [string] $ErwarteteVersion, [string[]] $Argumente) 
     $code = $LASTEXITCODE
     $ausgabe | Write-Host
     if ($code) { throw "ISCC endete mit $code ($($Argumente[-1]))." }
-    $banner = $ausgabe | Select-String -Pattern 'Inno Setup (\d+\.\d+\.\d+)\S* Command-Line Compiler' | Select-Object -First 1
+    # Die Kopfzeile nennt nur die Hauptversion ("Inno Setup 7 Command-Line Compiler"), die genaue steht hier.
+    $banner = $ausgabe | Select-String -Pattern '^Compiler engine version: Inno Setup (\d+\.\d+\.\d+)' | Select-Object -First 1
     if (-not $banner) { throw "ISCC-Banner mit Versionsnummer nicht gefunden ($Exe)." }
     $ist = $banner.Matches[0].Groups[1].Value
     if ($ist -ne $ErwarteteVersion) { throw "ISCC meldet Inno Setup $ist, erwartet $ErwarteteVersion ($Exe)." }
@@ -176,7 +177,7 @@ foreach ($stand in $konfiguration.Staende) {
     $info.Add("Stand $($stand.Version) ($($stand.Kennzeichen))")
     $info.Add("  Ref:        $($stand.Ref)")
     $info.Add("  Commit:     $($stand.Sha)")
-    $info.Add("  Inno Setup: $($stand.InnoGeprueft) (am ISCC-Banner geprüft)")
+    $info.Add("  Inno Setup: $($stand.InnoGeprueft) (laut ISCC "Compiler engine version" geprüft)")
     $info.Add("  Nutzlast:   $($stand.Projekte -join ', ')")
     $info.Add("  Admin:      $($stand.Admin)")
     $info.Add("  User:       $($stand.User)")
