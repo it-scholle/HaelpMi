@@ -647,5 +647,6 @@ internal static class InstallerAssistent
 
     // FlaUI meldet ein verschwundenes oder gesperrtes Element mit eigenen Ausnahmen statt COMException.
     private static bool IstUiaFehler(Exception ex) =>
-        ex is COMException or InvalidOperationException or ElementNotAvailableException or ElementNotEnabledException;
+        ex is COMException or InvalidOperationException or ElementNotAvailableException or ElementNotEnabledException
+            or PropertyNotSupportedException;
 }

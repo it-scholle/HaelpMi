@@ -148,6 +148,31 @@ internal static class Installerwege
         await HaelpMiApp.StarteAgentAsync();
     }
 
+    /// <summary>DisplayVersion aller Inno-Uninstall-Schlüssel (…_is1) in beiden Registry-Ansichten, nur für Fehlermeldungen.</summary>
+    private static string InstallierteVersionImRegister()
+    {
+        const string uninstall = @"HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall";
+        return string.Join("; ", new[] { "64", "32" }.Select(ansicht =>
+        {
+            var abfrage = Prozess.Ausfuehren("reg.exe", $"query \"{uninstall}\" /s /v DisplayVersion /reg:{ansicht}");
+            var treffer = new List<string>();
+            var schluessel = string.Empty;
+            foreach (var zeile in abfrage.StdOut.Split('\n').Select(z => z.Trim()))
+            {
+                if (zeile.StartsWith("HKEY_", StringComparison.Ordinal))
+                {
+                    schluessel = zeile;
+                }
+                else if (schluessel.EndsWith("_is1", StringComparison.Ordinal) && zeile.StartsWith("DisplayVersion", StringComparison.Ordinal))
+                {
+                    treffer.Add($"{schluessel[(schluessel.LastIndexOf('\\') + 1)..]} = {zeile.Split(' ', StringSplitOptions.RemoveEmptyEntries).Last()}");
+                }
+            }
+
+            return $"Registry {ansicht} Bit: {(treffer.Count == 0 ? "kein Inno-Eintrag" : string.Join(", ", treffer))}";
+        }));
+    }
+
     /// <summary>
     /// T31 (I7, I10): Ergebnis des Updates aus T1 und Downgrade-Versuch. Nach dem Update genau ein Agent in der neuen
     /// Version, Lizenz unverändert; der Kundenstand-Installer danach meldet „neuere Version“ und ändert nichts.
@@ -177,10 +202,13 @@ internal static class Installerwege
         }
 
         var vorher = LadeEinstellungen("T31");
+        // Der Installer erkennt die installierte Version an DisplayVersion im Uninstall-Schlüssel; für die Fehlermeldung.
+        var registerVorher = InstallierteVersionImRegister();
         var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t31-downgrade.log");
         var ergebnis = await InstallerAssistent.StarteUndFuehreDurchAsync(alt, $"/LOG=\"{log}\"",
             new AssistentOptionen { Dialoge = [new Dialogregel(TextDowngrade, Antwort.OK)], Log = log });
-        Assert.True(ergebnis.Dialoge.Count == 1, $"Downgrade auf v{KundenstandVersion(alt)}: keine Meldung „{TextDowngrade} …“ (Log: {log}).");
+        Assert.True(ergebnis.Dialoge.Count == 1,
+            $"Downgrade auf v{KundenstandVersion(alt)}: keine Meldung „{TextDowngrade} …“ (Log: {log}). Vor dem Versuch: {registerVorher}");
         Assert.True(ergebnis.ExitCode is not null and not 0, $"Downgrade-Versuch endete mit Exit-Code {ergebnis.ExitCode} statt einem Fehlercode.");
         Assert.Equal(version, Altstand.AgentVersion());
         PruefeUnveraendert(vorher, "nach dem abgelehnten Downgrade");
