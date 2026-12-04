@@ -53,7 +53,7 @@ internal sealed class AssistentErgebnis
     /// <summary>Texte der beantworteten Meldungen in ihrer Reihenfolge.</summary>
     public List<string> Dialoge { get; set; } = [];
 
-    /// <summary>Exit-Code des direkt gestarteten Prozesses; null, wenn er nicht bekannt ist (Start über eine Verknüpfung).</summary>
+    /// <summary>Exit-Code des vom Test gestarteten Prozesses (bei einer Verknüpfung der ersten Phase); null, wenn er nicht bekannt ist.</summary>
     public int? ExitCode { get; set; }
 
     /// <summary>Gefundene Fenster, Seiten und Klicks; steht bei einem Fehlschlag in der Meldung.</summary>
@@ -189,7 +189,9 @@ internal static class InstallerAssistent
             var ergebnis = new AssistentErgebnis();
             try
             {
-                return await FuehreDurchAsync(Starte(auftrag), auftrag.Programm, auftrag.Optionen, ergebnis);
+                return auftrag.Art == AuftragArt.Gestartet
+                    ? await BedieneLaufendenAsync(auftrag, ergebnis)
+                    : await FuehreDurchAsync(Starte(auftrag), auftrag.Programm, auftrag.Optionen, ergebnis);
             }
             catch (Xunit.Sdk.XunitException ex)
             {
@@ -223,7 +225,8 @@ internal static class InstallerAssistent
             await Task.Delay(TimeSpan.FromMilliseconds(200));
         }
 
-        using var gestartet = File.Exists(hilfsauftrag.BereitDatei) ? Starte(auftrag) : null;
+        // Ist der Hilfsprozess schon fertig (Fehler beim Anlauf), bliebe ein gestarteter Installer unbedient stehen.
+        using var gestartet = File.Exists(hilfsauftrag.BereitDatei) && !File.Exists(ergebnisPfad) ? Starte(auftrag) : null;
         var bis = DateTime.UtcNow + Gesamtzeit + HilfsprozessReserve;
         int? exitHilfe = null;
         while (!File.Exists(ergebnisPfad) && DateTime.UtcNow < bis && exitHilfe is null)
