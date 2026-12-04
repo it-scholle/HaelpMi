@@ -54,13 +54,17 @@ internal static class Dashboardwege
         await WarteBisAsync(() => Zuordnungen(profil, EntityKind.Room).Any(r => r.Recipients.Any(e => e.Kind == EntityKind.Room)), SpeicherTimeout,
             "Raum A → Raum B ist nach dem Klick nicht in shared-config.json gespeichert.");
 
-        // Gruppe als Sender, ein Nutzer (B) als Empfänger.
-        await seite.KlickeListenEintragAsync("SenderGroupsList", n => n.Contains(GruppenName, StringComparison.Ordinal), $"Sender-Gruppe {GruppenName}");
-        await Task.Delay(500);
+        // Gruppe als Sender, ein Nutzer (B) als Empfänger. Die Sender-Auswahl ist nur farblich markiert, für UIA unsichtbar.
+        // Erkennbar ist sie an „Empfängerliste übertragen“: bedienbar nur, wenn der gewählte Sender Empfänger hat (Raum A
+        // ja, die neue Gruppe nein).
+        await WarteBisAsync(() => seite.Element("TransferRecipientsButton").IsEnabled, SpeicherTimeout,
+            "Raum A mit Empfänger Raum B ist gewählt, aber „Empfängerliste übertragen“ bleibt gesperrt; die Wirkung des Gruppen-Klicks wäre nicht prüfbar.");
+        await seite.KlickeListenEintragAsync("SenderGroupsList", n => n.Contains(GruppenName, StringComparison.Ordinal), $"Sender-Gruppe {GruppenName}",
+            () => !seite.Element("TransferRecipientsButton").IsEnabled, wirkungPflicht: true);
         await seite.KlickeListenEintragAsync("RecipientUsersList", n => n.Contains($"({raumB})", StringComparison.Ordinal), "Empfänger B",
-            () => Zuordnungen(profil, EntityKind.Group).Any(r => r.Recipients.Any(e => e.Kind == EntityKind.Device)));
+            () => Zuordnungen(profil, EntityKind.Group).Any(r => r.Recipients.Any(e => e.Kind == EntityKind.Device)), wirkungPflicht: true);
         await WarteBisAsync(() => Zuordnungen(profil, EntityKind.Group).Any(r => r.Recipients.Any(e => e.Kind == EntityKind.Device)), SpeicherTimeout,
-            "Gruppe → B ist nach dem Klick nicht in shared-config.json gespeichert.");
+            () => $"Gruppe → B ist nach dem Klick nicht in shared-config.json gespeichert. Zuordnungen: {ZuordnungenText(profil)}");
 
         await PruefeAnzeigeModiAsync(seite);
 
@@ -261,6 +265,10 @@ internal static class Dashboardwege
 
     private static List<RecipientAssignment> Zuordnungen(Guid profil, EntityKind senderArt) =>
         Profil(LiesConfig(), profil)?.RecipientAssignments.Where(r => r.Sender.Kind == senderArt).ToList() ?? [];
+
+    private static string ZuordnungenText(Guid profil) =>
+        string.Join("; ", (Profil(LiesConfig(), profil)?.RecipientAssignments ?? []).Select(r =>
+            $"{r.Sender.Kind} → {string.Join(", ", r.Recipients.Select(e => e.Kind.ToString()))}"));
 
     private static AlarmProfile? Profil(SharedConfig? config, Guid id) => config?.AlarmProfiles.FirstOrDefault(p => p.Id == id);
 
