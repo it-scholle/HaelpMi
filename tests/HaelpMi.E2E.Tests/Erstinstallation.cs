@@ -44,13 +44,8 @@ internal static class Erstinstallation
         Assert.False(File.Exists(AppPaths.SettingsFilePath),
             $"{AppPaths.SettingsFilePath} existiert nach der stillen Deinstallation noch; ohne Erstinstallation lässt sich T27 nicht prüfen.");
 
-        if (E2EUmgebung.LizenzPfad is { } lizenz)
-        {
-            // Wie in T1: lizenz.json liegt vor dem ersten Agent-Start bereit, settings.json bewusst nicht.
-            Directory.CreateDirectory(E2EUmgebung.DatenOrdner);
-            File.Copy(lizenz, AppPaths.LicenseFilePath, overwrite: true);
-        }
-
+        // %ProgramData%\HaelpMi bleibt bis zur Installation leer wie bei einem neuen Gerät; der Installer legt den Ordner mit
+        // seinen Rechten an ([Dirs]). lizenz.json kommt erst danach, vor dem rechtelosen Neustart des Agents.
         var raum = E2EUmgebung.Raum + " T27";
         var raumnummer = E2EUmgebung.Raumnummer;
         var setupLog = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t27.log");
@@ -66,7 +61,15 @@ internal static class Erstinstallation
             if (!installer.HasExited)
             {
                 // Hängt der Assistent (z. B. hinter einem Fehlerdialog), darf er die VM nicht blockieren.
-                try { installer.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                try
+                {
+                    installer.Kill(entireProcessTree: true);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException)
+                {
+                    // Darf die eigentliche Fehlermeldung (z. B. mit [T27A]) nicht ersetzen.
+                    Console.WriteLine($"T27: Installer ließ sich nicht beenden ({ex.Message}).");
+                }
             }
         }
 
@@ -93,6 +96,11 @@ internal static class Erstinstallation
         // Wie in T24: die vom Installer gestarteten Prozesse laufen mit dessen Token, danach rechtelos weiter.
         await Task.Delay(TimeSpan.FromSeconds(3));
         HaelpMiApp.BeendeAlles();
+        if (E2EUmgebung.LizenzPfad is { } lizenz)
+        {
+            File.Copy(lizenz, AppPaths.LicenseFilePath, overwrite: true);
+        }
+
         await HaelpMiApp.StarteAgentAsync();
     }
 
@@ -111,7 +119,7 @@ internal static class Erstinstallation
             Assert.True(DateTime.UtcNow < frist, $"Installer lief länger als {InstallerTimeout}, Log: {setupLog}");
 
             var assistent = FindeAssistent(automation);
-            if (assistent is not null && FindeDialog(automation, assistent) is { } dialog)
+            if (assistent is not null && FindeFremdesFenster(automation, assistent) is { } dialog)
             {
                 var text = DialogText(dialog);
                 SchliesseDialog(dialog);
@@ -121,8 +129,9 @@ internal static class Erstinstallation
 
             if (assistent is not null && Gilt(() => Sichtbar(assistent, "Raumbezeichnung:")) && !raumSeiteGefuellt)
             {
+                // Nach Lage statt nach UIA-Baumreihenfolge: Raumbezeichnung steht über der Raumnummer (InitializeWizard).
                 var felder = assistent.FindAllDescendants(cf => cf.ByControlType(ControlType.Edit))
-                    .Where(e => Gilt(() => !e.IsOffscreen)).ToList();
+                    .Where(e => Gilt(() => !e.IsOffscreen)).OrderBy(e => e.BoundingRectangle.Top).ToList();
                 Assert.True(felder.Count == 2, $"Raum-Seite: {felder.Count} sichtbare Eingabefelder statt 2.");
                 felder[0].AsTextBox().Text = raum;
                 felder[1].AsTextBox().Text = raumnummer;
@@ -131,9 +140,10 @@ internal static class Erstinstallation
 
             if (assistent is not null && Weiterknopf(assistent) is { } knopf)
             {
+                var seite = Seitenkennung(assistent);
                 knopf.Invoke();
                 letzterFortschritt = DateTime.UtcNow;
-                await Task.Delay(TimeSpan.FromSeconds(1));
+                await WarteAufSeitenwechselAsync(automation, installer, assistent, seite);
                 continue;
             }
 
@@ -147,6 +157,38 @@ internal static class Erstinstallation
         }
 
         Assert.True(raumSeiteGefuellt, $"Die Raum-Seite wurde nicht angezeigt, obwohl keine settings.json vorlag (Log: {setupLog}).");
+    }
+
+    /// <summary>
+    /// Invoke wirkt bei Win32-Knöpfen asynchron. Ohne Warten sähe die nächste Runde auf einer langsamen VM noch die alte
+    /// Seite und klickte ein zweites Mal, dann auf der leeren Raum-Seite. Ein Dialog oder das Prozessende beendet das Warten.
+    /// </summary>
+    private static async Task WarteAufSeitenwechselAsync(UIA3Automation automation, Process installer, AutomationElement assistent, string vorher)
+    {
+        var bis = DateTime.UtcNow + SeitenTimeout;
+        while (DateTime.UtcNow < bis && !installer.HasExited)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(300));
+            if (FindeFremdesFenster(automation, assistent) is not null || Seitenkennung(assistent) != vorher)
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>Sichtbare Texte des Assistenten; jede Seite hat eigene Überschrift und Beschreibung.</summary>
+    private static string Seitenkennung(AutomationElement assistent)
+    {
+        try
+        {
+            return string.Join("|", assistent.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
+                .Where(t => !t.IsOffscreen).Select(t => t.Properties.Name.ValueOrDefault));
+        }
+        catch (COMException)
+        {
+            // Fenster wird gerade umgebaut oder geschlossen: zählt als Wechsel.
+            return Guid.NewGuid().ToString();
+        }
     }
 
     private static void PruefeSetupLog(string setupLog)
@@ -190,8 +232,11 @@ internal static class Erstinstallation
         return null;
     }
 
-    /// <summary>MessageBox (Klasse #32770) des Installer-Prozesses, als eigenes Fenster oder unter dem Assistenten.</summary>
-    private static AutomationElement? FindeDialog(UIA3Automation automation, AutomationElement assistent)
+    /// <summary>
+    /// Jedes sichtbare Fenster des Installer-Prozesses außer dem Assistenten (MessageBox #32770 oder ein eigenes VCL-Fenster),
+    /// auch wenn es in UIA unter dem Assistenten hängt.
+    /// </summary>
+    private static AutomationElement? FindeFremdesFenster(UIA3Automation automation, AutomationElement assistent)
     {
         int pid;
         try
@@ -205,7 +250,8 @@ internal static class Erstinstallation
 
         foreach (var fenster in automation.GetDesktop().FindAllChildren())
         {
-            if (Gilt(() => fenster.Properties.ProcessId.ValueOrDefault == pid && fenster.Properties.ClassName.ValueOrDefault == "#32770"))
+            if (Gilt(() => fenster.Properties.ProcessId.ValueOrDefault == pid && !fenster.Equals(assistent)
+                           && fenster.Properties.ControlType.ValueOrDefault == ControlType.Window && !fenster.IsOffscreen))
             {
                 return fenster;
             }
@@ -213,7 +259,7 @@ internal static class Erstinstallation
 
         try
         {
-            return assistent.FindFirstDescendant(cf => cf.ByClassName("#32770"));
+            return assistent.FindFirstDescendant(cf => cf.ByControlType(ControlType.Window));
         }
         catch (COMException)
         {
