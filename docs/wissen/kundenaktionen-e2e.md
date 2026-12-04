@@ -137,7 +137,7 @@ Fenster (Agent, Einstellungen, Dashboard) laufen wie beim Kunden ohne Adminrecht
   Löschen ist aber ein anderes Profil bzw. keine Gruppe gewählt, „Rückgängig“ wirkt dann auf das andere Profil bzw.
   gar nicht. Das Löschen lässt sich so nicht zurücknehmen.
 - Ein vom System oder einem anderen Programm belegtes Tastenkürzel meldet der Agent nur im `audit.log` (F5).
-- Der Admin- und User-Installer zeigt bei `/VERYSILENT /SUPPRESSMSGBOXES` auf einem neuen Gerät die Meldung „nicht unbeaufsichtigt“ trotzdem (`MsgBox` statt `SuppressibleMsgBox`) und wartet auf „OK“; eine Softwareverteilung hängt dort (T28, Marke `[T28S]`). Behoben in #263; bis dahin ist T28 auf B erwartet rot.
+- Der Admin- und User-Installer zeigt bei `/VERYSILENT /SUPPRESSMSGBOXES` auf einem neuen Gerät die Meldung „nicht unbeaufsichtigt“ trotzdem (`MsgBox` statt `SuppressibleMsgBox`) und wartet auf „OK“; eine Softwareverteilung hängt dort (T28, Marke `[T28S]`). Behoben in #263 (#259 baut auf dessen Branch auf, T28 prüft den Fix).
 - „Erneut suchen“ im Einstellungsfenster gibt außer dem kurz gesperrten Knopf keine Rückmeldung.
 
 ## Zählung
