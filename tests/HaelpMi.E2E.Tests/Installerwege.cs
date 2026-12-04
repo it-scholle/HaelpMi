@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using HaelpMi.Core.Autostart;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Storage;
 using Xunit;
+using Xunit.Sdk;
 
 namespace HaelpMi.E2E.Tests;
 
@@ -205,14 +207,79 @@ internal static class Installerwege
         // Der Installer erkennt die installierte Version an DisplayVersion im Uninstall-Schlüssel; für die Fehlermeldung.
         var registerVorher = InstallierteVersionImRegister();
         var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t31-downgrade.log");
-        var ergebnis = await InstallerAssistent.StarteUndFuehreDurchAsync(alt, $"/LOG=\"{log}\"",
-            new AssistentOptionen { Dialoge = [new Dialogregel(TextDowngrade, Antwort.OK)], Log = log });
-        Assert.True(ergebnis.Dialoge.Count == 1,
-            $"Downgrade auf v{KundenstandVersion(alt)}: keine Meldung „{TextDowngrade} …“ (Log: {log}). Vor dem Versuch: {registerVorher}");
-        Assert.True(ergebnis.ExitCode is not null and not 0, $"Downgrade-Versuch endete mit Exit-Code {ergebnis.ExitCode} statt einem Fehlercode.");
-        Assert.Equal(version, Altstand.AgentVersion());
-        PruefeUnveraendert(vorher, "nach dem abgelehnten Downgrade");
-        Assert.True(Prozess.LaeuftInEigenerSitzung(HaelpMiApp.AgentProzess), "Nach dem abgelehnten Downgrade läuft der Agent nicht mehr.");
+        ExceptionDispatchInfo? fehler = null;
+        try
+        {
+            var ergebnis = await InstallerAssistent.StarteUndFuehreDurchAsync(alt, $"/LOG=\"{log}\"",
+                new AssistentOptionen { Dialoge = [new Dialogregel(TextDowngrade, Antwort.OK)], Log = log });
+            Assert.True(ergebnis.Dialoge.Count == 1,
+                $"Downgrade auf v{KundenstandVersion(alt)}: keine Meldung „{TextDowngrade} …“ (Log: {log}). Vor dem Versuch: {registerVorher}");
+            Assert.True(ergebnis.ExitCode is not null and not 0, $"Downgrade-Versuch endete mit Exit-Code {ergebnis.ExitCode} statt einem Fehlercode.");
+            Assert.Equal(version, Altstand.AgentVersion());
+            PruefeUnveraendert(vorher, "nach dem abgelehnten Downgrade");
+            Assert.True(Prozess.LaeuftInEigenerSitzung(HaelpMiApp.AgentProzess), "Nach dem abgelehnten Downgrade läuft der Agent nicht mehr.");
+        }
+        catch (Exception ex)
+        {
+            fehler = ExceptionDispatchInfo.Capture(ex);
+        }
+
+        // Die Folgefälle auf C brauchen den aktuellen Stand, auch wenn der Downgrade durchging.
+        var wiederherstellung = await StelleAktuellenStandWiederHerAsync(geraet, version!);
+        if (fehler is not null)
+        {
+            if (wiederherstellung is not null)
+            {
+                throw new XunitException($"{fehler.SourceException.Message}{Environment.NewLine}Zusätzlich: {wiederherstellung}");
+            }
+
+            fehler.Throw();
+        }
+
+        Assert.True(wiederherstellung is null, wiederherstellung);
+    }
+
+    /// <summary>
+    /// Isolation nach T31: Ist nach dem Downgrade-Versuch nicht mehr <paramref name="soll"/> installiert, installiert der
+    /// aktuelle Installer still darüber (Testvorbereitung, kein Kundenweg; settings.json liegt vor). Danach läuft der Agent
+    /// rechtelos wie nach T1.
+    /// </summary>
+    /// <returns>null bei Erfolg, sonst der Grund („[T31W] …“).</returns>
+    private static async Task<string?> StelleAktuellenStandWiederHerAsync(string geraet, Version soll)
+    {
+        try
+        {
+            var ist = Altstand.AgentVersion();
+            if (ist != soll)
+            {
+                Protokolliere("T31", $"Wiederherstellung: Agent v{ist} nach dem Downgrade-Versuch, installiere v{soll} still");
+                HaelpMiApp.BeendeAlles();
+                var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t31-wiederherstellung.log");
+                var exitCode = await Prozess.UeberShellStartenUndWartenAsync(
+                    E2EUmgebung.InstallerPfad, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{log}\"", TimeSpan.FromMinutes(10));
+                if (exitCode != 0 || Altstand.AgentVersion() != soll)
+                {
+                    return $"[T31W] Wiederherstellung von v{soll} fehlgeschlagen: Exit-Code {exitCode}, Agent v{Altstand.AgentVersion()} (Log: {log}). " +
+                           "Die Folgefälle auf C laufen auf dem falschen Stand.";
+                }
+
+                if (E2EUmgebung.LizenzPfad is { } lizenz)
+                {
+                    File.Copy(lizenz, AppPaths.LicenseFilePath, overwrite: true);
+                }
+            }
+
+            if (ist != soll || !Prozess.LaeuftInEigenerSitzung(HaelpMiApp.AgentProzess))
+            {
+                await StarteAgentRechtelosAsync();
+            }
+
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return $"[T31W] Wiederherstellung von v{soll} fehlgeschlagen: {ex.GetType().Name}: {ex.Message}";
+        }
     }
 
     /// <summary>
