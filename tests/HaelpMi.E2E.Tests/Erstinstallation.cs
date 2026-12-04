@@ -42,6 +42,7 @@ internal static class Erstinstallation
         var exitDeinstall = await Prozess.UeberShellStartenUndWartenAsync(
             deinstaller, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{deinstallLog}\"", InstallerTimeout);
         Assert.True(exitDeinstall == 0, $"Deinstallation endete mit Exit-Code {exitDeinstall}, Log: {deinstallLog}");
+        await WarteAufDeinstallationsendeAsync(deinstallLog);
         Assert.False(File.Exists(AppPaths.SettingsFilePath),
             $"{AppPaths.SettingsFilePath} existiert nach der stillen Deinstallation noch; ohne Erstinstallation lässt sich T27 nicht prüfen.");
 
@@ -206,6 +207,43 @@ internal static class Erstinstallation
             // Fenster wird gerade umgebaut oder geschlossen: zählt als Wechsel.
             return Guid.NewGuid().ToString();
         }
+    }
+
+    /// <summary>
+    /// unins000.exe kopiert sich nach %TEMP% und kehrt zurück, bevor diese zweite Phase fertig ist; %ProgramData%\HaelpMi
+    /// löscht erst deren usPostUninstall. Ihr Ende steht im Log: „Log closed.“ ist die letzte Zeile jedes Laufs.
+    /// </summary>
+    private static async Task WarteAufDeinstallationsendeAsync(string deinstallLog)
+    {
+        var frist = DateTime.UtcNow + InstallerTimeout;
+        string[] zeilen = [];
+        while (DateTime.UtcNow < frist)
+        {
+            zeilen = LiesGeteilt(deinstallLog);
+            if (zeilen.Any(z => z.Contains("Log closed.", StringComparison.Ordinal)))
+            {
+                Assert.True(zeilen.Any(z => z.Contains("Uninstallation process succeeded.", StringComparison.Ordinal)),
+                    $"Die Deinstallation endete ohne Erfolgsmeldung, Log: {deinstallLog}");
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+        }
+
+        Assert.Fail($"Die zweite Phase der Deinstallation war nach {InstallerTimeout} nicht fertig ({zeilen.Length} Logzeilen), Log: {deinstallLog}");
+    }
+
+    // Die zweite Phase hält das Log zum Schreiben offen; es fehlt auch, solange sie noch nicht gestartet ist.
+    private static string[] LiesGeteilt(string pfad)
+    {
+        if (!File.Exists(pfad))
+        {
+            return [];
+        }
+
+        using var strom = new FileStream(pfad, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var leser = new StreamReader(strom);
+        return leser.ReadToEnd().Split('\n');
     }
 
     private static void PruefeSetupLog(string setupLog)
