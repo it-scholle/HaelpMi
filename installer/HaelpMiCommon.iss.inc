@@ -17,7 +17,11 @@
 #define MyAppPublisher "HälpMi contributors"
 #define MyAgentExeName "HaelpMi.Agent.exe"
 #define MyConfigExeName "HaelpMi.Config.exe"
-#define MyAppId "{{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}"
+; MyAppGuid ist die GUID wie in der Registry. MyAppId ist dieselbe GUID für [Setup] AppId=: Dort
+; verdoppelt Inno die öffnende Klammer, sonst hielte es sie für eine Konstante. Im [Code] gilt
+; das Escape nicht; Registry-Pfade dort immer mit MyAppGuid bilden.
+#define MyAppGuid "{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}"
+#define MyAppId "{" + MyAppGuid
 
 ; Must match HaelpMi.Core/Models/AppConstants.cs - there is no automatic sharing between
 ; the C# and Pascal Script toolchains, so these two constants are the single place in the
@@ -217,7 +221,7 @@ var
   Value: String;
   KeyPath: String;
 begin
-  KeyPath := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#MyAppId}_is1';
+  KeyPath := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#MyAppGuid}_is1';
   if not RegQueryStringValue(HKLM, KeyPath, 'DisplayVersion', Value) then
     if not RegQueryStringValue(HKCU, KeyPath, 'DisplayVersion', Value) then
       Value := '';
