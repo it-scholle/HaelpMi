@@ -234,7 +234,7 @@ internal sealed class DashboardSeite
         Thread.Sleep(300);
         try
         {
-            // Über UIA-Namen oder angezeigten Text: Altstände (produkt_ref) geben den Einträgen noch keinen Namen.
+            // Über UIA-Namen oder angezeigten Text: In Altständen (produkt_ref) ist der UIA-Name nur ToString() des Datenobjekts.
             var eintrag = combo.Items.FirstOrDefault(i => Texte(i).Contains(name))
                 ?? throw new InvalidOperationException(
                     $"Profil '{name}' nicht im Auswahlfeld. Vorhanden: {string.Join(" | ", combo.Items.SelectMany(Texte))}");
