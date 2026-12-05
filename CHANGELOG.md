@@ -4,7 +4,7 @@ Alle relevanten Änderungen, für Menschen lesbar. Versionen nach SemVer.
 Einträge vor v0.47.4 sind aus den Git-Tags dieser Versionslinie erzeugt (Titel des getaggten Commits);
 Details stehen in der Git-Historie. Ab 0.48.0 nennt jeder Abschnitt nur Änderungen, die Anwender und Administratoren betreffen. Der eingefrorene Stand `legacy/main-0.39.x` ist hier nicht aufgeführt.
 
-## [0.48.0] – Release-Kandidat
+## [0.48.6] – Release-Kandidat
 Release-Kandidat für die erste freigegebene Version; wird nach Freigabe als 1.0.0 veröffentlicht. Aufgeführt ist, was sich gegenüber den Vorversionen 0.46.x für Anwender und Administratoren ändert. Änderungen an Entwicklungswerkzeugen, automatischen Tests und Arbeitsabläufen stehen nur in der Git-Historie.
 ### Neu
 - Betriebsprotokoll zur Fehlersuche: `agent.log` (Hintergrundprogramm) und `config.log` (Einstellungen und Dashboard) unter `%ProgramData%\HaelpMi`, ohne Alarmtexte oder andere Inhalte. Eine Datei pro Tag, ältere werden komprimiert und nach 90 Tagen gelöscht, höchstens 200 MB je Programm. Ein ausführlicheres Protokoll lässt sich ohne Update über `betriebslog.json` einschalten (#227)
@@ -15,6 +15,7 @@ Release-Kandidat für die erste freigegebene Version; wird nach Freigabe als 1.0
 - HälpMi läuft auf .NET 10 (Langzeit-Support bis November 2028) statt .NET 8; die Laufzeit ist im Installer enthalten, eine eigene .NET-Installation ist nicht nötig (#154)
 - Einheitliche Linien-Symbole; Symbol-Schaltflächen haben eine Textalternative für Screenreader (#151)
 - Screenreader lesen in Dashboard, Einstellungen und Statusfenster die Einträge von Listen und Auswahlfeldern mit ihrem Namen vor (z. B. den Gruppennamen) statt eines internen Typnamens; die Listen selbst haben einen Namen (#270)
+- Das Betriebsprotokoll (`agent.log`) vermerkt jede Lizenz-Nachprüfung (Anlass, Status, Restlaufzeit, nächste Prüfung) und ob der Lizenz-Hinweis angezeigt wurde; ohne Lizenzschlüssel und Namen (#275)
 - Die Versionsnummer im Installer und im Programm stimmt immer überein (#168)
 - Ein Gerät, das in einem Alarm-Profil nicht als Sender eingetragen ist, reagiert auf dessen Tastenkürzel nicht mehr und zeigt keine Meldung (#232)
 ### Behoben
