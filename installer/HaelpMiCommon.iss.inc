@@ -281,7 +281,10 @@ var
 
 function CoCreateGuid(var Guid: TGUID): Integer;
   external 'CoCreateGuid@ole32.dll stdcall';
-function StringFromGUID2(Guid: TGUID; Buffer: String; CchMax: Integer): Integer;
+// var statt Wert-Parameter: StringFromGUID2 erwartet einen Zeiger (REFGUID). Seit Inno Setup 7.1.0
+// legt Pascal Script einen Wert-Record über 4 Byte bei stdcall vollständig auf den Stack; die
+// Funktion nimmt dann Teile der GUID als Adressen und bricht in combase.dll ab.
+function StringFromGUID2(var Guid: TGUID; Buffer: String; CchMax: Integer): Integer;
   external 'StringFromGUID2@ole32.dll stdcall';
 
 // Generiert die dauerhafte Geräte-ID (FR-3) - .NET erwartet für Guid-Felder ausschließlich

@@ -8,8 +8,8 @@ namespace HaelpMi.E2E.Tests;
 public partial class GeraetATests
 {
     /// <summary>
-    /// Nur auf A: der Admin-Installer deckt beide Programme ab, die Logik steckt im gemeinsamen Skript. Zuletzt, weil die
-    /// Reparatur den Agent beendet und die übrigen Teile auf einen laufenden Agent von A angewiesen sind.
+    /// Nur auf A: der Admin-Installer deckt beide Programme ab, die Logik steckt im gemeinsamen Skript. Am Ende, weil die
+    /// Reparatur den Agent beendet und die übrigen Teile auf einen laufenden Agent von A angewiesen sind; nur T27 folgt noch.
     /// </summary>
     [Fact, TestPriority(160), Trait("Bereich", "R222")]
     public Task T24_Regression222_ReparaturEntferntBlockregel() =>
