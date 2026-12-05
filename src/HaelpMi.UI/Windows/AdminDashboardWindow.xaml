@@ -57,6 +57,21 @@
                     </DataTrigger>
                 </DataTemplate.Triggers>
             </DataTemplate>
+
+            <!-- Zugängliche Namen der Einträge (Hintergrund siehe ModernStyles.xaml). -->
+            <Style x:Key="GroupListItemStyle" TargetType="ListBoxItem">
+                <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+            </Style>
+            <Style x:Key="DeviceRowContainerStyle" TargetType="ContentPresenter">
+                <Setter Property="AutomationProperties.Name">
+                    <Setter.Value>
+                        <MultiBinding StringFormat="{}{0}, {1}">
+                            <Binding Path="ComputerName" />
+                            <Binding Path="RoomDisplay" />
+                        </MultiBinding>
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </ResourceDictionary>
     </Window.Resources>
     <Grid Margin="12">
@@ -90,7 +105,8 @@
                 <StackPanel>
                     <TextBlock x:Name="LicenseLimitBannerTitle" AutomationProperties.AutomationId="LicenseLimitBannerTitle"
                                Text="Lizenzkontingent überschritten" Foreground="White" FontWeight="Bold" FontSize="13" Margin="0,0,0,4" />
-                    <ItemsControl x:Name="LicenseLimitDevicesList">
+                    <ItemsControl x:Name="LicenseLimitDevicesList" AutomationProperties.Name="Geräte über dem Lizenzkontingent"
+                                  ItemContainerStyle="{StaticResource DisplayNameItemContainerStyle}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel LastChildFill="True" Margin="0,2">
@@ -167,7 +183,8 @@
                                 Click="DeleteProfileIconButton_Click" AutomationProperties.Name="Alarm-Profil löschen" ToolTip="Ausgewähltes Alarm-Profil löschen">
                             <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.Minus}" Width="16" Height="16" Foreground="{StaticResource TextPrimaryBrush}" />
                         </Button>
-                        <ComboBox x:Name="ProfileCombo" DisplayMemberPath="Name" SelectionChanged="ProfileCombo_SelectionChanged" />
+                        <ComboBox x:Name="ProfileCombo" DisplayMemberPath="Name" AutomationProperties.Name="Alarm-Profil"
+                                  ItemContainerStyle="{StaticResource NameComboBoxItemStyle}" SelectionChanged="ProfileCombo_SelectionChanged" />
                     </DockPanel>
 
                     <StackPanel Grid.Row="1" x:Name="ProfileFieldsPanel" IsEnabled="False" Margin="0,0,0,12">
@@ -267,13 +284,13 @@
                              (im Übertragen-Modus: Klick wählt Ziel). Fett+Zähler-Badge = hat
                              bereits Empfänger. -->
                         <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" Text="Sender" FontSize="13" FontWeight="Bold" Margin="0,4,0,6" />
-                        <ListBox Grid.Row="2" Grid.Column="0" x:Name="SenderUsersList" MinHeight="140" ItemTemplate="{StaticResource SenderItemTemplate}"
+                        <ListBox Grid.Row="2" Grid.Column="0" x:Name="SenderUsersList" AutomationProperties.Name="Sender: Nutzer" MinHeight="140" ItemTemplate="{StaticResource SenderItemTemplate}"
                                  ItemContainerStyle="{StaticResource SenderItemContainerStyle}"
                                  PreviewMouseLeftButtonUp="SenderList_PreviewMouseLeftButtonUp" />
-                        <ListBox Grid.Row="2" Grid.Column="2" x:Name="SenderRoomsList" MinHeight="140" ItemTemplate="{StaticResource SenderItemTemplate}"
+                        <ListBox Grid.Row="2" Grid.Column="2" x:Name="SenderRoomsList" AutomationProperties.Name="Sender: Räume" MinHeight="140" ItemTemplate="{StaticResource SenderItemTemplate}"
                                  ItemContainerStyle="{StaticResource SenderItemContainerStyle}"
                                  PreviewMouseLeftButtonUp="SenderList_PreviewMouseLeftButtonUp" />
-                        <ListBox Grid.Row="2" Grid.Column="4" x:Name="SenderGroupsList" MinHeight="140" ItemTemplate="{StaticResource SenderItemTemplate}"
+                        <ListBox Grid.Row="2" Grid.Column="4" x:Name="SenderGroupsList" AutomationProperties.Name="Sender: Gruppen" MinHeight="140" ItemTemplate="{StaticResource SenderItemTemplate}"
                                  ItemContainerStyle="{StaticResource SenderItemContainerStyle}"
                                  PreviewMouseLeftButtonUp="SenderList_PreviewMouseLeftButtonUp" />
 
@@ -295,11 +312,11 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5" FontSize="13" FontWeight="Bold" Margin="0,10,0,6" TextWrapping="Wrap"
                                        Text="Empfänger für den gewählten Sender (grün = zugeordnet)" />
-                            <ListBox Grid.Row="1" Grid.Column="0" x:Name="RecipientUsersList" MinHeight="140" DisplayMemberPath="DisplayName" ItemContainerStyle="{StaticResource ToggleListItemStyle}"
+                            <ListBox Grid.Row="1" Grid.Column="0" x:Name="RecipientUsersList" AutomationProperties.Name="Empfänger: Nutzer" MinHeight="140" DisplayMemberPath="DisplayName" ItemContainerStyle="{StaticResource ToggleListItemStyle}"
                                      PreviewMouseLeftButtonUp="RecipientList_PreviewMouseLeftButtonUp" />
-                            <ListBox Grid.Row="1" Grid.Column="2" x:Name="RecipientRoomsList" MinHeight="140" DisplayMemberPath="DisplayName" ItemContainerStyle="{StaticResource ToggleListItemStyle}"
+                            <ListBox Grid.Row="1" Grid.Column="2" x:Name="RecipientRoomsList" AutomationProperties.Name="Empfänger: Räume" MinHeight="140" DisplayMemberPath="DisplayName" ItemContainerStyle="{StaticResource ToggleListItemStyle}"
                                      PreviewMouseLeftButtonUp="RecipientList_PreviewMouseLeftButtonUp" />
-                            <ListBox Grid.Row="1" Grid.Column="4" x:Name="RecipientGroupsList" MinHeight="140" DisplayMemberPath="DisplayName" ItemContainerStyle="{StaticResource ToggleListItemStyle}"
+                            <ListBox Grid.Row="1" Grid.Column="4" x:Name="RecipientGroupsList" AutomationProperties.Name="Empfänger: Gruppen" MinHeight="140" DisplayMemberPath="DisplayName" ItemContainerStyle="{StaticResource ToggleListItemStyle}"
                                      PreviewMouseLeftButtonUp="RecipientList_PreviewMouseLeftButtonUp" />
                         </Grid>
                     </Grid>
@@ -326,7 +343,8 @@
 
                     <DockPanel Grid.Column="0" Margin="0,0,12,0">
                         <Button DockPanel.Dock="Bottom" x:Name="NewGroupButton" Content="Neue Gruppe" Margin="0,8,0,0" Padding="0,6" Click="NewGroupButton_Click" />
-                        <ListBox x:Name="GroupsList" DisplayMemberPath="Name" SelectionChanged="GroupsList_SelectionChanged">
+                        <ListBox x:Name="GroupsList" DisplayMemberPath="Name" AutomationProperties.Name="Gruppen"
+                                 ItemContainerStyle="{StaticResource GroupListItemStyle}" SelectionChanged="GroupsList_SelectionChanged">
                             <ListBox.Resources>
                                 <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="{StaticResource SuccessLightColor}" />
                                 <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="{StaticResource TextPrimaryColor}" />
@@ -346,7 +364,7 @@
                              Reset verlor) jetzt dasselbe Prinzip wie die Empfänger-Spalte im
                              Alarm-Profile-Tab - ToggleListItemStyle + IsAssigned direkt aus der
                              Config, Klick toggelt per Code-Behind. -->
-                        <ListBox x:Name="GroupDevicesList" DisplayMemberPath="DisplayName"
+                        <ListBox x:Name="GroupDevicesList" DisplayMemberPath="DisplayName" AutomationProperties.Name="Enthaltene Geräte"
                                  ItemContainerStyle="{StaticResource ToggleListItemStyle}"
                                  Height="180" Margin="0,4,0,12" PreviewMouseLeftButtonUp="GroupDevicesList_PreviewMouseLeftButtonUp" />
 
@@ -378,7 +396,8 @@
                     <TextBlock Text="Im lokalen P2P-Cache verfügbare Versionen" FontWeight="SemiBold" TextWrapping="Wrap" />
                     <TextBlock x:Name="AvailableVersionsText" Margin="0,4,0,6" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
                     <DockPanel Margin="0,0,0,14" LastChildFill="False">
-                        <ComboBox DockPanel.Dock="Left" x:Name="AvailableVersionsCombo" MinWidth="120" />
+                        <ComboBox DockPanel.Dock="Left" x:Name="AvailableVersionsCombo" MinWidth="120" AutomationProperties.Name="Verfügbare Versionen"
+                                  ItemContainerStyle="{StaticResource TextComboBoxItemStyle}" />
                         <Button DockPanel.Dock="Left" x:Name="ReleaseVersionButton" Content="Freigeben (Stufe 1)" Margin="8,0,0,0" Padding="14,6"
                                 Background="{StaticResource SuccessBrush}" Foreground="White" BorderThickness="0" Click="ReleaseVersionButton_Click" />
                     </DockPanel>
@@ -440,7 +459,7 @@
                     </StackPanel>
 
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                        <ItemsControl x:Name="DevicesList">
+                        <ItemsControl x:Name="DevicesList" AutomationProperties.Name="Geräte" ItemContainerStyle="{StaticResource DeviceRowContainerStyle}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource HairlineBrush}"
