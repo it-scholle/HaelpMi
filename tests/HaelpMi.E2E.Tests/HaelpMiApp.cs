@@ -25,6 +25,9 @@ internal sealed class HaelpMiApp : IDisposable
 
     public UIA3Automation Automation { get; } = new();
 
+    /// <summary>Beim Suchen von Fenstern verschluckte UIA-Fehler (COMException) seit dem Erzeugen dieser Instanz.</summary>
+    public int VerschluckteUiaFehler { get; private set; }
+
     public static string KonfigExe => Path.Combine(E2EUmgebung.ProgrammOrdner, KonfigProzess + ".exe");
 
     /// <summary>
@@ -613,6 +616,7 @@ internal sealed class HaelpMiApp : IDisposable
             catch (COMException)
             {
                 // Fenster wurde zwischen Aufzählen und Abfragen geschlossen.
+                VerschluckteUiaFehler++;
             }
         }
 
@@ -639,12 +643,75 @@ internal sealed class HaelpMiApp : IDisposable
             }
             catch (COMException)
             {
+                VerschluckteUiaFehler++;
             }
         }
 
         return treffer;
     }
 
+    /// <summary>
+    /// Diagnose: alle Top-Level-Fenster des Prozesses, einmal aus Sicht von UI Automation und einmal direkt über Win32
+    /// (dort auch unsichtbare), damit sich ein fehlendes Fenster von einem für UIA unsichtbaren unterscheiden lässt.
+    /// </summary>
+    public string FensterListe(string prozessName)
+    {
+        var text = new System.Text.StringBuilder();
+        var pids = Process.GetProcessesByName(prozessName).Select(p => { using (p) return p.Id; }).ToHashSet();
+        text.AppendLine($"{DateTimeOffset.Now:O} {prozessName}: PID(s) {string.Join(", ", pids)}");
+        text.AppendLine($"--- UIA (Kinder des Desktops), verschluckte UIA-Fehler bisher: {VerschluckteUiaFehler} ---");
+        foreach (var fenster in FensterVon(prozessName))
+        {
+            try
+            {
+                text.AppendLine($"AutomationId='{fenster.Properties.AutomationId.ValueOrDefault}' Name='{fenster.Properties.Name.ValueOrDefault}' "
+                    + $"Klasse='{fenster.Properties.ClassName.ValueOrDefault}' Offscreen={fenster.Properties.IsOffscreen.ValueOrDefault} "
+                    + $"HWND=0x{fenster.Properties.NativeWindowHandle.ValueOrDefault:X} Rechteck={fenster.Properties.BoundingRectangle.ValueOrDefault}");
+            }
+            catch (COMException ex)
+            {
+                text.AppendLine($"(Fenster nicht abfragbar: {ex.Message})");
+            }
+        }
+
+        text.AppendLine("--- Win32 (EnumWindows, auch unsichtbare) ---");
+        EnumWindows((hwnd, _) =>
+        {
+            GetWindowThreadProcessId(hwnd, out var pid);
+            if (pids.Contains((int)pid))
+            {
+                var titel = new System.Text.StringBuilder(256);
+                var klasse = new System.Text.StringBuilder(256);
+                GetWindowText(hwnd, titel, titel.Capacity);
+                GetClassName(hwnd, klasse, klasse.Capacity);
+                text.AppendLine($"HWND=0x{hwnd:X} PID={pid} sichtbar={IsWindowVisible(hwnd)} Klasse='{klasse}' Titel='{titel}'");
+            }
+
+            return true;
+        }, IntPtr.Zero);
+        text.AppendLine($"Vordergrund: HWND=0x{GetForegroundWindow():X}");
+        return text.ToString();
+    }
+
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr hwnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int maxCount);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder text, int maxCount);
 }

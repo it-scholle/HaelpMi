@@ -14,6 +14,7 @@ Release-Kandidat für die erste freigegebene Version; wird nach Freigabe als 1.0
 ### Verbessert
 - HälpMi läuft auf .NET 10 (Langzeit-Support bis November 2028) statt .NET 8; die Laufzeit ist im Installer enthalten, eine eigene .NET-Installation ist nicht nötig (#154)
 - Einheitliche Linien-Symbole; Symbol-Schaltflächen haben eine Textalternative für Screenreader (#151)
+- Screenreader lesen in Dashboard, Einstellungen und Statusfenster die Einträge von Listen und Auswahlfeldern mit ihrem Namen vor (z. B. den Gruppennamen) statt eines internen Typnamens; die Listen selbst haben einen Namen (#270)
 - Die Versionsnummer im Installer und im Programm stimmt immer überein (#168)
 - Ein Gerät, das in einem Alarm-Profil nicht als Sender eingetragen ist, reagiert auf dessen Tastenkürzel nicht mehr und zeigt keine Meldung (#232)
 ### Behoben
@@ -25,6 +26,9 @@ Release-Kandidat für die erste freigegebene Version; wird nach Freigabe als 1.0
 - Ein Gerät, das während eines laufenden Alarms startet oder seine Netzwerkadresse wechselt, wird von den folgenden Wiederholungen erreicht; der Alarm-Empfang läuft schon, bevor sich das Gerät im Netz meldet (#73)
 - Nach einer Installation, Reparatur oder einem Update empfängt ein Gerät Alarme zuverlässig: Die Firewall-Freigaben werden angelegt, bevor HälpMi zum ersten Mal startet; Sperren aus einer früher abgebrochenen Windows-Firewall-Abfrage werden entfernt (#222)
 - Nach einer Erstinstallation startet HälpMi sofort vollständig; vorher konnte direkt nach der Installation die Meldung „Installation unvollständig“ erscheinen (#229)
+- Admin- und User-Installer brachen bei einer Erstinstallation (noch keine Einstellungen auf dem Gerät) mit „Access violation … combase.dll“ ab, wenn sie mit Inno Setup 7.1 oder neuer gebaut waren; danach fehlte `deployment.json` (#254)
+- Eine stille Installation mit `/VERYSILENT /SUPPRESSMSGBOXES` auf einem Gerät ohne Einstellungen zeigte trotzdem die Meldung „nicht unbeaufsichtigt“ und wartete auf OK; eine Softwareverteilung blieb dort hängen. Jetzt bricht der Installer ohne Meldung mit Exit-Code 1 ab und schreibt den Grund ins Setup-Log; das entsteht jetzt immer, auch ohne `/LOG` (`%TEMP%\Setup Log JJJJ-MM-TT #NNN.txt`). Die übrigen Meldungen von Installer und Deinstaller nutzen ebenfalls die unterdrückbare Variante; sie erscheinen ohnehin nur im interaktiven Lauf (#263)
+- Die Installer erkennen eine bereits installierte Version wieder: Gleiche Version fragt nach einer Reparatur, eine neuere Version wird nicht mehr durch einen älteren Installer überschrieben (Abbruch mit Meldung bzw. im stillen Lauf mit Exit-Code 1 und Grund im Setup-Log). Diese Prüfung griff seit Einführung nie, auch nicht in 0.46.x. Ein älterer Installer (0.46.x) kann eine neuere Installation weiterhin ohne Warnung überschreiben (#267)
 - Der Selbsttest im Einstellungsfenster meldet, wenn er nicht möglich ist oder der Testalarm nicht ankommt, mit Grund und Lösungsweg (z. B. fehlendes Alarm-Profil) und bietet bei Bedarf das Admin-Dashboard an (#176)
 - Lizenzablauf und „läuft bald ab“ werden auch im laufenden Betrieb erkannt, nicht erst nach einem Neustart; User-Geräte zeigen bei abgelaufener Lizenz einen Hinweis, Alarme laufen weiter (#181)
 - Eine gültige Lizenz wird nicht mehr durch eine später ausgestellte, aber abgelaufene Lizenz eines anderen Geräts ersetzt (#183)

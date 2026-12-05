@@ -57,10 +57,16 @@ public partial class GeraetATests
 
                 var pid = AgentPid();
                 var text = string.Empty;
+                var befundeVorher = befunde.Count;
                 await PruefeBefundAsync(befunde, () => WarteBisAsync(
                     () => app.FindeToast(ErinnerungsToast) is { } t && Regex.IsMatch(text = NameVon(t, "MessageText"), @"^Lizenz seit \d+ Tag\(en\) abgelaufen"),
                     ablauf - DateTime.UtcNow + TimeSpan.FromSeconds(60),
                     () => $"Produktbefund: A zeigt bis 60 s nach dem Lizenzablauf ({ablauf:O}) ohne Neustart keinen Hinweis 'Lizenz seit … abgelaufen' (zuletzt '{text}')."));
+                if (befunde.Count > befundeVorher)
+                {
+                    _ausgabe.WriteLine($"T17: Hinweis blieb aus, Diagnose sofort gesichert unter {Artefakte.SammleSofort(nameof(T17_Regression181_AblaufOhneNeustartErkannt), app)}");
+                }
+
                 _ausgabe.WriteLine($"T17: Hinweis nach dem Ablauf '{text}'");
                 if (AgentPid() != pid)
                 {

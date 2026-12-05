@@ -1,6 +1,6 @@
 # Status
 
-Stand: 2026-11-27
+Stand: 2026-12-04
 
 ## Aktueller Stand
 
@@ -32,6 +32,10 @@ Stand: 2026-11-27
   nicht mehr weiterentwickelte Stand (siehe `docs/entscheidungen/0001-neustart-auf-v0-16.md`).
 - Update-Pipeline (Update-Dienst, P2P-Verteilung) ist in dieser Linie inaktiv; Updates erfolgen
   manuell per Installer.
+- E2E deckt die Kundenaktionen über den Kundenweg ab (#259): Installation, Reparatur, Update vom
+  Kundenstand 0.46.1, Downgrade, Deinstallation über das Startmenü, Tray, Einstellungen und die
+  Dashboard-Aktionen laufen per Doppelklick bzw. Klick (T1, T28 bis T37). Inventar mit Abdeckung,
+  Lücken und Ausnahmen: `docs/wissen/kundenaktionen-e2e.md`.
 - CI (Windows-Build + Tests), gitleaks und Dependabot: aktiv seit v0.47.1 (#145).
 - Ziel-Framework .NET 10 (`net10.0-windows`, LTS bis 14.11.2028) statt .NET 8 (Support seit
   10.11.2026 beendet), #154.
@@ -103,4 +107,7 @@ Bei #151 aufgefallen, nicht Teil des Tickets, jeweils als eigenes Issue angelegt
   lineare Historie (Owner-Frage 21). Entscheidung des Repo-Owners vor dem Merge nach `main`.
 - Rulesets an das neue Modell anpassen (#160): Fast-Forward `develop` → `release-X.Y` kann ein
   GitHub-PR nicht; vor dem ersten Release klären.
+- Offene E2E-Lücken aus #259 (Entscheidung des Repo-Owners): Installer mit Kundenpasswort (I14),
+  Edit-Lock zweier Admins (D18), Kontingent-Hinweis „Gelesen“ (L8), Hinweis „Dashboard öffnen“ (L7),
+  belegtes Tastenkürzel (F5, wartet auf Produktentscheidung).
 - Tickets im Milestone `v1.0`, danach `Regelentwicklung`; zurückgestellte Themen in `release-2.0-…` bzw. `Backlog`.

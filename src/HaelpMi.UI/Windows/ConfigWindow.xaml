@@ -63,7 +63,8 @@
                 </StackPanel>
                 <StackPanel Grid.Row="0" Grid.Column="3" Margin="0,0,0,8">
                     <TextBlock Text="Signalton (eingehend)" FontWeight="SemiBold" />
-                    <ComboBox x:Name="IncomingSoundCombo" Margin="0,4,0,0" DisplayMemberPath="DisplayName"
+                    <ComboBox x:Name="IncomingSoundCombo" Margin="0,4,0,0" DisplayMemberPath="DisplayName" AutomationProperties.Name="Signalton (eingehend)"
+                              ItemContainerStyle="{StaticResource DisplayNameComboBoxItemStyle}"
                               SelectionChanged="IncomingSoundCombo_SelectionChanged" />
                 </StackPanel>
 
@@ -84,7 +85,8 @@
         <GroupBox Grid.Row="1" Header="Meine Alarme" Padding="12" Margin="0,12,0,0">
             <StackPanel>
                 <TextBlock Text="Für dieses Gerät eingerichtete Alarm-Profile" FontWeight="SemiBold" />
-                <ComboBox x:Name="MyAlarmsCombo" Margin="0,4,0,10" DisplayMemberPath="Name" SelectionChanged="MyAlarmsCombo_SelectionChanged" />
+                <ComboBox x:Name="MyAlarmsCombo" Margin="0,4,0,10" DisplayMemberPath="Name" AutomationProperties.Name="Meine Alarme"
+                          ItemContainerStyle="{StaticResource NameComboBoxItemStyle}" SelectionChanged="MyAlarmsCombo_SelectionChanged" />
 
                 <Grid>
                     <Grid.ColumnDefinitions>

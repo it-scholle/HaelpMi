@@ -39,6 +39,16 @@ internal sealed class DashboardSeite
         return new DashboardSeite(fenster);
     }
 
+    /// <summary>Dashboard, das ein anderer Weg geöffnet hat (z. B. „Dashboard öffnen“ im Erinnerungs-Toast).</summary>
+    public static DashboardSeite Uebernimm(HaelpMiApp app)
+    {
+        var fenster = app.WarteAufFenster(KonfigProzess, FenstertitelFuerVerknuepfung(Role.Admin), null, FensterTimeout);
+        fenster.Patterns.Window.PatternOrDefault?.SetWindowVisualState(WindowVisualState.Maximized);
+        fenster.SetForeground();
+        Thread.Sleep(500);
+        return new DashboardSeite(fenster);
+    }
+
     public AutomationElement Element(string automationId) => HaelpMiApp.Element(Fenster, automationId);
 
     public void WaehleTab(string kopf)
@@ -84,8 +94,16 @@ internal sealed class DashboardSeite
     /// Woran der Klick zu erkennen ist. Ein Klick, der in einen gerade laufenden Speichervorgang fällt, verpufft;
     /// ohne erkennbare Wirkung nach 5 s wird deshalb genau einmal erneut geklickt.
     /// </param>
-    public async Task KlickeListenEintragAsync(string listId, Func<string, bool> passt, string beschreibung, Func<bool>? wirkung = null)
+    /// <param name="wirkungPflicht">
+    /// true: zeigt auch der zweite Klick binnen 5 s keine Wirkung, schlägt der Test fehl und nennt die Bedienelemente der
+    /// Liste, die Klickpunkte und was dort jeweils lag. So ist ein verlorener Klick (Test) von einem Klick zu unterscheiden,
+    /// der ankommt, aber nichts bewirkt (Produkt).
+    /// </param>
+    /// <returns>Klickpunkte und was dort jeweils lag, für Fehlermeldungen zu Klicks ohne prüfbare Wirkung.</returns>
+    public async Task<string> KlickeListenEintragAsync(string listId, Func<string, bool> passt, string beschreibung, Func<bool>? wirkung = null,
+        bool wirkungPflicht = false)
     {
+        var klicks = new List<string>();
         for (var versuch = 1; ; versuch++)
         {
             AutomationElement? eintrag = null;
@@ -96,12 +114,14 @@ internal sealed class DashboardSeite
             Fenster.SetForeground();
             eintrag!.Patterns.ScrollItem.PatternOrDefault?.ScrollIntoView();
             Thread.Sleep(200);
+            klicks.Add($"Klick {versuch}: {Klickziel(eintrag)}");
+
             eintrag.Click();
             Thread.Sleep(300);
 
-            if (wirkung is null || versuch == 2)
+            if (wirkung is null)
             {
-                return;
+                return string.Join(" / ", klicks);
             }
 
             var bis = DateTime.UtcNow + TimeSpan.FromSeconds(5);
@@ -109,12 +129,85 @@ internal sealed class DashboardSeite
             {
                 if (wirkung())
                 {
-                    return;
+                    return string.Join(" / ", klicks);
                 }
 
                 await Task.Delay(250);
             }
+
+            if (versuch == 2)
+            {
+                if (wirkungPflicht)
+                {
+                    Assert.Fail($"Klick auf '{beschreibung}' in {listId} zeigt nach 2 Versuchen keine Wirkung. " +
+                                $"{string.Join(" / ", klicks)}. Danach: {Bedienelemente(listId)}");
+                }
+
+                return string.Join(" / ", klicks);
+            }
         }
+    }
+
+    /// <summary>Wohin der Klick geht: Rahmen des Eintrags, Mitte, und welches Element dort laut UIA liegt (Überdeckung?).</summary>
+    private string Klickziel(AutomationElement eintrag)
+    {
+        try
+        {
+            var r = eintrag.BoundingRectangle;
+            var mitte = new System.Drawing.Point(r.Left + (r.Width / 2), r.Top + (r.Height / 2));
+            var dort = Fenster.Automation.FromPoint(mitte);
+            var imEintrag = dort is not null && (dort.Equals(eintrag) || IstNachfahre(dort, eintrag));
+            return $"„{eintrag.Properties.Name.ValueOrDefault}“ Rahmen {r}, Offscreen {eintrag.Properties.IsOffscreen.ValueOrDefault}, " +
+                   $"Mitte {mitte.X},{mitte.Y} → {Beschreibe(dort)}{(imEintrag ? " (im Eintrag)" : " (NICHT im Eintrag)")}, " +
+                   $"Vordergrund {(IstImVordergrund(Fenster) ? "Dashboard" : "anderes Fenster")}";
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or FlaUI.Core.Exceptions.ElementNotAvailableException)
+        {
+            return $"nicht lesbar ({ex.Message})";
+        }
+    }
+
+    private static bool IstNachfahre(AutomationElement element, AutomationElement vorfahr)
+    {
+        for (var e = element.Parent; e is not null; e = e.Parent)
+        {
+            if (e.Equals(vorfahr))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string Beschreibe(AutomationElement? e) => e is null
+        ? "nichts"
+        : $"{e.Properties.ControlType.ValueOrDefault}/{e.Properties.ClassName.ValueOrDefault}/„{e.Properties.Name.ValueOrDefault}“" +
+          $"/AutomationId „{e.Properties.AutomationId.ValueOrDefault}“";
+
+    /// <summary>Zustand der Liste und der Bedienelemente, an denen eine Sender-Auswahl zu erkennen wäre.</summary>
+    public string Bedienelemente(string listId)
+    {
+        string Lies(Func<string> wert)
+        {
+            try
+            {
+                return wert();
+            }
+            catch (Exception ex) when (ex is COMException or InvalidOperationException or FlaUI.Core.Exceptions.ElementNotAvailableException)
+            {
+                return $"nicht lesbar ({ex.Message})";
+            }
+        }
+
+        var eintraege = Lies(() => string.Join(" | ", Element(listId).FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem))
+            .Select(e => $"„{e.Properties.Name.ValueOrDefault}“ {e.BoundingRectangle}{(e.IsEnabled ? string.Empty : " gesperrt")}" +
+                         $"{(e.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault == true ? " ausgewählt" : string.Empty)}")));
+        return $"{listId} {Lies(() => Element(listId).IsEnabled ? "bedienbar" : "gesperrt")}, Einträge: {eintraege}; " +
+               $"„Empfängerliste übertragen“ {Lies(() => Element("TransferRecipientsButton").IsEnabled ? "bedienbar" : "gesperrt")}; " +
+               $"Empfänger-Räume: {Lies(() => string.Join(" | ", ListenNamen("RecipientRoomsList")))}; " +
+               $"Empfänger-Nutzer: {Lies(() => string.Join(" | ", ListenNamen("RecipientUsersList")))}; " +
+               $"Statustext „{Statustext()}“; Fokus: {Lies(() => Beschreibe(Fenster.Automation.FocusedElement()))}";
     }
 
     public bool HatListenEintraege(string listId) => ListenNamen(listId).Count > 0;
@@ -254,6 +347,6 @@ internal sealed class DashboardSeite
             .Prepend(eintrag.Properties.Name.ValueOrDefault ?? string.Empty)
             .ToList();
 
-    private static string Wert(AutomationElement feld) =>
+    public static string Wert(AutomationElement feld) =>
         feld.Patterns.Value.PatternOrDefault?.Value.ValueOrDefault ?? feld.Properties.Name.ValueOrDefault ?? string.Empty;
 }
