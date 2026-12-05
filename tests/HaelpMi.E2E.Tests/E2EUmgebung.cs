@@ -12,11 +12,23 @@ internal static class E2EUmgebung
     public static string InstallerPfad => Env("HAELPMI_E2E_INSTALLER")
         ?? throw new InvalidOperationException("HAELPMI_E2E_INSTALLER ist nicht gesetzt (Pfad zur Installer-exe für dieses Gerät).");
 
+    /// <summary>
+    /// User-Installer des Kundenstands (0.46.1, gleiche Kundengruppe) für den Update-Test T30, nur auf C und ohne
+    /// <c>produkt_ref</c>; sonst null. Der Workflow legt genau eine .exe in den Ordner aus HAELPMI_E2E_KUNDENSTAND.
+    /// </summary>
+    public static string? KundenstandInstaller => Env("HAELPMI_E2E_KUNDENSTAND") is { } ordner && Directory.Exists(ordner)
+        ? Directory.GetFiles(ordner, "*.exe").SingleOrDefault()
+        : null;
+
     /// <summary>Optional: lizenz.json der Test-Kundengruppe dieses Laufs, erzeugt vom Workflow (ci/e2e/testlizenz-erzeugen.ps1).</summary>
     public static string? LizenzPfad => Env("HAELPMI_E2E_LIZENZ");
 
     /// <summary>Tag oder Commit, aus dem Agent und Installer dieses Laufs gebaut wurden; null = Stand des PR (Workflow-Input produkt_ref).</summary>
     public static string? ProduktRef => Env("HAELPMI_E2E_PRODUKT_REF");
+
+    /// <summary>true, wenn <paramref name="geraet"/> (z. B. „a“) an diesem Lauf beteiligt ist (Workflow-Input vms).</summary>
+    public static bool MitGeraet(string geraet) =>
+        (Env("HAELPMI_E2E_GERAETE") ?? string.Empty).Split(',', StringSplitOptions.TrimEntries).Contains(geraet, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Anzahl Zyklen für T10 (Workflow-Input zyklen), Default 25.</summary>
     public static int Zyklen => int.TryParse(Env("HAELPMI_E2E_ZYKLEN"), out var n) && n > 0 ? n : 25;
