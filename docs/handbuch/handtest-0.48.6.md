@@ -174,6 +174,9 @@ Schwelle 1.
 - [ ] `C:\ProgramData\HaelpMi\agent.log` und `config.log` vorhanden (Config einmal öffnen), Zeilen im
       JSON-Format mit Zeit, Stufe, Modul.
 - [ ] In den Logs stehen **keine** Alarmtexte (Profiltext eines ausgelösten Alarms suchen).
+- [ ] `agent.log` enthält nach dem Start eine Zeile „Lizenz-Nachprüfung (Start): …“ (Modul `Lizenz`)
+      mit Status und Restlaufzeit, aber ohne Lizenzschlüssel; nach einem Lizenz-Hinweis steht dort
+      „Lizenz-Hinweis angezeigt“.
 - [ ] `C:\ProgramData\HaelpMi\betriebslog.json` mit `{"Stufe": "DEBUG"}` anlegen, HälpMi neu starten
       → mehr Einträge (u. a. Zeitmessungen beim Alarmempfang); Datei wieder löschen, HälpMi neu
       starten → nur noch INFO und höher.

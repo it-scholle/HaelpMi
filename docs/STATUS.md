@@ -5,7 +5,7 @@ Stand: 2026-12-05
 ## Aktueller Stand
 
 - Release-Kandidat **0.48.6** (Owner-Entscheidung 32 in #204: zuerst 0.48.0, nach Handtest und
-  Freigabe des Repo-Owners Umstellung auf 1.0.0; seit 0.48.0 kamen die Fixes #254, #263, #267,
+  Freigabe des Repo-Owners Umstellung auf 1.0.0; seit 0.48.0 kamen die Änderungen #254, #263, #267,
   #270, #275 und die Kundenweg-Tests #259 hinzu). `CHANGELOG.md` Abschnitt „[0.48.6] –
   Release-Kandidat“, Versionshinweise `docs/release-notes/0.48.6.md`, Handtest
   `docs/handbuch/handtest-0.48.6.md`, Version 0.48.6 in `Directory.Build.props`.
