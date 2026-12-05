@@ -17,7 +17,7 @@ namespace HaelpMi.E2E.Tests;
 [TestCaseOrderer("HaelpMi.Installer.Tests.PriorityOrderer", "HaelpMi.E2E.Tests")]
 [Trait("Category", "E2E")]
 [Trait("Geraet", "C")]
-public class GeraetCTests
+public partial class GeraetCTests
 {
     private readonly ITestOutputHelper _ausgabe;
 
@@ -25,8 +25,8 @@ public class GeraetCTests
 
     [Fact, TestPriority(10), Trait("Bereich", "Basis")]
     [Trait("FR", "FR-3"), Trait("FR", "FR-4"), Trait("FR", "FR-34"), Trait("FR", "FR-35"), Trait("FR", "FR-37"), Trait("FR", "NFR-2")]
-    public Task T1_UserInstaller_InstalliertStill() =>
-        Artefakte.SichereAsync(nameof(T1_UserInstaller_InstalliertStill),
+    public Task T1_UserInstaller_Installiert() =>
+        Artefakte.SichereAsync(nameof(T1_UserInstaller_Installiert),
             () => Installation.InstalliereUndPruefeAsync(Role.User, "C"));
 
     /// <summary>T25 Regressionstest #229, direkt nach T1: wertet nur dessen Setup-Log aus.</summary>

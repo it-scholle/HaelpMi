@@ -16,7 +16,11 @@
 #define MyConfigExeName "HaelpMi.Config.exe"
 ; Zeigt nur den neutralen Wartungshinweis; keine Netzwerkfunktion, daher keine Firewall-Regel.
 #define MyNotifyExeName "HaelpMi.Notify.exe"
-#define MyAppId "{{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}"
+; MyAppGuid ist die GUID wie in der Registry. MyAppId ist dieselbe GUID für [Setup] AppId=: Dort
+; verdoppelt Inno die öffnende Klammer, sonst hielte es sie für eine Konstante. Im [Code] gilt
+; das Escape nicht; Registry-Pfade dort immer mit MyAppGuid bilden.
+#define MyAppGuid "{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}"
+#define MyAppId "{" + MyAppGuid
 
 ; Programmregeln statt Portregeln: Windows zeigt beim ersten Lauschen einer .exe ohne eigene
 ; Programmregel den Firewall-Dialog, auch wenn Portregeln den Verkehr schon erlauben würden.
@@ -205,7 +209,7 @@ var
   Value: String;
   KeyPath: String;
 begin
-  KeyPath := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#MyAppId}_is1';
+  KeyPath := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#MyAppGuid}_is1';
   if not RegQueryStringValue(HKLM, KeyPath, 'DisplayVersion', Value) then
     if not RegQueryStringValue(HKCU, KeyPath, 'DisplayVersion', Value) then
       Value := '';
@@ -232,8 +236,8 @@ begin
       // scripted re-run (WizardSilent) must never block forever waiting for a click.
       if not WizardSilent() then
       begin
-        if MsgBox('HälpMi ' + InstalledVersion + ' ist bereits installiert. Erneut installieren (Reparatur)?',
-                  mbConfirmation, MB_YESNO) = IDNO then
+        if SuppressibleMsgBox('HälpMi ' + InstalledVersion + ' ist bereits installiert. Erneut installieren (Reparatur)?',
+                  mbConfirmation, MB_YESNO, IDYES) = IDNO then
           Result := False;
       end;
     end
@@ -242,10 +246,11 @@ begin
       // Downgrade: always blocked, silent or not - unlike the repair case above, there is
       // no safe default to fall back to here, so silent mode fails closed instead of
       // guessing (FR-28 exists specifically to prevent this).
+      Log('Abbruch: Version ' + InstalledVersion + ' ist installiert, dieser Installer hat {#MyAppVersion} (Downgrade).');
       if not WizardSilent() then
-        MsgBox('Eine neuere Version von HälpMi (' + InstalledVersion + ') ist bereits installiert. ' +
+        SuppressibleMsgBox('Eine neuere Version von HälpMi (' + InstalledVersion + ') ist bereits installiert. ' +
                'Dieser Installer (Version {#MyAppVersion}) würde ein Downgrade durchführen und wird daher abgebrochen.',
-               mbError, MB_OK);
+               mbError, MB_OK, IDOK);
       Result := False;
     end;
     // Comparison < 0: an older version is installed - this is a genuine update, proceed
@@ -256,10 +261,13 @@ begin
   // RoomPage unten) - die kann ein unbeaufsichtigter/silent-Lauf naturgemäß nicht
   // interaktiv beantworten. Bei einem Update/einer Reparatur (settings.json existiert
   // bereits) wird die Seite ohnehin übersprungen (ShouldSkipPage) und silent bleibt erlaubt.
+  // Mit /SUPPRESSMSGBOXES kommt keine Meldung, sonst hinge eine Softwareverteilung am OK; der Grund
+  // steht dann nur im Setup-Log (SetupLogging=yes bzw. /LOG), Setup endet mit Exit-Code 1 (InitializeSetup = False).
   if Result and WizardSilent() and not FileExists(ExpandConstant('{commonappdata}\HaelpMi\settings.json')) then
   begin
-    MsgBox('Diese Ersteinrichtung benötigt zwingend Raumbezeichnung und Raumnummer und kann ' +
-           'daher nicht unbeaufsichtigt (silent) durchgeführt werden.', mbError, MB_OK);
+    Log('Abbruch: Erstinstallation ohne settings.json braucht Raumbezeichnung und Raumnummer und ist unbeaufsichtigt nicht möglich.');
+    SuppressibleMsgBox('Diese Ersteinrichtung benötigt zwingend Raumbezeichnung und Raumnummer und kann ' +
+           'daher nicht unbeaufsichtigt (silent) durchgeführt werden.', mbError, MB_OK, IDOK);
     Result := False;
   end;
 end;
@@ -281,7 +289,10 @@ var
 
 function CoCreateGuid(var Guid: TGUID): Integer;
   external 'CoCreateGuid@ole32.dll stdcall';
-function StringFromGUID2(Guid: TGUID; Buffer: String; CchMax: Integer): Integer;
+// var statt Wert-Parameter: StringFromGUID2 erwartet einen Zeiger (REFGUID). Seit Inno Setup 7.1.0
+// legt Pascal Script einen Wert-Record über 4 Byte bei stdcall vollständig auf den Stack; die
+// Funktion nimmt dann Teile der GUID als Adressen und bricht in combase.dll ab.
+function StringFromGUID2(var Guid: TGUID; Buffer: String; CchMax: Integer): Integer;
   external 'StringFromGUID2@ole32.dll stdcall';
 
 // Generiert die dauerhafte Geräte-ID (FR-3) - .NET erwartet für Guid-Felder ausschließlich
@@ -530,12 +541,14 @@ begin
   begin
     if Trim(RoomPage.Values[0]) = '' then
     begin
-      MsgBox('Bitte eine Raumbezeichnung eingeben (Pflichtfeld).', mbError, MB_OK);
+      Log('Pflichtfeld Raumbezeichnung ist leer.');
+      SuppressibleMsgBox('Bitte eine Raumbezeichnung eingeben (Pflichtfeld).', mbError, MB_OK, IDOK);
       Result := False;
     end
     else if Trim(RoomPage.Values[1]) = '' then
     begin
-      MsgBox('Bitte eine Raumnummer eingeben (Pflichtfeld).', mbError, MB_OK);
+      Log('Pflichtfeld Raumnummer ist leer.');
+      SuppressibleMsgBox('Bitte eine Raumnummer eingeben (Pflichtfeld).', mbError, MB_OK, IDOK);
       Result := False;
     end;
   end;
@@ -711,11 +724,11 @@ begin
   if UninstallSilent() then
     RemoveUserDataOnUninstall := True
   else
-    RemoveUserDataOnUninstall := (MsgBox(
+    RemoveUserDataOnUninstall := (SuppressibleMsgBox(
       'Sollen auch die lokal gespeicherten Einstellungen und die Geräteliste entfernt werden?' + #13#10 +
       '(' + ExpandConstant('{commonappdata}') + '\HaelpMi)' + #13#10#13#10 +
       'Bei "Nein" bleiben sie erhalten - z. B. für eine spätere Neuinstallation auf diesem Rechner.',
-      mbConfirmation, MB_YESNO) = IDYES);
+      mbConfirmation, MB_YESNO, IDYES) = IDYES);
 end;
 
 // Untersuchung 09.08.2026 (Fehlerbericht "im Hintergrund läuft nach dem Deinstallieren

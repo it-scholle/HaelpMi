@@ -23,8 +23,8 @@ public partial class GeraetBTests
 
     [Fact, TestPriority(10), Trait("Bereich", "Basis")]
     [Trait("FR", "FR-3"), Trait("FR", "FR-4"), Trait("FR", "FR-34"), Trait("FR", "FR-35"), Trait("FR", "FR-37"), Trait("FR", "NFR-2")]
-    public Task T1_UserInstaller_InstalliertStill() =>
-        Artefakte.SichereAsync(nameof(T1_UserInstaller_InstalliertStill),
+    public Task T1_UserInstaller_Installiert() =>
+        Artefakte.SichereAsync(nameof(T1_UserInstaller_Installiert),
             () => Installation.InstalliereUndPruefeAsync(Role.User, "B"));
 
     [Fact, TestPriority(40), Trait("Bereich", "Basis")]
