@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
@@ -136,7 +137,8 @@ internal static class Bedienwege
 
     /// <summary>
     /// T38: Das Einstellungsfenster nennt die Rolle und zeigt den Dashboard-Knopf nur auf einem Admin-Gerät. Dort öffnet
-    /// „HälpMi Dashboard“ das Dashboard auch, während das Einstellungsfenster schon offen ist.
+    /// „HälpMi Dashboard“ das Dashboard auch, während das Einstellungsfenster schon offen ist, ebenso der Knopf. Auf einem
+    /// User-Gerät führt --open-dashboard nur zu den Einstellungen.
     /// </summary>
     public static async Task RolleInEinstellungenAsync(Role rolle)
     {
@@ -154,12 +156,30 @@ internal static class Bedienwege
             if (rolle == Role.Admin)
             {
                 app.OeffneUeberVerknuepfung(Role.Admin, FensterTimeout);
+                BeendeKonfiguration();
+
+                fenster = app.OeffneEinstellungen(FensterTimeout);
+                Element(fenster, "OpenAdminDashboardButton").AsButton().Invoke();
+                ErwarteFenster(app, TitelDashboard, "Knopf „Admin-Dashboard öffnen“");
+                return;
             }
+
+            await ErwarteKeinDashboardAsync(app, "bei offenem Einstellungsfenster");
+            BeendeKonfiguration();
+            await ErwarteKeinDashboardAsync(app, "ohne offenes Fenster");
         }
         finally
         {
             BeendeKonfiguration();
         }
+    }
+
+    private static async Task ErwarteKeinDashboardAsync(HaelpMiApp app, string fall)
+    {
+        Process.Start(new ProcessStartInfo(KonfigExe, "--open-dashboard") { UseShellExecute = true })?.Dispose();
+        ErwarteFenster(app, TitelEinstellungen, $"--open-dashboard auf einem User-Gerät ({fall})");
+        await WarteKeinFensterAsync(() => app.FindeFenster(KonfigProzess, TitelDashboard, null), TimeSpan.FromSeconds(5),
+            $"--open-dashboard öffnet auf einem User-Gerät das Dashboard ({fall}).");
     }
 
     private static async Task SetzeRaumfeldAsync(Window fenster, string feldId, string text)

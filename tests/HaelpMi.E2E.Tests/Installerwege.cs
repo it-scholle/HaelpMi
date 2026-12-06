@@ -9,8 +9,8 @@ using Xunit.Sdk;
 namespace HaelpMi.E2E.Tests;
 
 /// <summary>
-/// Installer-Wege des Kunden über die Oberfläche (Inventar I5 bis I13, docs/wissen/kundenaktionen-e2e.md): stille
-/// Erstinstallation, Reparatur, Update vom Kundenstand, Downgrade, Deinstallation über das Startmenü.
+/// Installer-Wege des Kunden über die Oberfläche (Inventar I5 bis I13, I17 und I18, docs/wissen/kundenaktionen-e2e.md): stille
+/// Erstinstallation, Reparatur, Update vom Kundenstand, Downgrade, Deinstallation über das Startmenü, Rollenwechsel.
 /// </summary>
 internal static class Installerwege
 {
@@ -403,6 +403,7 @@ internal static class Installerwege
             Log = log,
         });
         Assert.True(ergebnis.ExitCode == 0, $"T38 {schritt}: Installer endete mit Exit-Code {ergebnis.ExitCode}, Log: {log}");
+        Assert.True(erstinstallation || ergebnis.Dialoge.Count == 1, $"T38 {schritt}: keine Rückfrage „{TextReparatur}“ (Log: {log}).");
         Erstinstallation.PruefeSetupLog(log, "[T38A]", settingsNeu: erstinstallation);
         await PruefeFensterNachFertigstellenAsync(rolle);
     }
