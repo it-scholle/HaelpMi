@@ -47,12 +47,12 @@ internal static class KeyNameResolver
             return "Pause"; // einzige Taste mit diesem Präfix, GetKeyNameText kann es nicht ausdrücken
         }
 
-        if (scanCode == 0)
+        // Für Browser- und Medientasten hat Windows keinen Namen und liefert den Buchstaben mit demselben Scancode.
+        if (scanCode == 0 || IsBrowserOrMediaKey(virtualKeyCode))
         {
             return null;
         }
 
-        // Ohne das Präfix 0xE0 hieße z. B. die Taste „Ton aus“ wie der Buchstabe mit demselben Scancode.
         var extended = prefix == 0xE0 || IsExtendedKey(virtualKeyCode);
         var lParam = (int)((scanCode & 0xFF) << 16) | (extended ? ExtendedKeyFlag : 0);
         var buffer = new StringBuilder(64);
@@ -60,6 +60,8 @@ internal static class KeyNameResolver
     }
 
     private static bool IsNumpadKey(int virtualKeyCode) => virtualKeyCode is >= 0x60 and <= 0x6F;
+
+    private static bool IsBrowserOrMediaKey(int virtualKeyCode) => virtualKeyCode is >= 0xA6 and <= 0xB7;
 
     private static bool IsExtendedKey(int virtualKeyCode) => virtualKeyCode is
         >= 0x21 and <= 0x2E // Bild auf/ab, Ende, Pos1, Pfeile, Druck, Einfg, Entf
