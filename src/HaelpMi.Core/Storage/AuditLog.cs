@@ -22,7 +22,7 @@ public sealed class AuditLog
                 File.AppendAllText(Path.Combine(dir, "audit.log"), $"{DateTimeOffset.UtcNow:O}\t{entry}{Environment.NewLine}");
             }
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Audit logging is best-effort; a locked/unavailable log file must never
             // block sending or receiving an alarm.

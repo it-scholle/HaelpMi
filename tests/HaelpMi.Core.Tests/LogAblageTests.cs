@@ -23,6 +23,23 @@ public class LogAblageTests
     }
 
     [Fact]
+    public void AuditLog_OhneSchreibrecht_HaeltDenAufruferNichtAuf()
+    {
+        using var scope = new TestAppDataScope();
+        var datei = Path.Combine(AppPaths.RootFolder, "audit.log");
+        File.WriteAllText(datei, string.Empty);
+        File.SetAttributes(datei, FileAttributes.ReadOnly);
+        try
+        {
+            new AuditLog().Append("Testeintrag");
+        }
+        finally
+        {
+            File.SetAttributes(datei, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
     public void CrashLogger_SchreibtInDenLokalenDatenordner()
     {
         using var scope = new TestAppDataScope();
