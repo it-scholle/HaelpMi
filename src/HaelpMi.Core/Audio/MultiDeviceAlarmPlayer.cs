@@ -124,7 +124,9 @@ public sealed class MultiDeviceAlarmPlayer
     internal static async Task PlayToEndAsync(IWavePlayer output, IWaveProvider provider, CancellationToken ct)
     {
         using var _ = output;
-        var playbackFinished = new TaskCompletionSource();
+        // Asynchrone Fortsetzung: Sonst liefe output.Dispose() nach einem Wiedergabefehler auf NAudios eigenem
+        // Wiedergabe-Thread und wartete endlos auf sich selbst; Stummschaltung und Lautstärke blieben verstellt.
+        var playbackFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         output.PlaybackStopped += (sender, args) =>
         {
             if (args.Exception is not null)
