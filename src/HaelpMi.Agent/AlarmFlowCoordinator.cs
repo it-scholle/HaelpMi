@@ -104,11 +104,7 @@ public sealed class AlarmFlowCoordinator
             switch (action)
             {
                 case IncomingAlarmAction.IgnoreCompletedSession:
-                    // Der Ack an den Sender (AlarmTcpListener) läuft unabhängig von dieser Methode.
-                    _auditLog.Append($"alarm-Welle für bereits abgeschlossene Session ignoriert: alarmSessionId={request.AlarmSessionId}");
-                    return;
                 case IncomingAlarmAction.SuppressInactiveSession:
-                    _auditLog.Append($"alarm popup unterdrückt (Sitzung nicht aktiv sichtbar): alarmSessionId={request.AlarmSessionId}");
                     return;
                 case IncomingAlarmAction.RefreshOpenPopup:
                     // Same alarm, still on screen - just refresh it (FR-52), don't spam a
@@ -136,9 +132,15 @@ public sealed class AlarmFlowCoordinator
             popup.Show();
         }, AppConstants.AlarmDispatcherReadyTimeout);
 
-        if (action is IncomingAlarmAction.IgnoreCompletedSession or IncomingAlarmAction.SuppressInactiveSession)
+        // Audit-Einträge erst hier: Das Log kann auf einem Netzlaufwerk liegen und hielte sonst den UI-Thread fest.
+        switch (action)
         {
-            return;
+            case IncomingAlarmAction.IgnoreCompletedSession:
+                _auditLog.Append($"alarm-Welle für bereits abgeschlossene Session ignoriert: alarmSessionId={request.AlarmSessionId}");
+                return;
+            case IncomingAlarmAction.SuppressInactiveSession:
+                _auditLog.Append($"alarm popup unterdrückt (Sitzung nicht aktiv sichtbar): alarmSessionId={request.AlarmSessionId}");
+                return;
         }
 
         // Eigener Task: Der synchrone Anfang der Tonausgabe (Geräte aufzählen, WASAPI initialisieren)
