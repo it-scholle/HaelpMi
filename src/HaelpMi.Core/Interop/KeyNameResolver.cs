@@ -9,12 +9,12 @@ namespace HaelpMi.Core.Interop;
 /// </summary>
 internal static class KeyNameResolver
 {
-    private const uint MAPVK_VK_TO_VSC = 0;
+    private const uint MAPVK_VK_TO_VSC_EX = 4;
     private const uint MAPVK_VK_TO_CHAR = 2;
     private const uint DeadKeyFlag = 0x80000000;
     private const int ExtendedKeyFlag = 1 << 24;
 
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern uint MapVirtualKeyEx(uint uCode, uint uMapType, IntPtr dwhkl);
 
     [DllImport("user32.dll")]
@@ -40,12 +40,21 @@ internal static class KeyNameResolver
 
         // GetKeyNameText arbeitet auf Scancodes; ohne Extended-Bit liefert es für
         // Navigationstasten (Pos1, Entf, Pfeile ...) den Namen der Ziffernblock-Doppelbelegung.
-        var scanCode = MapVirtualKeyEx((uint)virtualKeyCode, MAPVK_VK_TO_VSC, keyboardLayout);
+        var scanCode = MapVirtualKeyEx((uint)virtualKeyCode, MAPVK_VK_TO_VSC_EX, keyboardLayout);
+        var prefix = scanCode >> 8;
+        if (prefix == 0xE1)
+        {
+            return "Pause"; // einzige Taste mit diesem Präfix, GetKeyNameText kann es nicht ausdrücken
+        }
+
         if (scanCode == 0)
         {
             return null;
         }
-        var lParam = (int)(scanCode << 16) | (IsExtendedKey(virtualKeyCode) ? ExtendedKeyFlag : 0);
+
+        // Ohne das Präfix 0xE0 hieße z. B. die Taste „Ton aus“ wie der Buchstabe mit demselben Scancode.
+        var extended = prefix == 0xE0 || IsExtendedKey(virtualKeyCode);
+        var lParam = (int)((scanCode & 0xFF) << 16) | (extended ? ExtendedKeyFlag : 0);
         var buffer = new StringBuilder(64);
         return GetKeyNameText(lParam, buffer, buffer.Capacity) > 0 ? buffer.ToString() : null;
     }

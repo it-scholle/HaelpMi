@@ -127,6 +127,20 @@ public class SonderzeichenTests
     }
 
     [Theory]
+    [InlineData(0xAD, 'D')] // Ton aus
+    [InlineData(0xAE, 'C')] // Leiser
+    [InlineData(0xAF, 'B')] // Lauter
+    [InlineData(0x03, 0x91)] // Strg+Pause gegen Rollen
+    [InlineData(0x2E, 0x6E)] // Entf gegen Ziffernblock-Komma
+    [InlineData(0x13, 0x90)] // Pause gegen Num
+    public void TasteMitGeteiltemScancode_HeisstNichtWieDieAndereTaste(int taste, int andere)
+    {
+        Assert.NotEqual(
+            new HotkeyDefinition(HotkeyModifiers.Control, andere).Format(),
+            new HotkeyDefinition(HotkeyModifiers.Control, taste).Format());
+    }
+
+    [Theory]
     [InlineData(Key.DeadCharProcessed, Key.None, Key.Oem5, Key.None, Key.Oem5)]
     [InlineData(Key.System, Key.Oem5, Key.None, Key.None, Key.Oem5)]
     [InlineData(Key.ImeProcessed, Key.None, Key.None, Key.Oem5, Key.Oem5)]
