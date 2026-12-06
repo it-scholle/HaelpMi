@@ -42,6 +42,15 @@ public class LicenseRecheckTests
         Assert.True(next > expiry && next <= expiry.AddSeconds(5), $"next={next:O}");
     }
 
+    /// <summary>Gelesen vor dem Ablauf, geplant danach: Ohne sofortige Prüfung bliebe der Hinweis einen Tag lang aus.</summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3600)]
+    public void NextCheck_ExpiredSinceLoading_IsImmediately(int sekundenNachAblauf)
+    {
+        Assert.Equal(Now, LicenseRecheckSchedule.NextCheckUtc(Valid(Now.AddSeconds(-sekundenNachAblauf)), Now));
+    }
+
     [Theory]
     [InlineData(LicenseStatus.Missing)]
     [InlineData(LicenseStatus.Invalid)]
