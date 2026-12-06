@@ -341,6 +341,72 @@ internal static class Installerwege
         await HaelpMiApp.StarteAgentAsync();
     }
 
+    /// <summary>
+    /// T38 (I17, I18): Rollenwechsel eines Geräts. User-Setup frisch, Admin-Setup darüber: der Haken „Dashboard öffnen“,
+    /// Tray, Startmenü und der Knopf im Einstellungsfenster öffnen das Dashboard, auch bei schon offenem Einstellungsfenster.
+    /// Danach User-Setup darüber: kein Dashboard mehr. Geräte-ID und Raum bleiben bei jedem Wechsel gleich.
+    /// </summary>
+    public static async Task RollenwechselAsync(string geraet)
+    {
+        if (!Altstand.Kundenweg("T38"))
+        {
+            return;
+        }
+
+        // Nur das Admin-Gerät hat beide Installer; der User-Installer liegt im Programmordner und fällt mit der Deinstallation weg.
+        var eingebettet = Path.Combine(E2EUmgebung.ProgrammOrdner, "HaelpMi-User-Setup.exe");
+        Assert.True(File.Exists(eingebettet), $"{eingebettet} fehlt - T38 braucht eine Admin-Installation.");
+        var userSetup = Path.Combine(Path.GetTempPath(), "HaelpMi-User-Setup-T38.exe");
+        File.Copy(eingebettet, userSetup, overwrite: true);
+        Directory.CreateDirectory(Artefakte.Ordner);
+        try
+        {
+            await DeinstalliereAsync(geraet, "t38", datenEntfernen: true);
+
+            await InstalliereRolleAsync(userSetup, Role.User, geraet, "1-user", erstinstallation: true);
+            if (E2EUmgebung.LizenzPfad is { } lizenz)
+            {
+                File.Copy(lizenz, AppPaths.LicenseFilePath, overwrite: true);
+            }
+
+            var vorher = LadeEinstellungen("T38");
+            await StarteAgentRechtelosAsync();
+
+            await InstalliereRolleAsync(E2EUmgebung.InstallerPfad, Role.Admin, geraet, "2-admin", erstinstallation: false);
+            PruefeUnveraendert(vorher, "nach dem Admin-Setup über dem User-Setup");
+            await StarteAgentRechtelosAsync();
+            await Bedienwege.TrayUndStartmenueAsync(Role.Admin);
+            await Bedienwege.RolleInEinstellungenAsync(Role.Admin);
+
+            await InstalliereRolleAsync(userSetup, Role.User, geraet, "3-user", erstinstallation: false);
+            PruefeUnveraendert(vorher, "nach dem User-Setup über dem Admin-Setup");
+            await StarteAgentRechtelosAsync();
+            await Bedienwege.TrayUndStartmenueAsync(Role.User);
+            await Bedienwege.RolleInEinstellungenAsync(Role.User);
+        }
+        finally
+        {
+            File.Delete(userSetup);
+        }
+    }
+
+    private static async Task InstalliereRolleAsync(string installer, Role rolle, string geraet, string schritt, bool erstinstallation)
+    {
+        var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t38-{schritt}.log");
+        var ergebnis = await InstallerAssistent.StarteUndFuehreDurchAsync(installer, $"/LOG=\"{log}\"", new AssistentOptionen
+        {
+            Raum = erstinstallation ? E2EUmgebung.Raum : null,
+            Raumnummer = erstinstallation ? E2EUmgebung.Raumnummer : null,
+            Dialoge = erstinstallation ? [] : [new Dialogregel(TextReparatur, Antwort.Ja)],
+            FertigHaken = FertigHaken(rolle),
+            MarkeLaufzeitfehler = "[T38A]",
+            Log = log,
+        });
+        Assert.True(ergebnis.ExitCode == 0, $"T38 {schritt}: Installer endete mit Exit-Code {ergebnis.ExitCode}, Log: {log}");
+        Erstinstallation.PruefeSetupLog(log, "[T38A]", settingsNeu: erstinstallation);
+        await PruefeFensterNachFertigstellenAsync(rolle);
+    }
+
     private static Task DeinstalliereAsync(string geraet, string fall, bool datenEntfernen)
     {
         var verknuepfung = DeinstallVerknuepfung();

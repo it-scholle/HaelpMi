@@ -134,6 +134,34 @@ internal static class Bedienwege
         }
     }
 
+    /// <summary>
+    /// T38: Das Einstellungsfenster nennt die Rolle und zeigt den Dashboard-Knopf nur auf einem Admin-Gerät. Dort öffnet
+    /// „HälpMi Dashboard“ das Dashboard auch, während das Einstellungsfenster schon offen ist.
+    /// </summary>
+    public static async Task RolleInEinstellungenAsync(Role rolle)
+    {
+        BeendeKonfiguration();
+        using var app = new HaelpMiApp();
+        try
+        {
+            var fenster = app.OeffneEinstellungen(FensterTimeout);
+            await WarteBisAsync(() => SichtbarerText(fenster, "RoleText") == rolle.ToString(), TimeSpan.FromSeconds(10),
+                () => $"Einstellungen nennen die Rolle „{SichtbarerText(fenster, "RoleText")}“ statt „{rolle}“.");
+            var knopf = fenster.FindFirstDescendant(cf => cf.ByAutomationId("OpenAdminDashboardButton"));
+            var sichtbar = knopf is not null && !knopf.IsOffscreen;
+            Assert.True(sichtbar == (rolle == Role.Admin),
+                $"Knopf „Admin-Dashboard öffnen“ ist {(sichtbar ? "sichtbar" : "nicht sichtbar")} auf einem {rolle}-Gerät.");
+            if (rolle == Role.Admin)
+            {
+                app.OeffneUeberVerknuepfung(Role.Admin, FensterTimeout);
+            }
+        }
+        finally
+        {
+            BeendeKonfiguration();
+        }
+    }
+
     private static async Task SetzeRaumfeldAsync(Window fenster, string feldId, string text)
     {
         fenster.SetForeground();

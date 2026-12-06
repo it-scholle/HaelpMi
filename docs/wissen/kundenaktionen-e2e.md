@@ -37,6 +37,8 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | I14 | Installer mit Kundenpasswort (optional) | beide | – | Lücke: braucht eine eigene Installer-Variante im Build-Job (Entscheidung offen) |
 | I15 | Autostart bei Windows-Anmeldung | beide | T1 prüft die Aufgabe, die Tests starten sie per `schtasks /Run` | Ausnahme: eine echte Ab-/Anmeldung trennt die Runner-Sitzung; Handtest 9e |
 | I16 | UAC-Abfrage beim Start des Installers | beide | – | Ausnahme: auf den Test-VMs erhöht Windows ohne Abfrage (`ConsentPromptBehaviorAdmin=0`), die Abfrage läuft auf dem sicheren Desktop und ist nicht automatisierbar |
+| I17 | Admin-Setup über eine User-Installation per Doppelklick (Rollenwechsel): Geräte-ID und Raum bleiben, Haken, Tray, Startmenü und Einstellungsfenster öffnen das Dashboard | Admin | T38 (A) | Kundenweg |
+| I18 | User-Setup über eine Admin-Installation per Doppelklick: kein Dashboard mehr, Geräte-ID und Raum bleiben | User | T38 (A) | Kundenweg |
 
 ## Startmenü, Tray-Symbol, Tastenkürzel
 
@@ -140,6 +142,7 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 |---|---|---|---|---|---|
 | vor #259 (develop plus T27 aus #255) | 70 | 26 | 3 | 35 | 6 |
 | mit #259 | 71 | 60 | 0 | 4 | 7 |
+| mit #283 | 73 | 62 | 0 | 4 | 7 |
 
 Mit #259 kam I16 (UAC-Abfrage) als Ausnahme dazu. Offene Lücken: I14 (Kundenpasswort), D18 (Edit-Lock zweier Admins),
 L8 (Kontingent-Hinweis „Gelesen“), F5 (belegtes Tastenkürzel, wartet auf Produktentscheidung).

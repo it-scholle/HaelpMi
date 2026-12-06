@@ -116,7 +116,7 @@ public partial class ConfigWindow : Window
             ComputerNameText.Text = _settings.ComputerName;
             RoomNameBox.Text = _settings.RoomName;
             RoomNumberBox.Text = _settings.RoomNumber;
-            RoleText.Text = _settings.Role == Role.Admin ? "Admin" : "User";
+            RoleText.Text = _context.LoadOwnDevice().Role == Role.Admin ? "Admin" : "User";
 
             var current = IncomingSoundCatalog.Resolve(_settings.IncomingSoundId);
             IncomingSoundCombo.SelectedItem = IncomingSoundCatalog.Options.FirstOrDefault(o => o.Id == current.Id);
