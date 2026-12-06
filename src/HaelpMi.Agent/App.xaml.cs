@@ -246,7 +246,7 @@ public partial class App : System.Windows.Application
     // prüft wie gehabt.
     private void ShowLicenseReminderToastIfNeeded(bool isPostInstallStart)
     {
-        if (isPostInstallStart || !DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment.Role) || LicenseReminderStateStore.IsSnoozed(DateTime.UtcNow))
+        if (isPostInstallStart || !DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment) || LicenseReminderStateStore.IsSnoozed(DateTime.UtcNow))
         {
             return;
         }
@@ -800,7 +800,7 @@ public partial class App : System.Windows.Application
         // Nutzerwunsch 06.08.2026: "HälpMi öffnen" beschrieb nicht, was dahinter passiert -
         // für den User-Fall (eigene Hotkeys/Empfängerkreise) ist "konfigurieren" treffender.
         menu.Items.Add("HälpMi konfigurieren", null, (_, _) => OpenConfigOrDashboard());
-        if (DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment.Role))
+        if (DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment))
         {
             // Nutzerwunsch 06.08.2026: Admin soll das Dashboard direkt aus dem Tray
             // erreichen, ohne erst über die normale Konfiguration den dortigen Dashboard-
