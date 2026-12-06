@@ -28,10 +28,14 @@ internal static class KeyNameResolver
     /// <param name="keyboardLayout">HKL des Layouts, gegen das aufgelöst wird.</param>
     internal static string? Resolve(int virtualKeyCode, IntPtr keyboardLayout)
     {
-        var character = MapVirtualKeyEx((uint)virtualKeyCode, MAPVK_VK_TO_CHAR, keyboardLayout) & ~DeadKeyFlag;
-        if (character > ' ')
+        // Der Ziffernblock liefert dieselben Zeichen wie die Haupttastatur; sein Tastenname hält beide auseinander.
+        if (!IsNumpadKey(virtualKeyCode))
         {
-            return char.ToUpper((char)character).ToString();
+            var character = MapVirtualKeyEx((uint)virtualKeyCode, MAPVK_VK_TO_CHAR, keyboardLayout) & ~DeadKeyFlag;
+            if (character > ' ')
+            {
+                return char.ToUpperInvariant((char)character).ToString();
+            }
         }
 
         // GetKeyNameText arbeitet auf Scancodes; ohne Extended-Bit liefert es für
@@ -45,6 +49,8 @@ internal static class KeyNameResolver
         var buffer = new StringBuilder(64);
         return GetKeyNameText(lParam, buffer, buffer.Capacity) > 0 ? buffer.ToString() : null;
     }
+
+    private static bool IsNumpadKey(int virtualKeyCode) => virtualKeyCode is >= 0x60 and <= 0x6F;
 
     private static bool IsExtendedKey(int virtualKeyCode) => virtualKeyCode is
         >= 0x21 and <= 0x2E // Bild auf/ab, Ende, Pos1, Pfeile, Druck, Einfg, Entf

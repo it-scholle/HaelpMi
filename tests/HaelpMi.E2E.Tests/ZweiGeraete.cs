@@ -33,7 +33,8 @@ internal static class ZweiGeraete
     // Tastenkürzel-Feld im Dashboard nicht mehr. Deshalb bekommt jedes Profil eine eigene, neue Kombination.
     public static readonly HotkeyDefinition HotkeyP1 = new(StrgAltUmschalt, 0x78);
     public static readonly HotkeyDefinition HotkeyP2 = new(StrgAltUmschalt, 0x79);
-    public static readonly HotkeyDefinition HotkeyP2Neu = new(StrgAltUmschalt, 0x7B);
+    /// <summary>Mit der Taste ^ (deutsches Layout), damit T7 auch Erfassung und Anzeige einer Sondertaste prüft.</summary>
+    public static readonly HotkeyDefinition HotkeyP2Neu = new(StrgAltUmschalt, 0xDC);
 
     public const string GruppeName = "E2E-G-A";
     public const string P1Name = "E2E-P1";
