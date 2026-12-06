@@ -8,7 +8,8 @@
     dotnet publish, danach ISCC mit /DCustomerGroupId, /DCustomerNumber, /DIsTestInstaller=true und
     /DLicensePublicKeyHex, erst User, dann Admin (der Admin-Installer bettet den User-Installer ein).
     Kundengruppe, Schlüsselpaar und Lizenz kommen aus ci/e2e/testlizenz-erzeugen.ps1; der private Schlüssel
-    existiert nur im Speicher dieses Laufs. Je Stand wird die Inno-Setup-Version aus der Konfiguration
+    existiert nur im Speicher dieses Laufs. Mit KUNDENGRUPPE und LIZENZ_PRUEFSCHLUESSEL entstehen Installer für eine
+    bestehende Gruppe, ohne neue Lizenz. Je Stand wird die Inno-Setup-Version aus der Konfiguration
     installiert und am Banner des Compilers geprüft.
 
 .PARAMETER Konfig
@@ -46,6 +47,10 @@ function Lies-Konfig([string] $Pfad) {
             $staende.Add([pscustomobject]@{ Version = $Matches[1]; Ref = $Matches[2]; Inno = $Matches[3]; Kennzeichen = $Matches[4] })
         } elseif ($zeile -cmatch '^(KUNDENNUMMER|GUELTIG_TAGE)=([0-9]{1,6})$') {
             $werte[$Matches[1]] = [int]$Matches[2]
+        } elseif ($zeile -cmatch '^(KUNDENGRUPPE)=([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$' -or
+                  $zeile -cmatch '^(LIZENZ_PRUEFSCHLUESSEL)=([0-9A-F]{64})$' -or
+                  $zeile -cmatch '^(INSTALL_CREATOR)=(ja|nein)$') {
+            $werte[$Matches[1]] = $Matches[2]
         } else {
             throw "${Pfad}: unbekannte oder ungültige Zeile: $zeile"
         }
@@ -53,9 +58,13 @@ function Lies-Konfig([string] $Pfad) {
     if ($staende.Count -eq 0) { throw "${Pfad}: keine STAND=-Zeile." }
     foreach ($name in 'KUNDENNUMMER', 'GUELTIG_TAGE') { if (-not $werte.ContainsKey($name)) { throw "${Pfad}: $name fehlt." } }
     if ($werte.GUELTIG_TAGE -lt 14) { throw "${Pfad}: GUELTIG_TAGE mindestens 14." }
+    if ($werte.ContainsKey('KUNDENGRUPPE') -ne $werte.ContainsKey('LIZENZ_PRUEFSCHLUESSEL')) { throw "${Pfad}: KUNDENGRUPPE und LIZENZ_PRUEFSCHLUESSEL nur zusammen." }
     $doppelt = $staende | Group-Object Version, Kennzeichen | Where-Object Count -gt 1
     if ($doppelt) { throw "${Pfad}: Version und Kennzeichen doppelt: $($doppelt.Name -join ', ')" }
-    [pscustomobject]@{ Staende = $staende; Kundennummer = $werte.KUNDENNUMMER; GueltigTage = $werte.GUELTIG_TAGE }
+    [pscustomobject]@{
+        Staende = $staende; Kundennummer = $werte.KUNDENNUMMER; GueltigTage = $werte.GUELTIG_TAGE
+        Gruppe = $werte.KUNDENGRUPPE; Pruefschluessel = $werte.LIZENZ_PRUEFSCHLUESSEL; InstallCreator = $werte.INSTALL_CREATOR -eq 'ja'
+    }
 }
 
 function Installiere-Inno([string] $Version) {
@@ -123,32 +132,41 @@ foreach ($stand in $konfiguration.Staende) {
     }
 }
 
-# Lizenz mit HaelpMi.Core des neuesten Stands: testlizenz-erzeugen.ps1 lädt die Assembly in PowerShell (.NET 10).
-# Das Lizenzformat (License.GetSigningPayload) ist ab 0.46.1 unverändert; jeder Stand prüft die Signatur selbst.
 $neuester = $konfiguration.Staende | Sort-Object { [version]$_.Version } | Select-Object -Last 1
-$lizenzOrdner = Join-Path $Arbeit 'lizenz'
-$lizenzAusgaben = Join-Path $Arbeit 'lizenz-ausgaben.txt'
-$githubOutput = $env:GITHUB_OUTPUT
-try {
-    $env:GITHUB_OUTPUT = $lizenzAusgaben
-    & (Join-Path $repo 'ci/e2e/testlizenz-erzeugen.ps1') -Payload (Join-Path $neuester.Quelle 'installer/payload') -Ausgabe (Join-Path $lizenzOrdner 'lizenz.json') -GueltigTage $konfiguration.GueltigTage
-} finally {
-    $env:GITHUB_OUTPUT = $githubOutput
+if ($konfiguration.Gruppe) {
+    # Bestehende Gruppe: deren Lizenz gilt weiter, eine neue ließe sich ohne den privaten Schlüssel nicht signieren.
+    $gruppe = [guid]$konfiguration.Gruppe
+    $pruefschluessel = $konfiguration.Pruefschluessel
+    $lizenzInfo = 'keine neue, die Lizenz des Laufs, der die Gruppe erzeugt hat, gilt weiter'
+} else {
+    # Lizenz mit HaelpMi.Core des neuesten Stands: testlizenz-erzeugen.ps1 lädt die Assembly in PowerShell (.NET 10).
+    # Das Lizenzformat (License.GetSigningPayload) ist ab 0.46.1 unverändert; jeder Stand prüft die Signatur selbst.
+    $lizenzOrdner = Join-Path $Arbeit 'lizenz'
+    $lizenzAusgaben = Join-Path $Arbeit 'lizenz-ausgaben.txt'
+    $githubOutput = $env:GITHUB_OUTPUT
+    try {
+        $env:GITHUB_OUTPUT = $lizenzAusgaben
+        & (Join-Path $repo 'ci/e2e/testlizenz-erzeugen.ps1') -Payload (Join-Path $neuester.Quelle 'installer/payload') -Ausgabe (Join-Path $lizenzOrdner 'lizenz.json') -GueltigTage $konfiguration.GueltigTage
+    } finally {
+        $env:GITHUB_OUTPUT = $githubOutput
+    }
+    $lizenzWerte = @{}
+    foreach ($zeile in Get-Content -LiteralPath $lizenzAusgaben) { if ($zeile -match '^(customer_group_id|license_public_key_hex)=(.+)$') { $lizenzWerte[$Matches[1]] = $Matches[2].Trim() } }
+    $gruppe = [guid]::Empty
+    if (-not [guid]::TryParse($lizenzWerte.customer_group_id, [ref]$gruppe) -or $gruppe -eq [guid]::Empty) { throw 'Keine gültige Kundengruppe aus testlizenz-erzeugen.ps1.' }
+    if ($lizenzWerte.license_public_key_hex -notmatch '^[0-9A-Fa-f]{64}$') { throw 'Kein gültiger Lizenzschlüssel aus testlizenz-erzeugen.ps1.' }
+    $pruefschluessel = $lizenzWerte.license_public_key_hex
+    $lizenz = Get-Content -Raw -LiteralPath (Join-Path $lizenzOrdner 'lizenz.json') | ConvertFrom-Json
+    if ([guid]$lizenz.CustomerGroupId -ne $gruppe) { throw 'Kundengruppe in lizenz.json passt nicht zur erzeugten Gruppe.' }
+    $ablauf = ([datetime]$lizenz.ExpiryDateUtc).ToUniversalTime()
+    $lizenzName = "NUR-ZUM-TESTEN_Testlizenz-bis-$($ablauf.ToString('yyyy-MM-dd')).json"
+    Copy-Item -LiteralPath (Join-Path $lizenzOrdner 'lizenz.json') -Destination (Join-Path $Ausgabe $lizenzName)
+    $lizenzInfo = "$lizenzName (Kontingent $($lizenz.UserLimit), gültig bis $($ablauf.ToString('yyyy-MM-dd HH:mm')) UTC)"
 }
-$lizenzWerte = @{}
-foreach ($zeile in Get-Content -LiteralPath $lizenzAusgaben) { if ($zeile -match '^(customer_group_id|license_public_key_hex)=(.+)$') { $lizenzWerte[$Matches[1]] = $Matches[2].Trim() } }
-$gruppe = [guid]::Empty
-if (-not [guid]::TryParse($lizenzWerte.customer_group_id, [ref]$gruppe) -or $gruppe -eq [guid]::Empty) { throw 'Keine gültige Kundengruppe aus testlizenz-erzeugen.ps1.' }
-if ($lizenzWerte.license_public_key_hex -notmatch '^[0-9A-Fa-f]{64}$') { throw 'Kein gültiger Lizenzschlüssel aus testlizenz-erzeugen.ps1.' }
-$lizenz = Get-Content -Raw -LiteralPath (Join-Path $lizenzOrdner 'lizenz.json') | ConvertFrom-Json
-if ([guid]$lizenz.CustomerGroupId -ne $gruppe) { throw 'Kundengruppe in lizenz.json passt nicht zur erzeugten Gruppe.' }
-$ablauf = ([datetime]$lizenz.ExpiryDateUtc).ToUniversalTime()
-$lizenzName = "NUR-ZUM-TESTEN_Testlizenz-bis-$($ablauf.ToString('yyyy-MM-dd')).json"
-Copy-Item -LiteralPath (Join-Path $lizenzOrdner 'lizenz.json') -Destination (Join-Path $Ausgabe $lizenzName)
 
 foreach ($stand in $konfiguration.Staende) {
     $installer = Join-Path $stand.Quelle 'installer'
-    $gemeinsam = "/DCustomerGroupId=$gruppe", "/DCustomerNumber=$($konfiguration.Kundennummer)", '/DIsTestInstaller=true', "/DLicensePublicKeyHex=$($lizenzWerte.license_public_key_hex)"
+    $gemeinsam = "/DCustomerGroupId=$gruppe", "/DCustomerNumber=$($konfiguration.Kundennummer)", '/DIsTestInstaller=true', "/DLicensePublicKeyHex=$pruefschluessel"
     $exe = $iscc[$stand.Inno]
     $userOrdner = Join-Path $installer 'UserInstallerPayload'
     $stand | Add-Member InnoGeprueft (Iscc $exe $stand.Inno ($gemeinsam + "/O$userOrdner", '/FHaelpMi-User-Setup', (Join-Path $installer 'HaelpMi.iss')))
@@ -164,6 +182,21 @@ foreach ($stand in $konfiguration.Staende) {
     Copy-Item -LiteralPath $userExe -Destination (Join-Path $Ausgabe $stand.User)
 }
 
+$creatorInfo = 'nicht enthalten'
+if ($konfiguration.InstallCreator) {
+    # Der Install-Creator baut aus dem Quellstand, neben dem er liegt: ZIP aus Quellstand plus veröffentlichter exe
+    # unter tools/InstallCreator, dieselben publish-Argumente wie tools/InstallCreator/Start.ps1.
+    $name = "NUR-ZUM-TESTEN_HaelpMi-Install-Creator-$($neuester.Version)"
+    $paket = Join-Path $Arbeit $name
+    git -C $neuester.Quelle archive --format=zip -o "$paket-quelle.zip" HEAD
+    if ($LASTEXITCODE) { throw "git archive für $($neuester.Version) endete mit $LASTEXITCODE." }
+    Expand-Archive -LiteralPath "$paket-quelle.zip" -DestinationPath $paket
+    dotnet publish (Join-Path $neuester.Quelle 'src/HaelpMi.InstallCreator/HaelpMi.InstallCreator.csproj') -c Release -r win-x64 -p:Platform=x64 --self-contained true -p:PublishReadyToRun=true -o (Join-Path $paket 'tools/InstallCreator')
+    if ($LASTEXITCODE) { throw "dotnet publish Install-Creator ($($neuester.Version)) endete mit $LASTEXITCODE." }
+    Compress-Archive -Path (Join-Path $paket '*') -DestinationPath (Join-Path $Ausgabe "$name.zip")
+    $creatorInfo = "$name.zip (Stand $($neuester.Version), baut nur mit .NET-10-SDK und Inno Setup auf dem Gerät)"
+}
+
 $lauf = if ($env:GITHUB_RUN_ID) { "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID" } else { '(lokal)' }
 $info = [System.Collections.Generic.List[string]]::new()
 $info.Add('NUR ZUM TESTEN - nicht an Kunden weitergeben.')
@@ -171,7 +204,8 @@ $info.Add("Erzeugt (UTC):     $([datetime]::UtcNow.ToString('yyyy-MM-dd HH:mm'))
 $info.Add("CI-Lauf:           $lauf")
 $info.Add("Test-Kundengruppe: $gruppe")
 $info.Add("Kundennummer:      T$($konfiguration.Kundennummer)")
-$info.Add("Testlizenz:        $lizenzName (Kontingent $($lizenz.UserLimit), gültig bis $($ablauf.ToString('yyyy-MM-dd HH:mm')) UTC)")
+$info.Add("Testlizenz:        $lizenzInfo")
+$info.Add("Install-Creator:   $creatorInfo")
 foreach ($stand in $konfiguration.Staende) {
     $info.Add('')
     $info.Add("Stand $($stand.Version) ($($stand.Kennzeichen))")

@@ -18,6 +18,16 @@ Das Artefakt enthält je Stand `NUR-ZUM-TESTEN_HaelpMi-Admin-Setup-…` und `…
 `NUR-ZUM-TESTEN_Testlizenz-bis-<Datum>.json`, `BUILD-INFO.txt` (Gruppe, Commits, geprüfte Inno-Versionen) und
 `SHA256SUMS.txt`. Nicht an Kunden weitergeben.
 
+## Weiterer Stand für eine bestehende Gruppe
+Mit `KUNDENGRUPPE` und `LIZENZ_PRUEFSCHLUESSEL` (öffentlicher Schlüssel, beide aus `deployment.json` eines installierten
+Geräts) baut ein späterer Lauf Installer, die ein Update der vorhandenen Installation sind. Eine neue Lizenz entsteht
+dabei nicht, die vorhandene gilt weiter.
+
+## Install-Creator
+`INSTALL_CREATOR=ja` legt den Install-Creator des neuesten Stands samt Quellstand als ZIP dazu. Er ist das Werkzeug des
+Anbieters und geht nicht an Kunden. Start nach dem Entpacken über `tools/InstallCreator/Start.cmd`; zum Bauen braucht das
+Gerät .NET-10-SDK, Inno Setup und Internet (NuGet).
+
 ## Inno-Version
 Stände vor dem Fix #252/#254 (`StringFromGUID2` mit GUID als Wert-Parameter) stürzen mit Inno Setup ab 7.1.0 bei
 der Erstinstallation ab. Ein Nachbau des Kundenstands 0.46.1 entsteht deshalb mit 7.0.2. Die tatsächlich verwendete
