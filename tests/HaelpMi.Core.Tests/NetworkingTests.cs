@@ -89,6 +89,131 @@ public class NetworkingTests
     }
 
     [Fact]
+    public async Task AlarmTcpListener_FirstConnectionBlocksSynchronously_StillAcceptsNextConnection()
+    {
+        // Die Lizenzprüfung läuft vor dem ersten await des Handlers und blockiert deshalb sicher auf dem
+        // Thread, der ihn startet. Ein hängender AlarmReceived-Melder tut das nur, wenn die Daten schon da sind.
+        using var ersteHaengt = new ManualResetEventSlim(false);
+        var aufrufe = 0;
+        var customerGroupId = Guid.NewGuid();
+        var receiverIdentity = MakeIdentity(customerGroupId, Guid.NewGuid());
+        var listener = new AlarmTcpListener(() => receiverIdentity, isOwnDeviceLicenseDisabled: () =>
+        {
+            if (Interlocked.Increment(ref aufrufe) == 1)
+            {
+                ersteHaengt.Wait(TimeSpan.FromSeconds(20));
+            }
+
+            return false;
+        });
+
+        await AssertSecondAlarmIsAckedWhileFirstHangsAsync(listener, receiverIdentity, () => Volatile.Read(ref aufrufe), ersteHaengt);
+    }
+
+    /// <summary>
+    /// Der Agent startet den Listener in OnStartup, also mit dem Kontext des UI-Threads. Läuft der Empfang dort
+    /// weiter, hält z. B. der Start der Tonausgabe das gerade geöffnete Alarmfenster fest.
+    /// </summary>
+    [Fact]
+    public async Task AlarmTcpListener_StartedOnUiContext_HandlesAlarmOutsideOfIt()
+    {
+        var uiKontext = new ZaehlenderKontext();
+        var receiverIdentity = MakeIdentity(Guid.NewGuid(), Guid.NewGuid());
+        var listener = new AlarmTcpListener(() => receiverIdentity);
+        var kontextImMelder = new TaskCompletionSource<SynchronizationContext?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        listener.AlarmReceived += (_, _) => kontextImMelder.TrySetResult(SynchronizationContext.Current);
+
+        var port = GetFreeTcpPort();
+        var vorher = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(uiKontext);
+        try
+        {
+            listener.Start(port);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(vorher);
+        }
+
+        try
+        {
+            var target = new DeviceEntry { DeviceId = receiverIdentity.DeviceId, IpAddress = "127.0.0.1", TcpPort = port };
+            var result = await new AlarmSender().SendAsync(
+                new AlarmProfile { Text = "Test", ResponseThreshold = 1 }, Guid.NewGuid(),
+                MakeIdentity(receiverIdentity.CustomerGroupId, Guid.NewGuid()), new[] { target });
+
+            Assert.Equal(1, result.AckedCount);
+            Assert.True(uiKontext.Aufrufe > 0, "Die Accept-Schleife lief nicht im gesetzten Kontext, der Test prüft nichts.");
+            Assert.NotSame(uiKontext, await kontextImMelder.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            await listener.DisposeAsync();
+        }
+    }
+
+    /// <summary>Stellt den Kontext des UI-Threads nach: Fortsetzungen laufen wieder mit diesem Kontext.</summary>
+    private sealed class ZaehlenderKontext : SynchronizationContext
+    {
+        private int _aufrufe;
+
+        public int Aufrufe => Volatile.Read(ref _aufrufe);
+
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            Interlocked.Increment(ref _aufrufe);
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                SetSynchronizationContext(this);
+                try
+                {
+                    d(state);
+                }
+                finally
+                {
+                    SetSynchronizationContext(null);
+                }
+            });
+        }
+    }
+
+    private static async Task AssertSecondAlarmIsAckedWhileFirstHangsAsync(
+        AlarmTcpListener listener, LiveIdentity receiverIdentity, Func<int> aufrufe, ManualResetEventSlim ersteHaengt)
+    {
+        var port = GetFreeTcpPort();
+        // Eigener Thread: Blockiert die Accept-Schleife synchron, darf das nicht den Test selbst anhalten.
+        await Task.Run(() => listener.Start(port));
+        try
+        {
+            var senderIdentity = MakeIdentity(receiverIdentity.CustomerGroupId, Guid.NewGuid());
+            var target = new DeviceEntry { DeviceId = receiverIdentity.DeviceId, IpAddress = "127.0.0.1", TcpPort = port };
+            var profile = new AlarmProfile { Text = "Test", ResponseThreshold = 1 };
+            Task<AlarmSendResult> SendAsync() => new AlarmSender().SendAsync(profile, Guid.NewGuid(), senderIdentity, new[] { target });
+
+            var erste = SendAsync();
+            var frist = DateTime.UtcNow + TimeSpan.FromSeconds(3);
+            while (aufrufe() == 0)
+            {
+                Assert.True(DateTime.UtcNow < frist, "Die erste Verbindung kam nicht an.");
+                await Task.Delay(20);
+            }
+
+            var dauer = System.Diagnostics.Stopwatch.StartNew();
+            var zweite = await SendAsync();
+            dauer.Stop();
+
+            Assert.Equal(1, zweite.AckedCount);
+            Assert.True(dauer.Elapsed < TimeSpan.FromSeconds(2), $"Die zweite Quittung brauchte {dauer.Elapsed.TotalSeconds:F1} s.");
+            Assert.Equal(0, (await erste).AckedCount);
+        }
+        finally
+        {
+            ersteHaengt.Set();
+            await listener.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task AlarmTcpListener_DifferentCustomerGroupId_IsSilentlyIgnored()
     {
         // Teil 2, Abschnitt 6: zwei unabhängige Installationsgruppen im selben Netz

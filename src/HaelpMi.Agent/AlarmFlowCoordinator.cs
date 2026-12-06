@@ -93,10 +93,9 @@ public sealed class AlarmFlowCoordinator
         // Timeout statt unbegrenztem Invoke - direkt nach Logon ist der Dispatcher (siehe
         // AlarmDispatcherReadyTimeout) unter Umständen noch nicht am Pumpen, sonst würde dieser
         // Aufruf den Empfangsthread bis zum Ende von OnStartup blockieren und der Ack käme beim
-        // Sender nie rechtzeitig an. Achtung: Startet die Aktion nicht innerhalb des Zeitlimits,
-        // verwirft WPF sie - diese Welle zeigt dann kein Fenster, nur den Ton; erst die nächste
-        // Repeat-Welle öffnet es. Läuft der Dispatcher (Normalfall), wie ein normales Invoke.
-        System.Windows.Application.Current.Dispatcher.Invoke(() =>
+        // Sender nie rechtzeitig an. InvokeAsync statt Invoke mit Zeitlimit: Das Zeitlimit begrenzt nur
+        // das Warten, die Anzeige bleibt eingereiht und folgt, sobald der UI-Thread frei ist.
+        void ShowOrRefresh()
         {
             // Entscheidung erst hier auf dem UI-Thread: ein gerade laufendes Schließen ist dann
             // vollständig verbucht, und eine Welle derselben Session öffnet kein zweites Fenster.
@@ -104,11 +103,7 @@ public sealed class AlarmFlowCoordinator
             switch (action)
             {
                 case IncomingAlarmAction.IgnoreCompletedSession:
-                    // Der Ack an den Sender (AlarmTcpListener) läuft unabhängig von dieser Methode.
-                    _auditLog.Append($"alarm-Welle für bereits abgeschlossene Session ignoriert: alarmSessionId={request.AlarmSessionId}");
-                    return;
                 case IncomingAlarmAction.SuppressInactiveSession:
-                    _auditLog.Append($"alarm popup unterdrückt (Sitzung nicht aktiv sichtbar): alarmSessionId={request.AlarmSessionId}");
                     return;
                 case IncomingAlarmAction.RefreshOpenPopup:
                     // Same alarm, still on screen - just refresh it (FR-52), don't spam a
@@ -134,14 +129,45 @@ public sealed class AlarmFlowCoordinator
 
             _receivedSessions.PopupShown(request.AlarmSessionId, popup);
             popup.Show();
-        }, AppConstants.AlarmDispatcherReadyTimeout);
-
-        if (action is IncomingAlarmAction.IgnoreCompletedSession or IncomingAlarmAction.SuppressInactiveSession)
-        {
-            return;
         }
 
-        _ = _audioPlayer.PlayOnAllActiveDevicesAsync(soundOption);
+        var dispatcher = System.Windows.Application.Current.Dispatcher;
+        if (dispatcher.CheckAccess())
+        {
+            ShowOrRefresh();
+        }
+        else
+        {
+            dispatcher.InvokeAsync(ShowOrRefresh, System.Windows.Threading.DispatcherPriority.Send)
+                .Task.Wait(AppConstants.AlarmDispatcherReadyTimeout);
+        }
+
+        // Audit-Einträge erst hier: Das Log kann auf einem Netzlaufwerk liegen und hielte sonst den UI-Thread fest.
+        switch (action)
+        {
+            case IncomingAlarmAction.IgnoreCompletedSession:
+                _auditLog.Append($"alarm-Welle für bereits abgeschlossene Session ignoriert: alarmSessionId={request.AlarmSessionId}");
+                return;
+            case IncomingAlarmAction.SuppressInactiveSession:
+                _auditLog.Append($"alarm popup unterdrückt (Sitzung nicht aktiv sichtbar): alarmSessionId={request.AlarmSessionId}");
+                return;
+        }
+
+        // Eigener Task: Der synchrone Anfang der Tonausgabe (Geräte aufzählen, WASAPI initialisieren)
+        // kann kurz nach dem Start sekundenlang dauern und darf weder Quittung noch Empfang aufhalten.
+        _ = Task.Run(() => PlaySoundAsync(soundOption, request.AlarmSessionId));
+    }
+
+    private async Task PlaySoundAsync(IncomingSoundCatalog.Option soundOption, Guid alarmSessionId)
+    {
+        try
+        {
+            await _audioPlayer.PlayOnAllActiveDevicesAsync(soundOption);
+        }
+        catch (Exception ex)
+        {
+            _auditLog.Append($"alarm-Ton konnte nicht abgespielt werden ({ex.GetType().Name}): alarmSessionId={alarmSessionId}");
+        }
     }
 
     /// <summary>Every aggregated status update from the sender (FR-51): keeps a still-open receiver popup's threshold gate current.</summary>

@@ -101,7 +101,9 @@ public sealed class MultiDeviceAlarmPlayer
             var provider = new InMemoryByteProvider(buffer, format);
             using var output = new WasapiOut(device, AudioClientShareMode.Shared, false, 100);
 
-            var playbackFinished = new TaskCompletionSource();
+            // Asynchrone Fortsetzung: Sonst liefe output.Dispose() nach einem Wiedergabefehler auf NAudios eigenem
+            // Wiedergabe-Thread und wartete endlos auf sich selbst; Stummschaltung und Lautstärke blieben verstellt.
+            var playbackFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             output.PlaybackStopped += (_, args) =>
             {
                 if (args.Exception is not null)
