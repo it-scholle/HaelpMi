@@ -572,7 +572,7 @@ public partial class AdminDashboardWindow : Window
         }
 
         // IsChecked spiegelt bereits den neuen (vom Nutzer gewünschten) Zustand wider, bevor
-        // Click feuert (Standardverhalten von ToggleButton) - RefreshDevicesTab() unten baut
+        // Click feuert (Standardverhalten von ToggleButton) - RefreshDeviceDerivedViews() unten baut
         // die Liste ohnehin komplett aus dem tatsächlich gespeicherten Stand neu auf.
         // Nie ForceEnabled, auch nicht für das eigene Admin-Gerät (Missbrauchsschutz, siehe
         // DiscoveryService.AnnounceSelfLicenseOverrideAsync).
@@ -1346,6 +1346,11 @@ public partial class AdminDashboardWindow : Window
             _selectedSenderRef = null;
         }
         _transferTargets.RemoveWhere(target => !IsListed(target));
+        if (_isTransferMode && _transferSourceSenderRef is { } source && !IsListed(source))
+        {
+            ExitTransferModeSilently();
+            ProfileStatusText.Text = "Übertragen abgebrochen: Der gewählte Sender ist nicht mehr aktiv.";
+        }
 
         SenderChoice Build(EntityRef entityRef, string displayName)
         {

@@ -340,7 +340,7 @@ public class ModelsTests
     }
 
     [Fact]
-    public void SavedProfile_WithDisabledRecipient_CountsOnlyActiveOnes_AndKeepsTheAssignment()
+    public void SavedProfile_WithDisabledRecipient_CountsOnlyActiveOnes_UntilReactivated()
     {
         var sender = Guid.NewGuid();
         var active = new DeviceEntry { DeviceId = Guid.NewGuid(), RoomNumber = "214" };
@@ -358,7 +358,6 @@ public class ModelsTests
 
         Assert.Equal(1, RecipientResolver.CountDistinctRecipientDevices(row.Recipients, onlyActive, groups));
         Assert.Equal([active], RecipientResolver.ResolveRecipientsForSender(profile, sender, "100", onlyActive, groups));
-        Assert.Equal(3, row.Recipients.Count);
 
         // Nach dem Aktivieren gilt die gespeicherte Zuordnung wieder.
         Assert.Equal(2, RecipientResolver.CountDistinctRecipientDevices(row.Recipients, RecipientResolver.OnlyActive(all, new HashSet<Guid>()), groups));

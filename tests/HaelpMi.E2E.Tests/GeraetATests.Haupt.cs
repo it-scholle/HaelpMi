@@ -163,6 +163,14 @@ public partial class GeraetATests
             await WarteBisAsync(() => UeberschreibungVon(b) == LicenseOverride.ForceDisabled, TimeSpan.FromSeconds(10),
                 () => $"devices.json: B hat nach dem Deaktivieren LicenseOverride={UeberschreibungVon(b)} statt ForceDisabled.");
             await PruefeBefundAsync(befunde, () => PruefeAuswahlAsync(seite, p1!.Id, b, sichtbar: false));
+            // Das Einstellungsfenster läuft im selben Prozess wie das Dashboard und öffnet sich nur ohne dieses.
+            BeendeKonfiguration();
+            var einstellungen = app.OeffneEinstellungen(TimeSpan.FromSeconds(30));
+            await PruefeBefundAsync(befunde, () => WarteBisAsync(() => NameVon(einstellungen, "MyAlarmRecipientsText") == "Zurzeit kein aktiver Empfänger",
+                TimeSpan.FromSeconds(10),
+                () => $"[T8D] Produktbefund: „Meine Alarme“ nennt bei deaktiviertem B die Empfänger '{NameVon(einstellungen, "MyAlarmRecipientsText")}'."));
+            seite = DashboardSeite.Oeffne(app);
+            seite.WaehleTabPerId("DevicesTabItem");
             Rendezvous.Signal("t8-aus");
 
             await Rendezvous.WaitForAsync("t8-b-gesperrt", SchrittTimeout);
