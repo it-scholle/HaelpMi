@@ -139,6 +139,25 @@ public partial class GeraetATests
             Rendezvous.Signal("t7-a-quittiert");
         }, "t7");
 
+    /// <summary>Vorausgewählt ist das erste Profil, im vollen Lauf also eines mit weiteren Empfängern.</summary>
+    private static async Task WaehleMeinenAlarmAsync(AutomationElement einstellungen, string name)
+    {
+        var combo = HaelpMiApp.Element(einstellungen, "MyAlarmsCombo").AsComboBox();
+        combo.Expand();
+        await Task.Delay(300);
+        try
+        {
+            var eintrag = combo.Items.FirstOrDefault(i => i.Name == name
+                    || i.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Any(t => t.Name == name))
+                ?? throw new InvalidOperationException($"Profil „{name}“ fehlt unter „Meine Alarme“.");
+            eintrag.Select();
+        }
+        finally
+        {
+            combo.Collapse();
+        }
+    }
+
     // Gegenstück: GeraetBTests.T8_Deaktiviert_WederEmpfangNochVersand.
     [Fact, TestPriority(80)]
     [Trait("Teil", ZweiGeraete.Teil), Trait("Bereich", "Haupt")]
@@ -166,6 +185,7 @@ public partial class GeraetATests
             // Das Einstellungsfenster läuft im selben Prozess wie das Dashboard und öffnet sich nur ohne dieses.
             BeendeKonfiguration();
             var einstellungen = app.OeffneEinstellungen(TimeSpan.FromSeconds(30));
+            await WaehleMeinenAlarmAsync(einstellungen, P1Name);
             await PruefeBefundAsync(befunde, () => WarteBisAsync(() => NameVon(einstellungen, "MyAlarmRecipientsText") == "Zurzeit kein aktiver Empfänger",
                 TimeSpan.FromSeconds(10),
                 () => $"[T8D] Produktbefund: „Meine Alarme“ nennt bei deaktiviertem B die Empfänger '{NameVon(einstellungen, "MyAlarmRecipientsText")}'."));
