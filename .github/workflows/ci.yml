@@ -136,6 +136,12 @@ jobs:
               $bytes = [IO.File]::ReadAllBytes($datei.FullName)
               $bom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
               if (-not $bom -and @($bytes -gt 127).Count -gt 0) { "$($datei.Name): Umlaute ohne BOM, als UTF-8 mit BOM speichern"; $anzahl++ }
+              # Als Befehlsargument zerfaellt so ein String ohne Parse-Fehler in mehrere Argumente.
+              $nr = 0
+              foreach ($zeile in [IO.File]::ReadAllLines($datei.FullName)) {
+                  $nr++
+                  if ($zeile -match '[\u2018-\u201F]') { "$($datei.Name):${nr}: typografisches Anfuehrungszeichen, gerade verwenden"; $anzahl++ }
+              }
               "$($datei.Name): geprueft"
           }
           if ($anzahl -gt 0) { throw "$anzahl Fehler, siehe oben." }

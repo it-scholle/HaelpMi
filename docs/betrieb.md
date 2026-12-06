@@ -341,7 +341,9 @@ Einrichten (einmal, von Hand an den VMs):
    Ist `OpenSSH-Server-In-TCP` schon vorher für alle Adressen offen, bleibt sie so; das Skript
    weist darauf hin. Auf 9111/9112 erlaubt `OpenSSH-Server-In-TCP` den Leitstand ohnehin schon über
    das Heimnetz (Standard `10.10.0.0/16`); die eigene Regel schadet dort nicht.
-2. Klappt der SSH-Weg zu einer User-VM nicht, dort im Menü denselben Punkt lokal wählen.
+2. Klappt der SSH-Weg zu einer User-VM nicht, dort im Menü denselben Punkt lokal wählen. Fehlt auf
+   9110 der Verteil-Schlüssel, wird 9110 trotzdem eingetragen; 9111/9112 werden mit Hinweis
+   übersprungen (Ende mit Code 1).
 3. Das Menü zeigt am Ende SSH-Konto und IPs; diese an den Leitstand schicken.
 
 Zurücknehmen: auf der VM `Disable-NetFirewallRule -Name HaelpMi-Leitstand-SSH-In` und die Zeile
