@@ -110,22 +110,71 @@ public class NetworkingTests
         await AssertSecondAlarmIsAckedWhileFirstHangsAsync(listener, receiverIdentity, () => Volatile.Read(ref aufrufe), ersteHaengt);
     }
 
+    /// <summary>
+    /// Der Agent startet den Listener in OnStartup, also mit dem Kontext des UI-Threads. Läuft der Empfang dort
+    /// weiter, hält z. B. der Start der Tonausgabe das gerade geöffnete Alarmfenster fest.
+    /// </summary>
     [Fact]
-    public async Task AlarmTcpListener_HandlerBlocks_StillAcceptsNextConnection()
+    public async Task AlarmTcpListener_StartedOnUiContext_HandlesAlarmOutsideOfIt()
     {
-        using var ersterHaengt = new ManualResetEventSlim(false);
-        var aufrufe = 0;
+        var uiKontext = new ZaehlenderKontext();
         var receiverIdentity = MakeIdentity(Guid.NewGuid(), Guid.NewGuid());
         var listener = new AlarmTcpListener(() => receiverIdentity);
-        listener.AlarmReceived += (_, _) =>
-        {
-            if (Interlocked.Increment(ref aufrufe) == 1)
-            {
-                ersterHaengt.Wait(TimeSpan.FromSeconds(20));
-            }
-        };
+        var kontextImMelder = new TaskCompletionSource<SynchronizationContext?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        listener.AlarmReceived += (_, _) => kontextImMelder.TrySetResult(SynchronizationContext.Current);
 
-        await AssertSecondAlarmIsAckedWhileFirstHangsAsync(listener, receiverIdentity, () => Volatile.Read(ref aufrufe), ersterHaengt);
+        var port = GetFreeTcpPort();
+        var vorher = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(uiKontext);
+        try
+        {
+            listener.Start(port);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(vorher);
+        }
+
+        try
+        {
+            var target = new DeviceEntry { DeviceId = receiverIdentity.DeviceId, IpAddress = "127.0.0.1", TcpPort = port };
+            var result = await new AlarmSender().SendAsync(
+                new AlarmProfile { Text = "Test", ResponseThreshold = 1 }, Guid.NewGuid(),
+                MakeIdentity(receiverIdentity.CustomerGroupId, Guid.NewGuid()), new[] { target });
+
+            Assert.Equal(1, result.AckedCount);
+            Assert.True(uiKontext.Aufrufe > 0, "Die Accept-Schleife lief nicht im gesetzten Kontext, der Test prüft nichts.");
+            Assert.NotSame(uiKontext, await kontextImMelder.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            await listener.DisposeAsync();
+        }
+    }
+
+    /// <summary>Stellt den Kontext des UI-Threads nach: Fortsetzungen laufen wieder mit diesem Kontext.</summary>
+    private sealed class ZaehlenderKontext : SynchronizationContext
+    {
+        private int _aufrufe;
+
+        public int Aufrufe => Volatile.Read(ref _aufrufe);
+
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            Interlocked.Increment(ref _aufrufe);
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                SetSynchronizationContext(this);
+                try
+                {
+                    d(state);
+                }
+                finally
+                {
+                    SetSynchronizationContext(null);
+                }
+            });
+        }
     }
 
     private static async Task AssertSecondAlarmIsAckedWhileFirstHangsAsync(

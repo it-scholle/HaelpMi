@@ -93,10 +93,9 @@ public sealed class AlarmFlowCoordinator
         // Timeout statt unbegrenztem Invoke - direkt nach Logon ist der Dispatcher (siehe
         // AlarmDispatcherReadyTimeout) unter Umständen noch nicht am Pumpen, sonst würde dieser
         // Aufruf den Empfangsthread bis zum Ende von OnStartup blockieren und der Ack käme beim
-        // Sender nie rechtzeitig an. Achtung: Startet die Aktion nicht innerhalb des Zeitlimits,
-        // verwirft WPF sie - diese Welle zeigt dann kein Fenster, nur den Ton; erst die nächste
-        // Repeat-Welle öffnet es. Läuft der Dispatcher (Normalfall), wie ein normales Invoke.
-        System.Windows.Application.Current.Dispatcher.Invoke(() =>
+        // Sender nie rechtzeitig an. InvokeAsync statt Invoke mit Zeitlimit: Das Zeitlimit begrenzt nur
+        // das Warten, die Anzeige bleibt eingereiht und folgt, sobald der UI-Thread frei ist.
+        void ShowOrRefresh()
         {
             // Entscheidung erst hier auf dem UI-Thread: ein gerade laufendes Schließen ist dann
             // vollständig verbucht, und eine Welle derselben Session öffnet kein zweites Fenster.
@@ -130,7 +129,18 @@ public sealed class AlarmFlowCoordinator
 
             _receivedSessions.PopupShown(request.AlarmSessionId, popup);
             popup.Show();
-        }, AppConstants.AlarmDispatcherReadyTimeout);
+        }
+
+        var dispatcher = System.Windows.Application.Current.Dispatcher;
+        if (dispatcher.CheckAccess())
+        {
+            ShowOrRefresh();
+        }
+        else
+        {
+            dispatcher.InvokeAsync(ShowOrRefresh, System.Windows.Threading.DispatcherPriority.Send)
+                .Task.Wait(AppConstants.AlarmDispatcherReadyTimeout);
+        }
 
         // Audit-Einträge erst hier: Das Log kann auf einem Netzlaufwerk liegen und hielte sonst den UI-Thread fest.
         switch (action)
