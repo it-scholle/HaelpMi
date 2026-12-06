@@ -114,7 +114,8 @@ public sealed class AlarmTcpListener : IAsyncDisposable
                 continue;
             }
 
-            _ = HandleClientAsync(client, ct);
+            // Eigener Task: Kein Handler darf die Annahme der nächsten Verbindung aufhalten.
+            _ = Task.Run(() => HandleClientAsync(client, ct), CancellationToken.None);
         }
     }
 
@@ -176,8 +177,16 @@ public sealed class AlarmTcpListener : IAsyncDisposable
             var ack = new AlarmAckMessage(request.CustomerGroupId, request.AlarmProfileId, request.AlarmSessionId, identity.DeviceId, DateTimeOffset.UtcNow);
             var ackLine = NetworkSerializer.ToJsonLine(ack);
             var ackBytes = NetworkSerializer.Encoding.GetBytes(ackLine);
-            await stream.WriteAsync(ackBytes, ct);
-            await stream.FlushAsync(ct);
+            try
+            {
+                await stream.WriteAsync(ackBytes, ct);
+                await stream.FlushAsync(ct);
+            }
+            catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException)
+            {
+                // Der Sender zählt das Gerät dann als „nicht empfangen“ und versucht es mit der nächsten Welle erneut.
+                _audit?.Invoke($"alarm-Quittung nicht zustellbar ({ex.GetType().Name}): alarmSessionId={request.AlarmSessionId}");
+            }
         }
         catch (Exception)
         {

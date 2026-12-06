@@ -141,7 +141,21 @@ public sealed class AlarmFlowCoordinator
             return;
         }
 
-        _ = _audioPlayer.PlayOnAllActiveDevicesAsync(soundOption);
+        // Eigener Task: Der synchrone Anfang der Tonausgabe (Geräte aufzählen, WASAPI initialisieren)
+        // kann kurz nach dem Start sekundenlang dauern und darf weder Quittung noch Empfang aufhalten.
+        _ = Task.Run(() => PlaySoundAsync(soundOption, request.AlarmSessionId));
+    }
+
+    private async Task PlaySoundAsync(IncomingSoundCatalog.Option soundOption, Guid alarmSessionId)
+    {
+        try
+        {
+            await _audioPlayer.PlayOnAllActiveDevicesAsync(soundOption);
+        }
+        catch (Exception ex)
+        {
+            _auditLog.Append($"alarm-Ton konnte nicht abgespielt werden ({ex.GetType().Name}): alarmSessionId={alarmSessionId}");
+        }
     }
 
     /// <summary>Every aggregated status update from the sender (FR-51): keeps a still-open receiver popup's threshold gate current.</summary>
