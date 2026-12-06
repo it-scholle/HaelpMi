@@ -23,6 +23,12 @@ public static class LicenseRecheckSchedule
         // LicenseWarningEvaluator rundet die Resttage ab: "bald ab" gilt schon ab weniger als WarningWindowDays + 1 Tagen.
         var warningAt = license.ExpiryDateUtc.AddDays(-(LicenseWarningEvaluator.WarningWindowDays + 1)) + AfterThresholdMargin;
         var expiredAt = license.ExpiryDateUtc + AfterThresholdMargin;
+        if (expiredAt <= utcNow)
+        {
+            // Die Lizenz war beim Lesen noch gültig und ist seitdem abgelaufen; der Stand ist veraltet.
+            return utcNow;
+        }
+
         foreach (var candidate in new[] { warningAt, expiredAt })
         {
             if (candidate > utcNow && candidate < next)

@@ -226,6 +226,8 @@ public partial class App : System.Windows.Application
         ShowLicenseReminderToastIfNeeded(isPostInstallStart, "Start");
         _licenseRecheckTimer = new System.Threading.Timer(_ => Dispatcher.BeginInvoke(() => ReloadLicense("Timer")));
         ScheduleLicenseRecheck();
+        Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        Microsoft.Win32.SystemEvents.TimeChanged += OnSystemTimeChanged;
         // Issue #61-Nachtrag: bewusst unconditional (kein isPostInstallStart-Filter wie
         // oben) - eine frische Installation hat nie Removed=true (neue DeviceId, siehe
         // OwnSettings.DeviceId), ein reparierter/aktualisierter Bestand hat die Markierung
@@ -348,6 +350,18 @@ public partial class App : System.Windows.Application
             ScheduleLicenseRecheck();
         }
     }
+
+    // Der Timer zählt verstrichene Laufzeit, nicht die Uhrzeit: Nach Standby oder einer Uhrumstellung käme die Prüfung zu spät.
+    private void OnPowerModeChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == Microsoft.Win32.PowerModes.Resume)
+        {
+            Dispatcher.BeginInvoke(() => ReloadLicense("Standby beendet"));
+        }
+    }
+
+    private void OnSystemTimeChanged(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(() => ReloadLicense("Uhrzeit geändert"));
 
     private void ScheduleLicenseRecheck()
     {
@@ -1082,6 +1096,8 @@ public partial class App : System.Windows.Application
         }
 
         _hotkey?.Dispose();
+        Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        Microsoft.Win32.SystemEvents.TimeChanged -= OnSystemTimeChanged;
         _licenseRecheckTimer?.Dispose();
         _ = _listener?.DisposeAsync();
         _ = _feedbackChannel?.DisposeAsync();

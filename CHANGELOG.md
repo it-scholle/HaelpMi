@@ -31,6 +31,7 @@ Release-Kandidat für die erste freigegebene Version; wird nach Freigabe als 1.0
 - Die Installer erkennen eine bereits installierte Version wieder: Gleiche Version fragt nach einer Reparatur, eine neuere Version wird nicht mehr durch einen älteren Installer überschrieben (Abbruch mit Meldung bzw. im stillen Lauf mit Exit-Code 1 und Grund im Setup-Log). Diese Prüfung griff seit Einführung nie, auch nicht in 0.46.x. Ein älterer Installer (0.46.x) kann eine neuere Installation weiterhin ohne Warnung überschreiben (#267)
 - Der Selbsttest im Einstellungsfenster meldet, wenn er nicht möglich ist oder der Testalarm nicht ankommt, mit Grund und Lösungsweg (z. B. fehlendes Alarm-Profil) und bietet bei Bedarf das Admin-Dashboard an (#176)
 - Lizenzablauf und „läuft bald ab“ werden auch im laufenden Betrieb erkannt, nicht erst nach einem Neustart; User-Geräte zeigen bei abgelaufener Lizenz einen Hinweis, Alarme laufen weiter (#181)
+- Läuft die Lizenz ab, während der PC im Standby ist, oder wird die Uhr umgestellt, erscheint der Hinweis sofort danach statt erst Stunden später (#269)
 - Eine gültige Lizenz wird nicht mehr durch eine später ausgestellte, aber abgelaufene Lizenz eines anderen Geräts ersetzt (#183)
 - Ein im Dashboard deaktiviertes Gerät löst kein Banner „Lizenzkontingent überschritten“ mehr aus; der Hinweis auf dem gesperrten Gerät nennt den tatsächlichen Grund (#133)
 - Der Hinweis „Alarm nicht gesendet“ auf einem gesperrten Gerät erscheint als eigenes Fenster im Vordergrund statt verdeckt unter einer anderen Meldung (#179)
