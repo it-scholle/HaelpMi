@@ -2,8 +2,8 @@ namespace HaelpMi.Core.Licensing;
 
 /// <summary>
 /// Wann der Agent den Lizenzstand ohne Neustart erneut prüft: zur Warnschwelle, kurz nach dem
-/// Ablauf und sonst spätestens nach <see cref="MaxInterval"/> (fängt Uhrumstellungen und neue
-/// Tageszählung ab). Rein lokal, kein Netzwerkverkehr.
+/// Ablauf und sonst spätestens nach <see cref="MaxInterval"/> (neue Tageszählung; Standby und
+/// Uhrumstellung meldet Windows dem Agent zusätzlich). Rein lokal, kein Netzwerkverkehr.
 /// </summary>
 public static class LicenseRecheckSchedule
 {
@@ -11,6 +11,12 @@ public static class LicenseRecheckSchedule
 
     /// <summary>Beide Schwellen gelten erst echt danach (<see cref="LicenseReader"/>: "Ablauf &lt; jetzt", Evaluator: abgerundete Resttage), deshalb knapp danach prüfen.</summary>
     private static readonly TimeSpan AfterThresholdMargin = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Abstand, wenn die Lizenz beim Lesen noch gültig war und seitdem abgelaufen ist. Nicht sofort: Scheitert das
+    /// Neulesen dauerhaft (Datei gesperrt, Platte voll), liefe die Prüfung sonst ohne Pause auf dem UI-Thread.
+    /// </summary>
+    public static readonly TimeSpan StaleRetryDelay = TimeSpan.FromMinutes(1);
 
     public static DateTime NextCheckUtc(LicenseCheckResult result, DateTime utcNow)
     {
@@ -25,8 +31,7 @@ public static class LicenseRecheckSchedule
         var expiredAt = license.ExpiryDateUtc + AfterThresholdMargin;
         if (expiredAt <= utcNow)
         {
-            // Die Lizenz war beim Lesen noch gültig und ist seitdem abgelaufen; der Stand ist veraltet.
-            return utcNow;
+            return utcNow + StaleRetryDelay;
         }
 
         foreach (var candidate in new[] { warningAt, expiredAt })

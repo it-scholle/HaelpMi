@@ -81,7 +81,7 @@ Betriebs-Log (`src/HaelpMi.Core/Diagnostics/BetriebsLog.cs`):
   „nein (Start durch den Installer)“) und nächstem Prüfzeitpunkt. INFO „Lizenz-Hinweis angezeigt“, wenn der
   Hinweis erscheint; WARNUNG „Lizenz-Hinweis fällig …, aber nicht angezeigt: …“, wenn sich das Fenster nicht
   öffnen lässt oder danach nicht sichtbar ist. Fehlt zum erwarteten Prüfzeitpunkt die INFO-Zeile, hat der
-  Timer nicht ausgelöst. Nie Lizenzschlüssel, Signatur, Kundengruppen-ID oder Nutzernamen.
+  Timer nicht ausgelöst oder das Lesen ist gescheitert (dann FEHLER „Lizenz neu prüfen“). Nie Lizenzschlüssel, Signatur, Kundengruppen-ID oder Nutzernamen.
 - Vordergrund (Modul `Vordergrund`): Dauer jedes erzwungenen In-den-Vordergrund-Holens, als WARNUNG ab 1 s
   oder wenn das bisherige Vordergrundfenster nicht reagiert, sonst als DEBUG.
 
