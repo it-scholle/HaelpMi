@@ -1,19 +1,11 @@
-using HaelpMi.Core.Diagnostics;
-
 namespace HaelpMi.Core.Storage;
 
 /// <summary>
 /// Minimal "who triggered/received what, when" trail (NFR-7), deliberately never given
 /// the alarm message text itself (NFR-5, Datenminimierung) - only device ids and
 /// timestamps. There is no central log server, consistent with "keine zentrale Instanz" -
-/// jedes Gerät schreibt weiterhin nur seinen eigenen Ausschnitt, nur die Ablage landet
-/// (wie crash.log) auf dem geteilten Alpha-Test-Laufwerk statt ausschließlich lokal.
-///
-/// Bugfix 11.08.2026 (Fehlerbericht "Autostart nicht eingerichtet", PERSONALBÜRO): bisher
-/// AppPaths.RootFolder direkt, also NUR lokal unter %ProgramData% - für die
-/// Alpha-Fehlersuche unerreichbar, während crash.log längst auf Z: lag (siehe
-/// SharedLogPaths-Kommentar). Genau deshalb ließ sich die konkrete schtasks-Fehlermeldung
-/// zum gemeldeten Vorfall nicht mehr nachträglich einsehen.
+/// jedes Gerät schreibt nur seinen eigenen Ausschnitt, immer lokal: Append läuft auch auf dem
+/// UI-Thread, ein nicht erreichbares Netzlaufwerk würde dort das Alarmfenster blockieren.
 /// </summary>
 public sealed class AuditLog
 {
@@ -23,7 +15,8 @@ public sealed class AuditLog
     {
         try
         {
-            var dir = SharedLogPaths.ResolveDirectory(AppPaths.RootFolder);
+            var dir = AppPaths.RootFolder;
+            Directory.CreateDirectory(dir);
             lock (_writeLock)
             {
                 File.AppendAllText(Path.Combine(dir, "audit.log"), $"{DateTimeOffset.UtcNow:O}\t{entry}{Environment.NewLine}");

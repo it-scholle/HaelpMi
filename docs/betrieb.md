@@ -40,7 +40,7 @@
 | Log | Ablageort | Inhalt |
 |---|---|---|
 | Betriebs-Log `agent.log`, `config.log` | wie `crash.log` | Betriebsereignisse je Prozess, siehe unten |
-| `crash.log` (Agent, Config, UI) | `Z:\HaelpMi-Logs\<Rechnername>\`, sonst `%ProgramData%\HaelpMi\` | unbehandelte Ausnahmen (Typ, Meldung, Stacktrace), nie Alarmtext |
+| `crash.log` (Agent, Config, UI) | `%ProgramData%\HaelpMi\` | unbehandelte Ausnahmen (Typ, Meldung, Stacktrace), nie Alarmtext |
 | `audit.log` | wie `crash.log` | Ereignis-Metadaten (wer hat was wann ausgelöst/empfangen), nie Alarmtext |
 | `crash.log` (Install-Creator) | `%LocalAppData%\HaelpMi-InstallCreator\` | unbehandelte Ausnahmen des Entwickler-Tools |
 
@@ -85,7 +85,7 @@ Betriebs-Log (`src/HaelpMi.Core/Diagnostics/BetriebsLog.cs`):
 - Vordergrund (Modul `Vordergrund`): Dauer jedes erzwungenen In-den-Vordergrund-Holens, als WARNUNG ab 1 s
   oder wenn das bisherige Vordergrundfenster nicht reagiert, sonst als DEBUG.
 
-Das Laufwerk `Z:` ist ein Zwischenschritt für die Alpha-Testphase (zentrale Ferndiagnose). Eine
+Alle Protokolle liegen nur lokal auf dem jeweiligen Gerät, nie auf einem Netzlaufwerk. Eine
 Aufbewahrungsfrist, Rotation und eine Hash-Kette für das Audit-Log gibt es im aktuellen Stand nicht
 (Abweichung von `AGENTS.md` Teil A, siehe `docs/STATUS.md`).
 

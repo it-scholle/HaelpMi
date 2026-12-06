@@ -75,29 +75,26 @@ internal static class R238Latenz
     public static List<string> BetriebsLogZeilen()
     {
         var zeilen = new List<string>();
-        foreach (var ordner in E2EUmgebung.LogOrdner())
+        var datei = Path.Combine(E2EUmgebung.DatenOrdner, "agent.log");
+        if (!File.Exists(datei))
         {
-            var datei = Path.Combine(ordner, "agent.log");
-            if (!File.Exists(datei))
-            {
-                continue;
-            }
+            return zeilen;
+        }
 
-            try
+        try
+        {
+            using var stream = new FileStream(datei, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var leser = new StreamReader(stream);
+            while (leser.ReadLine() is { } zeile)
             {
-                using var stream = new FileStream(datei, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                using var leser = new StreamReader(stream);
-                while (leser.ReadLine() is { } zeile)
+                if (zeile.Contains("Alarmempfang", StringComparison.Ordinal) || zeile.Contains("Vordergrund", StringComparison.Ordinal))
                 {
-                    if (zeile.Contains("Alarmempfang", StringComparison.Ordinal) || zeile.Contains("Vordergrund", StringComparison.Ordinal))
-                    {
-                        zeilen.Add(zeile);
-                    }
+                    zeilen.Add(zeile);
                 }
             }
-            catch (IOException)
-            {
-            }
+        }
+        catch (IOException)
+        {
         }
 
         return zeilen;
