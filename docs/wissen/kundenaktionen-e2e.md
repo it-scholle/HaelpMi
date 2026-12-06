@@ -98,6 +98,7 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | D16 | „User-Installer exportieren“, Hinweis „Ordner öffnen“ | T36 | Kundenweg |
 | D17 | Reiter „Updates“ (Freigeben, Nächste Stufe, Stoppen, Rückgängig) | – | Ausnahme: Reiter ist ausgeblendet, Update-Pipeline inaktiv (AGENTS.md Teil B) |
 | D18 | Zwei Admins bearbeiten denselben Datensatz (Exklusiv-Edit-Lock) | – | Lücke: die Suite hat ein Admin-Gerät; Vorschlag: B als zweites Admin-Gerät in einem eigenen Lauf |
+| D19 | Schon vergebenes Kürzel im Tastenkürzel-Feld erneut drücken: kein Alarm, Kürzel bleibt eingetragen | T39 | Kundenweg |
 
 ## Lizenz
 

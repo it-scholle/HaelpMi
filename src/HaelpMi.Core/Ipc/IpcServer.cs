@@ -17,16 +17,25 @@ namespace HaelpMi.Core.Ipc;
 public sealed class IpcServer : IAsyncDisposable
 {
     private readonly Dictionary<IpcCommandType, Func<Task<IpcResponse>>> _handlers = new();
-    private readonly string _pipeName = IpcPipeNaming.BuildSessionScopedPipeName(Process.GetCurrentProcess().SessionId);
+    private readonly Dictionary<IpcCommandType, Func<IDisposable>> _holdHandlers = new();
+    private readonly string _pipeName;
     private CancellationTokenSource? _cts;
     private Task? _acceptLoop;
 
-    public IpcServer()
+    /// <param name="pipeName">Nur für Tests; sonst die Pipe dieser Windows-Sitzung.</param>
+    public IpcServer(string? pipeName = null)
     {
+        _pipeName = pipeName ?? IpcPipeNaming.BuildSessionScopedPipeName(Process.GetCurrentProcess().SessionId);
         On(IpcCommandType.Ping, () => Task.FromResult(new IpcResponse(true)));
     }
 
     public void On(IpcCommandType command, Func<Task<IpcResponse>> handler) => _handlers[command] = handler;
+
+    /// <summary>
+    /// Befehl, dessen Wirkung an der Verbindung hängt: <paramref name="begin"/> läuft beim Eingang, das Ergebnis wird
+    /// freigegeben, sobald der Client die Verbindung schließt oder sein Prozess endet (auch durch Absturz).
+    /// </summary>
+    public void OnHold(IpcCommandType command, Func<IDisposable> begin) => _holdHandlers[command] = begin;
 
     public void Start()
     {
@@ -91,16 +100,27 @@ public sealed class IpcServer : IAsyncDisposable
                 request = null;
             }
 
-            var response = await DispatchAsync(request);
+            if (request is not null && _holdHandlers.TryGetValue(request.Command, out var begin))
+            {
+                using var hold = begin();
+                await RespondAsync(server, new IpcResponse(true), ct);
+                await reader.ReadLineAsync(ct);
+                return;
+            }
 
-            var responseBytes = NetworkSerializer.Encoding.GetBytes(NetworkSerializer.ToJsonLine(response));
-            await server.WriteAsync(responseBytes, ct);
-            await server.FlushAsync(ct);
+            await RespondAsync(server, await DispatchAsync(request), ct);
         }
         catch (Exception)
         {
             // one misbehaving IPC client must not take down the accept loop
         }
+    }
+
+    private static async Task RespondAsync(NamedPipeServerStream server, IpcResponse response, CancellationToken ct)
+    {
+        var responseBytes = NetworkSerializer.Encoding.GetBytes(NetworkSerializer.ToJsonLine(response));
+        await server.WriteAsync(responseBytes, ct);
+        await server.FlushAsync(ct);
     }
 
     private async Task<IpcResponse> DispatchAsync(IpcRequest? request)

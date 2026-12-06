@@ -76,6 +76,7 @@ public partial class AdminDashboardWindow : Window
     private DeviceGroup? _selectedGroup;
     private AlarmProfile? _selectedProfile;
     private HotkeyDefinition? _capturedProfileHotkey;
+    private readonly HotkeyCaptureGuard _hotkeyCaptureGuard;
 
     // Welcher Sender (Gerät/Raum/Gruppe) gerade in der rechten Spalte bearbeitet wird -
     // unabhängig davon, ob er schon Empfänger hat oder gerade zum ersten Mal konfiguriert wird.
@@ -120,6 +121,7 @@ public partial class AdminDashboardWindow : Window
     {
         InitializeComponent();
         _context = context;
+        _hotkeyCaptureGuard = new HotkeyCaptureGuard(context.SuspendAlarmHotkeys);
 
         VersionText.Text = $"v{LiveIdentityFactory.CurrentProgramVersion}";
 
@@ -134,6 +136,7 @@ public partial class AdminDashboardWindow : Window
         _deviceFileWatcher.Changed += (_, _) => RefreshDeviceDerivedViews();
         Closed += (_, _) =>
         {
+            _hotkeyCaptureGuard.Stop();
             ReleaseAllLocks();
             _deviceFileWatcher.Dispose();
         };
@@ -1094,6 +1097,11 @@ public partial class AdminDashboardWindow : Window
             _isLoadingDetail = false;
         }
     }
+
+    // Der Tastaturfokus geht auch verloren, wenn ein anderes Fenster nach vorne kommt; der Alarm ist dann wieder scharf.
+    private void ProfileHotkeyBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => _hotkeyCaptureGuard.Start();
+
+    private void ProfileHotkeyBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => _hotkeyCaptureGuard.Stop();
 
     // Escape löste bisher "Tastenkürzel löschen" aus - das verhindert, Escape selbst als
     // Hotkey zu benutzen. Entf/Rücktaste übernehmen jetzt das Löschen, Escape ist ein

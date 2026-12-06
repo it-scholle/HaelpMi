@@ -208,7 +208,8 @@
                             <StackPanel Grid.Column="1" Margin="0,0,10,0">
                                 <TextBlock Text="Tastenkürzel (löst den Alarm aus)" FontWeight="SemiBold" TextWrapping="Wrap" />
                                 <TextBox x:Name="ProfileHotkeyBox" Padding="4" Margin="0,4,0,0" IsReadOnly="True"
-                                         PreviewKeyDown="ProfileHotkeyBox_PreviewKeyDown" />
+                                         PreviewKeyDown="ProfileHotkeyBox_PreviewKeyDown"
+                                         GotKeyboardFocus="ProfileHotkeyBox_GotKeyboardFocus" LostKeyboardFocus="ProfileHotkeyBox_LostKeyboardFocus" />
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="Schwellwert (Antworten bis schließbar)" FontWeight="SemiBold" TextWrapping="Wrap" />
@@ -216,7 +217,7 @@
                             </StackPanel>
                         </Grid>
                         <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,2,0,10" TextWrapping="Wrap"
-                                   Text="Tastenkürzel: Klick rein, Tastenkombination drücken - Entf/Rücktaste löscht wieder." />
+                                   Text="Tastenkürzel: Klick rein, Tastenkombination drücken - Entf/Rücktaste löscht wieder. Solange das Feld aktiv ist, löst auf diesem Gerät kein Tastenkürzel einen Alarm aus." />
 
                         <TextBlock Text="Anzeigetext (Text, den Empfänger beim Alarm sehen)" FontWeight="SemiBold" />
                         <TextBox x:Name="ProfileTextBox" Padding="4" Margin="0,4,0,0" LostFocus="ProfileTextBox_LostFocus" />

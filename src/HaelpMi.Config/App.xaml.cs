@@ -494,6 +494,7 @@ public partial class App : System.Windows.Application
                 return _editLock.TryAcquireAsync(scopeKind, scopeId, peers);
             },
             ReleaseLock = (scopeKind, scopeId) => _editLock.Release(scopeKind, scopeId),
+            SuspendAlarmHotkeys = () => ipcClient.HoldAsync(IpcCommandType.HotkeyCapture, TimeSpan.FromSeconds(5)),
             ExportUserInstaller = ExportUserInstallerAsync,
             ListAvailableUpdateVersions = () => new UpdatePackageCacheStore().ListAvailableVersions(),
             GetLicenseStatus = LoadLicense,

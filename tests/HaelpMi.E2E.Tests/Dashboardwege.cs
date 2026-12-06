@@ -193,6 +193,72 @@ internal static class Dashboardwege
     }
 
     /// <summary>
+    /// T39: Das schon vergebene Kürzel im Tastenkürzel-Feld noch einmal drücken. Es darf keinen Alarm auslösen und bleibt
+    /// eingetragen; nach dem Verlassen des Felds und nach dem Ende des Dashboards (mit dem Fokus im Feld) löst es wieder
+    /// aus. A ist zugleich einziger Empfänger, deshalb zeigt ein Alarm nur das Sender-Banner auf A und stört kein anderes Gerät.
+    /// </summary>
+    public static async Task EigenesKuerzelErneutEingebenAsync()
+    {
+        const string name = "E2E-T39";
+        var kuerzel = new HotkeyDefinition(HotkeyModifiers.Control | HotkeyModifiers.Alt, 0xDC);
+        Func<string, bool> diesesGeraet = n => n.Contains("dieses Gerät", StringComparison.Ordinal);
+
+        using var app = new HaelpMiApp();
+        await app.SchliesseSenderBannerAsync();
+        var seite = DashboardSeite.Oeffne(app);
+        seite.WaehleTab("Alarm-Profile");
+        var profil = await seite.NeuesProfilAsync();
+        await seite.SetzeTextAsync("ProfileNameBox", name, c => Profil(c, profil)?.Name == name);
+        await seite.SetzeHotkeyAsync(kuerzel, c => Profil(c, profil)?.Hotkey == kuerzel);
+        await seite.KlickeListenEintragAsync("SenderUsersList", diesesGeraet, "Sender A", () => seite.HatListenEintraege("RecipientUsersList"));
+        await seite.KlickeListenEintragAsync("RecipientUsersList", diesesGeraet, "Empfänger A",
+            () => Zuordnungen(profil, EntityKind.Device).Count > 0, wirkungPflicht: true);
+
+        try
+        {
+            // Vorprobe: Ohne wirksames Kürzel wäre „kein Alarm“ im Feld kein Nachweis.
+            await Task.Delay(1000);
+            DrueckeHotkey(kuerzel);
+            app.ErwarteBanner("T39 Vorprobe, Fokus außerhalb des Felds");
+            await app.SchliesseSenderBannerAsync();
+
+            var feld = seite.Element("ProfileHotkeyBox");
+            seite.Fenster.SetForeground();
+            feld.Click();
+            await Task.Delay(1000);
+            DrueckeHotkey(kuerzel);
+            await WarteKeinFensterAsync(app.FindeSenderBanner, TimeSpan.FromSeconds(5),
+                "[T39A] Das eigene Kürzel im Tastenkürzel-Feld löst den Alarm aus, statt nur eingetragen zu werden.");
+            Assert.Equal(kuerzel.Format(), DashboardSeite.Wert(feld));
+            Assert.Equal(kuerzel, Profil(LiesConfig(), profil)?.Hotkey);
+
+            seite.Element("ProfileNameBox").Click();
+            await Task.Delay(1000);
+            DrueckeHotkey(kuerzel);
+            app.ErwarteBanner("T39 nach dem Verlassen des Tastenkürzel-Felds");
+            await app.SchliesseSenderBannerAsync();
+
+            seite.Fenster.SetForeground();
+            feld.Click();
+            await Task.Delay(1000);
+            BeendeKonfiguration();
+            await Task.Delay(1000);
+            DrueckeHotkey(kuerzel);
+            app.ErwarteBanner("T39 nach dem Ende des Dashboards mit Fokus im Tastenkürzel-Feld");
+        }
+        finally
+        {
+            await app.SchliesseSenderBannerAsync();
+            seite = DashboardSeite.Oeffne(app);
+            seite.WaehleTab("Alarm-Profile");
+            await seite.WaehleProfilAsync(name);
+            seite.Element("DeleteProfileIconButton").AsButton().Invoke();
+            await WarteBisAsync(() => LiesConfig()?.AlarmProfiles.Any(p => p.Id == profil) == false, SpeicherTimeout, "T39: Profil wurde nicht gelöscht.");
+            BeendeKonfiguration();
+        }
+    }
+
+    /// <summary>
     /// T37 auf A: C als deinstalliert markieren, Markierung aufheben, erneut markieren (C deinstalliert sich über den
     /// Hinweis), danach C endgültig löschen. Gegenstück: <see cref="GeraetEntferntAufCAsync"/>.
     /// </summary>
