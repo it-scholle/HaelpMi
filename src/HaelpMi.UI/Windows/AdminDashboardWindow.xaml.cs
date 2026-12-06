@@ -139,6 +139,10 @@ public partial class AdminDashboardWindow : Window
         };
     }
 
+    /// <summary>Auswahl in „Alarm-Profile“ und „Gruppen“: nur Geräte, die ein Alarm erreicht. Alle Geräte zeigt nur „Geräte / Lizenz“.</summary>
+    private List<DeviceEntry> LoadActiveDevices() =>
+        RecipientResolver.OnlyActive(_context.LoadDevices().Append(_context.LoadOwnDevice()), _context.GetDisabledDeviceIds());
+
     // Nur die Geräte-abgeleiteten Anzeigen auffrischen (Gruppen-Geräteliste inkl.
     // Zusammenfassung, Sender-/Empfänger-Spalten) - Gruppen-/Profil-AUSWAHL und deren Locks
     // bleiben unangetastet, damit ein neu entdecktes Gerät im Hintergrund nicht mitten in
@@ -400,8 +404,9 @@ public partial class AdminDashboardWindow : Window
             // frisch importierte, jetzt ausreichende Lizenz ließ das Lizenzlimit-Banner
             // unverändert bis zur nächsten Geräteliste-Änderung stehen, obwohl
             // GetDisabledDeviceIds() (rein aus der eigenen Lizenz + bekannten Peers
-            // berechnet) sofort ein anderes Ergebnis geliefert hätte.
-            RefreshLicenseLimitBanner();
+            // berechnet) sofort ein anderes Ergebnis geliefert hätte. Dasselbe gilt für die
+            // Sender-, Empfänger- und Gruppenlisten, die gesperrte Geräte ausblenden.
+            RefreshDeviceDerivedViews();
 
             // Nutzerwunsch 08.09.2026: dasselbe gilt für den x/y-Zähler und die Ein/Aus-
             // Schalter im Geräte-Tab - eine neue Lizenz ändert sofort, wie viele Geräte
@@ -581,7 +586,8 @@ public partial class AdminDashboardWindow : Window
             _context.SetDeviceLicenseOverride(deviceId, newOverride);
         }
 
-        RefreshDevicesTab();
+        // Das eigene Gerät steht nicht in devices.json, der Datei-Wächter meldet seine Änderung nicht.
+        RefreshDeviceDerivedViews();
     }
 
     private void DeleteDeviceButton_Click(object sender, RoutedEventArgs e)
@@ -797,7 +803,9 @@ public partial class AdminDashboardWindow : Window
         }
 
         var isBuiltInAll = _selectedGroup.IsBuiltInAllDevicesGroup;
+        var activeIds = LoadActiveDevices().Select(d => d.DeviceId).ToHashSet();
         GroupDevicesList.ItemsSource = _deviceChoices
+            .Where(d => activeIds.Contains(d.DeviceId))
             .Select(d => new GroupDeviceChoice(d.DeviceId, d.DisplayName, isBuiltInAll || _selectedGroup.DeviceIds.Contains(d.DeviceId)))
             .ToList();
     }
@@ -811,16 +819,16 @@ public partial class AdminDashboardWindow : Window
             return;
         }
 
-        var members = _selectedGroup.IsBuiltInAllDevicesGroup
-            ? _context.LoadDevices().Append(_context.LoadOwnDevice()).ToList()
-            : _context.LoadDevices().Where(d => _selectedGroup.DeviceIds.Contains(d.DeviceId)).ToList();
+        var members = LoadActiveDevices()
+            .Where(d => _selectedGroup.IsBuiltInAllDevicesGroup || _selectedGroup.DeviceIds.Contains(d.DeviceId))
+            .ToList();
         var rooms = members.Select(d => string.IsNullOrWhiteSpace(d.RoomName) ? "kein Raum" : d.RoomName)
             .Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(r => r, StringComparer.CurrentCultureIgnoreCase).ToList();
         var users = members.Select(d => d.User).Where(u => !string.IsNullOrWhiteSpace(u))
             .Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(u => u, StringComparer.CurrentCultureIgnoreCase).ToList();
 
-        GroupRoomsSummaryText.Text = rooms.Count > 0 ? string.Join(", ", rooms) : "(keine Geräte in dieser Gruppe)";
-        GroupUsersSummaryText.Text = users.Count > 0 ? string.Join(", ", users) : "(keine Geräte in dieser Gruppe)";
+        GroupRoomsSummaryText.Text = rooms.Count > 0 ? string.Join(", ", rooms) : "(keine aktiven Geräte in dieser Gruppe)";
+        GroupUsersSummaryText.Text = users.Count > 0 ? string.Join(", ", users) : "(keine aktiven Geräte in dieser Gruppe)";
     }
 
     private async void NewGroupButton_Click(object sender, RoutedEventArgs e)
@@ -1322,9 +1330,22 @@ public partial class AdminDashboardWindow : Window
         }
 
         var ownDevice = _context.LoadOwnDevice();
-        var devices = _context.LoadDevices().Append(ownDevice).ToList();
+        var devices = LoadActiveDevices();
         var groups = _config.DeviceGroups;
         var assignments = _selectedProfile.RecipientAssignments;
+
+        // Ein ausgeblendeter Sender (inzwischen deaktiviert) darf nicht unsichtbar weiter bearbeitet werden.
+        bool IsListed(EntityRef entityRef) => entityRef.Kind switch
+        {
+            EntityKind.Device => devices.Any(d => d.DeviceId == entityRef.Id),
+            EntityKind.Room => devices.Any(d => EntityRef.RoomId(d.RoomNumber) == entityRef.Id),
+            _ => true,
+        };
+        if (_selectedSenderRef is { } selected && !IsListed(selected))
+        {
+            _selectedSenderRef = null;
+        }
+        _transferTargets.RemoveWhere(target => !IsListed(target));
 
         SenderChoice Build(EntityRef entityRef, string displayName)
         {
@@ -1369,7 +1390,7 @@ public partial class AdminDashboardWindow : Window
 
         var assigned = _selectedProfile.RecipientAssignments.FirstOrDefault(a => a.Sender == senderRef)?.Recipients ?? new List<EntityRef>();
         var ownDevice = _context.LoadOwnDevice();
-        var devices = _context.LoadDevices().Append(ownDevice).ToList();
+        var devices = LoadActiveDevices();
         var groups = _config.DeviceGroups;
 
         RecipientUsersList.ItemsSource = devices

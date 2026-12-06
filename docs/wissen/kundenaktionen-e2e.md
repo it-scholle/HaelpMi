@@ -91,7 +91,7 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | D9 | „Rückgängig“ nach einer Änderung; Alarm-Profil löschen | T35 | Kundenweg; „Rückgängig“ nach dem Löschen: Produktbefund, siehe unten |
 | D10 | Neue Gruppe, Name, Geräte | T6 | Kundenweg |
 | D11 | Gruppe löschen | T35 | Kundenweg; „Rückgängig“ nach dem Löschen: Produktbefund, siehe unten |
-| D12 | Gerät aktivieren/deaktivieren (Geräte / Lizenz) | T8, T15, T16 | Kundenweg |
+| D12 | Gerät aktivieren/deaktivieren (Geräte / Lizenz); deaktiviert fehlt es in der Sender-, Empfänger- und Gruppenauswahl | T8, T15, T16 | Kundenweg |
 | D13 | Notiz zu einem Gerät | T36 | Kundenweg |
 | D14 | Gerät „Als deinstalliert markieren“ und Markierung aufheben; das Gerät zeigt bzw. schließt „Jetzt deinstallieren“ | T37 (A markiert C) | Kundenweg |
 | D15 | Gerät löschen | T37 (A löscht C) | Kundenweg |

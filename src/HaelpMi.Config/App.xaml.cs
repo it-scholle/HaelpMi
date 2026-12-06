@@ -387,6 +387,10 @@ public partial class App : System.Windows.Application
                 };
             },
             LoadConfig = sharedConfigStore.LoadOrCreate,
+            GetDisabledDeviceIds = new LicenseLimitGuard(
+                () => LiveIdentityFactory.Create(settingsStore.Load(), deployment),
+                () => LicenseRuntime.LoadCurrent(deployment.CustomerGroupId, Convert.FromHexString(deployment.LicensePublicKeyHex)),
+                deviceStore.Load).GetDisabledDeviceIds,
             RequestRebroadcast = async () => (await ipcClient.SendAsync(IpcCommandType.Rebroadcast, TimeSpan.FromSeconds(10))).Success,
             RequestSearchAgain = async () => (await ipcClient.SendAsync(IpcCommandType.SearchAgain, TimeSpan.FromSeconds(10))).Success,
             RequestSelfTest = () => ipcClient.SendAsync(IpcCommandType.SelfTest, TimeSpan.FromSeconds(10)),

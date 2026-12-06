@@ -33,6 +33,7 @@ Release-Kandidat für die erste freigegebene Version; wird nach Freigabe als 1.0
 - Lizenzablauf und „läuft bald ab“ werden auch im laufenden Betrieb erkannt, nicht erst nach einem Neustart; User-Geräte zeigen bei abgelaufener Lizenz einen Hinweis, Alarme laufen weiter (#181)
 - Eine gültige Lizenz wird nicht mehr durch eine später ausgestellte, aber abgelaufene Lizenz eines anderen Geräts ersetzt (#183)
 - Ein im Dashboard deaktiviertes Gerät löst kein Banner „Lizenzkontingent überschritten“ mehr aus; der Hinweis auf dem gesperrten Gerät nennt den tatsächlichen Grund (#133)
+- Deaktivierte und als deinstalliert markierte Geräte erscheinen nicht mehr in der Sender-, Empfänger- und Gruppenauswahl des Dashboards und nicht mehr als Empfänger unter „Meine Alarme“; verwaltet werden sie weiter im Reiter „Geräte / Lizenz“. Gespeicherte Zuordnungen bleiben erhalten und gelten nach dem Aktivieren wieder (#296)
 - Der Hinweis „Alarm nicht gesendet“ auf einem gesperrten Gerät erscheint als eigenes Fenster im Vordergrund statt verdeckt unter einer anderen Meldung (#179)
 - Wieder-Aktivieren eines Geräts im Reiter „Geräte / Lizenz“ hebt nur die Deaktivierung auf; das Gerät umgeht das Lizenzkontingent nicht mehr dauerhaft (#180)
   - Hinweis für bestehende Installationen: Geräte, die vorher wieder aktiviert wurden, umgehen das Kontingent weiterhin. Es gibt keine automatische Umstellung; ein Admin schaltet solche Geräte im Reiter „Geräte / Lizenz“ einmal aus und wieder ein.

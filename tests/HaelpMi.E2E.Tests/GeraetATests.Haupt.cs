@@ -162,6 +162,7 @@ public partial class GeraetATests
             schalter.Click();
             await WarteBisAsync(() => UeberschreibungVon(b) == LicenseOverride.ForceDisabled, TimeSpan.FromSeconds(10),
                 () => $"devices.json: B hat nach dem Deaktivieren LicenseOverride={UeberschreibungVon(b)} statt ForceDisabled.");
+            await PruefeBefundAsync(befunde, () => PruefeAuswahlAsync(seite, p1!.Id, b, sichtbar: false));
             Rendezvous.Signal("t8-aus");
 
             await Rendezvous.WaitForAsync("t8-b-gesperrt", SchrittTimeout);
@@ -206,6 +207,7 @@ public partial class GeraetATests
             {
                 befunde.Add($"Produktbefund: Aktivieren setzt LicenseOverride={UeberschreibungVon(b)} statt None (#180).");
             }
+            await PruefeBefundAsync(befunde, () => PruefeAuswahlAsync(seite, p1!.Id, b, sichtbar: true));
             BeendeKonfiguration();
             Rendezvous.Signal("t8-an");
 
@@ -223,6 +225,42 @@ public partial class GeraetATests
             Rendezvous.Signal("t8-a-fertig");
             MeldeBefunde(befunde);
         }, "t8");
+
+    /// <summary>
+    /// Ein deaktiviertes Gerät fehlt in der Sender-, Empfänger- und Gruppenauswahl, die Zuordnung A an B im Profil bleibt
+    /// gespeichert. Kehrt danach in den Reiter „Geräte / Lizenz“ zurück.
+    /// </summary>
+    private static async Task PruefeAuswahlAsync(DashboardSeite seite, Guid profil, Guid b, bool sichtbar)
+    {
+        var raumB = RaumVon(LiesGeraete().First(d => d.DeviceId == b));
+        var soll = sichtbar ? "nach dem Aktivieren sichtbar" : "nach dem Deaktivieren ausgeblendet";
+
+        async Task PruefeListeAsync(string listId, string teil) =>
+            await WarteBisAsync(() => seite.HatListenEintraege(listId) && seite.ListenNamen(listId).Any(n => n.Contains(teil, StringComparison.Ordinal)) == sichtbar,
+                TimeSpan.FromSeconds(10),
+                () => $"[T8D] Produktbefund: Gerät B sollte in {listId} {soll} sein. Einträge: {string.Join(" | ", seite.ListenNamen(listId))}");
+
+        try
+        {
+            seite.WaehleTab("Alarm-Profile");
+            await seite.WaehleProfilAsync(P1Name);
+            await PruefeListeAsync("SenderUsersList", $"({raumB})");
+            await seite.KlickeListenEintragAsync("SenderUsersList", n => n.Contains("dieses Gerät", StringComparison.Ordinal), "Sender A",
+                () => seite.HatListenEintraege("RecipientUsersList"));
+            await PruefeListeAsync("RecipientUsersList", $"({raumB})");
+
+            seite.WaehleTab("Gruppen");
+            await seite.KlickeListenEintragAsync("GroupsList", n => n == GruppeName, $"Gruppe {GruppeName}", () => seite.HatListenEintraege("GroupDevicesList"));
+            await PruefeListeAsync("GroupDevicesList", $" - {raumB} (");
+
+            Assert.True(HatZuordnung(profil, new EntityRef(EntityKind.Device, EigeneDeviceId()), new EntityRef(EntityKind.Device, b)),
+                $"Produktbefund: Die gespeicherte Zuordnung A an B in {P1Name} ist verloren gegangen.");
+        }
+        finally
+        {
+            seite.WaehleTabPerId("DevicesTabItem");
+        }
+    }
 
     private static async Task RichteProfilEinAsync(DashboardSeite seite, Guid id, string name, int schwelle, HotkeyDefinition hotkey)
     {
