@@ -305,42 +305,61 @@ internal static class Installerwege
         Assert.True(Prozess.LaeuftInEigenerSitzung(HaelpMiApp.AgentProzess), "T40 braucht einen laufenden Agent wie beim Kunden.");
         Directory.CreateDirectory(Artefakte.Ordner);
 
-        using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-        using var schluessel = hklm.OpenSubKey(UninstallSchluessel, writable: true);
-        Assert.True(schluessel is not null, $"Uninstall-Schlüssel fehlt: HKLM\\{UninstallSchluessel}. {InstallierteVersionImRegister()}");
-        var installiert = schluessel!.GetValue("DisplayVersion") as string;
-        Assert.True(!string.IsNullOrEmpty(installiert), "DisplayVersion fehlt im Uninstall-Schlüssel.");
+        var installiert = LiesDisplayVersion();
+        Assert.True(!string.IsNullOrEmpty(installiert), $"DisplayVersion fehlt unter HKLM\\{UninstallSchluessel}. {InstallierteVersionImRegister()}");
 
-        schluessel.SetValue("DisplayVersion", neuer);
+        SetzeDisplayVersion(neuer);
         try
         {
             var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t40-downgrade.log");
             var ergebnis = await InstallerAssistent.StarteUndFuehreDurchAsync(E2EUmgebung.InstallerPfad, $"/LOG=\"{log}\"",
                 new AssistentOptionen { Dialoge = [new Dialogregel(TextDowngrade, Antwort.OK)], Log = log });
-            Assert.True(ergebnis.Dialoge.Count == 1, $"Downgrade von v{neuer}: keine Meldung „{TextDowngrade} …“ (Log: {log}).");
+            Assert.True(ergebnis.Dialoge.Count == 1, $"[T40D] Downgrade von v{neuer}: keine Meldung „{TextDowngrade} …“ (Log: {log}).");
             Assert.True(ergebnis.ExitCode is not null and not 0, $"Downgrade-Versuch endete mit Exit-Code {ergebnis.ExitCode} statt einem Fehlercode.");
             PruefeNichtInstalliert("nach dem abgelehnten Downgrade");
 
             var logStill = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t40-downgrade-still.log");
-            var exitCode = await Prozess.UeberShellStartenUndWartenAsync(
-                E2EUmgebung.InstallerPfad, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{logStill}\"", TimeSpan.FromMinutes(5));
-            Assert.True(exitCode != 0, $"Stiller Downgrade-Versuch endete mit Exit-Code 0 (Log: {logStill}).");
+            var still = await InstallerAssistent.StarteUndFuehreDurchAsync(
+                E2EUmgebung.InstallerPfad, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{logStill}\"",
+                new AssistentOptionen { Dialoge = [new Dialogregel(TextDowngrade, Antwort.OK)], Log = logStill });
+            Assert.True(still.Dialoge.Count == 0, $"Stiller Downgrade-Versuch zeigt trotz /SUPPRESSMSGBOXES eine Meldung (Log: {logStill}).");
+            Assert.True(still.ExitCode is not null and not 0, $"[T40D] Stiller Downgrade-Versuch endete mit Exit-Code {still.ExitCode} (Log: {logStill}).");
             Assert.Contains($"Abbruch: Version {neuer} ist installiert", File.ReadAllText(logStill));
             PruefeNichtInstalliert("nach dem stillen Downgrade-Versuch");
         }
         finally
         {
-            schluessel.SetValue("DisplayVersion", installiert!);
+            // Lief die Installation trotzdem durch, steht dort schon wieder die echte Version.
+            if (LiesDisplayVersion() == neuer)
+            {
+                SetzeDisplayVersion(installiert!);
+            }
         }
 
         void PruefeNichtInstalliert(string wann)
         {
             // Eine Installation schriebe DisplayVersion neu.
-            Assert.Equal(neuer, schluessel.GetValue("DisplayVersion") as string);
+            Assert.Equal(neuer, LiesDisplayVersion());
             Assert.Equal(agentVersion, Altstand.AgentVersion());
             PruefeUnveraendert(vorher, wann);
             Assert.True(Prozess.LaeuftInEigenerSitzung(HaelpMiApp.AgentProzess), $"Der Agent läuft {wann} nicht mehr.");
         }
+    }
+
+    // Jedes Mal neu öffnen: Eine Installation löscht den Schlüssel und legt ihn neu an, ein altes Handle wäre ungültig.
+    private static string? LiesDisplayVersion()
+    {
+        using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        using var schluessel = hklm.OpenSubKey(UninstallSchluessel);
+        return schluessel?.GetValue("DisplayVersion") as string;
+    }
+
+    private static void SetzeDisplayVersion(string version)
+    {
+        using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        using var schluessel = hklm.OpenSubKey(UninstallSchluessel, writable: true)
+            ?? throw new InvalidOperationException($"Uninstall-Schlüssel fehlt: HKLM\\{UninstallSchluessel}");
+        schluessel.SetValue("DisplayVersion", version);
     }
 
     /// <summary>

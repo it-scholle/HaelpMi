@@ -248,7 +248,7 @@ weil `workflow_dispatch` nur Workflows vom Default-Branch startet):
   Fehlermeldung von `T10_…` die Marke `[T10W]` trägt. So wird ein T10, der an einem Rendezvous-Timeout statt an
   der Nachwelle scheitert, als unerwartet gewertet statt als Nachweis. Marken setzen die Tests selbst in ihre
   Assert-Meldung; vorhanden sind `[T10W]` (Nachwelle öffnet ein zweites Fenster), `[T18F]` und `[T19F]`
-  (Fenster-Fehlerbild von #136), `[T27A]` (Laufzeitfehler des Installers bei der Erstinstallation), `[T1A]`, `[T29A]`, `[T30A]` und `[T32A]` (dasselbe bei Installation, Reparatur, Kundenstand und Neuinstallation), `[T28S]` (Meldung trotz `/SUPPRESSMSGBOXES`), `[T31W]` (Wiederherstellung nach T31 gescheitert) sowie `[T1P]`, `[T1R]` und `[T1L]` (Teilprüfungen von T1, siehe „Altstände“). Kürzel statt regulärer Ausdrücke, weil eine Liste genau sagt, welche Tests rot
+  (Fenster-Fehlerbild von #136), `[T27A]` (Laufzeitfehler des Installers bei der Erstinstallation), `[T1A]`, `[T29A]`, `[T30A]` und `[T32A]` (dasselbe bei Installation, Reparatur, Kundenstand und Neuinstallation), `[T28S]` (Meldung trotz `/SUPPRESSMSGBOXES`), `[T31W]` (Wiederherstellung nach T31 gescheitert), `[T40D]` (Downgrade nicht abgelehnt) sowie `[T1P]`, `[T1R]` und `[T1L]` (Teilprüfungen von T1, siehe „Altstände“). Kürzel statt regulärer Ausdrücke, weil eine Liste genau sagt, welche Tests rot
   sein müssen („genau die erwarteten“), `T2` nicht versehentlich T20 bis T29 trifft und die Eingabe sich
   einfach gegen Einschleusen prüfen lässt. Selbsttest der Auswertung:
   `python3 -m unittest discover -s ci/e2e/tests` (läuft in der CI).

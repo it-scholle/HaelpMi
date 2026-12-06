@@ -30,7 +30,7 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | I7 | Update vom Kundenstand 0.46.1 per Doppelklick bei laufendem Agent: keine Raum-Seite, Geräte-ID, Raum und Lizenz bleiben, genau ein Agent mit neuer Version, keine Firewall-Sperre | User | T30 (Kundenstand per Assistent), T1 (Update), T31 (Ergebnis), alle auf C | Kundenweg |
 | I8 | Gleiche Version erneut per Doppelklick: Rückfrage „Erneut installieren (Reparatur)?“ → Ja, Raum-Seite übersprungen, Geräte-ID bleibt | beide | T29 (A; Skript gemeinsam) | Kundenweg |
 | I9 | Reparatur-Rückfrage mit Nein: Installer endet, nichts geändert, Agent läuft weiter | beide | T29 (A; Skript gemeinsam) | Kundenweg |
-| I10 | Älteren Installer starten (Downgrade): Meldung „neuere Version“, Abbruch, nichts geändert | beide | T40 (A, aktueller Installer), T31 (C, 0.46.1 nach dem Update) | Kundenweg |
+| I10 | Älteren Installer starten (Downgrade): Meldung „neuere Version“, Abbruch, nichts geändert | beide | T40 (A, aktueller Installer; neuere Version nur in der Registry vorgegeben), T31 (C, 0.46.1 nach dem Update) | Kundenweg |
 | I11 | Deinstallation über Startmenü „HälpMi entfernen“, Rückfrage „Einstellungen entfernen?“ → Nein: Programm, Aufgabe und Startmenü weg, `settings.json` bleibt | beide | T32 (B; Skript gemeinsam) | Kundenweg |
 | I12 | Neuinstallation nach I11 per Doppelklick: Raum-Seite übersprungen, Geräte-ID gleich | beide | T32 (B; Skript gemeinsam) | Kundenweg |
 | I13 | Deinstallation wie I11, Rückfrage → Ja: alles entfernt (Programm, Daten, Aufgabe, Firewall-Regeln); ebenso über den Hinweis „Jetzt deinstallieren“ | beide | T32 (B, danach Neuinstallation mit Raum-Seite), T37 (C) | Kundenweg |
