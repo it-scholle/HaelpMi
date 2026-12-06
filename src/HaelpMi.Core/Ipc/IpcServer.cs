@@ -102,9 +102,7 @@ public sealed class IpcServer : IAsyncDisposable
 
             if (request is not null && _holdHandlers.TryGetValue(request.Command, out var begin))
             {
-                using var hold = begin();
-                await RespondAsync(server, new IpcResponse(true), ct);
-                await reader.ReadLineAsync(ct);
+                await HoldUntilDisconnectedAsync(request.Command, begin, server, reader, ct);
                 return;
             }
 
@@ -113,6 +111,28 @@ public sealed class IpcServer : IAsyncDisposable
         catch (Exception)
         {
             // one misbehaving IPC client must not take down the accept loop
+        }
+    }
+
+    private static async Task HoldUntilDisconnectedAsync(
+        IpcCommandType command, Func<IDisposable> begin, NamedPipeServerStream server, StreamReader reader, CancellationToken ct)
+    {
+        try
+        {
+            using var hold = begin();
+            try
+            {
+                await RespondAsync(server, new IpcResponse(true), ct);
+                await reader.ReadLineAsync(ct);
+            }
+            catch (Exception ex) when (ex is IOException or OperationCanceledException)
+            {
+                // Client weg oder Agent beendet sich: genau das Ende, auf das hier gewartet wird.
+            }
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.Log(Process.GetCurrentProcess().ProcessName, $"IpcServer {command}", ex);
         }
     }
 

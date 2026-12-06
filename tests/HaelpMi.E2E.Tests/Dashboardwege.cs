@@ -195,7 +195,8 @@ internal static class Dashboardwege
     /// <summary>
     /// T39: Das schon vergebene Kürzel im Tastenkürzel-Feld noch einmal drücken. Es darf keinen Alarm auslösen und bleibt
     /// eingetragen; nach dem Verlassen des Felds und nach dem Ende des Dashboards (mit dem Fokus im Feld) löst es wieder
-    /// aus. A ist zugleich einziger Empfänger, deshalb zeigt ein Alarm nur das Sender-Banner auf A und stört kein anderes Gerät.
+    /// aus. Einziger Empfänger ist A selbst und zählt beim Versand nicht: Ein Alarm zeigt nur auf A das Banner „Kein Empfänger
+    /// eingestellt!“ (rund 30 s später den Wartungshinweis) und stört kein anderes Gerät.
     /// </summary>
     public static async Task EigenesKuerzelErneutEingebenAsync()
     {
@@ -209,13 +210,15 @@ internal static class Dashboardwege
         seite.WaehleTab("Alarm-Profile");
         var profil = await seite.NeuesProfilAsync();
         await seite.SetzeTextAsync("ProfileNameBox", name, c => Profil(c, profil)?.Name == name);
-        await seite.SetzeHotkeyAsync(kuerzel, c => Profil(c, profil)?.Hotkey == kuerzel);
-        await seite.KlickeListenEintragAsync("SenderUsersList", diesesGeraet, "Sender A", () => seite.HatListenEintraege("RecipientUsersList"));
-        await seite.KlickeListenEintragAsync("RecipientUsersList", diesesGeraet, "Empfänger A",
-            () => Zuordnungen(profil, EntityKind.Device).Count > 0, wirkungPflicht: true);
 
+        var bestanden = false;
         try
         {
+            await seite.SetzeHotkeyAsync(kuerzel, c => Profil(c, profil)?.Hotkey == kuerzel);
+            await seite.KlickeListenEintragAsync("SenderUsersList", diesesGeraet, "Sender A", () => seite.HatListenEintraege("RecipientUsersList"));
+            await seite.KlickeListenEintragAsync("RecipientUsersList", diesesGeraet, "Empfänger A",
+                () => Zuordnungen(profil, EntityKind.Device).Count > 0, wirkungPflicht: true);
+
             // Vorprobe: Ohne wirksames Kürzel wäre „kein Alarm“ im Feld kein Nachweis.
             await Task.Delay(1000);
             DrueckeHotkey(kuerzel);
@@ -232,6 +235,13 @@ internal static class Dashboardwege
             Assert.Equal(kuerzel.Format(), DashboardSeite.Wert(feld));
             Assert.Equal(kuerzel, Profil(LiesConfig(), profil)?.Hotkey);
 
+            // Das Feld zeigte das Kürzel schon vorher. Dass die Tasten ankommen, belegt erst der Wechsel hin und zurück.
+            var anderes = new HotkeyDefinition(HotkeyModifiers.Control | HotkeyModifiers.Alt | HotkeyModifiers.Shift, 0x77);
+            DrueckeHotkey(anderes);
+            await WarteBisAsync(() => Profil(LiesConfig(), profil)?.Hotkey == anderes, SpeicherTimeout, "T39: Ein neues Kürzel kommt im Feld nicht an.");
+            DrueckeHotkey(kuerzel);
+            await WarteBisAsync(() => Profil(LiesConfig(), profil)?.Hotkey == kuerzel, SpeicherTimeout, "T39: Das erste Kürzel kommt im Feld nicht wieder an.");
+
             seite.Element("ProfileNameBox").Click();
             await Task.Delay(1000);
             DrueckeHotkey(kuerzel);
@@ -245,16 +255,25 @@ internal static class Dashboardwege
             await Task.Delay(1000);
             DrueckeHotkey(kuerzel);
             app.ErwarteBanner("T39 nach dem Ende des Dashboards mit Fokus im Tastenkürzel-Feld");
+            bestanden = true;
         }
         finally
         {
-            await app.SchliesseSenderBannerAsync();
-            seite = DashboardSeite.Oeffne(app);
-            seite.WaehleTab("Alarm-Profile");
-            await seite.WaehleProfilAsync(name);
-            seite.Element("DeleteProfileIconButton").AsButton().Invoke();
-            await WarteBisAsync(() => LiesConfig()?.AlarmProfiles.Any(p => p.Id == profil) == false, SpeicherTimeout, "T39: Profil wurde nicht gelöscht.");
-            BeendeKonfiguration();
+            try
+            {
+                await app.SchliesseSenderBannerAsync();
+                seite = DashboardSeite.Oeffne(app);
+                seite.WaehleTab("Alarm-Profile");
+                await seite.WaehleProfilAsync(name);
+                seite.Element("DeleteProfileIconButton").AsButton().Invoke();
+                await WarteBisAsync(() => LiesConfig()?.AlarmProfiles.Any(p => p.Id == profil) == false, SpeicherTimeout, "T39: Profil wurde nicht gelöscht.");
+                BeendeKonfiguration();
+            }
+            // Ein Fehler beim Aufräumen darf die eigentliche Meldung samt Marke nicht verdecken.
+            catch (Exception ex) when (!bestanden)
+            {
+                Console.WriteLine($"T39 aufräumen: {ex.Message}");
+            }
         }
     }
 

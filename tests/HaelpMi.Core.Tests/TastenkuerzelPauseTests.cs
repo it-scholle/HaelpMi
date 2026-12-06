@@ -63,6 +63,19 @@ public class TastenkuerzelPauseTests
     }
 
     [Fact]
+    public void BelegtesKuerzel_UndFehlerBeimMelden_KostenKeinWeiteresKuerzel()
+    {
+        using var fremd = new GlobalHotkey();
+        fremd.ReplaceAll([(Guid.NewGuid(), Kuerzel)]);
+        using var hotkeys = new GlobalHotkey();
+        hotkeys.RegistrationFailed += (_, _) => throw new UnauthorizedAccessException();
+
+        Assert.Throws<UnauthorizedAccessException>(() => hotkeys.ReplaceAll([(Guid.NewGuid(), Kuerzel), (Guid.NewGuid(), NeuesKuerzel)]));
+
+        Assert.False(IstFrei(NeuesKuerzel));
+    }
+
+    [Fact]
     public async Task Pipe_HaeltDiePause_BisDerClientFreigibt()
     {
         var pipe = $"HaelpMi-Test-{Guid.NewGuid():N}";

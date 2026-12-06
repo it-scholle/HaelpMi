@@ -107,6 +107,8 @@ public sealed class GlobalHotkey : IDisposable
 
     private void RegisterAll()
     {
+        // Erst alle anmelden, dann melden: Ein Fehler beim Protokollieren darf kein weiteres Alarm-Kürzel kosten.
+        var errors = new List<(Guid ProfileId, string Error)>();
         foreach (var (profileId, hotkey) in _profiles)
         {
             if (hotkey is null)
@@ -122,8 +124,13 @@ public sealed class GlobalHotkey : IDisposable
             else
             {
                 var win32Error = Marshal.GetLastWin32Error();
-                RegistrationFailed?.Invoke(profileId, $"Tastenkürzel \"{hotkey.Format()}\" konnte nicht registriert werden (Win32-Fehler {win32Error}) - vermutlich bereits durch ein anderes Programm belegt.");
+                errors.Add((profileId, $"Tastenkürzel \"{hotkey.Format()}\" konnte nicht registriert werden (Win32-Fehler {win32Error}) - vermutlich bereits durch ein anderes Programm belegt."));
             }
+        }
+
+        foreach (var (profileId, error) in errors)
+        {
+            RegistrationFailed?.Invoke(profileId, error);
         }
     }
 
