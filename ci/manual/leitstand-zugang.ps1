@@ -15,7 +15,7 @@
         für alle Adressen angelegte Regel OpenSSH-Server-In-TCP abgeschaltet.
 
     Mit -ZielIps (auf der Admin-VM 9110) danach dasselbe per SSH auf den User-VMs, mit dem
-    vorhandenen Verteil-Schlüssel der Admin-VM (Menüpunkt „Einrichten“ hat ihn dort eingetragen).
+    vorhandenen Verteil-Schlüssel der Admin-VM (Menüpunkt 'Einrichten' hat ihn dort eingetragen).
 
     Der eingetragene Schlüssel ist nur der öffentliche Teil; der geheime liegt allein auf dem Leitstand.
 
@@ -138,10 +138,12 @@ Write-Host "Diese VM ($env:COMPUTERNAME):" -ForegroundColor Cyan
 & $eintragen -Schluessel $schluessel -LeitstandIp $LeitstandIp | Out-Host
 
 $fehler = @()
-if ($ZielIps.Count -gt 0) {
-    if (-not (Test-Path $VerteilSchluessel)) {
-        throw "Verteil-Schlüssel $VerteilSchluessel fehlt. Zuerst Menüpunkt „Einrichten“ auf dieser VM ausführen."
-    }
+$ohneSchluessel = $ZielIps.Count -gt 0 -and -not (Test-Path $VerteilSchluessel)
+if ($ohneSchluessel) {
+    Write-Host ''
+    Write-Host "Diese VM ist eingetragen. User-VMs übersprungen ($($ZielIps -join ', ')): Verteil-Schlüssel $VerteilSchluessel fehlt." -ForegroundColor Yellow
+    Write-Host "Auf jeder User-VM im Menü denselben Punkt lokal wählen. Oder hier 'Einrichten' ausführen (legt den Schlüssel an), die Schlüsselzeile auf den User-VMs bei 'Einrichten' einfügen und diesen Punkt wiederholen." -ForegroundColor Yellow
+} elseif ($ZielIps.Count -gt 0) {
     # Der Block geht über die Standardeingabe; die Kommandozeile von cmd.exe auf der Gegenseite
     # wäre für ihn zu kurz (8191 Zeichen). Der kleine Starter liest ihn und führt ihn aus.
     $starter = '$c = [Console]::In.ReadToEnd(); & ([scriptblock]::Create($c))'
@@ -154,7 +156,7 @@ if ($ZielIps.Count -gt 0) {
         Write-Host "User-VM $ip (Konto $ZielNutzer):" -ForegroundColor Cyan
         $code | & ssh.exe @sshOptionen "${ZielNutzer}@${ip}" "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $starterKodiert" | Out-Host
         if ($LASTEXITCODE -ne 0) {
-            Write-Host "SSH zu $ip endete mit $LASTEXITCODE. Läuft die VM, stimmt die IP, wurde dort „Einrichten“ mit der Schlüsselzeile dieser VM ausgeführt? Sonst auf $ip im Menü denselben Punkt lokal wählen." -ForegroundColor Yellow
+            Write-Host "SSH zu $ip endete mit $LASTEXITCODE. Läuft die VM, stimmt die IP, wurde dort 'Einrichten' mit der Schlüsselzeile dieser VM ausgeführt? Sonst auf $ip im Menü denselben Punkt lokal wählen." -ForegroundColor Yellow
             $fehler += $ip
         }
     }
@@ -165,7 +167,7 @@ Write-Host 'Diese Angaben an den Leitstand schicken:' -ForegroundColor Cyan
 Write-Host "  SSH-Konto: $env:USERNAME$(if ($ZielIps.Count -gt 0) { " (User-VMs: $ZielNutzer)" })"
 Write-Host "  Diese VM ($env:COMPUTERNAME): $((Eigene-Ips) -join ', ')"
 foreach ($ip in $ZielIps) {
-    $status = if ($fehler -contains $ip) { 'FEHLER, siehe oben' } else { 'eingetragen' }
+    $status = if ($ohneSchluessel) { 'übersprungen, siehe oben' } elseif ($fehler -contains $ip) { 'FEHLER, siehe oben' } else { 'eingetragen' }
     Write-Host "  User-VM: $ip ($status)"
 }
-if ($fehler.Count -gt 0) { exit 1 }
+if ($ohneSchluessel -or $fehler.Count -gt 0) { exit 1 }

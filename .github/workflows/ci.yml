@@ -116,6 +116,30 @@ jobs:
           # Der erwartete Abbruch oben hinterlässt einen Exit-Code ungleich 0, den der Runner sonst übernimmt.
           exit 0
 
+  # Die Handtest-Skripte laufen unter Windows PowerShell 5.1: Ein typografisches Anführungszeichen beendet
+  # dort einen String, und ohne BOM liest es Umlaute als ANSI.
+  handtest-skripte:
+    name: Handtest-Skripte (Windows PowerShell 5.1)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: |
+          "PowerShell $($PSVersionTable.PSVersion)"
+          $dateien = @(Get-ChildItem ci\manual -Filter *.ps1 -Recurse)
+          if ($dateien.Count -eq 0) { throw 'Keine Skripte unter ci\manual gefunden.' }
+          $anzahl = 0
+          foreach ($datei in $dateien) {
+              $token = $null; $fehler = $null
+              [void][System.Management.Automation.Language.Parser]::ParseFile($datei.FullName, [ref]$token, [ref]$fehler)
+              foreach ($f in $fehler) { "$($datei.Name):$($f.Extent.StartLineNumber): $($f.Message)"; $anzahl++ }
+              $bytes = [IO.File]::ReadAllBytes($datei.FullName)
+              $bom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
+              if (-not $bom -and @($bytes -gt 127).Count -gt 0) { "$($datei.Name): Umlaute ohne BOM, als UTF-8 mit BOM speichern"; $anzahl++ }
+              "$($datei.Name): geprueft"
+          }
+          if ($anzahl -gt 0) { throw "$anzahl Fehler, siehe oben." }
+
   exec-bits:
     name: Ausführbar-Bit (Hooks, Skripte)
     runs-on: ubuntu-latest

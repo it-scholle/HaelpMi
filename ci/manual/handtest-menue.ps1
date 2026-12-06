@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     Wird von hm.ps1 gestartet (Ein-Zeilen-Aufruf, siehe docs/betrieb.md, Abschnitt
-    „Handtest-VMs“). Rolle: HM-MANUAL-2/-3 als (kommender) Rechnername = 9111/9112 User. Die
+    'Handtest-VMs'). Rolle: HM-MANUAL-2/-3 als (kommender) Rechnername = 9111/9112 User. Die
     Admin-VM 9110 behält ihren Namen; sie wird an ihrer SMBIOS-UUID erkannt, die beim ersten
     Mal in werte.json landet. Ein Klon von 9110 erbt werte.json, hat aber eine eigene UUID und
     wird deshalb gefragt statt als Admin übernommen.
@@ -117,7 +117,7 @@ function Bestimme-Vm {
         foreach ($v in $vms) { Write-Host ("  {0}  {1}  {2}" -f $v.Nr, $v.Vm, $v.Rolle) }
         $gewaehlt = $vms | Where-Object Nr -EQ (Frage 'Nummer' '' '^[123]$' 'Bitte 1, 2 oder 3 eingeben.')
         if ($gewaehlt.Rolle -ne 'Admin') {
-            # Auf 9110 selbst würde „HälpMi entfernen“ Gruppen und Geräteliste löschen.
+            # Auf 9110 selbst würde 'HälpMi entfernen' Gruppen und Geräteliste löschen.
             if ($uuid -and $w.AdminUuid -eq $uuid -and
                 -not (JaNein 'Diese VM wurde schon als Admin 9110 gewählt (gleiche UUID). Trotzdem User?' $false)) {
                 continue
@@ -135,7 +135,7 @@ function Bestimme-Vm {
 }
 
 function Frage-Schluessel([string]$Bisher) {
-    Write-Host 'Schlüsselzeile der Admin-VM (dort Menüpunkt „Schlüsselzeile anzeigen“, beginnt mit ssh-ed25519).'
+    Write-Host 'Schlüsselzeile der Admin-VM (dort Menüpunkt "Schlüsselzeile anzeigen", beginnt mit ssh-ed25519).'
     $hinweis = if ($Bisher) { 'Einfügen, Enter = bisherige behalten' } else { 'Einfügen, Enter = später nachtragen' }
     while ($true) {
         $eingabe = "$(Read-Host $hinweis)".Trim()
@@ -158,7 +158,7 @@ function Argumente-Einrichten($Vm, [bool]$NurPruefen) {
     }
     $quellIp = "$($w.QuellIp)"
     if (-not $NurPruefen -or $quellIp -notmatch $ipMuster) {
-        $quellIp = Frage 'IPv4 der Admin-VM 9110 (dort Menüpunkt „IP anzeigen“)' $quellIp $ipMuster 'Bitte eine IPv4-Adresse wie 10.10.1.50 eingeben.'
+        $quellIp = Frage 'IPv4 der Admin-VM 9110 (dort Menüpunkt "IP anzeigen")' $quellIp $ipMuster 'Bitte eine IPv4-Adresse wie 10.10.1.50 eingeben.'
         Merke 'QuellIp' $quellIp
     }
     $argumente = @('-Rolle', 'User', '-Rechnername', $Vm.Name, '-QuellIp', $quellIp)
@@ -176,11 +176,11 @@ function Argumente-Einrichten($Vm, [bool]$NurPruefen) {
 function Zeige-Schluessel {
     $pub = Join-Path $env:USERPROFILE '.ssh\id_ed25519.pub'
     if (-not (Test-Path $pub)) {
-        Write-Host 'Noch kein Schlüssel. Zuerst „Einrichten“ ausführen, das legt ihn an.' -ForegroundColor Yellow
+        Write-Host 'Noch kein Schlüssel. Zuerst "Einrichten" ausführen, das legt ihn an.' -ForegroundColor Yellow
         return
     }
     Write-Host ''
-    Write-Host 'Diese Zeile auf 9111 und 9112 bei „Einrichten“ einfügen (markieren, Rechtsklick kopiert):'
+    Write-Host 'Diese Zeile auf 9111 und 9112 bei "Einrichten" einfügen (markieren, Rechtsklick kopiert):'
     Write-Host (Get-Content $pub -TotalCount 1).Trim() -ForegroundColor Cyan
 }
 
