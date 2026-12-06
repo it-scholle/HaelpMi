@@ -3,6 +3,7 @@ using System.Runtime.ExceptionServices;
 using HaelpMi.Core.Autostart;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Storage;
+using Microsoft.Win32;
 using Xunit;
 using Xunit.Sdk;
 
@@ -279,6 +280,66 @@ internal static class Installerwege
         catch (Exception ex)
         {
             return $"[T31W] Wiederherstellung von v{soll} fehlgeschlagen: {ex.GetType().Name}: {ex.Message}";
+        }
+    }
+
+    // AppId aus HaelpMiCommon.iss.inc; Inno hängt „_is1“ an. Der Installer läuft im 64-Bit-Modus.
+    private const string UninstallSchluessel =
+        @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}_is1";
+
+    /// <summary>
+    /// T40 (I10): Der Installer dieses Stands lehnt ein Downgrade ab. Statt eines noch neueren Installers meldet die
+    /// Registry für die Dauer des Tests eine höhere installierte Version; genau dort liest der Installer sie. Anders als in
+    /// T31 prüft das den aktuellen Installer, nicht den des Kundenstands.
+    /// </summary>
+    public static async Task DowngradeAbgelehntAsync(string geraet)
+    {
+        if (!Altstand.Kundenweg("T40"))
+        {
+            return;
+        }
+
+        const string neuer = "99.0.0";
+        var vorher = LadeEinstellungen("T40");
+        var agentVersion = Altstand.AgentVersion();
+        Assert.True(Prozess.LaeuftInEigenerSitzung(HaelpMiApp.AgentProzess), "T40 braucht einen laufenden Agent wie beim Kunden.");
+        Directory.CreateDirectory(Artefakte.Ordner);
+
+        using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        using var schluessel = hklm.OpenSubKey(UninstallSchluessel, writable: true);
+        Assert.True(schluessel is not null, $"Uninstall-Schlüssel fehlt: HKLM\\{UninstallSchluessel}. {InstallierteVersionImRegister()}");
+        var installiert = schluessel!.GetValue("DisplayVersion") as string;
+        Assert.True(!string.IsNullOrEmpty(installiert), "DisplayVersion fehlt im Uninstall-Schlüssel.");
+
+        schluessel.SetValue("DisplayVersion", neuer);
+        try
+        {
+            var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t40-downgrade.log");
+            var ergebnis = await InstallerAssistent.StarteUndFuehreDurchAsync(E2EUmgebung.InstallerPfad, $"/LOG=\"{log}\"",
+                new AssistentOptionen { Dialoge = [new Dialogregel(TextDowngrade, Antwort.OK)], Log = log });
+            Assert.True(ergebnis.Dialoge.Count == 1, $"Downgrade von v{neuer}: keine Meldung „{TextDowngrade} …“ (Log: {log}).");
+            Assert.True(ergebnis.ExitCode is not null and not 0, $"Downgrade-Versuch endete mit Exit-Code {ergebnis.ExitCode} statt einem Fehlercode.");
+            PruefeNichtInstalliert("nach dem abgelehnten Downgrade");
+
+            var logStill = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t40-downgrade-still.log");
+            var exitCode = await Prozess.UeberShellStartenUndWartenAsync(
+                E2EUmgebung.InstallerPfad, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{logStill}\"", TimeSpan.FromMinutes(5));
+            Assert.True(exitCode != 0, $"Stiller Downgrade-Versuch endete mit Exit-Code 0 (Log: {logStill}).");
+            Assert.Contains($"Abbruch: Version {neuer} ist installiert", File.ReadAllText(logStill));
+            PruefeNichtInstalliert("nach dem stillen Downgrade-Versuch");
+        }
+        finally
+        {
+            schluessel.SetValue("DisplayVersion", installiert!);
+        }
+
+        void PruefeNichtInstalliert(string wann)
+        {
+            // Eine Installation schriebe DisplayVersion neu.
+            Assert.Equal(neuer, schluessel.GetValue("DisplayVersion") as string);
+            Assert.Equal(agentVersion, Altstand.AgentVersion());
+            PruefeUnveraendert(vorher, wann);
+            Assert.True(Prozess.LaeuftInEigenerSitzung(HaelpMiApp.AgentProzess), $"Der Agent läuft {wann} nicht mehr.");
         }
     }
 
