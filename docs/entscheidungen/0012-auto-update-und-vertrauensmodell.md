@@ -1,7 +1,7 @@
 # 0012 – Auto-Update und Vertrauensmodell für 1.0
 
 - Datum: 2026-12-07
-- Status: angenommen; ersetzt 0003 teilweise, ergänzt 0006
+- Status: angenommen; ersetzt 0003 teilweise, ergänzt 0002 und 0006
 - Entschieden von: Repo-Owner. Regeländerung vom Repo-Owner am 07.12.2026 angenommen (Vorgang v-bf37c0348d0f, Wahl A).
 
 ## Kontext
@@ -24,6 +24,17 @@ Damit geändert in `AGENTS.md` Teil B:
 - Schlüsselliste um Reserve-, Beitritts-, Geräte- und Admin-Schlüssel ergänzt
 - Installer-Passwort für den Admin-Installer verpflichtend
 - Audit-Ereignisse: Freigabe, Stopp, Installation, Rückweg, Sperre, abgelehnte Signatur
+
+Als direkte Folge des beschlossenen Plans zusätzlich angepasst (Festlegung der Projektleitung vom 2026-12-07 auf
+Grundlage desselben Vorgangs):
+
+- Geheime Beitrittsschlüssel dürfen in den kundenspezifischen Installern liegen, nie im Repo und nie in
+  Programmdateien oder Update-Paketen für alle Kunden. Der Beitrittsschlüssel Admin liegt nur im
+  passwortverschlüsselten Admin-Installer.
+- Die Rolle ergibt sich aus dem Geräteausweis statt aus Lizenz- oder Konfigurationsdatei. Der Admin-Schlüssel ist
+  an das bestätigte Windows-Konto (SID) gebunden.
+- Freigabe: zuerst nur für den eigenen PC, nach dessen Selbsttest einmal für alle Geräte; nach einer Sperre
+  (neue Epoche) wird die laufende Freigabe neu signiert.
 
 ## Folgen
 - Beim Update ist ein PC geschätzt 10–40 s nicht alarmbereit. Deshalb nie alle Geräte gleichzeitig und nie

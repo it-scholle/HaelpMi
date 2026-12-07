@@ -351,7 +351,7 @@ Der Rückweg ist kein Downgrade von außen: Er nutzt nur die lokale, geschützte
 
 ### Wellen
 
-- Der Admin gibt genau einmal frei. Die Reihenfolge ergibt sich wie in `AGENTS.md` beschrieben aus der
+- Der Admin gibt nach dem Update des eigenen PCs einmal für alle Geräte frei (Schritte 3 und 4). Die Reihenfolge ergibt sich wie in `AGENTS.md` beschrieben aus der
   Zahl bereits aktualisierter Geräte.
 - Gezählt werden nur Geräte, die sich seit der Freigabe gemeldet haben. Sonst blockieren ausgeschaltete
   PCs alle hinter ihnen.
@@ -603,3 +603,9 @@ Umgesetzt in `AGENTS.md` Teil B und `docs/entscheidungen/0012-auto-update-und-ve
 - Schlüsselliste um Reserve-, Beitritts-, Geräte- und Admin-Schlüssel ergänzen
 - Installer-Passwort für den Admin-Installer verpflichtend statt optional (Entscheidung 3, A)
 - Audit-Ereignisse ergänzen: Freigabe, Stopp, Installation, Rückweg, Sperre, abgelehnte Signatur
+
+Als direkte Folge des Plans nachgezogen (Festlegung der Projektleitung vom 2026-12-07 auf Grundlage desselben Vorgangs):
+
+- Beitrittsschlüssel dürfen in den kundenspezifischen Installern liegen, nie im Repo oder in der Binary
+- Rolle aus dem Geräteausweis; Admin-Schlüssel an das Windows-Konto gebunden
+- Freigabe zuerst für den eigenen PC, dann einmal für alle; nach einer Sperre neu signieren

@@ -11,7 +11,9 @@ Einzelheiten: `0012-auto-update-und-vertrauensmodell.md`.
 - Pakete verteilen in 1.0 nur Admin-Geräte. Aktualisierte User-Geräte geben sie nicht weiter.
 - Statt Testping vor der Übernahme: stiller Update-Installer, Selbsttest danach, automatischer Rückweg. Die
   Peer-Bestätigung bleibt als erste Welle mit genau einem Gerät erhalten.
-- Unverändert: eine Freigabe pro Version, automatische Wellen, Jitter, Retry-Obergrenze, Fehlermeldung an
+- Der Admin gibt eine Version zuerst nur für den eigenen PC frei, nach dessen Selbsttest einmal für alle Geräte.
+  Nach einer Sperre (neue Epoche) signiert er die laufende Freigabe neu.
+- Unverändert: keine manuellen Stufen bei der Verteilung, automatische Wellen, Jitter, Retry-Obergrenze, Fehlermeldung an
   den Admin, Not-Aus pro Kreis.
 
 Der folgende Text ist der Stand vor dieser Änderung.

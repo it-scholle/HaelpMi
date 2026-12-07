@@ -42,7 +42,8 @@ Stand: 2026-12-07
   (`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`, Plan `docs/plan/sicherheit-update-1.0.md`,
   Sammel-Ticket #331). Noch nichts umgesetzt: Update-Installer, Admin-Signatur, Reserve-, Beitritts- und
   Geräteschlüssel, Pflichtpasswort des Admin-Installers und die neuen Audit-Ereignisse aus `AGENTS.md`
-  Teil B fehlen im Code. Der Termin 08.01.2027 ist laut Plan damit nicht haltbar.
+  Teil B fehlen im Code, ebenso Geräteausweise; bis dahin ist die Rolle eine Selbstauskunft des Geräts.
+  Der Termin 08.01.2027 ist laut Plan damit nicht haltbar.
 - E2E deckt die Kundenaktionen über den Kundenweg ab (#259): Installation, Reparatur, Update vom
   Kundenstand 0.46.1, Downgrade, Deinstallation über das Startmenü, Tray, Einstellungen und die
   Dashboard-Aktionen laufen per Doppelklick bzw. Klick (T1, T28 bis T40). Inventar mit Abdeckung,

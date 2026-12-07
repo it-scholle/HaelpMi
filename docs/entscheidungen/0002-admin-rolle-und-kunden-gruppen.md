@@ -1,7 +1,7 @@
 # 0002 – App-interne Admin-Rolle und Kunden-/Gruppen-ID
 
 - Datum: 2026-08-04 (Version 2 der Architekturregeln; Begriffsklärung Kreis/Gruppe am selben Tag)
-- Status: angenommen
+- Status: angenommen; Verankerung der Rollen geändert durch 0012 (2026-12-07): Geräteausweis statt Lizenz-/Konfigurationsdatei
 - Entschieden von: Repo-Owner nach Rücksprache mit dem Kunden
 
 ## Kontext

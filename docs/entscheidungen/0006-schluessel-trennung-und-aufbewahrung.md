@@ -1,7 +1,7 @@
 # 0006 – Getrennte Schlüssel und Aufbewahrung des Update-Schlüssels
 
 - Datum: 2026-08-13 (Vaultwarden), 2026-08-17 (Admin-Rollen-Signatur, nur Legacy)
-- Status: angenommen; Schlüsselliste und Installer-Passwort ergänzt durch 0012 (2026-12-07)
+- Status: angenommen; Schlüsselliste, Installer-Passwort und Ablage der Beitrittsschlüssel ergänzt durch 0012 (2026-12-07)
 - Entschieden von: Repo-Owner
 
 ## Kontext
