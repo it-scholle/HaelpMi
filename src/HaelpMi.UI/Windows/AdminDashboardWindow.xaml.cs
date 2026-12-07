@@ -76,6 +76,7 @@ public partial class AdminDashboardWindow : Window
     private DeviceGroup? _selectedGroup;
     private AlarmProfile? _selectedProfile;
     private HotkeyDefinition? _capturedProfileHotkey;
+    private Key _lastHotkeyInputKey;
     private readonly HotkeyCaptureGuard _hotkeyCaptureGuard;
 
     // Welcher Sender (Gerät/Raum/Gruppe) gerade in der rechten Spalte bearbeitet wird -
@@ -1113,7 +1114,7 @@ public partial class AdminDashboardWindow : Window
         {
             _capturedProfileHotkey = null;
             ProfileHotkeyBox.Text = "Kein Tastenkürzel";
-            SaveProfileHotkeyAsync();
+            AcceptHotkeyInput(e.Key);
             return;
         }
 
@@ -1125,7 +1126,25 @@ public partial class AdminDashboardWindow : Window
 
         _capturedProfileHotkey = hotkey;
         ProfileHotkeyBox.Text = hotkey.Format();
+        AcceptHotkeyInput(KeyInterop.KeyFromVirtualKey(hotkey.VirtualKeyCode));
+    }
+
+    private void AcceptHotkeyInput(Key key)
+    {
+        _lastHotkeyInputKey = key;
+        _hotkeyCaptureGuard.Accept();
         SaveProfileHotkeyAsync();
+    }
+
+    private void ProfileHotkeyBox_PreviewKeyUp(object sender, KeyEventArgs e)
+    {
+        // Key.None (noch keine Eingabe, oder Taste ohne WPF-Entsprechung) lehnt IsKeyDown mit einer Ausnahme ab.
+        var keysStillDown = Keyboard.Modifiers != ModifierKeys.None
+            || (_lastHotkeyInputKey != Key.None && Keyboard.IsKeyDown(_lastHotkeyInputKey));
+        if (_hotkeyCaptureGuard.ShouldLeave(keysStillDown))
+        {
+            ProfileHotkeyBox.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+        }
     }
 
     private async void NewProfileButton_Click(object sender, RoutedEventArgs e)

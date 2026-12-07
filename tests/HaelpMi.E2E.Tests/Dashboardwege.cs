@@ -194,7 +194,7 @@ internal static class Dashboardwege
 
     /// <summary>
     /// T39: Das schon vergebene Kürzel im Tastenkürzel-Feld noch einmal drücken. Es darf keinen Alarm auslösen und bleibt
-    /// eingetragen; nach dem Verlassen des Felds und nach dem Ende des Dashboards (mit dem Fokus im Feld) löst es wieder
+    /// eingetragen; nach der Eingabe (das Feld verlässt sich selbst) und nach dem Ende des Dashboards (mit dem Fokus im Feld) löst es wieder
     /// aus. Einziger Empfänger ist A selbst und zählt beim Versand nicht: Ein Alarm zeigt nur auf A das Banner „Kein Empfänger
     /// eingestellt!“ (rund 30 s später den Wartungshinweis) und stört kein anderes Gerät.
     /// </summary>
@@ -237,15 +237,13 @@ internal static class Dashboardwege
 
             // Das Feld zeigte das Kürzel schon vorher. Dass die Tasten ankommen, belegt erst der Wechsel hin und zurück.
             var anderes = new HotkeyDefinition(HotkeyModifiers.Control | HotkeyModifiers.Alt | HotkeyModifiers.Shift, 0x77);
-            DrueckeHotkey(anderes);
-            await WarteBisAsync(() => Profil(LiesConfig(), profil)?.Hotkey == anderes, SpeicherTimeout, "T39: Ein neues Kürzel kommt im Feld nicht an.");
-            DrueckeHotkey(kuerzel);
-            await WarteBisAsync(() => Profil(LiesConfig(), profil)?.Hotkey == kuerzel, SpeicherTimeout, "T39: Das erste Kürzel kommt im Feld nicht wieder an.");
+            await seite.SetzeHotkeyAsync(anderes, c => Profil(c, profil)?.Hotkey == anderes);
+            await seite.SetzeHotkeyAsync(kuerzel, c => Profil(c, profil)?.Hotkey == kuerzel);
 
-            seite.Element("ProfileNameBox").Click();
+            // Ohne Klick woanders hin: Das Feld hat den Eingabemodus selbst verlassen.
             await Task.Delay(1000);
             DrueckeHotkey(kuerzel);
-            app.ErwarteBanner("T39 nach dem Verlassen des Tastenkürzel-Felds");
+            app.ErwarteBanner("T39 nach der Eingabe, ohne das Tastenkürzel-Feld von Hand zu verlassen");
             await app.SchliesseSenderBannerAsync();
 
             seite.Fenster.SetForeground();

@@ -139,8 +139,8 @@ und danach entweder ab- und wieder anmelden oder `HaelpMi.Agent.exe` im Installa
 - [ ] Konfigurationsprogramm auf B → Selbsttest → Erfolg.
 - [ ] Auf einem Gerät ohne Alarm-Profil den Selbsttest starten → Meldung mit Grund und Lösungsweg,
       Admin-Gerät bietet das Dashboard an.
-- [ ] Profil auf A umbenennen bzw. Tastenkürzel ändern → wirkt auf A nach Verlassen des Felds ohne Neustart und
-      kommt auf B und C ohne Neustart an.
+- [ ] Profil auf A umbenennen bzw. Tastenkürzel ändern → wirkt auf A direkt nach der
+      Eingabe (ohne das Feld von Hand zu verlassen, ohne Neustart) und kommt auf B und C ohne Neustart an.
 
 ## 6. Update von 0.46.x
 

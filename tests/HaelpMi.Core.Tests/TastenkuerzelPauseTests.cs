@@ -141,6 +141,33 @@ public class TastenkuerzelPauseTests
         Assert.Equal(2, begonnen);
     }
 
+    [Fact]
+    public void Feld_NachUebernommenemKuerzel_WirdErstNachDemLoslassenUndNurEinmalVerlassen()
+    {
+        var guard = new HotkeyCaptureGuard(() => Task.FromResult<IDisposable?>(null));
+
+        guard.Start();
+        Assert.False(guard.ShouldLeave(keysStillDown: false));
+
+        guard.Accept();
+        Assert.False(guard.ShouldLeave(keysStillDown: true));
+        Assert.True(guard.ShouldLeave(keysStillDown: false));
+        Assert.False(guard.ShouldLeave(keysStillDown: false));
+    }
+
+    [Fact]
+    public void Feld_VorDemLoslassenVerlassen_WartetBeimNaechstenFokusWiederAufEineEingabe()
+    {
+        var guard = new HotkeyCaptureGuard(() => Task.FromResult<IDisposable?>(null));
+        guard.Start();
+        guard.Accept();
+        guard.Stop();
+
+        guard.Start();
+
+        Assert.False(guard.ShouldLeave(keysStillDown: false));
+    }
+
     /// <summary>Windows vergibt eine Kombination nur einmal; lässt sie sich hier anmelden, hält sie niemand sonst.</summary>
     private static bool IstFrei(HotkeyDefinition hotkey)
     {
