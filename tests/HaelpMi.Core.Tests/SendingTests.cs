@@ -239,10 +239,15 @@ public class SendingTests
         handler.Invoke(session, new object?[] { feedbackChannel, message });
     }
 
-    [Fact]
-    public async Task RepeatingAlarmSession_Cancel_ReturnsWhileCancellationCallbackBlocks()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RepeatingAlarmSession_Stop_ReturnsWhileCancellationCallbackBlocks(bool byThreshold)
     {
-        var (session, _, _) = NewSession(responseThreshold: 1);
+        var (session, feedbackChannel, customerGroupId) = NewSession(responseThreshold: 1);
+        Action stop = byThreshold
+            ? () => InvokeOnMyWay(session, feedbackChannel, OnMyWay(customerGroupId, session, Guid.NewGuid()))
+            : session.Cancel;
         var stopCts = (CancellationTokenSource)(typeof(RepeatingAlarmSession).GetField("_stopCts", BindingFlags.NonPublic | BindingFlags.Instance)
             ?? throw new InvalidOperationException("_stopCts nicht gefunden - wurde das Feld umbenannt?")).GetValue(session)!;
 
@@ -257,7 +262,7 @@ public class SendingTests
 
         try
         {
-            await Task.Run(session.Cancel).WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.Run(stop).WaitAsync(TimeSpan.FromSeconds(5));
             Assert.True(stopCts.IsCancellationRequested);
         }
         finally
