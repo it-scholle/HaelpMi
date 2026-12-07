@@ -175,7 +175,7 @@ public sealed class RepeatingAlarmSession : IDisposable
         // AppConstants.SenderStatusBannerAutoCloseAfterFinish sichtbar bleiben - dafür muss
         // sie wissen, WARUM gestoppt wurde, nicht nur DASS.
         // _cancelledByUser wird ausschließlich vom öffentlichen Cancel() gesetzt; ein
-        // Schwellwert-Stopp läuft intern direkt über _stopCts.Cancel() in OnMyWayReceived,
+        // Schwellwert-Stopp läuft intern direkt über StopSendingAsync() in OnMyWayReceived,
         // setzt das Flag also nicht - beide Fälle bleiben damit unterscheidbar.
         StopReason = _cancelledByUser
             ? AlarmStopReason.Cancelled
@@ -238,7 +238,7 @@ public sealed class RepeatingAlarmSession : IDisposable
     }
 
     // CancelAsync statt Cancel: Cancel() führt den Socket-Abbau aller offenen Verbindungen auf dem aufrufenden
-    // Thread aus, hier dem UI-Thread; ein nicht antwortender Empfänger könnte die Oberfläche einfrieren.
+    // Thread aus, meist dem UI-Thread; ein nicht antwortender Empfänger könnte die Oberfläche einfrieren.
     private async Task StopSendingAsync()
     {
         try
@@ -247,7 +247,7 @@ public sealed class RepeatingAlarmSession : IDisposable
         }
         catch (Exception ex)
         {
-            BetriebsLog.Fehler("Alarm", "Abbrechen eines Alarms: Offene Verbindungen ließen sich nicht sauber schließen.", ex, vorgangsId: AlarmSessionId.ToString());
+            BetriebsLog.Fehler("Alarm", "Beenden eines Alarms: Offene Verbindungen ließen sich nicht sauber schließen.", ex, vorgangsId: AlarmSessionId.ToString());
         }
     }
 
@@ -290,7 +290,7 @@ public sealed class RepeatingAlarmSession : IDisposable
         // Sender hatte nie wirklich aufgehört zu senden".
         if (_onTheWayResponderIds.Count >= Profile.ResponseThreshold)
         {
-            _stopCts.Cancel(); // FR-50: auto-stop once enough people are on their way
+            _ = StopSendingAsync(); // FR-50: auto-stop once enough people are on their way
         }
     }
 
