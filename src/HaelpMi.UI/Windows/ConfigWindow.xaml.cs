@@ -75,6 +75,8 @@ public partial class ConfigWindow : Window
         var ownDevice = _context.LoadOwnDevice();
         var devices = _context.LoadDevices().Append(ownDevice).ToList();
 
+        var disabledDeviceIds = _context.GetDisabledDeviceIds();
+
         var choices = new List<MyAlarmChoice>();
         foreach (var profile in config.AlarmProfiles)
         {
@@ -84,7 +86,9 @@ public partial class ConfigWindow : Window
                 continue;
             }
 
-            var recipientsText = string.Join(", ", recipients
+            // Das Profil bleibt auch ohne aktiven Empfänger sichtbar: Das Tastenkürzel ist weiter belegt.
+            var activeRecipients = RecipientResolver.OnlyActive(recipients, disabledDeviceIds);
+            var recipientsText = activeRecipients.Count == 0 ? "Zurzeit kein aktiver Empfänger" : string.Join(", ", activeRecipients
                 .OrderBy(d => d.RoomName, StringComparer.CurrentCultureIgnoreCase)
                 .Select(d => string.IsNullOrWhiteSpace(d.RoomNumber) ? d.RoomName : $"{d.RoomName} ({d.RoomNumber})"));
 
@@ -116,7 +120,7 @@ public partial class ConfigWindow : Window
             ComputerNameText.Text = _settings.ComputerName;
             RoomNameBox.Text = _settings.RoomName;
             RoomNumberBox.Text = _settings.RoomNumber;
-            RoleText.Text = _settings.Role == Role.Admin ? "Admin" : "User";
+            RoleText.Text = _context.LoadOwnDevice().Role == Role.Admin ? "Admin" : "User";
 
             var current = IncomingSoundCatalog.Resolve(_settings.IncomingSoundId);
             IncomingSoundCombo.SelectedItem = IncomingSoundCatalog.Options.FirstOrDefault(o => o.Id == current.Id);

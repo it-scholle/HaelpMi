@@ -56,6 +56,68 @@ public class AlarmChannelTests
         Assert.True(satelliteReceived.Task.IsCompleted, "Satellite hat den über die Primary relayten Alarm nicht empfangen.");
     }
 
+    /// <summary>
+    /// Der Agent startet den Kanal auf dem UI-Thread. Liefe der Empfang dort weiter, hielte er das Alarmfenster auf,
+    /// und ein Fehler beim Öffnen risse die Verbindung zur Primary ab, ohne Ton und ohne Log.
+    /// </summary>
+    [Fact]
+    public async Task SatelliteStartedOnUiContext_HandlesAlarmOutsideOfIt()
+    {
+        var customerGroupId = Guid.NewGuid();
+        var receiverDeviceId = Guid.NewGuid();
+        var identity = MakeIdentity(customerGroupId, receiverDeviceId);
+        var port = GetFreeTcpPort();
+
+        await using var primary = new AlarmChannel(() => identity);
+        await using var satellite = new AlarmChannel(() => identity);
+        primary.Start(port);
+
+        var kontextBeimEmpfang = new TaskCompletionSource<SynchronizationContext?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        satellite.AlarmReceived += (_, _) => kontextBeimEmpfang.TrySetResult(SynchronizationContext.Current);
+
+        var uiKontext = new UiKontextErsatz();
+        var vorher = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(uiKontext);
+        try
+        {
+            satellite.Start(port);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(vorher);
+        }
+
+        Assert.False(satellite.IsPrimary);
+        var senderIdentity = MakeIdentity(customerGroupId, Guid.NewGuid());
+        var target = new DeviceEntry { DeviceId = receiverDeviceId, IpAddress = "127.0.0.1", TcpPort = port };
+        var sender = new AlarmSender();
+        using var overallTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!kontextBeimEmpfang.Task.IsCompleted && !overallTimeout.IsCancellationRequested)
+        {
+            await sender.SendAsync(new AlarmProfile { Text = "Testalarm", ResponseThreshold = 1 }, Guid.NewGuid(), senderIdentity, new[] { target });
+            await Task.WhenAny(kontextBeimEmpfang.Task, Task.Delay(TimeSpan.FromMilliseconds(300)));
+        }
+
+        Assert.True(kontextBeimEmpfang.Task.IsCompleted, "Satellite hat den Alarm nicht empfangen.");
+        Assert.IsNotType<UiKontextErsatz>(await kontextBeimEmpfang.Task);
+    }
+
+    private sealed class UiKontextErsatz : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state) => ThreadPool.QueueUserWorkItem(_ =>
+        {
+            SetSynchronizationContext(this);
+            try
+            {
+                d(state);
+            }
+            finally
+            {
+                SetSynchronizationContext(null);
+            }
+        });
+    }
+
     [Fact]
     public async Task PrimaryDisposed_SatellitePromotesItselfToNewPrimary()
     {
