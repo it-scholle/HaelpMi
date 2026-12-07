@@ -127,6 +127,8 @@ public class VertrauenAusweisTests
             Stelle.Erzeuge("CN=" + Guid.NewGuid().ToString("B"), stelle, ca: false),
             Stelle.Erzeuge(Name(id) + ", O=Zusatz", stelle, ca: false),
             Stelle.Erzeuge(Name(), stelle),
+            Stelle.Erzeuge(Name(), stelle, nutzung: X509KeyUsageFlags.DigitalSignature),
+            Stelle.Erzeuge(Name(), stelle, nutzung: X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.KeyCertSign),
             Stelle.Erzeuge(Name(), stelle, ca: false, nutzung: X509KeyUsageFlags.KeyAgreement),
             Stelle.Erzeuge(Name(), stelle, ca: false, zusatz: new X509Extension("1.2.3.4", [5, 0], true)),
             Stelle.Erzeuge(Name(), stelle, ca: false, schluessel: ECDsa.Create(ECCurve.NamedCurves.nistP384)),
