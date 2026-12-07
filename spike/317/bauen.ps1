@@ -27,5 +27,14 @@ $setups = (New-Item -ItemType Directory -Force -Path "$aus\setups").FullName
 & $iscc /Qp /DGuard=yes "/O$setups" /FSpike-Guard spike\317\Mini.iss; Pruefe 'Mini.iss (yes)'
 & $iscc /Qp /DGuard=no "/O$setups" /FSpike-OhneGuard spike\317\Mini.iss; Pruefe 'Mini.iss (no)'
 & $iscc /Qp /DIsTestInstaller=true "/O$setups" /FHaelpMi-User-Setup installer\HaelpMi.iss; Pruefe 'HaelpMi.iss'
-& $iscc /Qp "/DPayload=$payload" "/O$setups" /FHaelpMi-Update spike\317\HaelpMi-Update.iss; Pruefe 'HaelpMi-Update.iss'
+$quelle = Get-Content -Raw -LiteralPath installer\HaelpMiCommon.iss.inc -Encoding utf8
+$ab = $quelle.IndexOf('// --- Uninstall:')
+if ($ab -lt 0) { throw 'Uninstall-Teil in HaelpMiCommon.iss.inc nicht gefunden' }
+$uninstall = Join-Path $env:RUNNER_TEMP 'uninstall-code.inc'
+Set-Content -LiteralPath $uninstall -Value $quelle.Substring($ab) -Encoding utf8BOM
+& $iscc /Qp "/DPayload=$payload" "/DDeinstallationsCode=$uninstall" "/O$setups" /FHaelpMi-Update spike\317\HaelpMi-Update.iss; Pruefe 'HaelpMi-Update.iss'
+# Gegenprobe mit winziger Nutzlast: Es geht nur um den Deinstallations-Code.
+$klein = (New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'klein')).FullName
+Copy-Item spike\317\marke.txt $klein
+& $iscc /Qp "/DPayload=$klein" "/O$setups" /FHaelpMi-Update-OhneCode spike\317\HaelpMi-Update.iss; Pruefe 'HaelpMi-Update.iss (ohne Code)'
 Get-ChildItem $setups | Format-Table Name, Length

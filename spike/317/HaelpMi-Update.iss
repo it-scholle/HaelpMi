@@ -1,12 +1,18 @@
 ; Prototyp des kundenneutralen Update-Installers: gleiche AppId und Nutzlast wie das Produkt, fasst
 ; %ProgramData%\HaelpMi, deployment.json und installed-by.json nicht an, startet keinen Agent.
-; Nicht für Auslieferung. ISCC /DPayload=<Ordner mit der Nutzlast>
+; Nicht für Auslieferung. ISCC /DPayload=<Ordner mit der Nutzlast> [/DDeinstallationsCode=<Datei>]
+; DeinstallationsCode: Uninstall-Teil aus HaelpMiCommon.iss.inc (schneidet bauen.ps1 aus). Ohne ihn ersetzt das
+; Update den Deinstallations-Code des Produkts durch einen leeren (Gegenprobe).
+#define MyAppVersion "99.0.0"
+#define MyAgentExeName "HaelpMi.Agent.exe"
+#define MyConfigExeName "HaelpMi.Config.exe"
+#define MyNotifyExeName "HaelpMi.Notify.exe"
 #define AppGuid "{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}"
 
 [Setup]
 AppId={{#AppGuid}
 AppName=HälpMi
-AppVersion=99.0.0
+AppVersion={#MyAppVersion}
 DefaultDirName={commonpf64}\HaelpMi
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -54,3 +60,7 @@ begin
     Log(Format('Spike: Firewall-Schritt beendet, Rückgabecode %d', [Code]));
   end;
 end;
+
+#ifdef DeinstallationsCode
+  #include DeinstallationsCode
+#endif

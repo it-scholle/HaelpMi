@@ -150,10 +150,13 @@ internal static class Lauf
             b.Gleich("K9b", "Geräteschlüssel danach noch da", "True", Schluessel.Existiert(geraet).ToString());
             b.Pruefe("K10", "Bert liest die Schlüsseldatei des Admin-Schlüssels", false, u.Als(bert, "lies", Schluessel.Datei(admin)));
 
-            b.Pruefe("K11", "Standardnutzer Bert legt vorab einen Maschinenschlüssel unter dem geplanten Namen an", true, u.Als(bert, "erzeuge", vorab));
-            b.Pruefe("K12", "Installation erzeugt danach den Schlüssel ohne Überschreiben", false, Antwort.Versuche(() => { Schluessel.Erzeuge(vorab, Basis); return ""; }));
-            b.Pruefe("K13", "Installation überschreibt den untergeschobenen Schlüssel", true, Antwort.Versuche(() => { Schluessel.Erzeuge(vorab, Basis, true); return ""; }));
-            b.Pruefe("K14", "Bert kann den überschriebenen Schlüssel noch nutzen", false, u.Als(bert, "signiere", vorab));
+            b.Pruefe("K11", "Standardnutzer Bert schiebt vor der Installation einen Maschinenschlüssel unter dem geplanten Namen unter", false, u.Als(bert, "erzeuge", vorab));
+            b.Gleich("K11b", "untergeschobener Schlüssel vorhanden", "False", Schluessel.Existiert(vorab).ToString());
+            Schluessel.Erzeuge(vorab, Basis + $"(A;;GR;;;{bert.Sid})");
+            b.Pruefe("K12", "vorhandener Schlüssel mit Recht für Bert: Bert signiert", true, u.Als(bert, "signiere", vorab));
+            b.Pruefe("K13", "erneutes Anlegen ohne Überschreiben (Reparatur behält den Schlüssel)", false, Antwort.Versuche(() => { Schluessel.Erzeuge(vorab, Basis); return ""; }));
+            b.Pruefe("K14", "Anlegen mit Überschreiben", true, Antwort.Versuche(() => { Schluessel.Erzeuge(vorab, Basis, true); return ""; }));
+            b.Pruefe("K15", "Bert signiert nach dem Überschreiben (alte Rechte wirken nach)", false, u.Als(bert, "signiere", vorab));
             b.Messung("als Standardnutzer, " + u.Als(anna, "schluesselzeiten", geraet).Text);
         }
         finally { foreach (var n in (string[])[geraet, admin, vorab]) if (Schluessel.Existiert(n)) Schluessel.Loesche(n); }
@@ -281,7 +284,8 @@ internal static class Lauf
         {
             for (var i = 0; i < 60 && !File.Exists(datei); i++) Thread.Sleep(500);
             var w = Wer.Aus(datei);
-            b.Gleich(nr, $"Prozess in Sitzung {s.Id} ({s.Zustand}): Nutzer, Sitzung, erhöht, Fensterstation", $"{s.Nutzer}, {s.Id}, False, WinSta0", $"{w.Nutzer}, {w.Sitzung}, {w.Erhoeht}, {w.Fensterstation}");
+            // Das eingebaute Administratorkonto (RID 500) hat kein eingeschränktes Token; dort ist „erhöht“ das normale Verhalten von Windows.
+            b.Gleich(nr, $"Prozess in Sitzung {s.Id} ({s.Zustand}): Nutzer, Sitzung, erhöht, Fensterstation", $"{s.Nutzer}, {s.Id}, {w.Sid.EndsWith("-500", StringComparison.Ordinal)}, WinSta0", $"{w.Nutzer}, {w.Sitzung}, {w.Erhoeht}, {w.Fensterstation}");
         }
     }
 
@@ -313,8 +317,9 @@ internal static class Lauf
         if (Directory.Exists(programm)) throw new InvalidOperationException("HälpMi ist schon installiert, Messung nur auf einer frischen Umgebung.");
         Directory.CreateDirectory(daten);
         var settings = Path.Combine(daten, "settings.json");
-        File.WriteAllText(settings, JsonSerializer.Serialize(new { DeviceId = Guid.NewGuid(), ComputerName = Environment.MachineName, RoomName = "Spike", RoomNumber = "317", IncomingSoundId = "ton-1", Role = 0, CustomerGroupId = Guid.NewGuid(), AppliedConfigVersion = 0, FirstRunCompleted = true }));
-        b.Pruefe("U1", "Grundinstallation (User-Installer, still)", true, u.Selbst("starte", Path.Combine(setups, "HaelpMi-User-Setup.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/LOG=" + Path.Combine(u.Ordner, "grund.log")));
+        var einstellungen = JsonSerializer.Serialize(new { DeviceId = Guid.NewGuid(), ComputerName = Environment.MachineName, RoomName = "Spike", RoomNumber = "317", IncomingSoundId = "ton-1", Role = 0, CustomerGroupId = Guid.NewGuid(), AppliedConfigVersion = 0, FirstRunCompleted = true });
+        File.WriteAllText(settings, einstellungen);
+        b.Pruefe("U1", "Grundinstallation (User-Installer, still)", true, Grund("grund.log"));
         b.Gleich("U2", "Agent lauscht auf dem Alarm-Port", "True", Update.WartePort(true, TimeSpan.FromMinutes(2)).ToString());
         // Der Installer startet den Agent hier erhöht, weil schon der Aufrufer erhöht ist. Vergleichswerte erst danach nehmen: Der Agent schreibt settings.json beim ersten Start.
         Thread.Sleep(5000);
@@ -333,9 +338,33 @@ internal static class Lauf
         b.Gleich("U7", "Update-Installer startet keinen Agent", "0", Update.AgentSitzungen().Length.ToString());
 
         b.Pruefe("U8", "Deinstallation nach dem Update", true, u.Selbst("starte", Path.Combine(programm, "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"));
-        for (var i = 0; i < 120 && Directory.Exists(programm); i++) Thread.Sleep(500);
-        b.Gleich("U9", "Programmordner und Registry-Eintrag entfernt", "True", (!Directory.Exists(programm) && Microsoft.Win32.Registry.GetValue(Uninstall, "DisplayVersion", null) is null).ToString());
+        b.Gleich("U9", "Reste nach der Deinstallation (Update-Installer mit Deinstallations-Code des Produkts)", "keine", Reste());
+
+        Directory.CreateDirectory(daten);
+        File.WriteAllText(settings, einstellungen);
+        b.Pruefe("U10", "Gegenprobe: neu installieren", true, Grund("grund-2.log"));
+        b.Pruefe("U11", "Gegenprobe: Update-Installer ohne eigenen Deinstallations-Code", true, u.AlsSystem(Kurz, "starte", Path.Combine(setups, "HaelpMi-Update-OhneCode.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"));
+        b.Pruefe("U12", "Gegenprobe: deinstallieren", true, u.Selbst("starte", Path.Combine(programm, "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"));
+        var reste = Reste();
+        b.Gleich("U13", "Gegenprobe: ohne diesen Code bleiben Reste", "True", (reste != "keine").ToString());
+        b.Messung("Reste ohne Deinstallations-Code: " + reste);
         if (Directory.Exists(sicherung)) Directory.Delete(sicherung, true);
+
+        Antwort Grund(string log) => u.Selbst("starte", Path.Combine(setups, "HaelpMi-User-Setup.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/LOG=" + Path.Combine(u.Ordner, log));
+
+        string Reste()
+        {
+            for (var i = 0; i < 60 && Directory.Exists(programm); i++) Thread.Sleep(500);
+            Thread.Sleep(3000);
+            List<string> r = [];
+            if (Directory.Exists(programm)) r.Add("Programmordner mit " + string.Join(", ", Directory.EnumerateFileSystemEntries(programm).Select(Path.GetFileName).Take(8)));
+            if (Directory.Exists(daten)) r.Add("Datenordner");
+            if (Microsoft.Win32.Registry.GetValue(Uninstall, "DisplayVersion", null) is not null) r.Add("Registry-Eintrag");
+            if (Umgebung.Starte("schtasks.exe", "/Query", "/TN", "HaelpMi Agent").Code == 0) r.Add("Autostart-Aufgabe");
+            if (Umgebung.Starte("netsh.exe", "advfirewall", "firewall", "show", "rule", "name=HälpMi Agent").Code == 0) r.Add("Firewall-Regel");
+            if (Update.AgentSitzungen().Length > 0) r.Add("laufender Agent");
+            return r.Count == 0 ? "keine" : string.Join("; ", r);
+        }
 
         static string Hash(string datei) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(datei)))[..12];
         static string GeraeteId(string datei) { using var d = JsonDocument.Parse(File.ReadAllText(datei)); return d.RootElement.GetProperty("DeviceId").GetString()!; }

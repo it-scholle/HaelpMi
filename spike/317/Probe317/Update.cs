@@ -32,6 +32,7 @@ internal static class Update
         {
             var sitzungen = Win.Sitzungen().Where(s => s.Nutzer.Length > 0).Select(s => s.Id).Order().ToArray();
             var uhr = Stopwatch.StartNew();
+            if (Directory.Exists(sicherung)) Directory.Delete(sicherung, true);
             Kopiere(Programm, sicherung);
             var sichern = uhr.ElapsedMilliseconds;
 
@@ -86,8 +87,9 @@ internal static class Update
 
     private static void Kopiere(string von, string nach)
     {
-        // Robocopy: Exit-Codes unter 8 sind Erfolg.
-        var (code, text) = Umgebung.Starte(Path.Combine(Environment.SystemDirectory, "robocopy.exe"), von, nach, "/MIR", "/R:2", "/W:1", "/NFL", "/NDL", "/NP", "/NJH");
+        // Robocopy: Exit-Codes unter 8 sind Erfolg. /IS /IT kopiert auch unveränderte Dateien: Hier sind alte und neue
+        // Nutzlast gleich, beim echten Update nicht.
+        var (code, text) = Umgebung.Starte(Path.Combine(Environment.SystemDirectory, "robocopy.exe"), von, nach, "/MIR", "/IS", "/IT", "/R:2", "/W:1", "/NFL", "/NDL", "/NP", "/NJH");
         if (code >= 8) throw new IOException($"robocopy {code}: {text}");
     }
 
