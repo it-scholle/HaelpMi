@@ -34,10 +34,7 @@ internal static class Artefakte
 
         Versuche(ziel, () => Capture.Screen().ToFile(Path.Combine(ziel, "bildschirm.png")));
 
-        foreach (var ordner in E2EUmgebung.LogOrdner())
-        {
-            Versuche(ziel, () => KopiereDateien(ordner, "*.log", ziel));
-        }
+        Versuche(ziel, () => KopiereDateien(E2EUmgebung.DatenOrdner, "*.log", ziel));
 
         Versuche(ziel, () => KopiereDateien(E2EUmgebung.DatenOrdner, "*.json", Path.Combine(ziel, "daten")));
         Versuche(ziel, () => File.WriteAllText(Path.Combine(ziel, "netzwerk.txt"), Prozess.PowerShell(NetzwerkDiagnose)));
@@ -60,10 +57,7 @@ internal static class Artefakte
         Versuche(ziel, () => File.WriteAllText(Path.Combine(ziel, "fenster.txt"), app.FensterListe(HaelpMiApp.AgentProzess)));
         Versuche(ziel, () => File.WriteAllText(Path.Combine(ziel, "log-ende.txt"), LogEnde(LogEndeZeilen)));
 
-        foreach (var ordner in E2EUmgebung.LogOrdner())
-        {
-            Versuche(ziel, () => KopiereDateien(ordner, "*.log", ziel));
-        }
+        Versuche(ziel, () => KopiereDateien(E2EUmgebung.DatenOrdner, "*.log", ziel));
 
         Versuche(ziel, () => KopiereDateien(E2EUmgebung.DatenOrdner, "*.json", Path.Combine(ziel, "daten")));
         return ziel;
@@ -74,18 +68,15 @@ internal static class Artefakte
     private static string LogEnde(int zeilen)
     {
         var text = new System.Text.StringBuilder();
-        foreach (var ordner in E2EUmgebung.LogOrdner().Where(Directory.Exists))
+        foreach (var datei in Directory.GetFiles(E2EUmgebung.DatenOrdner, "*.log"))
         {
-            foreach (var datei in Directory.GetFiles(ordner, "*.log"))
+            try
             {
-                try
-                {
-                    AnhaengenLogEnde(text, datei, zeilen);
-                }
-                catch (IOException ex)
-                {
-                    text.AppendLine($"=== {datei}: nicht lesbar ({ex.Message}) ===");
-                }
+                AnhaengenLogEnde(text, datei, zeilen);
+            }
+            catch (IOException ex)
+            {
+                text.AppendLine($"=== {datei}: nicht lesbar ({ex.Message}) ===");
             }
         }
 

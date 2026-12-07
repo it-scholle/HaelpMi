@@ -220,6 +220,39 @@ public class InstallerSkriptTests
         Assert.Equal("{{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}", Expandiere(AppIdVon(skript), IsppDefines()));
     }
 
+    /// <summary>
+    /// Den Schlüssel mit doppelter Klammer liest der Installer 0.46.1 (und jeder ältere) wegen seines Klammerfehlers in
+    /// GetInstalledVersion. Nur wenn dort unsere Version steht, lehnt er ein Downgrade selbst ab.
+    /// </summary>
+    [Fact]
+    public void Altstand_FindetDieInstallierteVersionUnterSeinemFalschenSchluessel()
+    {
+        const string gelesenVon0461 = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}_is1";
+        var defines = IsppDefines();
+        var eintraege = Abschnitt("[Registry]")
+            .Select(z => Regex.Matches(z, @"(\w+):\s*(?:""([^""]*)""|([^;]*))")
+                .ToDictionary(m => m.Groups[1].Value, m => (m.Groups[2].Success ? m.Groups[2].Value : m.Groups[3].Value).Trim(), StringComparer.OrdinalIgnoreCase))
+            .Where(e => Expandiere(e["Subkey"], defines).Replace("{{", "{", StringComparison.Ordinal) == gelesenVon0461)
+            .ToList();
+
+        // Genau ein Wert: Mit einem DisplayName stünde HälpMi doppelt unter „Installierte Apps“.
+        var eintrag = Assert.Single(eintraege);
+        Assert.Equal("HKLM", eintrag["Root"]);
+        Assert.Equal("string", eintrag["ValueType"]);
+        Assert.Equal("DisplayVersion", eintrag["ValueName"]);
+        Assert.Equal("{#MyAppVersion}", eintrag["ValueData"]);
+        // Sonst ließe sich 0.46.1 nach einer Deinstallation nicht mehr installieren.
+        Assert.Contains("uninsdeletekey", eintrag["Flags"].Split(' '));
+    }
+
+    private static IEnumerable<string> Abschnitt(string name) =>
+        File.ReadAllLines(Path.Combine(InstallerOrdner, "HaelpMiCommon.iss.inc"))
+            .Select(z => OhneKommentar(z).Trim())
+            .SkipWhile(z => z != name)
+            .Skip(1)
+            .TakeWhile(z => !z.StartsWith('['))
+            .Where(z => z.Length > 0 && !z.StartsWith('#'));
+
     private static string AppIdVon(string skript)
     {
         var zeile = File.ReadAllLines(Path.Combine(InstallerOrdner, skript))

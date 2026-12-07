@@ -1,0 +1,17 @@
+<Window x:Class="HaelpMi.InstallCreator.AnmeldeFenster"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:HaelpMi.InstallCreator"
+        Title="HälpMi Install-Creator – Anmelden"
+        Width="460" SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Styles/ModernStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <local:AnmeldeAnsicht x:Name="Ansicht" Margin="24" />
+</Window>

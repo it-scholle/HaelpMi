@@ -89,6 +89,7 @@ public partial class GeraetBTests
             string? auditZeile = null;
             await WarteBisAsync(() => (auditZeile = AuditLogZeilen(seit).LastOrDefault(z => z.Contains($"configsync applied version={version}", StringComparison.Ordinal))) is not null,
                 TimeSpan.FromSeconds(5), $"audit.log enthält keine Zeile 'configsync applied version={version}'.");
+            Assert.DoesNotContain("VK 0x", HotkeyP2Neu.Format());
             await WarteBisAsync(() => NameVon(einstellungen, "MyAlarmHotkeyText") == HotkeyP2Neu.Format(), SyncTimeout,
                 () => $"Einstellungen zeigen unter 'Meine Alarme' '{NameVon(einstellungen, "MyAlarmHotkeyText")}' statt '{HotkeyP2Neu.Format()}'.");
 
@@ -105,7 +106,7 @@ public partial class GeraetBTests
             await Rendezvous.WaitForAsync("t7-a-kein-popup", SchrittTimeout);
 
             DrueckeHotkey(HotkeyP2Neu);
-            Rendezvous.Signal("t7-f12-aus");
+            Rendezvous.Signal("t7-neu-aus");
             app.ErwarteBanner("P2 mit neuem Tastenkürzel");
             await Rendezvous.WaitForAsync("t7-a-quittiert", SchrittTimeout);
             await app.SchliesseSenderBannerAsync();

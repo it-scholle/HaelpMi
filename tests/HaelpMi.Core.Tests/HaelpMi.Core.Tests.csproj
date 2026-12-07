@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\HaelpMi.Core\HaelpMi.Core.csproj" />
+    <ProjectReference Include="..\..\src\HaelpMi.UI\HaelpMi.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

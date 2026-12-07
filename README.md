@@ -5,7 +5,7 @@ Alarm aus, die zugeordneten Arbeitsplätze erhalten sofort ein erzwungenes Popup
 sprechen direkt miteinander (P2P, kein zentraler Server); ein App-interner Admin pflegt Gruppen und
 Alarm-Profile über ein Dashboard, Änderungen verteilen sich automatisch an alle Geräte.
 
-Status: Entwicklungsstand v0.47.x auf `develop`, Version 1.0 ist geplant (Milestone `v1.0`), „stable+buggy“ (siehe [`docs/STATUS.md`](docs/STATUS.md)).
+Status: Release-Kandidat 0.48.x auf `develop`, Version 1.0 ist geplant (Milestone `v1.0`), „stable+buggy“ (siehe [`docs/STATUS.md`](docs/STATUS.md)).
 
 ## Einstieg
 1. Repo klonen.
@@ -36,6 +36,7 @@ src/
 tests/
   HaelpMi.Core.Tests/          schnell, ohne Nebenwirkungen
   HaelpMi.InstallCreator.Tests/ schnell, ohne Nebenwirkungen
+  HaelpMi.InstallCreator.Vaultwarden.Tests/ echte Bitwarden-CLI gegen Wegwerf-Vaultwarden, braucht Docker und bw
   HaelpMi.Installer.Tests/     verändert das System, nur auf Wegwerf-VM
 installer/                 Inno-Setup-Skripte (User- und Admin-Installer)
 design/                    Design-System: Icons, Farben, Katalog

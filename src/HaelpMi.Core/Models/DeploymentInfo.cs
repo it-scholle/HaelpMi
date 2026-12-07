@@ -39,7 +39,7 @@ public sealed class DeploymentInfo
     /// eigenes Schlüsselpaar pro <see cref="CustomerGroupId"/>, nicht global (Blast-Radius:
     /// ein kompromittierter Schlüssel betrifft dann nur diese eine Kundengruppe, nicht alle
     /// Kunden). Vom Install-Creator zusammen mit der CustomerGroupId erzeugt, der private
-    /// Gegenpart verlässt den Anbieter nie (siehe HaelpMi.InstallCreator.LicenseKeyPairStore).
+    /// Gegenpart verlässt den Anbieter nie (liegt nur in Vaultwarden, siehe HaelpMi.InstallCreator.Kundendaten.KundenSpeicher).
     /// Ersetzt den früheren fest einkompilierten Platzhalter (siehe #55).
     /// </summary>
     public required string LicensePublicKeyHex { get; set; }

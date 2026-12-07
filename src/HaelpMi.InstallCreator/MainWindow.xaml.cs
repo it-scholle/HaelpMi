@@ -9,7 +9,9 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Xml.Linq;
 using HaelpMi.InstallCreator.Controls;
+using HaelpMi.InstallCreator.Kundendaten;
 using HaelpMi.InstallCreator.Licensing;
 
 namespace HaelpMi.InstallCreator;
@@ -25,10 +27,18 @@ namespace HaelpMi.InstallCreator;
 /// </summary>
 public partial class MainWindow : Window
 {
+    private readonly KundenSpeicher _speicher;
+    private readonly string _serverAdresse;
     private CustomerListItem? _selectedLicenseCustomer;
+    private bool _installerWirdGebaut;
+    private bool _schliessenNachAbbruch;
+    private Process? _buildProzess;
+    private string _vorgeschlageneNummer = string.Empty;
 
-    public MainWindow()
+    internal MainWindow(KundenSpeicher speicher, string serverAdresse)
     {
+        _speicher = speicher;
+        _serverAdresse = serverAdresse;
         InitializeComponent();
 
         // Kein ProjectReference auf HaelpMi.Core (siehe .csproj), daher hier lokal statt
@@ -43,9 +53,9 @@ public partial class MainWindow : Window
         // Textvorschlag, der Nutzer kann ihn wie bisher jederzeit überschreiben.
         CustomerNameBox.Text = $"TG{version}";
 
-        // Issue #39/#31/#43: Vorschlagswert aus dem lokalen Kundenregister, vom Nutzer bei
-        // Bedarf überschreibbar. Test- und Produktivinstaller haben getrennte Nummernreihen.
-        CustomerNumberBox.Text = SuggestCustomerNumberText(TestInstallerCheckBox.IsChecked == true);
+        // Vorschlagswert, vom Nutzer bei Bedarf überschreibbar. Test- und Produktivinstaller
+        // haben getrennte Nummernreihen.
+        NummerVorschlagen();
 
         // Erst nach dem obigen Initialwert verdrahtet (nicht per XAML Checked=/Unchecked=) -
         // CheckBox.IsChecked="True" in der XAML würde das Event sonst schon während
@@ -53,22 +63,80 @@ public partial class MainWindow : Window
         TestInstallerCheckBox.Checked += TestInstallerCheckBox_Changed;
         TestInstallerCheckBox.Unchecked += TestInstallerCheckBox_Changed;
 
-        PopulateLicenseCustomers();
+        KundendatenAnzeigen();
+        AltdatenHinweisPanel.Visibility = Altdaten.Vorhanden(Altdaten.StandardOrdner) ? Visibility.Visible : Visibility.Collapsed;
+        Closing += MainWindow_Closing;
+    }
+
+    private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_schliessenNachAbbruch && _installerWirdGebaut)
+        {
+            // Schon bestätigt; das Fenster schließt sich nach dem Aufräumen selbst.
+            e.Cancel = true;
+            return;
+        }
+
+        if (_installerWirdGebaut && System.Windows.MessageBox.Show(
+                "Es wird gerade ein Installer erstellt. Beim Schließen wird das abgebrochen. Trotzdem schließen?",
+                "HälpMi Install-Creator", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        // Erst aufräumen lassen: BuildAdminButton_Click schließt das Fenster, sobald der Zwischenstand gelöscht ist.
+        // Erneut prüfen, weil der Build während der Rückfrage fertig geworden sein kann.
+        if (_installerWirdGebaut)
+        {
+            e.Cancel = true;
+            _schliessenNachAbbruch = true;
+            Log("Wird abgebrochen. Das Fenster schließt sich gleich ...");
+            BuildProzessBeenden();
+        }
+        else if (_speicher.Beschaeftigt)
+        {
+            e.Cancel = true;
+            System.Windows.MessageBox.Show("Die Kundendaten werden gerade mit Vaultwarden abgeglichen. Bitte einen Moment warten und dann schließen.",
+                "HälpMi Install-Creator", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    private void BuildProzessBeenden()
+    {
+        try
+        {
+            _buildProzess?.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException)
+        {
+            // Bereits beendet; der nächste Schritt startet wegen _schliessenNachAbbruch nicht mehr.
+        }
     }
 
     // Issue #43: beim Umschalten Test-/Produktivinstaller neu vorschlagen, da beide Reihen
     // getrennt nummeriert sind (T0001+ bzw. 10001+) - überschreibt einen manuell eingetragenen
     // Wert, ist aber genau der Moment, in dem der bisherige Vorschlag ohnehin nicht mehr passt.
-    private void TestInstallerCheckBox_Changed(object sender, RoutedEventArgs e) =>
-        CustomerNumberBox.Text = SuggestCustomerNumberText(TestInstallerCheckBox.IsChecked == true);
+    private void TestInstallerCheckBox_Changed(object sender, RoutedEventArgs e) => NummerVorschlagen();
 
-    // Nacharbeit #43 (Nutzerfeedback 27.08.2026): der Vorschlag zeigte bisher auch bei
-    // Test-Installern nur die rohe Zahl statt des T-Präfix aus CustomerRegistryStore.FormatDisplay.
-    private static string SuggestCustomerNumberText(bool isTestInstaller) =>
-        CustomerRegistryStore.FormatDisplay(CustomerRegistryStore.GetNextSuggested(isTestInstaller), isTestInstaller);
+    private void NummerVorschlagen()
+    {
+        var isTestInstaller = TestInstallerCheckBox.IsChecked == true;
+        _vorgeschlageneNummer = KundenDaten.NummerAnzeigen(_speicher.Daten.Bereich(isTestInstaller).NaechsteNummer(), isTestInstaller);
+        CustomerNumberBox.Text = _vorgeschlageneNummer;
+    }
+
+    /// <summary>Lässt eine selbst eingetragene Nummer stehen.</summary>
+    private void NummernvorschlagAktualisieren()
+    {
+        if (CustomerNumberBox.Text == _vorgeschlageneNummer)
+        {
+            NummerVorschlagen();
+        }
+    }
 
     // Feld zeigt/akzeptiert bei Test-Installern das T-Präfix (reine Anzeige-/Eingabekonvention,
-    // siehe FormatDisplay) - die intern/in deployment.json verwendete Kundennummer bleibt numerisch.
+    // siehe KundenDaten.NummerAnzeigen) - die intern/in deployment.json verwendete Kundennummer bleibt numerisch.
     private static bool TryParseCustomerNumberText(string text, out int customerNumber)
     {
         var trimmed = text.Trim();
@@ -210,16 +278,23 @@ public partial class MainWindow : Window
 
         TryParseCustomerNumberText(CustomerNumberBox.Text, out var customerNumber); // von TryValidate oben bereits geprüft
         var isTestInstaller = TestInstallerCheckBox.IsChecked == true;
-        // FR-49 + Nutzerwunsch 08.09.2026: bei bereits bekannter Kundennummer dieselbe
-        // CustomerGroupId wiederverwenden statt einer neuen (siehe ResolveCustomerGroupId).
-        var customerGroupId = CustomerRegistryStore.ResolveCustomerGroupId(isTestInstaller, customerNumber);
         var password = PasswordBox.Password;
         var customerNameOrTestLabel = CustomerNameBox.Text.Trim();
+        if (!TryVorhandenenKundenBestaetigen(isTestInstaller, customerNumber, customerNameOrTestLabel, out var bekannterKreis))
+        {
+            return;
+        }
 
         SetBusy(true);
         try
         {
-            await BuildAdminInstallerAsync(customerGroupId, customerNumber, isTestInstaller, password, customerNameOrTestLabel);
+            await BuildAdminInstallerAsync(bekannterKreis, customerNumber, isTestInstaller, password, customerNameOrTestLabel);
+        }
+        catch (TresorException ex)
+        {
+            var message = $"Es wurde kein Installer erstellt, weil die Kundendaten nicht gesichert werden konnten:{Environment.NewLine}{ex.Message}";
+            Log(message);
+            System.Windows.MessageBox.Show(message, "HälpMi Install-Creator", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         catch (Exception ex)
         {
@@ -234,7 +309,45 @@ public partial class MainWindow : Window
         finally
         {
             SetBusy(false);
+            if (_schliessenNachAbbruch)
+            {
+                // Läuft noch ein Abgleich mit Vaultwarden, bleibt das Fenster offen und der nächste Build muss wieder gehen.
+                _schliessenNachAbbruch = false;
+                Close();
+            }
         }
+    }
+
+    /// <summary>Eine vergebene Nummer verwendet den vorhandenen Kundenkreis weiter; bei Abweichungen fragt das Programm nach.</summary>
+    private bool TryVorhandenenKundenBestaetigen(bool isTestInstaller, int customerNumber, string name, out Guid? bekannterKreis)
+    {
+        var vorhandene = _speicher.Daten.Bereich(isTestInstaller).KundenMitNummer(customerNumber);
+        // Bei mehreren Kundenkreisen entscheidet die Auswahl im Reiter „Lizenzen“, sonst der älteste.
+        var kunde = vorhandene.FirstOrDefault(k => k.CustomerGroupId == _selectedLicenseCustomer?.Entry.CustomerGroupId) ?? vorhandene.FirstOrDefault();
+        bekannterKreis = kunde?.CustomerGroupId;
+        var nummer = KundenDaten.NummerAnzeigen(customerNumber, isTestInstaller);
+
+        string? frage = null;
+        if (vorhandene.Count > 1)
+        {
+            frage = $"Die Kundennummer {nummer} gehört zu {vorhandene.Count} Kundenkreisen. Verwendet wird: "
+                + $"„{kunde!.Kundenname}“, erstellt am {kunde.ErstelltAm:d}, Kundengruppen-ID {kunde.CustomerGroupId}. "
+                + "Für einen anderen Kundenkreis bitte abbrechen und ihn zuerst im Reiter „Lizenzen“ auswählen.";
+        }
+        else if (vorhandene.Count == 0 && !isTestInstaller && Altdaten.Vorhanden(Altdaten.StandardOrdner))
+        {
+            frage = $"Die Kundennummer {nummer} gibt es in Vaultwarden noch nicht, auf diesem Rechner liegen aber alte Kundendaten. "
+                + "Bei einem Bestandskunden bitte abbrechen und im Reiter „Kundendaten“ zuerst „Alte Daten übernehmen …“ wählen, "
+                + "sonst bekommt er einen neuen Schlüssel und seine Lizenzen passen nicht mehr. Bei einem neuen Kunden ist alles richtig.";
+        }
+        else if (vorhandene.Count == 1 && !isTestInstaller && vorhandene[0].Kundenname != name)
+        {
+            frage = $"Die Kundennummer {nummer} gehört schon zu „{vorhandene[0].Kundenname}“. Der Installer wird für diesen Kunden erstellt, der Name bleibt unverändert.";
+        }
+
+        return frage is null || System.Windows.MessageBox.Show(
+            $"{frage}{Environment.NewLine}{Environment.NewLine}Fortfahren?", "HälpMi Install-Creator",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
     }
 
     private bool TryValidate(out string error)
@@ -270,36 +383,17 @@ public partial class MainWindow : Window
 
     private void SetBusy(bool busy)
     {
+        _installerWirdGebaut = busy;
         BuildAdminButton.IsEnabled = !busy;
         TestInstallerCheckBox.IsEnabled = !busy;
         CustomerNameBox.IsEnabled = !busy;
         CustomerNumberBox.IsEnabled = !busy;
     }
 
-    private async Task BuildAdminInstallerAsync(Guid customerGroupId, int customerNumber, bool isTestInstaller, string password, string customerNameOrTestLabel)
+    private async Task BuildAdminInstallerAsync(Guid? bekannterKreis, int customerNumber, bool isTestInstaller, string password, string customerNameOrTestLabel)
     {
         Log("--- Installer werden erstellt ---");
-        Log($"Kunden-Gruppen-ID: {customerGroupId}");
-
-        // Issue #56: eigenes Lizenzsignatur-Schlüsselpaar pro Kundengruppe. Existiert für diese
-        // CustomerGroupId (bekannte Kundennummer, siehe ResolveCustomerGroupId) bereits eines,
-        // wird es wiederverwendet statt neu erzeugt - sonst würde der neu eingebettete
-        // öffentliche Schlüssel nicht mehr zur Signatur bereits ausgegebener Lizenzen passen.
-        var existingKeyPair = LicenseKeyPairStore.Find(customerGroupId);
-        string licensePublicKeyHex;
-        if (existingKeyPair is not null)
-        {
-            licensePublicKeyHex = existingKeyPair.PublicKeyHex;
-            Log("Bekannte Kundennummer: bestehendes Lizenz-Schlüsselpaar wird wiederverwendet.");
-        }
-        else
-        {
-            var (licensePrivateKeyBytes, newPublicKeyHex) = LicenseFileSigner.GenerateKeyPair();
-            LicenseKeyPairStore.Append(new LicenseKeyPairEntry(
-                customerGroupId, Convert.ToBase64String(licensePrivateKeyBytes), newPublicKeyHex, DateTime.Now));
-            licensePublicKeyHex = newPublicKeyHex;
-        }
-        Log($"Kundennummer: {CustomerRegistryStore.FormatDisplay(customerNumber, isTestInstaller)}");
+        Log($"Kundennummer: {KundenDaten.NummerAnzeigen(customerNumber, isTestInstaller)}");
         Log($"Test-Installer: {(isTestInstaller ? "ja" : "nein")}");
         if (isTestInstaller && customerNameOrTestLabel.Length > 0)
         {
@@ -326,6 +420,36 @@ public partial class MainWindow : Window
             return;
         }
 
+        Log("Kundendaten werden in Vaultwarden gesichert ...");
+        var outputDir = Path.Combine(installerDir, "Output");
+        var auftrag = new InstallerAuftrag(isTestInstaller, customerNumber, customerNameOrTestLabel, bekannterKreis, ProgrammVersionLesen(installerDir));
+        var installerPath = await InstallerAblauf.ErstellenAsync(_speicher, auftrag, outputDir,
+            (kreis, zwischenordner) =>
+            {
+                KundendatenAnzeigen(kreis.CustomerGroupId);
+                return KompilierenAsync(kreis, auftrag, password, isccPath, installerDir, zwischenordner);
+            });
+        KundendatenAnzeigen();
+        if (installerPath is null)
+        {
+            return;
+        }
+
+        Log($"Admin-Installer erfolgreich erstellt (siehe {outputDir}) und in Vaultwarden eingetragen. " +
+            "Das ist die einzige Datei, die an den Sysadmin geht.");
+        ShowSuccessToast(installerPath);
+    }
+
+    // Dieselbe Quelle wie HaelpMiVersion.iss.inc, nicht die Version dieses Programms: Die kann älter sein.
+    private static string ProgrammVersionLesen(string installerDir) =>
+        XDocument.Load(Path.Combine(installerDir, "..", "Directory.Build.props")).Descendants("Version").First().Value.Trim();
+
+    private async Task<bool> KompilierenAsync(
+        Kundenkreis kreis, InstallerAuftrag auftrag, string password, string isccPath, string installerDir, string zwischenordner)
+    {
+        Log($"Kunden-Gruppen-ID: {kreis.CustomerGroupId}");
+        Log(kreis.SchluesselNeu ? "Neues Lizenz-Schlüsselpaar erzeugt und gesichert." : "Bestehendes Lizenz-Schlüsselpaar wird wiederverwendet.");
+
         // Bugfix 11.08.2026 (Fehlerbericht "Fix war im Installer nicht drin, obwohl main
         // längst korrekt war"): installer/payload/ ist ein reiner Datei-Cache, den bisher
         // niemand automatisch aktuell hielt - Install-Creator hat ISCC bis hierhin klaglos
@@ -336,7 +460,7 @@ public partial class MainWindow : Window
         if (!await RefreshPayloadAsync(installerDir))
         {
             Log("Payload-Aktualisierung fehlgeschlagen - Installer wird nicht gebaut.");
-            return;
+            return false;
         }
 
         // Nutzer-Wunsch 04.08.2026: der User-Installer wird nicht mehr auf dem
@@ -349,69 +473,77 @@ public partial class MainWindow : Window
             Directory.Delete(userPayloadDir, recursive: true);
         }
         Directory.CreateDirectory(userPayloadDir);
+        try
+        {
+            return await InstallerPaarKompilierenAsync(kreis, auftrag, password, isccPath, installerDir, userPayloadDir, zwischenordner);
+        }
+        finally
+        {
+            // Enthält Kundennummer und Kundengruppen-ID und steckt fertig im Admin-Installer.
+            if (!await KurzlebigerOrdner.LoeschenAsync(userPayloadDir))
+            {
+                Log($"Hinweis: Der Zwischenstand ließ sich nicht löschen. Bitte von Hand löschen: {userPayloadDir}");
+            }
+        }
+    }
+
+    private async Task<bool> InstallerPaarKompilierenAsync(
+        Kundenkreis kreis, InstallerAuftrag auftrag, string password, string isccPath, string installerDir, string userPayloadDir, string zwischenordner)
+    {
+        var userScriptPath = Path.Combine(installerDir, "HaelpMi.iss");
+        var adminScriptPath = Path.Combine(installerDir, "HaelpMi-Admin.iss");
         Log("Schritt 2/3: User-Installer wird kompiliert (für die Einbettung in den Admin-Installer)...");
         // Nutzerfrage 06.08.2026 ("braucht der User-Installer wirklich ein Passwort?"): nein -
         // das Passwort gilt bewusst nur für den Admin-Installer (siehe XAML-Kommentar beim
         // PasswordBox). Bewusst KEIN /DInstallerPassword hier, auch wenn eines gesetzt ist.
         var userExitCode = await RunIsccAsync(isccPath, installerDir, userScriptPath, args =>
         {
-            args.Add($"/DCustomerGroupId={customerGroupId}");
-            args.Add($"/DCustomerNumber={customerNumber}");
-            args.Add($"/DIsTestInstaller={(isTestInstaller ? "true" : "false")}");
-            args.Add($"/DLicensePublicKeyHex={licensePublicKeyHex}");
+            args.Add($"/DCustomerGroupId={kreis.CustomerGroupId}");
+            args.Add($"/DCustomerNumber={auftrag.Kundennummer}");
+            args.Add($"/DIsTestInstaller={(auftrag.IstTest ? "true" : "false")}");
+            args.Add($"/DLicensePublicKeyHex={kreis.PublicKeyHex}");
             args.Add($"/O{userPayloadDir}");
             args.Add("/FHaelpMi-User-Setup");
         });
         if (userExitCode != 0)
         {
             Log($"User-Installer-Kompilierung fehlgeschlagen (ISCC-Exitcode {userExitCode}) - Admin-Installer wird nicht gebaut.");
-            return;
+            return false;
         }
         if (!File.Exists(Path.Combine(userPayloadDir, "HaelpMi-User-Setup.exe")))
         {
             Log($"Fehler: User-Installer-Kompilierung meldete Erfolg, aber {Path.Combine(userPayloadDir, "HaelpMi-User-Setup.exe")} fehlt.");
-            return;
+            return false;
         }
 
         Log("Schritt 3/3: Admin-Installer wird kompiliert (bettet den eben gebauten User-Installer ein)...");
         var adminExitCode = await RunIsccAsync(isccPath, installerDir, adminScriptPath, args =>
         {
-            args.Add($"/DCustomerGroupId={customerGroupId}");
-            args.Add($"/DCustomerNumber={customerNumber}");
-            args.Add($"/DIsTestInstaller={(isTestInstaller ? "true" : "false")}");
-            args.Add($"/DLicensePublicKeyHex={licensePublicKeyHex}");
+            args.Add($"/DCustomerGroupId={kreis.CustomerGroupId}");
+            args.Add($"/DCustomerNumber={auftrag.Kundennummer}");
+            args.Add($"/DIsTestInstaller={(auftrag.IstTest ? "true" : "false")}");
+            args.Add($"/DLicensePublicKeyHex={kreis.PublicKeyHex}");
             if (!string.IsNullOrEmpty(password))
             {
                 args.Add($"/DInstallerPassword={password}");
             }
+            args.Add($"/O{zwischenordner}");
             // Bei mehreren Test-Installern nacheinander sonst immer derselbe Dateiname
             // ("...-Admin-<Version>.exe") - mit Test-Bezeichnung bleiben sie im Output-
             // Ordner unterscheidbar, ohne dass man sie manuell umbenennen müsste.
-            if (isTestInstaller && customerNameOrTestLabel.Length > 0)
+            if (auftrag.IstTest && auftrag.Kundenname.Length > 0)
             {
-                args.Add($"/FHaelpMi-Setup-Admin-Test-{SanitizeForFileName(customerNameOrTestLabel)}");
+                args.Add($"/FHaelpMi-Setup-Admin-Test-{SanitizeForFileName(auftrag.Kundenname)}");
             }
         });
 
-        if (adminExitCode == 0)
-        {
-            var outputDir = Path.Combine(installerDir, "Output");
-            Log($"Admin-Installer erfolgreich erstellt (siehe {outputDir}). " +
-                "Das ist die einzige Datei, die an den Sysadmin geht.");
-            // Kontakt bewusst noch null - Befüllung folgt erst mit #18/#19 (#21). Kein
-            // Lizenz-Ablaufdatum hier (siehe CustomerRegistryEntry) - das liegt gebunden an
-            // die CustomerGroupId im Lizenzregister, nicht redundant im Kundenregister.
-            // Test- und Produktivinstaller landen seit #43 in getrennten Registerdateien.
-            CustomerRegistryStore.Append(isTestInstaller, new CustomerRegistryEntry(
-                customerNumber, customerGroupId, customerNameOrTestLabel,
-                DateTime.Now, Kontakt: null));
-            PopulateLicenseCustomers(customerGroupId); // Issue #50: sofort im Lizenzen-Reiter sichtbar, nicht erst nach einem Neustart
-            ShowSuccessToast(outputDir);
-        }
-        else
+        if (adminExitCode != 0)
         {
             Log($"Admin-Installer-Erstellung fehlgeschlagen (ISCC-Exitcode {adminExitCode}).");
+            return false;
         }
+        Log("Build wird in Vaultwarden eingetragen ...");
+        return true;
     }
 
     // installer/HaelpMi.iss (Kopfkommentar) dokumentiert dieselben Befehle als manuellen
@@ -497,8 +629,14 @@ public partial class MainWindow : Window
             args.Add(scriptPath);
         }, "[ISCC] ");
 
+    private const int AbgebrochenExitCode = -1;
+
     private async Task<int> RunProcessAsync(string exePath, string workingDirectory, Action<System.Collections.Generic.IList<string>> addArgs, string errorLogPrefix)
     {
+        if (_schliessenNachAbbruch)
+        {
+            return AbgebrochenExitCode;
+        }
         var startInfo = new ProcessStartInfo(exePath)
         {
             WorkingDirectory = workingDirectory,
@@ -507,6 +645,7 @@ public partial class MainWindow : Window
             UseShellExecute = false,
             CreateNoWindow = true,
         };
+        startInfo.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
         addArgs(startInfo.ArgumentList);
 
         using var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
@@ -528,41 +667,36 @@ public partial class MainWindow : Window
         process.Start();
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
-        await process.WaitForExitAsync();
-        return process.ExitCode;
+        _buildProzess = process;
+        try
+        {
+            await process.WaitForExitAsync();
+            return process.ExitCode;
+        }
+        finally
+        {
+            _buildProzess = null;
+        }
     }
 
-    // Sucht statt eines fest angenommenen Dateinamens die zuletzt geschriebene .exe im
-    // Output-Ordner - robust gegenüber der je nach Test-Bezeichnung wechselnden
-    // Ausgabedatei (siehe /F-Override oben), ohne die ISCC-Versionsnummer selbst kennen
-    // zu müssen (die liest ISPP selbst aus Directory.Build.props).
     private string? _lastBuiltInstallerPath;
 
-    private void ShowSuccessToast(string outputDir)
+    private void ShowSuccessToast(string installerPath)
     {
         try
         {
-            var newestExe = new DirectoryInfo(outputDir)
-                .GetFiles("*.exe")
-                .OrderByDescending(f => f.LastWriteTimeUtc)
-                .FirstOrDefault();
-
-            if (newestExe is null)
-            {
-                return; // Log-Zeile oben reicht dann als einzige Rückmeldung
-            }
-
+            var fileName = Path.GetFileName(installerPath);
             // Nutzerwunsch 06.08.2026: der Toast schließt nach 8s von selbst - dieses Panel
             // bleibt zusätzlich im Hauptfenster stehen, falls der Toast übersehen wurde
             // (siehe MainWindow.xaml, LastBuildPanel).
-            _lastBuiltInstallerPath = newestExe.FullName;
-            LastBuildFileText.Text = newestExe.Name + " liegt bereit für den Sysadmin.";
+            _lastBuiltInstallerPath = installerPath;
+            LastBuildFileText.Text = fileName + " liegt bereit für den Sysadmin.";
             LastBuildPanel.Visibility = Visibility.Visible;
 
             var toast = new BuildSuccessToastWindow(
                 "Admin-Installer erstellt",
-                newestExe.Name + " liegt bereit für den Sysadmin.",
-                newestExe.FullName);
+                fileName + " liegt bereit für den Sysadmin.",
+                installerPath);
             toast.Show();
         }
         catch (Exception)
@@ -585,32 +719,6 @@ public partial class MainWindow : Window
         catch (Exception)
         {
             // best-effort - gleiches Muster wie BuildSuccessToastWindow.ShowInExplorerButton_Click
-        }
-    }
-
-    private async void LastBuildMoveButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_lastBuiltInstallerPath is null)
-        {
-            return;
-        }
-
-        LastBuildMoveButton.IsEnabled = false;
-        LastBuildFileText.Text = "Wird nach Z:\\HaelpMi-Installer\\ verschoben …";
-
-        try
-        {
-            _lastBuiltInstallerPath = await InstallerMountMover.MoveToMountAsync(_lastBuiltInstallerPath);
-            LastBuildFileText.Text = Path.GetFileName(_lastBuiltInstallerPath) + " liegt auf Z:\\HaelpMi-Installer\\.";
-        }
-        catch (Exception ex)
-        {
-            System.Windows.MessageBox.Show($"Verschieben nach Z: fehlgeschlagen:{Environment.NewLine}{ex.Message}",
-                "HälpMi Install-Creator", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-        finally
-        {
-            LastBuildMoveButton.IsEnabled = true;
         }
     }
 
@@ -695,17 +803,54 @@ public partial class MainWindow : Window
     private sealed record CustomerListItem(CustomerRegistryEntry Entry, bool IsTestInstaller)
     {
         public override string ToString() =>
-            $"{Entry.Kundenname} ({CustomerRegistryStore.FormatDisplay(Entry.Kundennummer, IsTestInstaller)})";
+            $"{Entry.Kundenname} ({KundenDaten.NummerAnzeigen(Entry.Kundennummer, IsTestInstaller)})";
     }
 
-    // Issue #50 (Bugfix, 02.09.2026): Kundenliste wurde bisher nur einmal beim Fensterstart
-    // gefüllt - ein frisch gebauter Installer (BuildAdminInstallerAsync) war im Lizenzen-Reiter
-    // erst nach einem Neustart des Tools sichtbar. selectCustomerGroupId wählt den gerade neu
-    // angelegten Kunden direkt an, statt ihn nur unsichtbar in die Liste zu mischen.
+    /// <summary>Nach jeder Änderung an den Kundendaten aufrufen; die Auswahl im Lizenzen-Reiter bleibt erhalten.</summary>
+    private void KundendatenAnzeigen(Guid? auszuwaehlen = null)
+    {
+        var daten = _speicher.Daten;
+        PopulateLicenseCustomers(auszuwaehlen ?? _selectedLicenseCustomer?.Entry.CustomerGroupId);
+        TresorServerText.Text = $"Verbunden mit {_serverAdresse}";
+        TresorStandText.Text = daten.Revision == 0
+            ? "Im Tresor liegen noch keine Kundendaten."
+            : $"{daten.Produktiv.Kunden.Count} Kunden, {daten.Test.Kunden.Count} Testkunden, "
+              + $"{daten.Produktiv.Lizenzen.Count + daten.Test.Lizenzen.Count} Lizenzen, Stand {daten.Revision}";
+    }
+
+    private async void NeuLadenButton_Click(object sender, RoutedEventArgs e)
+    {
+        NeuLadenButton.IsEnabled = ImportButton.IsEnabled = false;
+        TresorStatusText.Text = "Kundendaten werden geladen …";
+        try
+        {
+            await _speicher.LadenAsync();
+            KundendatenAnzeigen();
+            NummernvorschlagAktualisieren();
+            TresorStatusText.Text = "Die Kundendaten sind aktuell.";
+        }
+        catch (TresorException ex)
+        {
+            TresorStatusText.Text = $"Angezeigt wird weiter der zuletzt geladene Stand. {ex.Message}";
+        }
+        finally
+        {
+            NeuLadenButton.IsEnabled = ImportButton.IsEnabled = true;
+        }
+    }
+
+    private void ImportButton_Click(object sender, RoutedEventArgs e)
+    {
+        new ImportFenster(_speicher) { Owner = this }.ShowDialog();
+        KundendatenAnzeigen();
+        NummernvorschlagAktualisieren();
+        AltdatenHinweisPanel.Visibility = Altdaten.Vorhanden(Altdaten.StandardOrdner) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void PopulateLicenseCustomers(Guid? selectCustomerGroupId = null)
     {
-        var items = CustomerRegistryStore.LoadDistinctByKundennummer(isTestInstaller: false).Select(e => new CustomerListItem(e, false))
-            .Concat(CustomerRegistryStore.LoadDistinctByKundennummer(isTestInstaller: true).Select(e => new CustomerListItem(e, true)))
+        var items = _speicher.Daten.Produktiv.Kunden.Select(e => new CustomerListItem(e, false))
+            .Concat(_speicher.Daten.Test.Kunden.Select(e => new CustomerListItem(e, true)))
             .OrderByDescending(i => i.Entry.ErstelltAm)
             .ToList();
         LicenseCustomerListBox.ItemsSource = items;
@@ -735,13 +880,22 @@ public partial class MainWindow : Window
     {
         var history = _selectedLicenseCustomer is null
             ? new List<LicenseRegistryEntry>()
-            : LicenseRegistryStore.Load()
+            : _speicher.Daten.Bereich(_selectedLicenseCustomer.IsTestInstaller).Lizenzen
                 .Where(entry => entry.CustomerGroupId == _selectedLicenseCustomer.Entry.CustomerGroupId)
                 .OrderByDescending(entry => entry.ErstelltAm)
                 .ToList();
         LicenseHistoryListBox.ItemsSource = history.Select(entry => new LicenseHistoryItem(
             $"{LicenseTierLimits.GetDisplayLabel(entry.Tier, entry.UserLimit)} - erstellt {entry.ErstelltAm:d}, gültig bis {entry.Ablaufdatum:d}",
             entry.KeyText));
+
+        BuildHistoryListBox.ItemsSource = _selectedLicenseCustomer is null
+            ? []
+            : _speicher.Daten.Bereich(_selectedLicenseCustomer.IsTestInstaller).Builds
+                .Where(b => b.CustomerGroupId == _selectedLicenseCustomer.Entry.CustomerGroupId)
+                .OrderByDescending(b => b.Datum)
+                .Select(b => $"Version {b.Version}, gebaut {b.Datum:g}, {(_selectedLicenseCustomer.IsTestInstaller ? "Test" : "Produktiv")}, "
+                    + (b.LizenzId is { } id ? $"Lizenz {id}" : "noch ohne Lizenz"))
+                .ToList();
 
         // Nutzerwunsch 08.09.2026: beim Kundenwechsel automatisch die neueste Lizenz vorauswählen
         // (history steht bereits absteigend nach ErstelltAm, [0] ist also die neueste) - löst
@@ -781,15 +935,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Issue #56: automatischer Lookup statt manueller Schlüsseldatei-Auswahl - jede
-        // Kundengruppe hat seit BuildAdminInstallerAsync ihr eigenes, dort erzeugtes
-        // Schlüsselpaar. Fehlt ein Eintrag, wurde der Installer vor dieser Umstellung
-        // gebaut (kein automatisch generiertes Schlüsselpaar vorhanden) - der Kunde muss
-        // neu angelegt werden, ein alter globaler Schlüssel existiert nicht mehr.
-        var keyPair = LicenseKeyPairStore.Find(_selectedLicenseCustomer.Entry.CustomerGroupId);
+        var isTestInstaller = _selectedLicenseCustomer.IsTestInstaller;
+        var keyPair = _speicher.Daten.Bereich(isTestInstaller).Schluesselpaar(_selectedLicenseCustomer.Entry.CustomerGroupId);
         if (keyPair is null)
         {
-            LicenseStatusText.Text = "Kein Signaturschlüssel für diesen Kunden gefunden - Installer wurde vor Issue #56 gebaut, Kunde muss neu angelegt werden.";
+            LicenseStatusText.Text = "Für diesen Kunden gibt es keinen Signaturschlüssel. Bitte im Reiter „Installer erstellen“ mit derselben Kundennummer einen neuen Installer bauen; dabei entsteht der Schlüssel.";
             return;
         }
 
@@ -813,35 +963,25 @@ public partial class MainWindow : Window
         var issuedAtUtc = DateTime.UtcNow;
         var unsigned = new License(customer.CustomerGroupId, tier, TierPicker.UserLimit, issuedAtUtc, expiryDate, SignatureBase64: string.Empty);
 
-        // Bugfix (Nutzerbericht 01.09.2026, zunächst "Speichern fehlgeschlagen" ohne sichtbare
-        // Meldung, danach ~10s eingefrorenes Fenster): CreateSigned + LicenseRegistryStore.Append
-        // (lokaler Dateizugriff) liefen bisher synchron auf dem UI-Thread - ein Virenschutz-
-        // Scan auf der frisch geschriebenen Registrierungsdatei (dasselbe Muster wie beim
-        // schon bekannten Z:-Sperr-Problem, hier auf einem lokalen Pfad) reicht aus, um die
-        // ganze Oberfläche für die Dauer des Scans einzufrieren. Jetzt in Task.Run
-        // ausgelagert, Knopf währenddessen deaktiviert statt eines eingefrorenen Fensters
-        // ohne jede Rückmeldung.
         CreateLicenseButton.IsEnabled = false;
-        LicenseStatusText.Text = "Lizenz wird erstellt...";
+        LicenseStatusText.Text = "Lizenz wird erstellt und in Vaultwarden gesichert …";
         string licenseKeyText;
         try
         {
-            licenseKeyText = await Task.Run(() =>
+            var signed = LicenseFileSigner.CreateSigned(unsigned, Convert.FromBase64String(keyPair.PrivateKeyBase64));
+            licenseKeyText = LicenseKeyText.Encode(signed);
+            var entry = new LicenseRegistryEntry(
+                Guid.NewGuid(), customer.CustomerGroupId, tier, unsigned.UserLimit, issuedAtUtc, expiryDate, licenseKeyText);
+            await _speicher.AendernAsync(d =>
             {
-                var signed = LicenseFileSigner.CreateSigned(unsigned, Convert.FromBase64String(keyPair.PrivateKeyBase64));
-                // Issue #54-Nacharbeit (01.09.2026, Nutzerentscheidung): kompakter Text statt
-                // Datei - kein Datei-Dialog mehr nötig, löst damit auch das "Zuletzt
-                // verwendet"-Problem aus der #18-Diskussion an der Wurzel statt es nur
-                // abzufangen.
-                var keyText = LicenseKeyText.Encode(signed);
-                // unsigned.UserLimit statt TierPicker.UserLimit - TierPicker ist ein
-                // WPF-Steuerelement, dessen Eigenschaften nur vom UI-Thread aus lesbar sind,
-                // dieser Codeblock läuft aber in Task.Run auf einem Hintergrund-Thread. Der
-                // Wert wurde bereits oben auf dem UI-Thread in "unsigned" eingefangen.
-                LicenseRegistryStore.Append(new LicenseRegistryEntry(
-                    Guid.NewGuid(), customer.CustomerGroupId, tier, unsigned.UserLimit, issuedAtUtc, expiryDate, keyText));
-                return keyText;
+                d.LizenzEintragen(isTestInstaller, entry);
+                return true;
             });
+        }
+        catch (TresorException ex)
+        {
+            LicenseStatusText.Text = $"Es wurde keine Lizenz ausgestellt, weil sie nicht gesichert werden konnte. {ex.Message}";
+            return;
         }
         catch (Exception ex)
         {
@@ -858,7 +998,7 @@ public partial class MainWindow : Window
         LicenseKeyResultPanel.Visibility = Visibility.Visible;
         LicenseStatusText.Text = "Lizenz erstellt.";
         Log($"Lizenz für {customer.Kundenname} erstellt (Tier {tier}, gültig bis {expiryDate:d}).");
-        RefreshLicenseHistory();
+        KundendatenAnzeigen();
         // Die soeben erstellte Lizenz hat per ErstelltAm immer den neuesten Zeitstempel, steht in
         // der (absteigend sortierten) Historie also auf Index 0 - explizit erneut auswählen, falls
         // RefreshLicenseHistory sie oben gerade wegen des Aktiv-Checks ausgeblendet hat (der gilt

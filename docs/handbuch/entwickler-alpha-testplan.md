@@ -47,10 +47,13 @@ vorherigen aufbaut.
 
 Voraussetzung (falls noch nicht geschehen, siehe `docs/handbuch/entwickler-bauen-und-installieren.md`):
 Inno Setup installiert, kompletter Ordner nach `HälpMi\installer\inno-compiler\` kopiert,
-`dotnet publish` für alle drei Payload-Projekte ausgeführt.
+`dotnet publish` für alle drei Payload-Projekte ausgeführt. Dazu die Bitwarden-CLI und ein
+Vaultwarden-Konto, siehe `docs/handbuch/entwickler-kundendaten-vaultwarden.md`.
 
-- [ ] `HälpMi\tools\InstallCreator\HaelpMi.InstallCreator.exe` per Doppelklick gestartet
-      - startet ohne Fehler
+- [ ] `HälpMi\tools\InstallCreator\Start.cmd` per Doppelklick gestartet - das Anmeldefenster
+      erscheint ohne Fehler
+- [ ] An Vaultwarden angemeldet (beim allerersten Mal die Frage nach einem neuen Bestand mit „Ja“
+      beantwortet) - das Hauptfenster erscheint
 - [ ] Häkchen bei "Test-Installer" gesetzt (kein Kundenname/Passwort nötig)
 - [ ] "Admin-Installer erstellen" geklickt
 - [ ] Protokollfenster zeigt am Ende "Admin-Installer erfolgreich erstellt"
@@ -114,8 +117,8 @@ Fehlermeldung kam.
       geleert) - alle angeklickten Geräte müssen am Ende grün markiert bleiben, keins darf
       wieder verschwinden
 - [ ] Tab "Alarm-Profile": neues Profil anlegen, Text/Tastenkürzel/Schwellwert setzen
-- [ ] Direkt danach, OHNE Neustart von Agent/Dashboard: das neue Tastenkürzel auf genau
-      diesem (Admin-)Gerät drücken - muss sofort senden (Regressionstest 26.08.2026:
+- [ ] Direkt danach, ohne das Feld von Hand zu verlassen und OHNE Neustart von
+      Agent/Dashboard, das neue Tastenkürzel auf genau diesem (Admin-)Gerät drücken - muss sofort senden (Regressionstest 26.08.2026:
       `HandleRebroadcastRequestAsync` registrierte Hotkeys beim eigenen Admin-Gerät bisher
       nicht neu, andere Geräte bekamen die Änderung sofort, das Admin-Gerät selbst erst
       nach einem Neustart des Agent-Prozesses)
@@ -255,7 +258,7 @@ als Test gekennzeichnet - nicht zu verwechseln mit dem bestehenden "Selbsttest"-
 - [ ] Negativfall: Toggle setzen, dann manuell wieder ausschalten (Häkchen entfernen) vor
       Ablauf → nächster Hotkey-Trigger kommt beim Empfänger als **normaler** (roter,
       nicht-Test) Alarm an
-- [ ] `audit.log` (siehe `Z:\HaelpMi-Logs\`) enthält auf Sender- wie Empfängerseite
+- [ ] `audit.log` (unter `%ProgramData%\HaelpMi\`) enthält auf Sender- wie Empfängerseite
       `isTest=true`-Einträge für den Testlauf, `isTest=false` für einen anschließenden
       echten Alarm
 

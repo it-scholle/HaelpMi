@@ -13,10 +13,7 @@ namespace HaelpMi.InstallCreator.Licensing;
 /// <c>HaelpMi.Core.Licensing.LicenseReader.HasValidSignature</c> (Issue #19) passen, sonst
 /// verifiziert der Kunde eine hier erstellte Lizenz nicht. BouncyCastle statt Eigenbau:
 /// bereits Projektabhängigkeit für exakt dieses Verfahren (siehe HaelpMi.UpdateSigner).
-///
-/// Bewusst ohne Vaultwarden-Anbindung für den privaten Schlüssel (wie CustomerRegistryStore):
-/// der Schlüssel wird pro Lauf per Datei geladen (<see cref="LoadPrivateKey"/>), nie auf der
-/// Platte persistiert. Eine zentrale Ablage ist bei Bedarf ein eigenes Ticket, analog #42.
+/// Private Schlüssel kommen aus dem Tresor (<see cref="Kundendaten.KundenSpeicher"/>) und bleiben im Arbeitsspeicher.
 /// </summary>
 internal static class LicenseFileSigner
 {
@@ -24,7 +21,7 @@ internal static class LicenseFileSigner
     /// Issue #56: EIN eigenes Schlüsselpaar pro Kundengruppe statt eines globalen -
     /// automatisch erzeugt in demselben Moment, in dem die CustomerGroupId selbst entsteht
     /// (siehe BuildAdminInstallerAsync). Der öffentliche Teil wird ins jeweilige
-    /// deployment.json eingebettet, der private bleibt lokal (LicenseKeyPairStore) und
+    /// deployment.json eingebettet, der private liegt nur verschlüsselt im Tresor und
     /// verlässt den Anbieter nie.
     /// </summary>
     public static (byte[] PrivateKeyBytes, string PublicKeyHex) GenerateKeyPair()
@@ -70,12 +67,4 @@ internal static class LicenseFileSigner
         verifier.BlockUpdate(payload, 0, payload.Length);
         return verifier.VerifySignature(signature);
     }
-
-    /// <summary>
-    /// Liest den Base64-kodierten privaten Schlüssel aus einer Textdatei - gleiches Format wie
-    /// <c>HaelpMi.UpdateSigner genkey</c> erzeugt (dieses generische Werkzeug kann auch für den
-    /// separaten Lizenzschlüssel verwendet werden, es kennt keinen schlüsselspezifischen Zweck).
-    /// </summary>
-    public static byte[] LoadPrivateKey(string path) =>
-        Convert.FromBase64String(System.IO.File.ReadAllText(path).Trim());
 }

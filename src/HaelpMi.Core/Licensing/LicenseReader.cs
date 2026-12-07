@@ -1,4 +1,5 @@
 using System.Text.Json;
+using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.Storage;
 using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.Crypto.Signers;
@@ -17,6 +18,11 @@ namespace HaelpMi.Core.Licensing;
 /// </summary>
 public static class LicenseReader
 {
+    /// <summary>Kurz (rund 0,2 s), weil die Prüfung im laufenden Betrieb auf dem UI-Thread liest.</summary>
+    internal const int DefaultReadAttempts = 5;
+
+    private static readonly TimeSpan ReadRetryDelay = TimeSpan.FromMilliseconds(50);
+
     /// <summary>
     /// Issue #56: der Prüfschlüssel ist seit der Umstellung auf ein Schlüsselpaar PRO
     /// Kundengruppe kein fest einkompilierter Wert mehr, sondern kommt aus
@@ -39,7 +45,7 @@ public static class LicenseReader
     /// temporären Datei arbeiten können - gleiches Prinzip wie
     /// <c>UpdatePackageVerifier.Verify</c>.
     /// </summary>
-    internal static LicenseCheckResult Load(string filePath, Guid ownCustomerGroupId, byte[] publicKeyBytes)
+    internal static LicenseCheckResult Load(string filePath, Guid ownCustomerGroupId, byte[] publicKeyBytes, int readAttempts = DefaultReadAttempts)
     {
         if (!File.Exists(filePath))
         {
@@ -49,17 +55,20 @@ public static class LicenseReader
         License? license;
         try
         {
-            license = JsonSerializer.Deserialize<License>(File.ReadAllText(filePath));
+            license = JsonSerializer.Deserialize<License>(ReadWithRetry(filePath, readAttempts));
         }
         catch (JsonException)
         {
             return new LicenseCheckResult(LicenseStatus.Invalid, null);
         }
-        catch (IOException)
+        catch (FileNotFoundException)
         {
-            // Datei kurzzeitig nicht lesbar (z. B. AV-Scan) - wie eine fehlende Datei
-            // behandeln statt fälschlich als manipuliert einzustufen.
             return new LicenseCheckResult(LicenseStatus.Missing, null);
+        }
+        catch (Exception ex) when (IsReadFailure(ex))
+        {
+            BetriebsLog.Warnung(LicenseCheckLog.Modul, $"Lizenzdatei {Path.GetFileName(filePath)} nach {readAttempts} Versuchen nicht lesbar.", ex);
+            return new LicenseCheckResult(LicenseStatus.Missing, null) { ReadFailedSinceUtc = DateTime.UtcNow };
         }
 
         if (license is null || !HasValidSignature(license, publicKeyBytes))
@@ -117,7 +126,24 @@ public static class LicenseReader
         return LicenseKeyText.ParsePayload(payloadBytes, Convert.ToBase64String(signatureBytes));
     }
 
-    private static LicenseCheckResult Classify(License license, Guid ownCustomerGroupId)
+    private static string ReadWithRetry(string filePath, int attempts)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return File.ReadAllText(filePath);
+            }
+            catch (Exception ex) when (IsReadFailure(ex) && attempt < attempts)
+            {
+                Thread.Sleep(ReadRetryDelay);
+            }
+        }
+    }
+
+    private static bool IsReadFailure(Exception ex) => ex is IOException or UnauthorizedAccessException;
+
+    internal static LicenseCheckResult Classify(License license, Guid ownCustomerGroupId)
     {
         if (license.CustomerGroupId != ownCustomerGroupId)
         {

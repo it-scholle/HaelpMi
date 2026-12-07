@@ -1,4 +1,5 @@
 using System.IO;
+using HaelpMi.InstallCreator.Kundendaten;
 
 namespace HaelpMi.InstallCreator;
 
@@ -33,7 +34,7 @@ internal static class CrashLogger
         try
         {
             var dir = ResolveLogDirectory();
-            var entry = $"{DateTimeOffset.UtcNow:O}\t{source}\t{ex}{Environment.NewLine}{new string('-', 40)}{Environment.NewLine}";
+            var entry = $"{DateTimeOffset.UtcNow:O}\t{source}\t{Beschreiben(ex)}{Environment.NewLine}{new string('-', 40)}{Environment.NewLine}";
             File.AppendAllText(Path.Combine(dir, "crash.log"), entry);
         }
         catch (Exception)
@@ -43,24 +44,27 @@ internal static class CrashLogger
         }
     }
 
-    // Gleiches Alpha-Zwischenmuster wie HaelpMi.Core.Diagnostics.CrashLogger: geteiltes
-    // Z:-Laufwerk zuerst versuchen (ein Fehlerprotokoll pro Rechner, unabhängig von der
-    // App), sonst lokaler Fallback wie bisher.
+    /// <summary>Meldungen zu Tresor, Altdaten und Dateipfaden können Kundennamen nennen; im Klartext-Log steht nur ihr Typ.</summary>
+    internal static string Beschreiben(Exception ex)
+    {
+        var meldung = ex is TresorException or AltdatenException or IOException or UnauthorizedAccessException
+            ? $"(Meldung nicht protokolliert, 0x{ex.HResult:X8})"
+            : ex.Message;
+        var innere = ex is AggregateException mehrere ? mehrere.InnerExceptions : (IEnumerable<Exception>)(ex.InnerException is { } i ? [i] : []);
+        return string.Join(Environment.NewLine, new[]
+        {
+            // AggregateException.Message enthält die Meldungen aller inneren Ausnahmen.
+            ex is AggregateException ? ex.GetType().FullName! : $"{ex.GetType().FullName}: {meldung}",
+            ex.StackTrace ?? string.Empty,
+        }.Concat(innere.Select(e => "---> " + Beschreiben(e))));
+    }
+
     private static string ResolveLogDirectory()
     {
-        var sharedDir = Path.Combine(@"Z:\", "HaelpMi-Logs", Environment.MachineName);
-        try
-        {
-            Directory.CreateDirectory(sharedDir);
-            return sharedDir;
-        }
-        catch (Exception)
-        {
-            var fallback = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "HaelpMi-InstallCreator");
-            Directory.CreateDirectory(fallback);
-            return fallback;
-        }
+        var dir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "HaelpMi-InstallCreator");
+        Directory.CreateDirectory(dir);
+        return dir;
     }
 }

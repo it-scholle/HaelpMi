@@ -12,4 +12,8 @@ internal sealed record LicenseKeyPairEntry(
     Guid CustomerGroupId,
     string PrivateKeyBase64,
     string PublicKeyHex,
-    DateTime ErstelltAm);
+    DateTime ErstelltAm)
+{
+    /// <summary>Ohne privaten Schlüssel, damit er nicht über eine Ausgabe oder Meldung nach außen gelangt.</summary>
+    public override string ToString() => $"Schlüsselpaar {CustomerGroupId}";
+}

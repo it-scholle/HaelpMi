@@ -40,7 +40,7 @@
 | Log | Ablageort | Inhalt |
 |---|---|---|
 | Betriebs-Log `agent.log`, `config.log` | wie `crash.log` | Betriebsereignisse je Prozess, siehe unten |
-| `crash.log` (Agent, Config, UI) | `Z:\HaelpMi-Logs\<Rechnername>\`, sonst `%ProgramData%\HaelpMi\` | unbehandelte Ausnahmen (Typ, Meldung, Stacktrace), nie Alarmtext |
+| `crash.log` (Agent, Config, UI) | `%ProgramData%\HaelpMi\` | unbehandelte Ausnahmen (Typ, Meldung, Stacktrace), nie Alarmtext |
 | `audit.log` | wie `crash.log` | Ereignis-Metadaten (wer hat was wann ausgelöst/empfangen), nie Alarmtext |
 | `crash.log` (Install-Creator) | `%LocalAppData%\HaelpMi-InstallCreator\` | unbehandelte Ausnahmen des Entwickler-Tools |
 
@@ -76,27 +76,35 @@ Betriebs-Log (`src/HaelpMi.Core/Diagnostics/BetriebsLog.cs`):
   scheitern. Mit DEBUG die Laufzeiten ab dem Empfang: Anzeige angefordert, UI-Thread übernimmt, Popup
   geöffnet, Popup sichtbar, Quittung geschrieben, Ton beendet.
 - Lizenz (Modul `Lizenz`): je Lizenz-Nachprüfung des Agents eine INFO-Zeile mit Anlass (`Start`, `Timer`,
-  `Lizenz eingespielt`, `Lizenz von Peer übernommen`), Status, Restlaufzeit bzw. „seit … abgelaufen“ mit
-  Ablaufzeitpunkt (UTC), Warnstufe vorher → jetzt, „Hinweis fällig: ja/nein“ (beim Start durch den Installer
+  `Standby beendet`, `Uhrzeit geändert`, `Lizenz eingespielt`, `Lizenz von Peer übernommen`),
+  Status, Restlaufzeit bzw. „seit … abgelaufen“ mit Ablaufzeitpunkt (UTC), Warnstufe vorher → jetzt, „Hinweis fällig: ja/nein“ (beim Start durch den Installer
   „nein (Start durch den Installer)“) und nächstem Prüfzeitpunkt. INFO „Lizenz-Hinweis angezeigt“, wenn der
   Hinweis erscheint; WARNUNG „Lizenz-Hinweis fällig …, aber nicht angezeigt: …“, wenn sich das Fenster nicht
   öffnen lässt oder danach nicht sichtbar ist. Fehlt zum erwarteten Prüfzeitpunkt die INFO-Zeile, hat der
-  Timer nicht ausgelöst. Nie Lizenzschlüssel, Signatur, Kundengruppen-ID oder Nutzernamen.
+  Timer nicht ausgelöst oder das Lesen ist gescheitert (dann FEHLER „Lizenz neu prüfen“).
+  WARNUNG „Lizenzdatei … nicht lesbar“, wenn die Datei da ist, sich aber nicht lesen lässt (z. B. gesperrt):
+  Dann gilt bis zu 10 Minuten der zuletzt bekannte Stand, geprüft wird jede Minute neu, und die INFO-Zeile
+  nennt „Lizenzdatei nicht lesbar seit …“. Nie Lizenzschlüssel, Signatur, Kundengruppen-ID oder Nutzernamen.
 - Vordergrund (Modul `Vordergrund`): Dauer jedes erzwungenen In-den-Vordergrund-Holens, als WARNUNG ab 1 s
   oder wenn das bisherige Vordergrundfenster nicht reagiert, sonst als DEBUG.
 
-Das Laufwerk `Z:` ist ein Zwischenschritt für die Alpha-Testphase (zentrale Ferndiagnose). Eine
+Alle Protokolle liegen nur lokal auf dem jeweiligen Gerät, nie auf einem Netzlaufwerk. Eine
 Aufbewahrungsfrist, Rotation und eine Hash-Kette für das Audit-Log gibt es im aktuellen Stand nicht
 (Abweichung von `AGENTS.md` Teil A, siehe `docs/STATUS.md`).
 
 ## Sicherung und Rückweg
 
 - Programm-Updates: manuell per Installer über die bestehende Installation; die Konfiguration in
-  `%ProgramData%\HaelpMi` bleibt erhalten. Rückweg: Installer der Vorversion erneut ausführen.
+  `%ProgramData%\HaelpMi` bleibt erhalten. Rückweg: `%ProgramData%\HaelpMi`
+  sichern, HälpMi über „Installierte Apps“ deinstallieren und die Frage nach dem Entfernen der Einstellungen mit
+  „Nein“ beantworten, dann den Installer der Vorversion ausführen. Direkt über die neuere Version bricht er ab
+  (still mit Exit-Code 1). Eine stille Deinstallation löscht die Einstellungen immer.
 - Gerätezustand: `%ProgramData%\HaelpMi` sichern. Eine Neuinstallation übernimmt eine vorhandene
   Konfiguration.
-- Entwickler-Rechner: `%LocalAppData%\HaelpMi-InstallCreator\` (Kunden-, Lizenzregister,
-  Lizenz-Schlüsselpaare) sichern. Der private Update-Signaturschlüssel liegt in Vaultwarden.
+- Install-Creator: Kundendaten und Lizenz-Schlüsselpaare liegen nur in Vaultwarden; gesichert wird
+  deshalb Vaultwarden selbst, Datenbank **und** Ordner `attachments` (die Kundendaten sind ein Anhang). Ohne diese Sicherung sind die privaten Schlüssel bei einem Ausfall
+  verloren. Auf dem Entwickler-Rechner ist nichts zu sichern. Der private Update-Signaturschlüssel
+  liegt ebenfalls in Vaultwarden. Anleitung: `docs/handbuch/entwickler-kundendaten-vaultwarden.md`.
 
 ## Bekannte Störungen
 

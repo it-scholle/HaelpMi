@@ -66,7 +66,15 @@ public class LifecycleTests
         // Ohne Programmregel zeigt Windows beim ersten Lauschen des Agents den Firewall-Dialog.
         AssertFirewallRuleExists(AgentFirewallRule);
         AssertFirewallRuleDoesNotExist(ConfigFirewallRule);
+
+        // Ohne diesen Eintrag überschreibt ein Installer 0.46.1 die neuere Version ohne Warnung.
+        using var altstand = Registry.LocalMachine.OpenSubKey(AltstandSchluessel(installerPath));
+        Assert.False(string.IsNullOrEmpty((string?)altstand?.GetValue("DisplayVersion")));
     }
+
+    /// <summary>Installer bis 0.46.1 suchen die installierte Version unter der AppId mit doppelter Klammer.</summary>
+    private static string AltstandSchluessel(string installerPath) =>
+        $@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{{{ReadAppId(installerPath)}_is1";
 
     [Fact, TestPriority(20)]
     public async Task Step20_ReRunSameVersion_TreatsAsRepair_KeepsDeviceId()
@@ -195,6 +203,10 @@ public class LifecycleTests
         AssertScheduledTaskDoesNotExist("HaelpMi Agent");
         AssertNoHaelpMiProcessesRunning();
         AssertFirewallRuleDoesNotExist(AgentFirewallRule);
+
+        // Bliebe er stehen, ließe sich 0.46.1 auf diesem Gerät nicht mehr installieren.
+        var installerPath = RequireInstaller(InstallerPaths.FindUserInstaller(), "User-Installer");
+        Assert.Null(Registry.LocalMachine.OpenSubKey(AltstandSchluessel(installerPath)));
     }
 
     [Fact, TestPriority(80)]
