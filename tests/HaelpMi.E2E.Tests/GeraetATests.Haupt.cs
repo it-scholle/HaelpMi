@@ -134,7 +134,7 @@ public partial class GeraetATests
             await WarteKeinFensterAsync(app.FindeAlarmfenster, NegativDauer, "B löst mit dem alten Tastenkürzel noch P2 aus: die Änderung ist auf B nicht wirksam.");
             Rendezvous.Signal("t7-a-kein-popup");
 
-            await Rendezvous.WaitForAsync("t7-f12-aus", SchrittTimeout);
+            await Rendezvous.WaitForAsync("t7-neu-aus", SchrittTimeout);
             await app.QuittiereUndSchliesseAsync(app.ErwartePopup("P2 mit neuem Tastenkürzel von B"), "A");
             Rendezvous.Signal("t7-a-quittiert");
         }, "t7");
