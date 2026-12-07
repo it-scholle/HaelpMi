@@ -92,7 +92,10 @@ Aufbewahrungsfrist, Rotation und eine Hash-Kette für das Audit-Log gibt es im a
 ## Sicherung und Rückweg
 
 - Programm-Updates: manuell per Installer über die bestehende Installation; die Konfiguration in
-  `%ProgramData%\HaelpMi` bleibt erhalten. Rückweg: Installer der Vorversion erneut ausführen.
+  `%ProgramData%\HaelpMi` bleibt erhalten. Rückweg: `%ProgramData%\HaelpMi`
+  sichern, HälpMi über „Installierte Apps“ deinstallieren und die Frage nach dem Entfernen der Einstellungen mit
+  „Nein“ beantworten, dann den Installer der Vorversion ausführen. Direkt über die neuere Version bricht er ab
+  (still mit Exit-Code 1). Eine stille Deinstallation löscht die Einstellungen immer.
 - Gerätezustand: `%ProgramData%\HaelpMi` sichern. Eine Neuinstallation übernimmt eine vorhandene
   Konfiguration.
 - Entwickler-Rechner: `%LocalAppData%\HaelpMi-InstallCreator\` (Kunden-, Lizenzregister,
