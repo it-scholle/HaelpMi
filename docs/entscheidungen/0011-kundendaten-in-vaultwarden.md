@@ -1,7 +1,7 @@
 # 0011 – Kundendaten des Install-Creators in Vaultwarden
 
 - Datum: 2026-12-07
-- Status: angenommen (Vaultwarden als einziger Speicher und direkter Import vom Repo-Owner entschieden, #248; Ablageform mit dem PR)
+- Status: angenommen (Vaultwarden als einziger Speicher und direkter Import vom Repo-Owner entschieden, #248; Ablageform mit dem PR); kurzlebige Dateien beim Bauen ergänzt durch 0012 (2026-12-07)
 - Entschieden von: Repo-Owner
 
 ## Kontext
