@@ -32,6 +32,9 @@ public sealed class ConfigWindowContext
     /// </summary>
     public required Func<SharedConfig> LoadConfig { get; init; }
 
+    /// <summary>Gesperrte Geräte, „Meine Alarme“ nennt sie nicht als Empfänger (siehe LicenseLimitGuard.GetDisabledDeviceIds).</summary>
+    public required Func<IReadOnlySet<Guid>> GetDisabledDeviceIds { get; init; }
+
     /// <summary>Tell the always-running Agent that "Allgemein" changed, so it re-broadcasts identity and re-registers the hotkey (FR-17).</summary>
     public required Func<Task<bool>> RequestRebroadcast { get; init; }
 
