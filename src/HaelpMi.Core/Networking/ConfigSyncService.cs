@@ -187,6 +187,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
         }
 
         _settingsStore.Save(settings);
+        SettingsApplied?.Invoke(this, settings);
         ConfigApplied?.Invoke(this, config);
     }
 
