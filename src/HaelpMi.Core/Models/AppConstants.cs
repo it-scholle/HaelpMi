@@ -78,8 +78,8 @@ public static class AppConstants
     public static readonly TimeSpan AlarmAckTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Obergrenze für einen aus dem TCP-Empfangsthread ausgelösten <c>Dispatcher.Invoke</c>
-    /// in <c>AlarmFlowCoordinator</c> (Issue #92): direkt nach Windows-Logon läuft
+    /// Wie lange der Empfangsthread in <c>AlarmFlowCoordinator</c> auf den UI-Thread wartet. Ein Alarmfenster
+    /// bleibt danach eingereiht und erscheint später, ein Status-Relay wird verworfen (Issue #92): direkt nach Windows-Logon läuft
     /// <c>StartBackgroundServices()</c> noch synchron innerhalb von <c>OnStartup</c> - der
     /// Dispatcher pumpt zu diesem Zeitpunkt noch keine Nachrichten. Ein ungebremstes
     /// <c>Dispatcher.Invoke</c> würde den Empfangsthread bis zum Ende von <c>OnStartup</c>
@@ -92,8 +92,8 @@ public static class AppConstants
 
     /// <summary>
     /// Wie lange die Primary-Instanz auf die Anzeige-Rückmeldung ihrer Satellites wartet, bevor sie
-    /// „nicht angezeigt“ annimmt. Größer als <see cref="AlarmDispatcherReadyTimeout"/> (so lange darf
-    /// ein Satellite selbst brauchen), kleiner als <see cref="AlarmAckTimeout"/> (der Sender wartet nicht länger).
+    /// „nicht angezeigt“ annimmt. Größer als <see cref="AlarmDispatcherReadyTimeout"/> (so lange wartet
+    /// ein Satellite auf seinen UI-Thread), kleiner als <see cref="AlarmAckTimeout"/> (der Sender wartet nicht länger).
     /// </summary>
     public static readonly TimeSpan AlarmRelayDisplayReplyTimeout = TimeSpan.FromSeconds(3);
 
