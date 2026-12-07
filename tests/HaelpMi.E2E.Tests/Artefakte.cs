@@ -47,8 +47,7 @@ internal static class Artefakte
 
     /// <summary>
     /// Diagnose im Moment eines Befunds, noch bevor der Test aufräumt oder die Lizenz zurückwechselt: zuerst Screenshot,
-    /// dann die Fensterliste des Agents und das Ende der Betriebs-Logs, danach Logs und Daten wie bei <see cref="Sammle"/>,
-    /// zuletzt die Prozesse mit der höchsten CPU-Last.
+    /// dann die Fensterliste des Agents und das Ende der Betriebs-Logs, danach Logs und Daten wie bei <see cref="Sammle"/>.
     /// </summary>
     public static string SammleSofort(string testName, HaelpMiApp app)
     {
@@ -62,28 +61,37 @@ internal static class Artefakte
         Versuche(ziel, () => KopiereDateien(E2EUmgebung.DatenOrdner, "*.log", ziel));
 
         Versuche(ziel, () => KopiereDateien(E2EUmgebung.DatenOrdner, "*.json", Path.Combine(ziel, "daten")));
-        Versuche(ziel, () => File.WriteAllText(Path.Combine(ziel, "prozesse.txt"), ProzesseNachCpu()));
         return ziel;
     }
 
     private static readonly TimeSpan CpuMessdauer = TimeSpan.FromSeconds(3);
     private const int CpuProzesse = 15;
 
-    /// <summary>CPU-Zeit je Prozess während <see cref="CpuMessdauer"/>; zeigt, ob etwas anderes die VM auslastet.</summary>
-    private static string ProzesseNachCpu()
+    /// <summary>
+    /// Schreibt prozesse.txt nach <paramref name="ziel"/>: CPU-Zeit je Prozess seit dessen Start und, wenn auch die zweite
+    /// Abfrage gelingt, während <see cref="CpuMessdauer"/>. Auf einer ausgelasteten VM kann das dauern, deshalb erst nach
+    /// der Rendezvous-Marke aufrufen, auf die die Gegenseite wartet.
+    /// </summary>
+    public static void SammleProzesse(string ziel) => Versuche(ziel, () =>
     {
+        var datei = Path.Combine(ziel, "prozesse.txt");
         var uhr = System.Diagnostics.Stopwatch.StartNew();
         var vorher = CpuZeiten();
+        File.WriteAllText(datei, $"{DateTime.Now:O} {Environment.ProcessorCount} Kerne, Abfrage {uhr.Elapsed.TotalSeconds:F1} s{Environment.NewLine}"
+            + CpuTabelle("seit Prozessstart", vorher));
+
+        uhr.Restart();
         Thread.Sleep(CpuMessdauer);
-        var nachher = CpuZeiten();
-        var zeilen = nachher
-            .Select(p => (p.Key, p.Value.Name, Sekunden: (p.Value.Cpu - (vorher.TryGetValue(p.Key, out var v) ? v.Cpu : TimeSpan.Zero)).TotalSeconds))
-            .OrderByDescending(p => p.Sekunden)
-            .Take(CpuProzesse)
-            .Select(p => $"{p.Sekunden,7:F2} s  PID {p.Key,6}  {p.Name}");
-        return $"{DateTime.Now:O} CPU-Zeit je Prozess, Messung {uhr.Elapsed.TotalSeconds:F1} s, {Environment.ProcessorCount} Kerne{Environment.NewLine}"
-            + string.Join(Environment.NewLine, zeilen);
-    }
+        var nachher = CpuZeiten().ToDictionary(
+            p => p.Key,
+            p => (p.Value.Name, p.Value.Cpu - (vorher.TryGetValue(p.Key, out var v) ? v.Cpu : TimeSpan.Zero)));
+        File.AppendAllText(datei, CpuTabelle($"während der Messung ({uhr.Elapsed.TotalSeconds:F1} s)", nachher));
+    });
+
+    private static string CpuTabelle(string titel, Dictionary<uint, (string Name, TimeSpan Cpu)> zeiten) =>
+        $"--- CPU-Zeit {titel} ---{Environment.NewLine}"
+        + string.Concat(zeiten.OrderByDescending(p => p.Value.Cpu).Take(CpuProzesse)
+            .Select(p => $"{p.Value.Cpu.TotalSeconds,9:F2} s  PID {p.Key,6}  {p.Value.Name}{Environment.NewLine}"));
 
     // WMI statt Process.TotalProcessorTime: liefert auch Systemprozesse (z. B. Defender, Wartung) ohne Adminrechte.
     private static Dictionary<uint, (string Name, TimeSpan Cpu)> CpuZeiten()

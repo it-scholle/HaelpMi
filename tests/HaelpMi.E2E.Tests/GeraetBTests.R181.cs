@@ -25,6 +25,7 @@ public partial class GeraetBTests
             }
 
             var befunde = new List<string>();
+            string? diagnose = null;
             using (var app = new HaelpMiApp())
             {
                 var pid = AgentPid();
@@ -32,7 +33,8 @@ public partial class GeraetBTests
                     ablauf - DateTime.UtcNow + TimeSpan.FromSeconds(60)));
                 if (befunde.Count > 0)
                 {
-                    _ausgabe.WriteLine($"T17: Hinweis auf B fehlt oder passt nicht, Diagnose sofort gesichert unter {Artefakte.SammleSofort(nameof(T17_Regression181_HinweisOhneNeustart), app)}");
+                    diagnose = Artefakte.SammleSofort(nameof(T17_Regression181_HinweisOhneNeustart), app);
+                    _ausgabe.WriteLine($"T17: Hinweis auf B fehlt oder passt nicht, Diagnose sofort gesichert unter {diagnose}");
                 }
 
                 if (AgentPid() != pid)
@@ -42,6 +44,11 @@ public partial class GeraetBTests
             }
 
             Rendezvous.Signal("t17-b-fertig", befunde.Count == 0 ? "Hinweis ok" : string.Join(" | ", befunde));
+            if (diagnose is not null)
+            {
+                Artefakte.SammleProzesse(diagnose);
+            }
+
             await Rendezvous.WaitForAsync("t17-a-fertig", SchrittTimeout);
             await Lizenz.WechselnAsync("nachher", "b", () => Lizenz.Einspielen(Lizenz.Gueltig), SchrittTimeout, "t17");
             MeldeBefunde(befunde);

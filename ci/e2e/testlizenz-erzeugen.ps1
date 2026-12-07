@@ -24,7 +24,7 @@
 
 .PARAMETER KurzAbstandMinuten
     Abstand der Ablaufzeiten unter lizenz-kurz/ (T17 wartet höchstens so lange plus Vorlauf). Beides zusammen
-    muss unter 5 min bleiben: Nach längerer Zeit ohne Eingabe waren die Test-VMs so langsam, dass T17 und der
+    muss unter 5 min bleiben: Nach längerer Zeit ohne Eingabe waren die Test-VMs teils so langsam, dass T17 und der
     folgende T22 scheiterten.
 
 .PARAMETER KurzStunden
