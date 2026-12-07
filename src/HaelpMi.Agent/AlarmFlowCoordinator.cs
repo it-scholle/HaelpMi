@@ -296,8 +296,7 @@ public sealed class AlarmFlowCoordinator
         // Empfänger angeschrieben (derselbe "0/1 empfangen, obwohl längst deaktiviert"-Bug
         // wie beim ursprünglichen Fehlerbericht, nur diesmal weil es nicht mehr aus der
         // Liste verschwindet statt weil die Löschung nie ankam).
-        var disabledDeviceIds = _licenseLimitGuard.GetDisabledDeviceIds();
-        targets = targets.Where(t => !disabledDeviceIds.Contains(t.DeviceId) && !t.Removed).ToList();
+        targets = RecipientResolver.OnlyActive(targets, _licenseLimitGuard.GetDisabledDeviceIds());
 
         // Auch ohne Empfänger startet eine Sitzung (eine Welle im Audit-Log, keine Wiederholung): Das
         // Tastenkürzel darf nie wirkungslos bleiben. Das Popup meldet "Kein Empfänger eingestellt!",
