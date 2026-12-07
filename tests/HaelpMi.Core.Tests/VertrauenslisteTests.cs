@@ -88,6 +88,16 @@ public class VertrauenslisteTests
     }
 
     [Fact]
+    public void NeuGeladenerGleicherAnker_PasstZurBekanntenListe_EinAndererNicht()
+    {
+        var bekannt = _kunde.Liste();
+        var neu = _kunde.ListeBytes(nummer: 2);
+
+        Assert.Equal(2, Vertrauensliste.Pruefe(neu, Vertrauensanker.Lade(_kunde.Anker.Kundengruppe, _kunde.Wurzel.Der), bekannt).Wert!.Nummer);
+        Assert.Throws<ArgumentException>(() => Vertrauensliste.Pruefe(neu, new VertrauenTestUmgebung(_kunde.Anker.Kundengruppe).Anker, bekannt));
+    }
+
+    [Fact]
     public void GesperrterBeitrittAdmin_NurVonDerWurzelGenannteAdminsBleiben()
     {
         var bleibt = _kunde.Geraet(Role.Admin);

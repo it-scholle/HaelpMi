@@ -192,6 +192,28 @@ public class VertrauenAusweisTests
     }
 
     [Fact]
+    public void SignaturwertOhneFuehrendeNull_WirdAbgelehnt()
+    {
+        // Etwa jede zweite Signatur hat ein r mit gesetztem höchstem Bit; nur dort lässt sich die führende Null weglassen.
+        byte[] inhalt, verfahren, signatur;
+        do
+        {
+            var teile = new AsnReader(_kunde.Geraet(Role.User).Ausweis.Geraet, AsnEncodingRules.DER).ReadSequence();
+            inhalt = teile.ReadEncodedValue().ToArray();
+            verfahren = teile.ReadEncodedValue().ToArray();
+            signatur = teile.ReadBitString(out _);
+        }
+        while (signatur[3] != 33);
+
+        byte[] ohneNull = [0x30, (byte)(signatur[1] - 1), 0x02, 32, .. signatur[5..]];
+        var ausweis = new Ausweis(Huelle(inhalt, verfahren, ohneNull), _kunde.BeitrittUser.Der);
+
+        Assert.NotNull(AusweisPruefer.Pruefe(ausweis with { Geraet = Huelle(inhalt, verfahren, signatur) }, _kunde.Anker));
+        Assert.Throws<CryptographicException>(() => Zertifikate.ZerlegeStreng(ausweis.Geraet));
+        Assert.Null(AusweisPruefer.Pruefe(ausweis, _kunde.Anker));
+    }
+
+    [Fact]
     public void AndereKodierungDerGeraeteId_WirdAbgelehnt()
     {
         var gut = _kunde.Geraet(Role.User);

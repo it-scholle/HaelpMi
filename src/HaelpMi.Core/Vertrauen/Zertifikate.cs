@@ -44,11 +44,10 @@ internal static class Zertifikate
             var leser = new AsnReader(signatur, AsnEncodingRules.DER);
             var werte = leser.ReadSequence();
             leser.ThrowIfNotEmpty();
-            werte.ReadIntegerBytes();
-            werte.ReadIntegerBytes();
+            var positiv = IstPositiv(werte.ReadIntegerBytes()) & IstPositiv(werte.ReadIntegerBytes());
             werte.ThrowIfNotEmpty();
 
-            return ungenutzteBits == 0 && oid == AusweisFormat.EcdsaSha256Oid
+            return positiv && ungenutzteBits == 0 && oid == AusweisFormat.EcdsaSha256Oid
                 ? (signierterTeil, signatur)
                 : throw new CryptographicException("Unzulässige Signaturangaben im Zertifikat.");
         }
@@ -75,6 +74,8 @@ internal static class Zertifikate
 
     public static bool IstGeraet(X509Certificate2 zertifikat) =>
         HatZulaessigeErweiterungen(zertifikat, X509KeyUsageFlags.DigitalSignature, out var grenzen) && !grenzen.CertificateAuthority;
+
+    private static bool IstPositiv(ReadOnlyMemory<byte> ganzzahl) => ganzzahl.Span[0] < 0x80;
 
     private static bool HatZulaessigeErweiterungen(
         X509Certificate2 zertifikat, X509KeyUsageFlags verwendung, out X509BasicConstraintsExtension grenzen)

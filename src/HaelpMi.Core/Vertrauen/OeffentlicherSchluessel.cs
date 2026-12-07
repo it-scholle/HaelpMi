@@ -31,7 +31,16 @@ internal sealed class OeffentlicherSchluessel
 
         // Schon hier importieren: Ein Punkt neben der Kurve soll das Lesen scheitern lassen, nicht erst die Signaturprüfung.
         using var probe = ECDsa.Create();
-        probe.ImportSubjectPublicKeyInfo(spki, out _);
+        try
+        {
+            probe.ImportSubjectPublicKeyInfo(spki, out _);
+        }
+        catch (PlatformNotSupportedException ex)
+        {
+            // So meldet Windows einen Punkt neben der Kurve.
+            throw new CryptographicException("Der Schlüssel ist kein gültiger Punkt auf P-256.", ex);
+        }
+
         return new OeffentlicherSchluessel(spki);
     }
 
