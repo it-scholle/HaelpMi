@@ -1,0 +1,127 @@
+name: Spike 317
+# Machbarkeitsprüfung, nur auf spike/317-machbarkeit, wird nie nach develop übernommen.
+# Auf der E2E-VM B nur mit Label "spike-317-vm"; gleiche Absicherung und Warteschlange wie e2e.yml.
+on:
+  pull_request:
+    types: [opened, synchronize, labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event.action == 'labeled' && github.event.label.name == 'spike-317-vm' && 'e2e-pve-nzxt' || (github.event.action == 'labeled' && format('spike-317-noop-{0}', github.run_id) || 'spike-317') }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: 1
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+
+jobs:
+  bauen:
+    name: Probe und Installer bauen
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.event.action != 'labeled' || github.event.label.name == 'spike-317-vm')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: ./spike/317/bauen.ps1 -Ausgabe spike-aus
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spike-317
+          path: spike-aus/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  hosted:
+    name: Prüfung auf ${{ matrix.os }}
+    needs: bauen
+    if: github.event.action != 'labeled'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: spike-317
+          path: C:\spike317
+      - name: Prüfen
+        run: |
+          C:\spike317\probe\Probe317.exe lauf C:\spike317\lauf C:\spike317\setups "${{ matrix.os }}"
+          exit $LASTEXITCODE
+      - name: Summary
+        if: always()
+        run: if (Test-Path C:\spike317\lauf\bericht.md) { Get-Content C:\spike317\lauf\bericht.md -Raw >> $env:GITHUB_STEP_SUMMARY }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bericht-${{ matrix.os }}
+          path: C:\spike317\lauf
+
+  reset:
+    name: VM B zurücksetzen
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.action == 'labeled' && github.event.label.name == 'spike-317-vm'
+    runs-on: [self-hosted, pve-orchestrator]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: ci/e2e/pve-reset.sh "$(ci/e2e/geraete.sh vmids b)"
+
+  vm:
+    name: Prüfung auf VM B
+    needs: [bauen, reset]
+    if: github.event.action == 'labeled' && github.event.label.name == 'spike-317-vm'
+    runs-on: [self-hosted, haelpmi-e2e, vm-b]
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: spike-317
+          path: C:\spike317
+      - name: Prüfen (erhöht)
+        run: |
+          $p = Start-Process pwsh -Verb RunAs -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', '"& C:\spike317\probe\Probe317.exe lauf C:\spike317\lauf C:\spike317\setups VM-B *> C:\spike317\konsole.txt; exit $LASTEXITCODE"'
+          $p.WaitForExit()
+          Get-Content C:\spike317\konsole.txt
+          exit $p.ExitCode
+      - name: Ergebnisse einsammeln
+        if: always()
+        run: |
+          New-Item -ItemType Directory -Force -Path spike-out | Out-Null
+          if (Test-Path C:\spike317\lauf) { Copy-Item C:\spike317\lauf\* spike-out -Recurse -Force }
+          if (Test-Path C:\spike317\lauf\bericht.md) { Get-Content C:\spike317\lauf\bericht.md -Raw >> $env:GITHUB_STEP_SUMMARY }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bericht-vm-b
+          path: spike-out/
+
+  stop:
+    name: VM B herunterfahren
+    needs: [reset, vm]
+    if: always() && needs.reset.result != 'skipped'
+    runs-on: [self-hosted, pve-orchestrator]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: ci/e2e/pve-stop.sh "$(ci/e2e/geraete.sh vmids b)"

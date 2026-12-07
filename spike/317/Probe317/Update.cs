@@ -1,0 +1,121 @@
+using System.Diagnostics;
+using System.Net.NetworkInformation;
+
+namespace Probe317;
+
+/// <summary>Läuft als SYSTEM wie der geplante Helfer: sichern, Installer still starten, Agent je Sitzung starten, Rückweg.</summary>
+internal static class Update
+{
+    private const int AlarmPort = 51501;
+    private static readonly string Programm = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "HaelpMi");
+
+    public static bool PortOffen() => IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == AlarmPort);
+
+    public static bool WartePort(bool offen, TimeSpan zeit)
+    {
+        var uhr = Stopwatch.StartNew();
+        while (PortOffen() != offen) { if (uhr.Elapsed > zeit) return false; Thread.Sleep(50); }
+        return true;
+    }
+
+    public static int[] AgentSitzungen()
+    {
+        var p = Process.GetProcessesByName("HaelpMi.Agent");
+        try { return [.. p.Select(x => x.SessionId).Distinct().Order()]; } finally { foreach (var x in p) x.Dispose(); }
+    }
+
+    public static string Zyklen(string installer, string sicherung, int anzahl, string logOrdner)
+    {
+        List<string> zeilen = [];
+        List<double> luecken = [], rueckwege = [];
+        for (var i = 1; i <= anzahl; i++)
+        {
+            var sitzungen = Win.Sitzungen().Where(s => s.Nutzer.Length > 0).Select(s => s.Id).Order().ToArray();
+            var uhr = Stopwatch.StartNew();
+            Kopiere(Programm, sicherung);
+            var sichern = uhr.ElapsedMilliseconds;
+
+            using var luecke = new Luecke();
+            uhr.Restart();
+            using (var p = Process.Start(installer, ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/LOG=" + Path.Combine(logOrdner, $"update-{i}.log")]))
+            {
+                if (!p.WaitForExit(TimeSpan.FromMinutes(10))) throw new TimeoutException("Installer");
+                if (p.ExitCode != 0) throw new InvalidOperationException($"Installer endete mit {p.ExitCode}");
+            }
+            var setup = uhr.ElapsedMilliseconds;
+            StarteAgents(sitzungen);
+            if (!WartePort(true, TimeSpan.FromMinutes(2))) throw new TimeoutException("Alarm-Port nach Update nicht offen");
+            var ms = luecke.Ende();
+            luecken.Add(ms);
+            var agents = AgentsWarten(sitzungen);
+
+            using var rueck = new Luecke();
+            BeendeAgents();
+            Kopiere(sicherung, Programm);
+            StarteAgents(sitzungen);
+            if (!WartePort(true, TimeSpan.FromMinutes(2))) throw new TimeoutException("Alarm-Port nach Rückweg nicht offen");
+            rueckwege.Add(rueck.Ende());
+            AgentsWarten(sitzungen);
+            zeilen.Add(FormattableString.Invariant($"Zyklus {i}: Sichern {sichern} ms, Installer {setup} ms, Unterbrechung {ms:0} ms, Rückweg-Unterbrechung {rueckwege[^1]:0} ms, Agent in Sitzung {agents}"));
+        }
+        zeilen.Add($"Unterbrechung Update: {Statistik.Ms(luecken)}");
+        zeilen.Add($"Unterbrechung Rückweg: {Statistik.Ms(rueckwege)}");
+        return string.Join("\n", zeilen);
+    }
+
+    private static string AgentsWarten(int[] sitzungen)
+    {
+        var uhr = Stopwatch.StartNew();
+        while (!AgentSitzungen().SequenceEqual(sitzungen))
+        {
+            if (uhr.Elapsed > TimeSpan.FromSeconds(30)) throw new InvalidOperationException($"Agent in Sitzung {string.Join(",", AgentSitzungen())}, erwartet {string.Join(",", sitzungen)}");
+            Thread.Sleep(200);
+        }
+        return string.Join(",", sitzungen);
+    }
+
+    private static void StarteAgents(int[] sitzungen)
+    {
+        foreach (var s in sitzungen) Win.StarteInSitzung(s, Path.Combine(Programm, "HaelpMi.Agent.exe"), "--post-install");
+    }
+
+    public static void BeendeAgents()
+    {
+        foreach (var p in Process.GetProcessesByName("HaelpMi.Agent")) using (p) { p.Kill(); p.WaitForExit(10000); }
+    }
+
+    private static void Kopiere(string von, string nach)
+    {
+        // Robocopy: Exit-Codes unter 8 sind Erfolg.
+        var (code, text) = Umgebung.Starte(Path.Combine(Environment.SystemDirectory, "robocopy.exe"), von, nach, "/MIR", "/R:2", "/W:1", "/NFL", "/NDL", "/NP", "/NJH");
+        if (code >= 8) throw new IOException($"robocopy {code}: {text}");
+    }
+
+    /// <summary>Misst, wie lange der Alarm-Port nicht lauscht (Auflösung etwa 25 ms).</summary>
+    private sealed class Luecke : IDisposable
+    {
+        private readonly Stopwatch _uhr = Stopwatch.StartNew();
+        private readonly CancellationTokenSource _ende = new();
+        private readonly Task _t;
+        private double _zu = -1, _auf = -1;
+
+        public Luecke() => _t = Task.Run(() =>
+        {
+            while (!_ende.IsCancellationRequested)
+            {
+                var offen = PortOffen();
+                if (!offen && _zu < 0) _zu = _uhr.Elapsed.TotalMilliseconds;
+                if (offen && _zu >= 0) { _auf = _uhr.Elapsed.TotalMilliseconds; return; }
+                Thread.Sleep(25);
+            }
+        });
+
+        public double Ende()
+        {
+            if (!_t.Wait(TimeSpan.FromSeconds(5)) || _zu < 0 || _auf < 0) throw new InvalidOperationException("Port-Lücke nicht erfasst");
+            return _auf - _zu;
+        }
+
+        public void Dispose() { _ende.Cancel(); _t.Wait(); }
+    }
+}
