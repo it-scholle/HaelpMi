@@ -16,7 +16,7 @@
 4. **Dringend empfohlen in 1.0:** die signierte Konfiguration einschließlich Deaktivierung (#15).
 5. **In 1.1**, als erstes automatisch verteiltes Update: signierte Alarme. So bleibt der frisch
    stabilisierte Alarmweg in 1.0 unverändert. Verschlüsselung (#14) folgt danach.
-6. **Aufwand:** Hintergrundprozess in 1.0 etwa 20 Sessions (78 h), mit #15 etwa 23 Sessions (90 h).
+6. **Aufwand:** Hintergrundprozess in 1.0 etwa 24 Sessions (94 h), mit #15 etwa 28 Sessions (110 h).
 
 ### Begriffe
 
@@ -56,7 +56,7 @@ ausgeliefert wird; der Code selbst ist unverändert.
 | Wellen nach `AGENTS.md` sind nicht umgesetzt, `IsMyTurn` nutzt noch die alte Quote | Freigabe müsste stufenweise erfolgen | Wellen neu, siehe C |
 | Paket wird komplett in den Speicher geladen, Zeitlimit 60 s | scheitert bei langsamem WLAN | auf Platte streamen, Zeitlimit je Datenblock |
 
-Wiederverwendbar sind das Muster des Abrufs (Port 51506), `UpdateLockoutStore`, das Muster der
+Wiederverwendbar sind das Muster des Abrufs (Port 51506), das Muster von `UpdateLockoutStore` (Speicherort muss zum Dienst), das der
 Named-Pipe-Kommunikation und der numerische Versionsvergleich.
 
 ### Vor wem wir schützen
@@ -64,13 +64,16 @@ Named-Pipe-Kommunikation und der numerische Versionsvergleich.
 | Angreifer | Ziel dieses Plans |
 |---|---|
 | Fremdes Gerät im selben Netz, kann mitlesen und senden | kann weder Updates, Konfiguration, Deaktivierung noch (ab 1.1) Alarme fälschen |
-| Übernommener User-PC des Kunden | kann nur im eigenen Namen Alarme auslösen; keine Updates, keine Konfiguration |
+| Übernommener User-PC des Kunden | keine Updates, keine Konfiguration; Alarme ab 1.1 nur im eigenen Namen, sobald ein Admin die Geräte bestätigt hat (siehe A) |
 | Normaler Windows-Nutzer an einem HälpMi-PC | kommt weder an SYSTEM-Rechte noch an den Admin-Schlüssel |
 | Übernommenes Admin-Gerät | kann Konfiguration ändern und echte Updates freigeben, aber **kein eigenes Programm** verteilen; sperrbar |
 
 Nicht abwehrbar: ein lokaler Windows-Administrator auf seinem eigenen PC, Stören des Netzes (Kabel
 ziehen, Pakete verwerfen) und das Zurückhalten von Updates. Solche Ausfälle müssen sichtbar werden. Mitlesen bleibt bis zur
 Verschlüsselung (#14) möglich.
+
+**Bis 1.1 bleibt offen:** Alarme, Quittungen und Adressangaben der Geräte sind in 1.0 weiterhin
+ungeprüft. „Empfangen: 1 von 1“ ist bis dahin kein Beweis.
 
 ## A. Vertrauensmodell: Wer signiert was?
 
@@ -96,7 +99,14 @@ Verschlüsselung (#14) möglich.
   `X509Chain` gegen genau eine eigene Wurzel (`CustomRootTrust`), ohne Windows-Zertifikatspeicher und
   ohne Netzabrufe.
 - **Die Rolle kommt aus der ausstellenden Zwischenstelle**, nie aus einer Angabe im Geräteausweis. Wer
-  nur den User-Installer hat, kann deshalb keinen Admin-Ausweis erzeugen.
+  nur den User-Installer hat, kann deshalb keinen Admin-Ausweis erzeugen. Die Kette hat genau drei
+  Glieder: Kundenwurzel, Zwischenstelle (`pathLen=0`, Rolle als Erweiterung), Geräteausweis (`CA=false`).
+- **Uhr und Netz:** Die Prüfung ignoriert die Gültigkeitszeit (`IgnoreNotTimeValid`), ruft keine
+  Sperrlisten ab (`NoCheck`) und lädt keine Zertifikate nach (`DisableCertificateDownloads`).
+- **Geräteverzeichnis:** Mit dem User-Installer lässt sich ein Ausweis auf jede beliebige Geräte-ID
+  ausstellen. Maßgeblich ist deshalb die Zuordnung Geräte-ID → Schlüssel im admin-signierten Verzeichnis
+  der Konfiguration (AP 4). Neue Geräte gelten als „nicht bestätigt“, bis ein Admin sie übernimmt;
+  Widersprüche sieht der Admin im Dashboard. Das Verzeichnis bestätigt nur User-Geräte, nie Admins.
 
 ### Signierter Umschlag
 
@@ -115,24 +125,39 @@ Formatversion, Kundengruppen-ID und Inhalt gemeinsam, jedes Feld mit Längenanga
 | Gefahr | Schutz |
 |---|---|
 | Alte Konfiguration erneut gesendet | signierter Zähler; nur ein höherer Stand gilt. Bei Gleichstand entscheiden signierter Zeitpunkt und Geräte-ID (löst #184) |
-| Alte Update-Freigabe erneut gesendet | fortlaufende Nummer; der Dienst merkt sich die höchste an einer nur für SYSTEM beschreibbaren Stelle |
+| Alte Update-Freigabe erneut gesendet | Vergleich nach (Epoche, Nummer); der Dienst merkt sich den höchsten Stand an einer nur für SYSTEM beschreibbaren Stelle. Bei Gleichstand gewinnt „gestoppt“. Zusätzlich Aktualitätsprüfung beim Admin-Gerät (siehe C, Schritt 7), damit auch frisch installierte PCs keine alte Freigabe annehmen |
 | Downgrade | Version steht im signierten Manifest und muss höher sein als die installierte |
 | Gefälschte Admin-Rolle | Rechte nur über den Admin-Ausweis, das Feld `Role` dient nur noch der Anzeige |
-| Fremder Ausweis für eine bekannte Geräte-ID | der zuerst geprüfte Schlüssel bleibt gemerkt; ein Wechsel braucht die Bestätigung eines Admins |
+| Fremder Ausweis für eine bekannte Geräte-ID | es gilt der Schlüssel im Geräteverzeichnis; ein Wechsel braucht die Bestätigung eines Admins |
 | Admin-PC gestohlen oder Beitrittsschlüssel bekannt | **Vertrauensliste**, signiert von der Kundenwurzel: gesperrte Ausweise, gültige Epoche |
 | Falsch gehende PC-Uhr | keine Entscheidung hängt allein an der Uhr; Ausweise laufen nicht zeitgesteuert ab, sie werden gesperrt |
 
-Die **Epoche** ist eine Zahl in der Vertrauensliste. Konfigurationen werden nach (Epoche, Zähler)
-verglichen. So lässt sich ein absichtlich extrem hochgezählter Stand eines gesperrten Admins
-überholen. Wird ein **Beitrittsschlüssel** gesperrt, gelten die damit ausgestellten Ausweise nur weiter,
-wenn sie im signierten Geräteverzeichnis der Konfiguration stehen; ein verbliebener Admin signiert
-dieses Verzeichnis. Ein selbst angegebenes Ausstelldatum zählt nie.
+Die **Epoche** ist eine Zahl in der Vertrauensliste. Konfigurationen und Freigaben werden nach (Epoche,
+Zähler) verglichen; ihre Epoche darf nie höher sein als die der geltenden Vertrauensliste. Freigaben müssen
+ihr genau entsprechen. So lässt sich ein absichtlich extrem hochgezählter Stand eines gesperrten Admins
+überholen. Die Vertrauensliste selbst hat eine eigene, nur steigende Nummer, die der Dienst speichert.
+
+**Sperren:**
+
+- Wird der **Beitrittsschlüssel Admin** gesperrt, nennt die Vertrauensliste selbst die Fingerabdrücke aller
+  weiter gültigen Admin-Ausweise. Nur die Kundenwurzel entscheidet, wer Admin bleibt. Ein Admin kann sich
+  oder andere nicht selbst bestätigen, sonst wäre die Sperre wirkungslos.
+- Wird der **Beitrittsschlüssel User** gesperrt, gelten Ausweise weiter, die im Geräteverzeichnis stehen,
+  sofern es ein laut Vertrauensliste gültiger Admin signiert hat. Ein selbst angegebenes Ausstelldatum zählt nie.
+- **Alarme laufen weiter:** Eine vor der Sperre angenommene Konfiguration des gesperrten Admins bleibt in
+  Betrieb, bis ein gültiger Admin neu signiert. Sie wird nicht weitergegeben, und das Dashboard fordert zum
+  Neusignieren auf.
+- Sperren erstellt der Anbieter. **Bis AP 12 fertig ist, kann niemand sperren**; die Geräte verstehen und
+  verteilen Sperren aber schon ab 1.0.
+
+**Restrisiko:** Ein lokaler Nutzer kann auf seinem PC eine ältere, gültig signierte Konfiguration zurücklegen.
+Der nächste Abgleich korrigiert das.
 
 ### Schlüsselverlust und Wechsel
 
 | Fall | Vorgehen |
 |---|---|
-| Anbieter-Schlüssel verloren | Update mit dem Reserveschlüssel signieren; es bringt ein neues Schlüsselpaar mit |
+| Anbieter-Schlüssel verloren | Update mit dem Reserveschlüssel signieren; es bringt ein neues Schlüsselpaar mit (Brückenversion, siehe unten) |
 | Anbieter-Schlüssel gestohlen | Dieb braucht zusätzlich die Freigabe eines Kunden-Admins. Sofort Update mit dem Reserveschlüssel, das den alten Schlüssel sperrt; Kunden warnen |
 | Beide Anbieter-Schlüssel verloren | einmal von Hand auf allen PCs installieren |
 | Admin-PC defekt | neuer Admin-PC mit Admin-Installer und Passwort; Altgerät sperren |
@@ -140,6 +165,12 @@ dieses Verzeichnis. Ein selbst angegebenes Ausstelldatum zählt nie.
 | User-PC neu aufgesetzt | User-Installer, neue Geräte-ID wie heute |
 | Kundenwurzel gestohlen | neue Wurzel über neue Installer auf allen PCs. Deshalb bleibt sie ausschließlich in Vaultwarden |
 | Kundenwurzel verloren | laufender Betrieb und Updates gehen weiter; neue Beitrittsschlüssel und Sperren nicht mehr. Deshalb Sicherung des Tresors |
+
+**Brückenversion:** Ein PC, der beim Schlüsselwechsel ausgeschaltet war, kennt die neuen Schlüssel nicht. Deshalb
+trägt das Manifest ab 1.0 eine **Liste** von Signaturen; eine gültige Signatur eines bekannten, nicht
+gesperrten Schlüssels genügt. Das Admin-Gerät hält Brückenversion und aktuelle Version vor, und die Freigabe
+nennt beide. Der PC aktualisiert sich dann in zwei Schritten, gesteuert über die „kleinste Ausgangsversion“.
+Das Format muss in 1.0 stimmen, später ist es nicht nachrüstbar.
 
 ## B. Alarme fälschungssicher machen
 
@@ -182,7 +213,9 @@ werden beim Agent-Start vorgewärmt. Ein TPM-Chip wird für Alarme nicht genutzt
 - Ein fehlender Alarm ist schlimmer als ein falscher. Der Agent prüft daher bei jedem Start, ob er
   signieren und prüfen kann. Wenn nicht, meldet er das sichtbar mit Lösungsweg („HälpMi reparieren“).
 - **Übergangsmodus** (Voreinstellung bei Bestandskunden): Alarme ohne Signatur werden weiter angezeigt,
-  mit dem Hinweis „Absender nicht geprüft“.
+  mit dem Hinweis „Absender nicht geprüft“. Steht für das angebliche Absendergerät schon ein Schlüssel im
+  Verzeichnis, erscheint eine deutliche Warnung; unsignierte Quittungen und Rückmeldungen in seinem Namen
+  zählen nicht. Sonst genügte es, die Signatur wegzulassen.
 - **Strenger Modus:** Alarme ohne gültige Signatur werden verworfen und protokolliert. Der Admin
   schaltet ihn bewusst ein; das Dashboard nennt vorher alle Geräte, die noch nicht signieren. Die
   Einstellung steht in der signierten Konfiguration. Neue Kunden starten streng.
@@ -214,7 +247,8 @@ Rolle, Kundengruppe, Geräte-ID und Schlüssel unverändert.
 | Aufwand | Grundlage dieser Schätzung | geschätzt 5–7 Sessions mehr |
 
 Die Unterbrechung ist beim Empfang vertretbar: Ein Alarm wird alle 5 s bis zu 5 min lang wiederholt und
-erreicht den PC danach. Während dieser Sekunden kann der PC aber selbst keinen Alarm auslösen. Deshalb
+erreicht den PC danach, sofern er noch läuft; haben schon genug Personen reagiert, sieht dieser PC ihn
+nicht. Während dieser Sekunden kann der PC aber selbst keinen Alarm auslösen. Deshalb
 aktualisieren nie alle gleichzeitig, nie während eines laufenden Alarms, und der Nutzer sieht vorher
 einen Hinweis mit „Später“ (begrenzt oft).
 
@@ -230,38 +264,59 @@ und braucht die Zustimmung des Repo-Owners (Entscheidung 2).
    Anbieter-Signatur, **bevor** irgendetwas daraus ausgeführt wird.
 3. **Admin-PC zuerst:** Er aktualisiert sich auf demselben Weg und prüft sich selbst.
 4. **Freigabe:** „Version X an alle Geräte verteilen“. Der Admin-Schlüssel signiert Kundengruppe, Version,
-   Hash des Manifests, Hash des Pakets, laufende Nummer und Zustand (freigegeben oder gestoppt).
+   Hash des Manifests, Hash des Pakets, Epoche, laufende Nummer, Zustand (freigegeben oder gestoppt) und die
+   Geräteschlüssel der Admin-PCs, die verteilen dürfen. Signiert wird nur im Dashboard nach ausdrücklicher
+   Bestätigung, nie automatisch.
 5. **Bekanntgabe:** sofort per Broadcast und im Boot-Call. Kein Polling. Ausgeschaltete PCs erfahren es beim
    nächsten Start.
 6. **Abruf:** Der Agent lädt das Paket **von einem Admin-Gerät** (Port 51506), höchstens drei PCs gleichzeitig,
    nach Abbruch fortsetzbar. In 1.0 geben User-PCs keine Pakete weiter.
-7. **Prüfung durch den Dienst:** Der Agent übergibt nur den Pfad. Der Dienst kopiert Paket, Manifest und
-   Freigabe in einen nur für SYSTEM beschreibbaren Ordner unter „Programme“ und prüft **diese Kopie**:
+7. **Prüfung durch den Dienst:** Der Agent sendet Paket, Manifest und Freigabe als Daten über die Named Pipe,
+   keinen Pfad. Der Dienst schreibt sie in einen nur für SYSTEM beschreibbaren Ordner unter „Programme“ und
+   prüft **diese Kopie**:
    - Anbieter-Signatur, Produkt, Architektur, Test oder Produktiv, Größe, Hash
    - Admin-Signatur, Admin-Ausweis nicht gesperrt, Kundengruppe, laufende Nummer, nicht gestoppt
+   - Aktualität: Der Dienst erzeugt eine Challenge, der Agent reicht sie an ein in der Freigabe genanntes
+     Admin-Gerät weiter. Dieses signiert Challenge und aktuellen Freigabestand mit seinem Geräteschlüssel.
+     Ohne passende Antwort wird nicht installiert
    - Version höher als die installierte, Ausgangsversion passend, Version hier nicht schon gescheitert
 8. **Installation:** siehe „Helfer und Rückweg“.
 9. **Meldung:** Das Gerät sendet einen Boot-Call mit neuer Version bzw. Fehlercode. Das Dashboard zeigt je Gerät
-   „aktuell“, „ausstehend“ oder „fehlgeschlagen“ mit Lösungsweg.
+   „aktuell“, „ausstehend“ oder „fehlgeschlagen“ mit Lösungsweg. Diese Meldung signiert das Gerät schon in
+   1.0 mit seinem Geräteschlüssel.
+
+**Neue PCs:** Das Update-Paket ist kundenneutral und ersetzt den User-Installer auf dem Admin-PC nicht. Ein neuer
+PC startet deshalb mit dem Stand dieses Installers und aktualisiert sich danach selbst. Das Admin-Gerät hält
+Paket und Freigabe dafür dauerhaft vor. Nach einer Sperre des Beitrittsschlüssels liefert der Anbieter einen
+neuen Admin-Installer.
 
 ### Update-Dienst
 
 - Läuft als SYSTEM, spricht nie ins Netz und nimmt nur vier Befehle an: Status, Update prüfen und
   installieren, Vertrauensliste übernehmen, Agent meldet sich bereit.
 - Die Named Pipe bleibt für angemeldete Nutzer offen, Zugriff über das Netz wird ausdrücklich verweigert.
-  Das ist sicher, weil der Dienst dem Aufrufer nichts glaubt: Wer ihn aufruft, kann höchstens ein echtes,
-  freigegebenes, neueres Update starten.
-- Er führt keine Pfade, Argumente oder Versionsnummern des Aufrufers aus. Verknüpfungen und Junctions in
-  übergebenen Pfaden werden abgelehnt, Größen und Häufigkeit begrenzt.
-- Vertrauensanker sind nur das eigene Programm und `deployment.json`, beide schreibgeschützt für normale
-  Nutzer. Nichts aus `%ProgramData%\HaelpMi` gilt ungeprüft.
+  Der Dienst glaubt dem Aufrufer nichts: Wer ihn aufruft, kann höchstens ein echtes, freigegebenes, neueres
+  Update starten.
+- „Bereit“ zählt nur von dem Prozess, den der Helfer selbst gestartet hat, mit Einmalwert. Sonst könnte ein
+  beliebiges Programm den Rückweg verhindern.
+- Er nimmt keine Pfade, Argumente oder Versionsnummern des Aufrufers an. Größen und Häufigkeit sind begrenzt.
+- Die Pipe wird mit `FirstPipeInstance`, kurzem Lese-Zeitlimit und mehreren Instanzen angelegt. Der Agent prüft,
+  dass die Gegenstelle als SYSTEM läuft.
+- **Fester Ort:** Dienst, Helfer, Vertrauensanker (Kopie der Kundenwurzel), Journal, Zähler, gescheiterte
+  Versionen, Sicherung und Dienst-Log liegen immer unter `{commonpf64}`, schreibbar nur für SYSTEM und
+  Administratoren. Der Dienst prüft diese Rechte beim Start und verweigert sonst Updates.
+- **Kein SYSTEM-Zugriff auf `%ProgramData%\HaelpMi`:** Normale Nutzer können diesen Ordner ersetzen, etwa durch
+  eine Umleitung (Junction) auf Systemordner. Dienst und Helfer lesen, schreiben und löschen dort nie. Auch
+  `HaelpMi-Update.iss` fasst den Ordner nicht an und setzt `RedirectionGuard=yes` ausdrücklich.
+- Windows-Programme wie `netsh.exe` werden nur mit vollem Pfad und festem Arbeitsordner gestartet.
 
 ### Helfer und Rückweg
 
 Der Installer ersetzt auch den Dienst. Deshalb überwacht ihn ein **Helfer**: eine Kopie der bisherigen,
-funktionierenden Dienst-Version im geschützten Ordner.
+funktionierenden Dienst-Version samt .NET-Laufzeit im geschützten Ordner. Er lädt nichts aus dem Programmordner.
 
-1. Freien Speicherplatz prüfen; Programmordner, Registry-Eintrag und JSON-Daten sichern.
+1. Freien Speicherplatz prüfen; Programmordner und Registry-Eintrag sichern. JSON-Daten bleiben unberührt:
+   Neue Versionen schreiben sie so, dass die vorherige Version sie noch lesen kann.
 2. Zustand ins Journal schreiben und eine einmalige SYSTEM-Aufgabe „beim Hochfahren fortsetzen“ anlegen.
 3. Installer still starten. Er startet selbst keinen Agent.
 4. Dienst starten, Agent in **jeder** zuvor aktiven Benutzersitzung mit deren Rechten starten (löst #178).
@@ -281,10 +336,13 @@ Der Rückweg ist kein Downgrade von außen: Er nutzt nur die lokale, geschützte
   PCs alle hinter ihnen.
 - Die erste Welle ist genau ein Gerät. Der Rest folgt erst nach dessen Erfolgsmeldung; damit bleibt die
   geforderte Peer-Bestätigung erhalten.
-- Nach drei gescheiterten Geräten stoppt das Admin-Gerät die Verteilung mit einer signierten Stopp-Nachricht.
-  Manuell geht das jederzeit („Verteilung stoppen“).
-- Bis Boot-Calls signiert sind (1.1), könnte ein Fremder Erfolgs- oder Fehlermeldungen vortäuschen. Das
-  ändert höchstens Tempo oder Abbruch der Verteilung, nie den Inhalt.
+- Es zählen nur signierte Erfolgs- und Fehlermeldungen. Zusätzlich wartet jedes Gerät vor der Installation
+  eine zufällige Zeit, die nicht von Meldungen anderer abhängt.
+- Nach drei gescheiterten Geräten liefert das Admin-Gerät nichts mehr aus und bestätigt keine Aktualität mehr.
+  Das geht ohne Admin-Schlüssel, also auch wenn der berechtigte Nutzer abgemeldet ist. Die signierte
+  Stopp-Nachricht folgt, sobald er sie im Dashboard bestätigt. Manuell geht das jederzeit („Verteilung stoppen“).
+- Restrisiko: Wer sich mit dem User-Installer viele Geräte ausstellt, kann Meldungen fälschen. Das ändert
+  Tempo oder Abbruch der Verteilung, nie den Inhalt. Mit AP 4 zählen nur bestätigte Geräte.
 
 ### Minimum für 1.0 und was später kommt
 
@@ -295,8 +353,10 @@ Der Rückweg ist kein Downgrade von außen: Er nutzt nur die lokale, geschützte
 | Update-Dienst mit Helfer, Selbsttest, Rückweg | zwingend | |
 | Abruf, Freigabeprüfung und einfache Wellen im Agent | zwingend | |
 | Dashboard: Datei einlesen, freigeben, stoppen, Stand je Gerät | zwingend, schlicht | schönere Übersicht |
+| Vertrauensliste im Dashboard einlesen, an alle Geräte verteilen, an den Dienst übergeben | zwingend | |
+| Manifest mit Signaturliste, Brückenversion | zwingend | |
 | Erprobung 1.0.0 → 1.0.1 ohne Handarbeit | zwingend vor Auslieferung | |
-| Vertrauensliste im Install-Creator erstellen | | 1.1, betrifft nur das Entwickler-Werkzeug |
+| Sperren im Install-Creator erstellen (die Anfangsliste entsteht schon in AP 2) | | 1.1, betrifft nur das Entwickler-Werkzeug |
 | Weitergabe durch User-PCs, Zeitfenster, Download aus dem Internet | | bei Bedarf |
 
 Die Dashboard-Seite ließe sich technisch nachreichen, weil der Admin ohnehin von Hand aktualisiert wird.
@@ -314,8 +374,11 @@ Anmeldung. Das folgt aus der Regel, dass nur der Agent ins Netz spricht.
    müssen erhalten bleiben (#62).
 2. Anbieter- und Reserveschlüssel einmalig erzeugen; Reserve offline ablegen und die Wiederherstellung üben.
 3. Beim ersten 1.0-Build eines Kunden erzeugt der Install-Creator Kundenwurzel und Beitrittsschlüssel,
-   speichert sie im Tresor und bricht ab, wenn das Speichern scheitert.
-4. Geheime Schlüssel gelangen als kurzlebige Datei in den Installer, nie als Kommandozeilen-Argument.
+   speichert sie im Tresor und bricht ab, wenn das Speichern scheitert. Jeder Installer enthält die beim Bau
+   aktuelle Vertrauensliste.
+4. Geheime Schlüssel und das Installer-Passwort gelangen als kurzlebige Datei in den Build, nie als
+   Kommandozeilen-Argument (das Passwort heute noch per `/DInstallerPassword`). Schlüssel stehen nur unter
+   `[Files]`, denn nur das verschlüsselt Inno.
 5. Der Admin-Installer wird mit der eingebauten Inno-Verschlüsselung (`Encryption=yes`, XChaCha20,
    PBKDF2) gebaut. Das Passwort wird Pflicht und vom Install-Creator zufällig erzeugt (Entscheidung 3).
    Es geht auf getrenntem Weg an den Kunden.
@@ -323,6 +386,12 @@ Anmeldung. Das folgt aus der Regel, dass nur der Agent ins Netz spricht.
 Der Admin-Installer enthält den fertigen User-Installer. Dessen Beitrittsschlüssel ist nicht geheim vor dem
 Kunden; wer die Datei hat, kann ein weiteres **User-Gerät** anmelden. Es erscheint im Dashboard und ist
 sperrbar. Die Datei gehört deshalb nicht auf eine öffentlich zugängliche Ablage.
+
+### Installationsordner
+
+Der Zielordner ist heute frei wählbar. Außerhalb von „Programme“ könnten normale Nutzer oft Dateien austauschen.
+1.0 gibt den Ordner deshalb fest vor (`DisableDirPage=yes`, `/DIR` außerhalb von „Programme“ wird abgelehnt).
+Liegt eine Bestandsinstallation woanders, zieht der Installer sie um oder bricht mit Lösungsweg ab.
 
 ### Beim Kunden, einmalig von Hand
 
@@ -340,11 +409,13 @@ sperrbar. Die Datei gehört deshalb nicht auf eine öffentlich zugängliche Abla
 | Von → an | Verhalten |
 |---|---|
 | Alarm in allen Richtungen | unverändert; in 1.0 bleibt das Alarmprotokoll gleich |
-| Konfiguration 1.0 → 0.46.1 | Antwort enthält zusätzlich die alte Form, das Altgerät übernimmt sie |
+| Konfiguration 1.0 → 0.46.1 | Neue Geräte kennzeichnen ihre Anfrage und bekommen nur den signierten Umschlag. Anfragen ohne Kennzeichen bekommen ausschließlich die alte Form |
 | Konfiguration 0.46.1 → 1.0 | wird ignoriert. Deshalb Admin-PCs zuerst |
 | Deaktivierung 1.0 → 0.46.1 | zusätzlich auf dem alten Weg |
 | Deaktivierung 0.46.1 → 1.0 | wird ignoriert |
 
+- Altgeräte lesen höchstens 8 KiB je Nachricht und verwerfen längere ohne Meldung. Deshalb nie beide Formen
+  zusammen senden. Passt schon die alte Form nicht, warnt das Dashboard.
 - Ein User-PC, der vor dem Admin aktualisiert wurde, nutzt seine vorhandene Konfiguration weiter, bis die
   erste signierte eintrifft. Danach gilt für ihn nie wieder eine unsignierte.
 - Altgeräte bleiben bis zu ihrem Update angreifbar wie heute.
@@ -357,7 +428,9 @@ sperrbar. Die Datei gehört deshalb nicht auf eine öffentlich zugängliche Abla
 - Geräteschlüssel: nutzbar für angemeldete Nutzer, weil der Agent in deren Kontext läuft. Wer am PC sitzt,
   kann dort ohnehin einen Alarm auslösen.
 - Admin-Schlüssel: nutzbar nur für den Windows-Nutzer mit Dashboard-Zugang, gebunden an dessen SID statt
-  an den Namen wie heute in `installed-by.json`. #293 (Wechsel User → Admin) muss dieselbe Stelle nutzen.
+  an den Namen wie heute in `installed-by.json`. Der Name ist nicht eindeutig, und bei einer Installation mit
+  fremdem Administratorkonto kann es das falsche sein. Der Admin-Installer zeigt deshalb das Konto
+  (Domäne\Name) und lässt es bestätigen oder ändern. #293 (Wechsel User → Admin) muss dieselbe Stelle nutzen.
 - Reparatur und Update behalten Schlüssel. Deinstallation mit „Daten entfernen“ löscht sie.
 
 ## E. Arbeitspakete
@@ -369,23 +442,23 @@ Entscheidungen kommt hinzu. Jedes Paket wird nach Freigabe ein eigenes Ticket.
 
 | AP | Inhalt | Hängt ab von | Sessions | Stunden | Pflicht für Hintergrundprozess |
 |---|---|---|---|---|---|
-| 0 | Machbarkeit unter Windows: Schlüsselrechte, X.509-Prüfung ohne Netz, stiller Installer als SYSTEM, Agent-Start je Sitzung, Zeiten messen | Entscheidungen | 1 | 4 | ja |
+| 0 | Machbarkeit unter Windows: Schlüsselrechte, X.509-Prüfung ohne Netz, stiller Installer als SYSTEM, `RedirectionGuard`, Installation mit fremdem Administratorkonto, Agent-Start je Sitzung, Zeiten messen | Entscheidungen | 1 | 4 | ja |
 | 1 | Vertrauenskern in Core: Umschlag, Ausweise, Rollenprüfung, Vertrauensliste, Angriffs-Unit-Tests | 0 | 2 | 8 | ja |
-| 2 | Install-Creator: Kundenwurzel, Beitrittsschlüssel, Schema v2 im Tresor, Pflichtpasswort mit Verschlüsselung | 1, #248 | 2 | 7 | ja |
-| 3 | Installer und Agent: Schlüssel und Ausweise bei Installation, `deployment.json`, Reparatur, Migration | 1, 2 | 2 | 8 | ja |
-| 4 | **#15:** signierte Konfiguration mit Gerätestatus und Geräteverzeichnis, Konfliktregel (#184), gemischter Betrieb, größere Konfigurationen | 1, 3 | 3 | 12 | nein, dringend empfohlen |
-| 5 | Anbieter-Signatur: Manifest v2, echte Schlüssel, `HaelpMi-Update.iss`, Signieren im Install-Creator, CI-Gate (#123) | 0, 2 | 2 | 8 | ja |
-| 6 | Update-Dienst: Prüfung, Pipe-Härtung (#122), Helfer, Selbsttest, Rückweg, Agent je Sitzung (#178) | 1, 3, 5 | 4 | 16 | ja |
-| 7 | Agent und Dashboard: Freigabe, Abruf, Wellen, Stopp, Stand je Gerät; vorher Mockup | 1, 3, 5, 6 | 3 | 12 | ja |
-| 8 | E2E einschließlich Angriffstests, Generalprobe 0.46.1 → 1.0.0 → 1.0.1, Handtest | 3 bis 7 | 3 | 12 | ja |
+| 2 | Install-Creator: Kundenwurzel, Beitrittsschlüssel, Anfangs-Vertrauensliste, Schema v2 im Tresor, Pflichtpasswort mit Verschlüsselung | 1, #248 | 2 | 7 | ja |
+| 3 | Installer und Agent: Schlüssel und Ausweise bei Installation, `deployment.json`, fester Ordner mit Rechten, Kontowahl, Reparatur, Migration | 1, 2 | 3 | 12 | ja |
+| 4 | **#15:** signierte Konfiguration mit Gerätestatus und Geräteverzeichnis (Bestätigung neuer Geräte), signierte Selbstabmeldung bei Deinstallation, Statusangaben aus unsignierten Boot-Calls ignorieren, Konfliktregel (#184), gemischter Betrieb, größere Konfigurationen | 1, 3 | 4 | 16 | nein, dringend empfohlen |
+| 5 | Anbieter-Signatur: Manifest v2 mit Signaturliste, echte Schlüssel, `HaelpMi-Update.iss`, Signieren im Install-Creator, CI-Gate (#123) | 0, 2 | 2 | 8 | ja |
+| 6 | Update-Dienst: Prüfung, Pipe-Härtung (#122), Helfer, Selbsttest, Rückweg, Agent je Sitzung (#178) | 1, 3, 5 | 5 | 20 | ja |
+| 7 | Agent und Dashboard: Freigabe, Aktualitätsprüfung, Abruf, Brückenversion, Wellen mit signierten Meldungen, Stopp, Vertrauensliste verteilen, Stand je Gerät; vorher Mockup | 1, 3, 5, 6 | 4 | 16 | ja |
+| 8 | E2E einschließlich Angriffstests, Generalprobe 0.46.1 → 1.0.0 → 1.0.1, Handtest | 3 bis 7 | 4 | 16 | ja |
 | 9 | Handbuch, Betrieb, Entscheidungen, Regeländerungen nach Freigabe | laufend | 1 | 3 | ja |
-| | **Summe Hintergrundprozess (ohne AP 4)** | | **20** | **78** | |
-| | **Summe Empfehlung für 1.0 (mit AP 4)** | | **23** | **90** | |
+| | **Summe Hintergrundprozess (ohne AP 4)** | | **24** | **94** | |
+| | **Summe Empfehlung für 1.0 (mit AP 4)** | | **28** | **110** | |
 
 Reihenfolge: 0 → 1 → 2 → 3, danach AP 4 parallel zu 5 → 6 → 7, zum Schluss 8 und 9. Höchstens zwei
 Stränge gleichzeitig, weil nur ein E2E-Lauf zur Zeit möglich ist.
 
-Der geplante Termin 08.01.2027 ist damit nicht seriös haltbar. Realistisch sind vier bis sechs Wochen ab
+Der geplante Termin 08.01.2027 ist damit nicht seriös haltbar. Realistisch sind fünf bis sieben Wochen ab
 Freigabe, einschließlich Generalprobe und Handtest.
 
 ### Nach 1.0, automatisch verteilt
@@ -394,7 +467,7 @@ Freigabe, einschließlich Generalprobe und Handtest.
 |---|---|---|---|---|
 | 10 | Signierte Alarme, Quittungen und Rückmeldungen, Übergangs- und strenger Modus | 1.1 | 4 | 16 |
 | 11 | Signierte Boot-Calls und Bearbeitungssperre, Adresswechsel nur nach Challenge | 1.1 | 2 | 8 |
-| 12 | Install-Creator: Vertrauensliste erstellen, Sperren, Schlüsselwechsel | 1.1 | 2 | 7 |
+| 12 | Install-Creator: Sperren erstellen, Schlüsselwechsel | 1.1 | 2 | 7 |
 | 13 | #14: TLS für alle TCP-Kanäle, Datensparsamkeit im Broadcast | 1.2 | 4 | 16 |
 
 Sollen gefälschte Alarme schon in 1.0 ausgeschlossen sein, kommen AP 10 und 11 hinzu: 6 Sessions, 24 h, dazu
@@ -406,10 +479,13 @@ die erneuten Dauerläufe zu #136 (T10, T18, T19).
 
 - Umschlag: jedes Feld einzeln verändert, falsche Art, falsche Kundengruppe, fremde Wurzel, gesperrter
   Ausweis, User-Ausweis signiert Konfiguration, übergroße und abgeschnittene Eingaben
+- Sperre: Ausweis eines gesperrten Ausstellers mit selbst signiertem Verzeichnis wird abgelehnt; letzte
+  Konfiguration eines gesperrten Admins bleibt in Betrieb; Freigabe mit zu hoher Epoche
 - Konfiguration: alter Zähler, Gleichstand, neue Epoche, Neustart, veränderte Datei auf der Platte
 - Update: verändertes Paket, umbenannte Version, Downgrade, gleiche Version, falsche Architektur, Testpaket
   auf Produktivgerät, Freigabe ohne Paket und umgekehrt, gestoppte und alte Freigabe, Reserveschlüssel
-- Dienst: Austausch der Datei während der Prüfung, Junction, fremder Pfad, parallele Anfragen,
+- Dienst: Datenordner als Junction, falsche Ordnerrechte, untergeschobene DLL, belegter Pipe-Name, gefälschtes
+  „Bereit“, parallele Anfragen,
   Wiederanlauf aus jedem Journal-Zustand
 - CI-Gate: Build mit Platzhalterschlüssel bricht ab
 
@@ -417,16 +493,20 @@ die erneuten Dauerläufe zu #136 (T10, T18, T19).
 
 | Fall | Bereich | Erwartet |
 |---|---|---|
-| Migration 0.46.1 → 1.0, Admin zuerst; Alarm in jedem Zwischenstand | Migration | Geräte-ID, Lizenz, Konfiguration erhalten; Alarme gehen |
+| Migration 0.46.1 → 1.0, Admin zuerst, mit großer Konfiguration knapp unter 8 KiB; Alarm in jedem Zwischenstand | Migration | Geräte-ID, Lizenz, Konfiguration erhalten; Alarme gehen |
 | Auto-Update 1.0.0 → 1.0.1: nur A wird bedient | Update | B und C aktualisieren sich, Alarme danach in alle Richtungen |
 | C ist bei der Freigabe aus | Update | C aktualisiert sich nach der nächsten Anmeldung |
+| Neuer PC mit User-Installer 1.0.0 kommt in eine Umgebung auf 1.0.1 | Update | aktualisiert sich selbst |
+| Schlüsselwechsel 1.0 → Brücke → neuer Schlüssel, C war bei der Brücke aus | Update | C geht beide Schritte selbst |
 | Absichtlich defektes, echt signiertes Paket | Update | Rückweg auf B, Meldung auf A, C bleibt unberührt |
 | Stromausfall (VM hart aus) während der Installation | Update | nach dem Start läuft alter oder neuer Stand vollständig |
 | Alarm während der Verteilung; zwei Sitzungen auf einem PC | Update | kein Update im laufenden Alarm; Agent läuft in beiden Sitzungen |
 | **Angriff: gefälschtes Update** (fremd signiert, verändert, ohne Freigabe) | Angriff | nicht installiert, protokolliert |
 | **Angriff: Downgrade** und umbenannte Altversion | Angriff | abgelehnt |
 | **Angriff: gefälschte Konfiguration** und Deaktivierung durch User-Gerät B | Angriff | A und C unverändert (Testfall aus #15) |
-| **Angriff: Replay** alter Konfiguration und alter Freigabe | Angriff | abgelehnt |
+| **Angriff: Replay** alter Konfiguration und alter Freigabe, auch an einen frisch installierten PC | Angriff | Freigabe abgelehnt; Konfiguration auf laufenden PCs abgelehnt, auf frischen nach dem nächsten Abgleich ersetzt |
+| **Angriff: gesperrter Admin** gibt ein Update frei | Angriff | abgelehnt, Alarme gehen weiter |
+| **Angriff: Datenordner durch Junction ersetzt**, vor Update und vor Rückweg | Angriff | keine Änderung außerhalb von HälpMi |
 | **Angriff: lokaler Nutzer** spricht den Dienst direkt an, auch über das Netz | Angriff | keine Ausführung, kein Zugriff |
 | **Angriff: gefälschter Alarm, gefälschte Quittung, Alarm-Replay** (mit AP 10) | Angriff | streng: kein Fenster, keine falsche Quittung; Übergang: Hinweis „nicht geprüft“ |
 | Latenzvergleich signiert und unsigniert, 100 Alarme (mit AP 10) | Alarm | Vorgaben aus Abschnitt B |
@@ -453,10 +533,10 @@ Suite, dazu ein Handtest mit echtem Update-Paket.
 **1. Was kommt in 1.0?**
 
 - A (Empfehlung): Update-Hintergrundprozess **und** signierte Konfiguration mit Deaktivierung. Signierte
-  Alarme als erstes automatisches Update 1.1. Etwa 23 Sessions, 1.0 verschiebt sich auf vier bis sechs
-  Wochen nach Freigabe.
-- B: nur der Update-Hintergrundprozess, etwa 20 Sessions. Konfiguration bleibt bis 1.1 fälschbar.
-- C: zusätzlich signierte Alarme, etwa 29 Sessions. Greift in den gerade stabilisierten Alarmweg ein.
+  Alarme als erstes automatisches Update 1.1. Etwa 28 Sessions, 1.0 verschiebt sich auf fünf bis sieben
+  Wochen nach Freigabe. Gefälschte Alarme bleiben bis 1.1 möglich.
+- B: nur der Update-Hintergrundprozess, etwa 24 Sessions. Konfiguration bleibt bis 1.1 fälschbar.
+- C: zusätzlich signierte Alarme, etwa 34 Sessions. Greift in den gerade stabilisierten Alarmweg ein.
 
 **2. Wie installiert der Dienst ein Update?**
 
@@ -471,6 +551,13 @@ Suite, dazu ein Handtest mit echtem Update-Paket.
   Datei und Passwort hat, wird Admin.
 - B: Der Anbieter schaltet jedes Admin-Gerät einzeln mit einem Code frei. Strenger, aber jeder
   Gerätewechsel braucht den Anbieter.
+
+### Review
+
+Ein unabhängiger Agent hat den Entwurf am 2026-12-07 mit Sicherheitsblick gegen den Code geprüft: 5 schwere,
+13 mittlere, 6 kleine Funde. Alle sind eingearbeitet oder als Restrisiko genannt; der Aufwand stieg dadurch
+um 4 (mit AP 4: 5) Sessions. Unter Windows wurde nichts ausgeführt; die Annahmen dazu klärt AP 0.
+Zeiten und Aufwand sind Schätzungen.
 
 ### Nötige Regeländerungen nach der Entscheidung
 
