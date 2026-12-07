@@ -280,7 +280,7 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        var mayOpenDashboard = DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment.Role);
+        var mayOpenDashboard = DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment);
         var due = LicenseReminderTrigger.ShouldShow(previous, warning.Level, isUserDevice: !mayOpenDashboard, LicenseReminderStateStore.IsSnoozed(now));
         BetriebsLog.Info(LicenseCheckLog.Modul, LicenseCheckLog.Pruefung(anlass, _license, previous, warning.Level, due, null, nextCheck, now));
         if (!due)
@@ -755,6 +755,7 @@ public partial class App : System.Windows.Application
         _ipcServer.On(IpcCommandType.SelfTest, HandleSelfTestRequestAsync);
         _ipcServer.On(IpcCommandType.LicenseRenewed, HandleLicenseRenewedRequestAsync);
         _ipcServer.On(IpcCommandType.OwnLicenseOverrideChanged, HandleOwnLicenseOverrideChangedRequestAsync);
+        _ipcServer.OnHold(IpcCommandType.HotkeyCapture, () => _hotkey!.Suspend());
         _ipcServer.Start();
 
         var executablePath = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
@@ -874,6 +875,7 @@ public partial class App : System.Windows.Application
 
         _hotkey = new GlobalHotkey();
         _hotkey.ProfilePressed += OnProfileHotkeyPressed;
+        _hotkey.RegistrationFailed += (profileId, error) => _auditLog.Append($"hotkey registration failed for profile={profileId}: {error}");
         RegisterHotkeysFromConfig();
 
         InitializeTrayIcon();
@@ -922,7 +924,7 @@ public partial class App : System.Windows.Application
         // Nutzerwunsch 06.08.2026: "HälpMi öffnen" beschrieb nicht, was dahinter passiert -
         // für den User-Fall (eigene Hotkeys/Empfängerkreise) ist "konfigurieren" treffender.
         menu.Items.Add("HälpMi konfigurieren", null, (_, _) => OpenConfigOrDashboard());
-        if (DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment.Role))
+        if (DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment))
         {
             // Nutzerwunsch 06.08.2026: Admin soll das Dashboard direkt aus dem Tray
             // erreichen, ohne erst über die normale Konfiguration den dortigen Dashboard-
@@ -995,11 +997,7 @@ public partial class App : System.Windows.Application
     private void RegisterHotkeysFromConfig()
     {
         var config = _sharedConfigStore.LoadOrCreate();
-        var errors = _hotkey!.ReplaceAll(config.AlarmProfiles.Select(p => (p.Id, p.Hotkey)));
-        foreach (var (profileId, error) in errors)
-        {
-            _auditLog.Append($"hotkey registration failed for profile={profileId}: {error}");
-        }
+        _hotkey!.ReplaceAll(config.AlarmProfiles.Select(p => (p.Id, p.Hotkey)));
     }
 
     private void OnProfileHotkeyPressed(Guid profileId)

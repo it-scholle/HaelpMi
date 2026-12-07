@@ -28,9 +28,29 @@ public class ModelsTests
     [Fact]
     public void HotkeyDefinition_Format_FallsBackToVirtualKeyCode_ForUnknownKeys()
     {
-        var hotkey = new HotkeyDefinition(HotkeyModifiers.None, 0xFE);
+        var hotkey = new HotkeyDefinition(HotkeyModifiers.None, 0x07);
 
-        Assert.Equal("VK 0xFE", hotkey.Format());
+        Assert.Equal("VK 0x07", hotkey.Format());
+    }
+
+    [Theory]
+    [InlineData(0xBA)]
+    [InlineData(0xBB)]
+    [InlineData(0xBC)]
+    [InlineData(0xBD)]
+    [InlineData(0xBE)]
+    [InlineData(0xBF)]
+    [InlineData(0xC0)]
+    [InlineData(0xDB)]
+    [InlineData(0xDC)]
+    [InlineData(0xDD)]
+    [InlineData(0xDE)]
+    [InlineData(0xE2)]
+    public void HotkeyDefinition_Format_ResolvesOemKeys_OnCurrentLayout(int virtualKeyCode)
+    {
+        var formatted = new HotkeyDefinition(HotkeyModifiers.Control, virtualKeyCode).Format();
+
+        Assert.DoesNotContain("VK 0x", formatted);
     }
 
     [Fact]

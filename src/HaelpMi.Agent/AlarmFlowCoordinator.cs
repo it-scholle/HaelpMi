@@ -104,18 +104,7 @@ public sealed class AlarmFlowCoordinator
     {
         var request = args.Request;
 
-        // Bei Fast User Switching bekommt JEDE angemeldete Sitzung ein empfangenes
-        // Alarmsignal (siehe AlarmChannel), auch eine gerade weggeschaltete. Ein NEUES erzwungenes Popup dort kann niemand sehen oder
-        // wegklicken - lieber gar nicht erst zeigen, als eine Zustellung vortäuschen, die
-        // niemand wahrnimmt. Die Quittung an den Sender folgt der Anzeige (ReportDisplayed):
-        // sie geht nur raus, wenn diese oder eine andere Sitzung der Maschine das Popup zeigt
-        // (siehe AlarmTcpListener, AlarmChannel). Ein schon offenes Popup (aus der Zeit, als
-        // diese Sitzung noch aktiv war) wird trotzdem weiter aktualisiert - das erzeugt kein
-        // neues Popup.
-        var sessionVisible = ActiveSessionDetector.IsCurrentSessionActive();
-        IncomingAlarmAction? action = null;
-
-        // Schneller Ausstieg ohne UI-Thread: hängt der Dispatcher, liefe das Invoke unten ins
+        // Schneller Ausstieg ohne UI-Thread: hängt der Dispatcher, liefe das Warten unten ins
         // Zeitlimit und eine Welle einer längst abgeschlossenen Session löste trotzdem den Ton
         // aus. Maßgeblich bleibt die Entscheidung im Dispatcher.
         if (_receivedSessions.IsCompleted(request.AlarmSessionId))
@@ -131,30 +120,33 @@ public sealed class AlarmFlowCoordinator
         var vorgangsId = request.AlarmSessionId.ToString();
         BetriebsLog.Debug(LogModul, $"Anzeige angefordert, {MsSeitEmpfang(args)} ms nach dem Empfang.", vorgangsId: vorgangsId);
 
-        // Timeout statt unbegrenztem Invoke - direkt nach Logon ist der Dispatcher (siehe
-        // AlarmDispatcherReadyTimeout) unter Umständen noch nicht am Pumpen, sonst würde dieser
-        // Aufruf den Empfangsthread bis zum Ende von OnStartup blockieren und der Ack käme beim
-        // Sender nie rechtzeitig an. Achtung: Startet die Aktion nicht innerhalb des Zeitlimits,
-        // verwirft WPF sie - diese Welle zeigt dann kein Fenster, nur den Ton; erst die nächste
-        // Repeat-Welle öffnet es. Läuft der Dispatcher (Normalfall), wie ein normales Invoke.
-        System.Windows.Application.Current.Dispatcher.Invoke(() =>
+        IncomingAlarmAction ShowOrRefresh()
         {
             // Entscheidung erst hier auf dem UI-Thread: ein gerade laufendes Schließen ist dann
             // vollständig verbucht, und eine Welle derselben Session öffnet kein zweites Fenster.
-            action = _receivedSessions.Decide(request.AlarmSessionId, sessionVisible, out var existing);
+            //
+            // Bei Fast User Switching bekommt JEDE angemeldete Sitzung ein empfangenes
+            // Alarmsignal (siehe AlarmChannel), auch eine gerade weggeschaltete. Ein NEUES erzwungenes Popup dort kann niemand sehen oder
+            // wegklicken - lieber gar nicht erst zeigen, als eine Zustellung vortäuschen, die
+            // niemand wahrnimmt. Die Quittung an den Sender folgt der Anzeige (ReportDisplayed):
+            // sie geht nur raus, wenn diese oder eine andere Sitzung der Maschine das Popup zeigt
+            // (siehe AlarmTcpListener, AlarmChannel). Ein schon offenes Popup (aus der Zeit, als
+            // diese Sitzung noch aktiv war) wird trotzdem weiter aktualisiert - das erzeugt kein
+            // neues Popup.
+            // Die Sichtbarkeit wird ebenfalls erst hier geprüft: Bei belegtem UI-Thread kann zwischen Empfang und
+            // Anzeige ein Benutzerwechsel liegen.
+            var sessionVisible = ActiveSessionDetector.IsCurrentSessionActive();
+            var action = _receivedSessions.Decide(request.AlarmSessionId, sessionVisible, out var existing);
             switch (action)
             {
                 case IncomingAlarmAction.IgnoreCompletedSession:
-                    _auditLog.Append($"alarm-Welle für bereits abgeschlossene Session ignoriert: alarmSessionId={request.AlarmSessionId}");
-                    return;
                 case IncomingAlarmAction.SuppressInactiveSession:
-                    _auditLog.Append($"alarm popup unterdrückt (Sitzung nicht aktiv sichtbar): alarmSessionId={request.AlarmSessionId}");
-                    return;
+                    return action;
                 case IncomingAlarmAction.RefreshOpenPopup:
                     // Same alarm, still on screen - just refresh it (FR-52), don't spam a
                     // second window for every 5-second repeat.
                     existing!.NotifyNewSignalReceived(request.SentAtUtc);
-                    return;
+                    return action;
             }
 
             var popup = new AlarmPopupWindow(
@@ -183,20 +175,42 @@ public sealed class AlarmFlowCoordinator
             popup.Dispatcher.BeginInvoke(
                 System.Windows.Threading.DispatcherPriority.ApplicationIdle,
                 () => BetriebsLog.Debug(LogModul, $"UI-Thread frei, {MsSeitEmpfang(args)} ms nach dem Empfang.", vorgangsId: vorgangsId));
-        }, AppConstants.AlarmDispatcherReadyTimeout);
+            return action;
+        }
 
-        // Ohne Aktion hat der Dispatcher nicht rechtzeitig angefangen: kein Fenster in dieser Welle.
-        args.ReportDisplayed(action is not (null or IncomingAlarmAction.SuppressInactiveSession));
+        // InvokeAsync statt Invoke mit Zeitlimit: Invoke verwirft die Anzeige, wenn der UI-Thread nicht rechtzeitig
+        // frei wird. So bleibt sie eingereiht, und die Quittung folgt ihr auch nach der Wartezeit unten.
+        var dispatcher = System.Windows.Application.Current.Dispatcher;
+        var anzeige = dispatcher.CheckAccess()
+            ? Task.FromResult(ShowOrRefresh())
+            : dispatcher.InvokeAsync(ShowOrRefresh, System.Windows.Threading.DispatcherPriority.Send).Task;
+        args.ReportDisplayed(WasDisplayedAsync(anzeige));
 
-        if (action is IncomingAlarmAction.IgnoreCompletedSession or IncomingAlarmAction.SuppressInactiveSession)
+        // Begrenzt warten: Direkt nach der Anmeldung läuft der Dispatcher unter Umständen noch nicht, der Ton soll
+        // trotzdem kommen. WaitAny wirft nicht; einen Fehler der Anzeige protokolliert ReportDisplayed.
+        if (Task.WaitAny(new Task[] { anzeige }, AppConstants.AlarmDispatcherReadyTimeout) < 0)
         {
-            return;
+            BetriebsLog.Warnung(LogModul, $"UI-Thread belegt, Alarmfenster folgt später ({MsSeitEmpfang(args)} ms nach dem Empfang).", vorgangsId: vorgangsId);
+        }
+
+        // Audit-Einträge erst hier, damit ein langsamer Datenträger nicht den UI-Thread festhält.
+        switch (anzeige.IsCompletedSuccessfully ? anzeige.Result : (IncomingAlarmAction?)null)
+        {
+            case IncomingAlarmAction.IgnoreCompletedSession:
+                _auditLog.Append($"alarm-Welle für bereits abgeschlossene Session ignoriert: alarmSessionId={request.AlarmSessionId}");
+                return;
+            case IncomingAlarmAction.SuppressInactiveSession:
+                _auditLog.Append($"alarm popup unterdrückt (Sitzung nicht aktiv sichtbar): alarmSessionId={request.AlarmSessionId}");
+                return;
         }
 
         // Eigener Task: Der synchrone Anfang der Tonausgabe (Geräte aufzählen, WASAPI initialisieren)
         // kann kurz nach dem Start sekundenlang dauern und darf weder Quittung noch Empfang aufhalten.
         _ = Task.Run(() => PlaySoundAsync(soundOption, vorgangsId));
     }
+
+    private static async Task<bool> WasDisplayedAsync(Task<IncomingAlarmAction> anzeige) =>
+        await anzeige.ConfigureAwait(false) is not IncomingAlarmAction.SuppressInactiveSession;
 
     private async Task PlaySoundAsync(IncomingSoundCatalog.Option soundOption, string vorgangsId)
     {
