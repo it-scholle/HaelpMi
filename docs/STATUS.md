@@ -34,7 +34,7 @@ Stand: 2026-12-04
   manuell per Installer.
 - E2E deckt die Kundenaktionen über den Kundenweg ab (#259): Installation, Reparatur, Update vom
   Kundenstand 0.46.1, Downgrade, Deinstallation über das Startmenü, Tray, Einstellungen und die
-  Dashboard-Aktionen laufen per Doppelklick bzw. Klick (T1, T28 bis T38). Inventar mit Abdeckung,
+  Dashboard-Aktionen laufen per Doppelklick bzw. Klick (T1, T28 bis T40). Inventar mit Abdeckung,
   Lücken und Ausnahmen: `docs/wissen/kundenaktionen-e2e.md`.
 - CI (Windows-Build + Tests), gitleaks und Dependabot: aktiv seit v0.47.1 (#145).
 - Ziel-Framework .NET 10 (`net10.0-windows`, LTS bis 14.11.2028) statt .NET 8 (Support seit

@@ -195,6 +195,7 @@ Läuft auf bis zu drei Wegwerf-VMs auf pve-nzxt (A = Admin-Gerät, B und C = Use
 | T37 | Gerät markieren und löschen (Trait `Bereich=Bedienung`, `Teil=DreiGeraete`, Priorität 167 auf A, 200 auf C): A markiert C als deinstalliert, C zeigt „Jetzt deinstallieren“; Markierung aufheben, der Hinweis verschwindet; erneut markieren, C deinstalliert über den Knopf im Hinweis (Daten entfernen „Ja“); A löscht C, C ist aus `devices.json` verschwunden. C wartet dafür bis zu 90 min auf A | A, C | – |
 | T38 | Rollenwechsel (Trait `Bereich=Installer`, Priorität 180, letzter Test auf A): vollständig deinstallieren, User-Setup frisch, Admin-Setup per Assistent darüber; Haken „Dashboard öffnen“, Tray, Startmenü (auch bei offenem Einstellungsfenster) öffnen das Dashboard, die Einstellungen nennen „Admin“. Danach User-Setup darüber: kein Dashboard, Rolle „User“. Geräte-ID und Raum bleiben, Marke `[T38A]` | A | FR-28, FR-33, FR-35 |
 | T39 | Tastenkürzel-Feld (Trait `Bereich=Bedienung`, Priorität 166, nur A): eigenes Profil mit Strg+Alt+^ und A als Sender; das Kürzel löst außerhalb des Felds aus, im Feld nicht (Marke `[T39A]`) und bleibt eingetragen; nach der Eingabe verlässt das Feld den Eingabemodus selbst, danach und nach dem Ende des Dashboards mit Fokus im Feld löst es wieder aus (#295) | A | – |
+| T40 | Downgrade mit dem aktuellen Installer (Trait `Bereich=Installer`, Priorität 168, nach T29, vor T27): Die Registry meldet für die Dauer des Tests die installierte Version 99.0.0. Der Installer zeigt „Eine neuere Version von HälpMi“ und endet mit Exit-Code ≠ 0; still mit `/SUPPRESSMSGBOXES` endet er ohne Meldung mit Exit-Code ≠ 0 und dem Grund im Setup-Log. Beide Male bleiben Version, Geräte-ID und Raum, der Agent läuft weiter. Danach steht die echte Version wieder in der Registry. Deckt #267 ab; T31 prüft dagegen den Installer des Kundenstands 0.46.1, der den Fehler selbst enthält | A | FR-28 |
 
 T4 bis T10, T13 bis T17, T20, T23, T26, T35 und T36 (Trait `Teil=ZweiGeraete`) laufen nur, wenn A und B beteiligt sind, T11, T12, T18, T19 und T37
 (`Teil=DreiGeraete`) nur mit A, B und C. Die Geräte stimmen sich über Markendateien ab, die
@@ -203,7 +204,7 @@ T4 bis T10, T13 bis T17, T20, T23, T26, T35 und T36 (Trait `Teil=ZweiGeraete`) l
 Agent, damit es ab T6 nicht mehr mitspielt (T18 und T19 starten ihn über die Profilvorbereitung neu): sonst verteilte es in T9 seine gültige Lizenz per Gossip an A und B
 (`TryAdoptFromPeer`). Trait `Bereich`:
 `Haupt` (T6 bis T9) setzt Installation, Discovery und Alarm voraus (`Basis`: T1, T4, T5, T11, T12), ein
-Teillauf filtert deshalb z. B. auf `Bereich=Basis|Bereich=Haupt`. `R136` (T10, T18, T19), `R182` (T13), `R177` (T20), `R183` (T14), `R133` (T15), `R180` (T16), `R181` (T17), `R41` (T22), `R73` (T23), `R222` (T24) und `R229` (T25), `R238` (T26) und `R254` (T27) brauchen nur `Basis`. `Installer` (T28, T29, T32, T38) und `Bedienung` (T33 bis T37, T39) brauchen ebenfalls nur `Basis` (B wartet in T34 bis zu 30 min, bis A mit T35 und T36 fertig ist; ein Teillauf, der T34 auf B ohne T36 auf A auswählt, wird deshalb rot); T30 und T31 gehören zu `Basis`. Welche Kundenaktion welcher Fall abdeckt: `docs/wissen/kundenaktionen-e2e.md`.
+Teillauf filtert deshalb z. B. auf `Bereich=Basis|Bereich=Haupt`. `R136` (T10, T18, T19), `R182` (T13), `R177` (T20), `R183` (T14), `R133` (T15), `R180` (T16), `R181` (T17), `R41` (T22), `R73` (T23), `R222` (T24) und `R229` (T25), `R238` (T26) und `R254` (T27) brauchen nur `Basis`. `Installer` (T28, T29, T32, T38, T40) und `Bedienung` (T33 bis T37, T39) brauchen ebenfalls nur `Basis` (B wartet in T34 bis zu 30 min, bis A mit T35 und T36 fertig ist; ein Teillauf, der T34 auf B ohne T36 auf A auswählt, wird deshalb rot); T30 und T31 gehören zu `Basis`. Welche Kundenaktion welcher Fall abdeckt: `docs/wissen/kundenaktionen-e2e.md`.
 
 Auslöser: Label `e2e` an einem PR aus diesem Repo (nicht aus Forks) oder `workflow_dispatch`
 (Input `vms`: Geräte aus `ci/e2e/geraete.json`, z. B. `a,b` oder `a,b,c`; Default `a,b,c`). Beim
@@ -249,7 +250,7 @@ weil `workflow_dispatch` nur Workflows vom Default-Branch startet):
   Fehlermeldung von `T10_…` die Marke `[T10W]` trägt. So wird ein T10, der an einem Rendezvous-Timeout statt an
   der Nachwelle scheitert, als unerwartet gewertet statt als Nachweis. Marken setzen die Tests selbst in ihre
   Assert-Meldung; vorhanden sind `[T10W]` (Nachwelle öffnet ein zweites Fenster), `[T18F]` und `[T19F]`
-  (Fenster-Fehlerbild von #136), `[T27A]` (Laufzeitfehler des Installers bei der Erstinstallation), `[T1A]`, `[T29A]`, `[T30A]`, `[T32A]` und `[T38A]` (dasselbe bei Installation, Reparatur, Kundenstand, Neuinstallation und Rollenwechsel), `[T39A]` (Kürzel im Tastenkürzel-Feld löst den Alarm aus), `[T28S]` (Meldung trotz `/SUPPRESSMSGBOXES`), `[T8D]` (deaktiviertes Gerät steht noch in der Auswahl), `[T31W]` (Wiederherstellung nach T31 gescheitert) sowie `[T1P]`, `[T1R]` und `[T1L]` (Teilprüfungen von T1, siehe „Altstände“). Kürzel statt regulärer Ausdrücke, weil eine Liste genau sagt, welche Tests rot
+  (Fenster-Fehlerbild von #136), `[T27A]` (Laufzeitfehler des Installers bei der Erstinstallation), `[T1A]`, `[T29A]`, `[T30A]`, `[T32A]` und `[T38A]` (dasselbe bei Installation, Reparatur, Kundenstand, Neuinstallation und Rollenwechsel), `[T39A]` (Kürzel im Tastenkürzel-Feld löst den Alarm aus), `[T28S]` (Meldung trotz `/SUPPRESSMSGBOXES`), `[T8D]` (deaktiviertes Gerät steht noch in der Auswahl), `[T31W]` (Wiederherstellung nach T31 gescheitert), `[T40D]` (Downgrade nicht abgelehnt) sowie `[T1P]`, `[T1R]` und `[T1L]` (Teilprüfungen von T1, siehe „Altstände“). Kürzel statt regulärer Ausdrücke, weil eine Liste genau sagt, welche Tests rot
   sein müssen („genau die erwarteten“), `T2` nicht versehentlich T20 bis T29 trifft und die Eingabe sich
   einfach gegen Einschleusen prüfen lässt. Selbsttest der Auswertung:
   `python3 -m unittest discover -s ci/e2e/tests` (läuft in der CI).
@@ -286,7 +287,7 @@ weil `workflow_dispatch` nur Workflows vom Default-Branch startet):
     dem Altstand rot werden.
   - Ausnahme sind die Installer-Kundenwege (#259): Auf Ständen vor #254 stürzt jede Erstinstallation über den
     Assistenten ab. Mit `produkt_ref` installiert T1 deshalb weiter still mit vorab geschriebener `settings.json`, und
-    T28 bis T32 und T38 entfallen („übersprungen“ in `out\uebersprungen.txt`), außer sie stehen in `erwartet_rot`
+    T28 bis T32, T38 und T40 entfallen („übersprungen“ in `out\uebersprungen.txt`), außer sie stehen in `erwartet_rot`
     (`Altstand.Kundenweg`).
   - Legt der Installer des Produktstands keine Firewall-Programmregeln an (Stand vor #150, erkannt am
     Installer-Quelltext und an `<Version>` unter 0.47.26), legt der Test-Job vor den Tests die frühere Testvorbereitung „Firewall-Freigabe
