@@ -65,6 +65,8 @@ public sealed class VaultwardenServer : IAsyncLifetime
             ["DOMAIN"] = Adresse,
             ["ROCKET_TLS"] = "{certs=\"/ssl/cert.pem\",key=\"/ssl/key.pem\"}",
             ["SIGNUPS_ALLOWED"] = "true",
+            // Ohne Volume startet Vaultwarden nur mit dieser Bestätigung; hier soll nichts erhalten bleiben.
+            ["I_REALLY_WANT_VOLATILE_STORAGE"] = "true",
             ["LOGIN_RATELIMIT_MAX_BURST"] = "1000",
         };
         if (_mariaDb)
