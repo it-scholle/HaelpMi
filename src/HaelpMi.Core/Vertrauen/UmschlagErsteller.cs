@@ -25,7 +25,7 @@ public sealed class UmschlagErsteller(Vertrauensanker anker, ISchluesselablage a
             throw new CryptographicException($"Der Ausweis berechtigt nicht zum Signieren von {art}.");
         }
 
-        var signiert = UmschlagFormat.SchreibeSigniertenTeil(art, anker.Kundengruppe, inhalt);
+        var signiert = UmschlagFormat.SchreibeSigniertenTeil(art, anker.Kundengruppe, inhalt, ausweis);
         using var schluessel = ablage.Oeffne(Unterzeichnerregeln.Zweck(rolle));
         var signatur = schluessel.SignData(signiert, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
         if (!geprueft.Schluessel.Prueft(signiert, signatur))
@@ -33,6 +33,6 @@ public sealed class UmschlagErsteller(Vertrauensanker anker, ISchluesselablage a
             throw new CryptographicException("Der gespeicherte Schlüssel gehört nicht zum Ausweis.");
         }
 
-        return UmschlagFormat.Schreibe(signiert, ausweis, signatur);
+        return UmschlagFormat.Schreibe(signiert, signatur);
     }
 }

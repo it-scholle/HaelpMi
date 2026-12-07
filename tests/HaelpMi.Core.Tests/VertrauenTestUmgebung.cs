@@ -46,10 +46,10 @@ internal sealed class VertrauenTestUmgebung
 
     /// <summary>Signiert ohne die Schutzprüfungen des Erstellers, wie es ein Angreifer mit eigenem Programm täte.</summary>
     public byte[] SigniereRoh(UmschlagArt art, ECDsa schluessel, Ausweis? ausweis, string inhalt = "{}", Guid? kundengruppe = null) =>
-        Umschlag(UmschlagFormat.SchreibeSigniertenTeil(art, kundengruppe ?? Anker.Kundengruppe, Encoding.UTF8.GetBytes(inhalt)), schluessel, ausweis);
+        Umschlag(UmschlagFormat.SchreibeSigniertenTeil(art, kundengruppe ?? Anker.Kundengruppe, Encoding.UTF8.GetBytes(inhalt), ausweis), schluessel);
 
-    public static byte[] Umschlag(byte[] signierterTeil, ECDsa schluessel, Ausweis? ausweis) =>
-        UmschlagFormat.Schreibe(signierterTeil, ausweis, schluessel.SignData(
+    public static byte[] Umschlag(byte[] signierterTeil, ECDsa schluessel) =>
+        UmschlagFormat.Schreibe(signierterTeil, schluessel.SignData(
             signierterTeil, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation));
 
     public byte[] ListeRoh(string json) => SigniereRoh(UmschlagArt.Vertrauensliste, Wurzel.Schluessel, null, json);

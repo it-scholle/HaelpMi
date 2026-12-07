@@ -58,6 +58,18 @@ public class VertrauenAusweisTests
     }
 
     [Fact]
+    public void RichtigeSignaturAberFalscherAusstellername_WirdAbgelehnt()
+    {
+        var falscherName = new Stelle(_kunde.BeitrittAdmin.Der, _kunde.BeitrittUser.Schluessel);
+        Assert.NotNull(Pruefe(Blatt(_kunde.BeitrittUser), _kunde.BeitrittUser));
+        Assert.Null(Pruefe(Blatt(falscherName), _kunde.BeitrittUser));
+
+        var falscheWurzel = new Stelle(Stelle.Erzeuge("CN=Andere Wurzel", null).Der, _kunde.Wurzel.Schluessel);
+        var stelle = Stelle.Erzeuge("CN=Beitritt", falscheWurzel, rolle: Role.User);
+        Assert.Null(Pruefe(Blatt(stelle), stelle));
+    }
+
+    [Fact]
     public void FalschGehendeUhr_SpieltKeineRolle()
     {
         var abgelaufeneStelle = Stelle.Erzeuge("CN=Beitritt alt", _kunde.Wurzel, rolle: Role.User, bis: LangeHer);
@@ -162,6 +174,20 @@ public class VertrauenAusweisTests
         Assert.Throws<CryptographicException>(() => Vertrauensanker.Lade(gruppe, Blatt(_kunde.BeitrittUser).Der));
         Assert.ThrowsAny<CryptographicException>(() => Vertrauensanker.Lade(gruppe, [1, 2, 3]));
         Assert.Throws<ArgumentException>(() => Vertrauensanker.Lade(Guid.Empty, _kunde.Wurzel.Der));
+    }
+
+    [Fact]
+    public void Anker_BeschaedigteWurzel_MeldetImmerCryptographicException()
+    {
+        for (var i = 0; i < _kunde.Wurzel.Der.Length; i++)
+        {
+            foreach (var maske in new byte[] { 0x01, 0x80, 0xFF })
+            {
+                var beschaedigt = (byte[])_kunde.Wurzel.Der.Clone();
+                beschaedigt[i] ^= maske;
+                Assert.ThrowsAny<CryptographicException>(() => Vertrauensanker.Lade(_kunde.Anker.Kundengruppe, beschaedigt));
+            }
+        }
     }
 
     [Fact]

@@ -5,7 +5,9 @@ namespace HaelpMi.Core.Vertrauen;
 /// <summary>
 /// Byteformat des signierten Umschlags. Jedes Feld steht als Länge (4 Byte, Big Endian) und Inhalt, in fester
 /// Reihenfolge: Kennung, Art, Formatversion, Kundengruppe, Inhalt, Ausweis, Zwischenstelle, Signatur.
-/// Signiert sind die Original-Bytes der ersten fünf Felder samt Längen. Beschreibung: docs/wissen/vertrauenskern.md.
+/// Signiert sind die Original-Bytes aller Felder vor der Signatur samt Längen, also auch der Ausweis: Sonst könnte ein
+/// Inhaber des Beitrittsschlüssels einer echten Nachricht einen anderen Absender geben.
+/// Beschreibung: docs/wissen/vertrauenskern.md.
 /// </summary>
 internal sealed record UmschlagFormat(
     ushort Art,
@@ -24,7 +26,6 @@ internal sealed record UmschlagFormat(
 
     private static ReadOnlySpan<byte> Kennung => "HaelpMi.Umschlag"u8;
 
-    // ANNAHME: Der Plan verlangt Grenzen, nennt aber keine Werte.
     /// <summary>Größter Inhalt je Art. Teil des Formats: Ein kleinerer Wert würde ältere Dateien unlesbar machen.</summary>
     public static int MaxInhalt(UmschlagArt art) => art switch
     {
@@ -39,7 +40,7 @@ internal sealed record UmschlagFormat(
         FeldAnzahl * sizeof(int) + Kennung.Length + 2 * sizeof(ushort) + GuidLaenge
         + MaxInhalt(art) + 2 * Vertrauen.Ausweis.MaxZertifikat + SignaturLaenge;
 
-    public static byte[] SchreibeSigniertenTeil(UmschlagArt art, Guid kundengruppe, ReadOnlySpan<byte> inhalt)
+    public static byte[] SchreibeSigniertenTeil(UmschlagArt art, Guid kundengruppe, ReadOnlySpan<byte> inhalt, Ausweis? ausweis)
     {
         using var ziel = new MemoryStream();
         Span<byte> zahl = stackalloc byte[sizeof(ushort)];
@@ -53,15 +54,15 @@ internal sealed record UmschlagFormat(
         kundengruppe.TryWriteBytes(gruppe, bigEndian: true, out _);
         SchreibeFeld(ziel, gruppe);
         SchreibeFeld(ziel, inhalt);
+        SchreibeFeld(ziel, ausweis is null ? [] : ausweis.Geraet.Span);
+        SchreibeFeld(ziel, ausweis is null ? [] : ausweis.Zwischenstelle.Span);
         return ziel.ToArray();
     }
 
-    public static byte[] Schreibe(ReadOnlySpan<byte> signierterTeil, Ausweis? ausweis, ReadOnlySpan<byte> signatur)
+    public static byte[] Schreibe(ReadOnlySpan<byte> signierterTeil, ReadOnlySpan<byte> signatur)
     {
         using var ziel = new MemoryStream();
         ziel.Write(signierterTeil);
-        SchreibeFeld(ziel, ausweis is null ? [] : ausweis.Geraet.Span);
-        SchreibeFeld(ziel, ausweis is null ? [] : ausweis.Zwischenstelle.Span);
         SchreibeFeld(ziel, signatur);
         return ziel.ToArray();
     }
@@ -75,17 +76,16 @@ internal sealed record UmschlagFormat(
             || !LeseFeld(ref rest, sizeof(ushort), out var art) || art.Length != sizeof(ushort)
             || !LeseFeld(ref rest, sizeof(ushort), out var version) || version.Length != sizeof(ushort)
             || !LeseFeld(ref rest, GuidLaenge, out var gruppe) || gruppe.Length != GuidLaenge
-            || !LeseFeld(ref rest, maxInhalt, out var inhalt))
+            || !LeseFeld(ref rest, maxInhalt, out var inhalt)
+            || !LeseFeld(ref rest, Vertrauen.Ausweis.MaxZertifikat, out var geraet)
+            || !LeseFeld(ref rest, Vertrauen.Ausweis.MaxZertifikat, out var zwischenstelle)
+            || geraet.IsEmpty != zwischenstelle.IsEmpty)
         {
             return null;
         }
 
         var signiert = bytes[..(bytes.Length - rest.Length)];
-        if (!LeseFeld(ref rest, Vertrauen.Ausweis.MaxZertifikat, out var geraet)
-            || !LeseFeld(ref rest, Vertrauen.Ausweis.MaxZertifikat, out var zwischenstelle)
-            || !LeseFeld(ref rest, SignaturLaenge, out var signatur) || signatur.Length != SignaturLaenge
-            || !rest.IsEmpty
-            || geraet.IsEmpty != zwischenstelle.IsEmpty)
+        if (!LeseFeld(ref rest, SignaturLaenge, out var signatur) || signatur.Length != SignaturLaenge || !rest.IsEmpty)
         {
             return null;
         }

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Vertrauen;
@@ -140,6 +141,40 @@ public class VertrauenUmschlagTests
         Assert.Throws<CryptographicException>(() => new UmschlagErsteller(_kunde.Anker, user).Erstelle(UmschlagArt.Konfiguration, "{}"u8, admin.Ausweis));
     }
 
+    /// <summary>
+    /// Mit einem Beitrittsschlüssel lässt sich für den öffentlichen Schlüssel eines anderen Geräts ein echter Ausweis mit
+    /// beliebiger Geräte-ID ausstellen. An eine fremde Nachricht gehängt, dürfte er ihr keinen anderen Absender geben.
+    /// </summary>
+    [Theory]
+    [InlineData(UmschlagArt.Konfiguration, Role.Admin)]
+    [InlineData(UmschlagArt.Freigabe, Role.Admin)]
+    [InlineData(UmschlagArt.Aktualitaetsantwort, Role.User)]
+    [InlineData(UmschlagArt.Updatemeldung, Role.User)]
+    public void AbsenderAusweisGetauscht_WirdAbgelehnt(UmschlagArt art, Role rolle)
+    {
+        var opfer = _kunde.Geraet(rolle);
+        var beitritt = rolle == Role.Admin ? _kunde.BeitrittAdmin : _kunde.BeitrittUser;
+        var untergeschoben = AusweisAussteller.StelleAus(_kunde.Anker, beitritt.Der, beitritt.Schluessel, opfer.Schluessel, Guid.NewGuid());
+        var echt = _kunde.Signiere(art, opfer);
+
+        Assert.Null(Grund(echt, art));
+        Assert.Null(Grund(_kunde.SigniereRoh(art, opfer.Schluessel, untergeschoben), art));
+        Assert.Equal(Ablehnungsgrund.SignaturUngueltig, Grund(MitAnderemAusweis(echt, untergeschoben), art));
+    }
+
+    [Fact]
+    public void ZwischenstelleMitGleichemSchluesselGetauscht_WirdAbgelehnt()
+    {
+        var alt = _kunde.BeitrittAdmin;
+        using var zertifikat = X509CertificateLoader.LoadCertificate(alt.Der);
+        var erneuert = VertrauenTestUmgebung.Stelle.Erzeuge(zertifikat.Subject, _kunde.Wurzel, rolle: Role.Admin, schluessel: alt.Schluessel);
+        var admin = _kunde.Geraet(Role.Admin);
+        var getauscht = admin.Ausweis with { Zwischenstelle = erneuert.Der };
+
+        Assert.Null(Grund(_kunde.SigniereRoh(UmschlagArt.Konfiguration, admin.Schluessel, getauscht)));
+        Assert.Equal(Ablehnungsgrund.SignaturUngueltig, Grund(MitAnderemAusweis(_kunde.Signiere(UmschlagArt.Konfiguration, admin), getauscht)));
+    }
+
     [Fact]
     public void OhneAusweis_WirdAbgelehnt_AuchMitWurzelsignatur() =>
         Assert.Equal(Ablehnungsgrund.AusweisUngueltig, Grund(_kunde.SigniereRoh(UmschlagArt.Konfiguration, _kunde.Wurzel.Schluessel, null)));
@@ -202,10 +237,10 @@ public class VertrauenUmschlagTests
     public void EchtSignierteUnbekannteFormatversion_WirdAbgelehnt()
     {
         var admin = _kunde.Geraet(Role.Admin);
-        var signiert = UmschlagFormat.SchreibeSigniertenTeil(UmschlagArt.Konfiguration, _kunde.Anker.Kundengruppe, "{}"u8);
+        var signiert = UmschlagFormat.SchreibeSigniertenTeil(UmschlagArt.Konfiguration, _kunde.Anker.Kundengruppe, "{}"u8, admin.Ausweis);
         BinaryPrimitives.WriteUInt16BigEndian(signiert.AsSpan(Feld(signiert, 2).Anfang), 2);
 
-        Assert.Equal(Ablehnungsgrund.UnbekannteFormatversion, Grund(VertrauenTestUmgebung.Umschlag(signiert, admin.Schluessel, admin.Ausweis)));
+        Assert.Equal(Ablehnungsgrund.UnbekannteFormatversion, Grund(VertrauenTestUmgebung.Umschlag(signiert, admin.Schluessel)));
     }
 
     [Fact]
@@ -224,12 +259,29 @@ public class VertrauenUmschlagTests
     public void SignierterTeil_HatFestesByteformat()
     {
         var bytes = UmschlagFormat.SchreibeSigniertenTeil(
-            UmschlagArt.Freigabe, Guid.ParseExact("00112233-4455-6677-8899-aabbccddeeff", "D"), "{}"u8);
+            UmschlagArt.Freigabe, Guid.ParseExact("00112233-4455-6677-8899-aabbccddeeff", "D"), "{}"u8,
+            new Ausweis(new byte[] { 0xA1, 0xA2 }, new byte[] { 0xB1 }));
 
         Assert.Equal(
             "00000010" + "4861656C704D692E556D7363686C6167" + "00000002" + "0002" + "00000002" + "0001"
-            + "00000010" + "00112233445566778899AABBCCDDEEFF" + "00000002" + "7B7D",
+            + "00000010" + "00112233445566778899AABBCCDDEEFF" + "00000002" + "7B7D"
+            + "00000002" + "A1A2" + "00000001" + "B1",
             Convert.ToHexString(bytes));
+    }
+
+    /// <summary>Ersetzt Ausweis und Zwischenstelle, alle übrigen Bytes samt Signatur bleiben.</summary>
+    private static byte[] MitAnderemAusweis(byte[] umschlag, Ausweis ausweis)
+    {
+        var anfang = Feld(umschlag, 5).Anfang - sizeof(int);
+        var signatur = Feld(umschlag, 7).Anfang - sizeof(int);
+        return [.. umschlag[..anfang], .. MitLaenge(ausweis.Geraet), .. MitLaenge(ausweis.Zwischenstelle), .. umschlag[signatur..]];
+    }
+
+    private static byte[] MitLaenge(ReadOnlyMemory<byte> feld)
+    {
+        var laenge = new byte[sizeof(int)];
+        BinaryPrimitives.WriteInt32BigEndian(laenge, feld.Length);
+        return [.. laenge, .. feld.Span];
     }
 
     private static (int Anfang, int Laenge) Feld(byte[] bytes, int nummer)

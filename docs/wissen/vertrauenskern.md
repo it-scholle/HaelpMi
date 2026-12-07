@@ -19,7 +19,11 @@ Acht Felder in fester Reihenfolge, jedes als Länge (4 Byte, Big Endian) und Inh
 | 7 | Zwischenstelle | ausstellendes Zertifikat (DER), höchstens 4 KiB; leer bei der Vertrauensliste |
 | 8 | Signatur | ECDSA P-256 mit SHA-256, 64 Byte (r und s hintereinander) |
 
-Signiert sind die Bytes der Felder 1 bis 5 samt Längen. Höchster Inhalt: Konfiguration 1 MiB, Vertrauensliste 256 KiB,
+Signiert sind die Bytes der Felder 1 bis 7 samt Längen, also alles vor der Signatur. Ausweis und Zwischenstelle gehören
+dazu, weil der Inhaber eines Beitrittsschlüssels für jeden öffentlichen Schlüssel einen Ausweis mit beliebiger Geräte-ID
+ausstellen kann. Wären sie nicht mitsigniert, könnte er einer echten Nachricht einen anderen Absender anhängen.
+
+Höchster Inhalt: Konfiguration 1 MiB, Vertrauensliste 256 KiB,
 Freigabe 64 KiB, sonst 8 KiB. Weil ECDSA-Signaturen umformbar sind, wird ein Umschlag nie über seinen Gesamt-Hash
 wiedererkannt, sondern über den Inhalt (Feld 5). Das gilt auch für den „Hash der Freigabe“ in der Aktualitätsantwort.
 

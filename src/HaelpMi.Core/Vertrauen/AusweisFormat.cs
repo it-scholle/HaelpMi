@@ -7,10 +7,9 @@ namespace HaelpMi.Core.Vertrauen;
 /// <summary>Feste Angaben der Zertifikate, gemeinsam für Ausstellen und Prüfen.</summary>
 public static class AusweisFormat
 {
-    // ANNAHME: Für HälpMi ist keine eigene OID registriert.
     /// <summary>
-    /// Erweiterung der Zwischenstelle mit der Rolle. Aus einer zufälligen GUID nach Microsofts Verfahren für eigene
-    /// OIDs gebildet; die Teilzahlen bleiben klein genug für die Windows-Zertifikatsfunktionen.
+    /// Erweiterung der Zwischenstelle mit der Rolle. Für HälpMi ist keine eigene OID registriert, deshalb aus einer
+    /// zufälligen GUID nach Microsofts Verfahren für eigene OIDs gebildet; die Teilzahlen bleiben klein genug für die Windows-Zertifikatsfunktionen.
     /// Nicht kritisch, weil X509Chain unbekannte kritische Erweiterungen ablehnt; ihr Fehlen lehnt die eigene Prüfung ab.
     /// </summary>
     public const string RollenOid = "1.2.840.113556.1.8000.2554.58226.47213.26867.16941.33108.6763407.14651302.1";

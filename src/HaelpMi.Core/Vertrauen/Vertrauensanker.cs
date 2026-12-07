@@ -28,6 +28,22 @@ public sealed class Vertrauensanker
             throw new ArgumentException("Die Kundengruppe fehlt.", nameof(kundengruppe));
         }
 
+        try
+        {
+            return LadeWurzel(kundengruppe, wurzelDer);
+        }
+        catch (ArgumentException ex)
+        {
+            // .NET wirft sie unter Windows bei einer Erweiterung mit unlesbarer OID.
+            throw new CryptographicException("Das Wurzelzertifikat ist beschädigt.", ex);
+        }
+    }
+
+    internal bool IstGleich(Vertrauensanker anderer) =>
+        Kundengruppe == anderer.Kundengruppe && Wurzel.AsSpan().SequenceEqual(anderer.Wurzel);
+
+    private static Vertrauensanker LadeWurzel(Guid kundengruppe, byte[] wurzelDer)
+    {
         using var zertifikat = Zertifikate.Lade(wurzelDer);
         var schluessel = Zertifikate.Schluessel(zertifikat);
         if (!Zertifikate.IstStelle(zertifikat, out var pfadlaenge) || pfadlaenge == 0
@@ -39,7 +55,4 @@ public sealed class Vertrauensanker
 
         return new Vertrauensanker(kundengruppe, (byte[])wurzelDer.Clone(), schluessel);
     }
-
-    internal bool IstGleich(Vertrauensanker anderer) =>
-        Kundengruppe == anderer.Kundengruppe && Wurzel.AsSpan().SequenceEqual(anderer.Wurzel);
 }
