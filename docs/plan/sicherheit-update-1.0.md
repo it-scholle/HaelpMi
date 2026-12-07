@@ -1,7 +1,8 @@
 # Plan: Auto-Update und Absicherung für 1.0 (#4, #15, #14)
 
 - Stand: 2026-12-07, gelesen auf `develop` v0.48.6 (`9bd9b36`)
-- Status: Vorschlag, nichts umgesetzt. Umsetzung erst nach den Entscheidungen in Abschnitt F.
+- Status: beschlossen am 2026-12-07 durch den Repo-Owner (Vorgang v-bf37c0348d0f, Entscheidungen A/A/A, siehe
+  Abschnitt F). Noch nichts umgesetzt.
 - Auftrag: Auto-Update soll ab 1.0 so vorbereitet sein, dass künftig nur noch **ein** Admin-Gerät
   von Hand aktualisiert wird. Updates dürfen sich nicht von außen einschleusen lassen.
 
@@ -241,7 +242,7 @@ Empfohlen wird ein **kundenneutrales Update-Paket**: ein stiller Update-Installe
 `HaelpMi-Update.iss`) mit signiertem Manifest. Er aktualisiert nur eine vorhandene Installation und lässt
 Rolle, Kundengruppe, Geräte-ID und Schlüssel unverändert.
 
-| | Update-Installer (Empfehlung) | Dateitausch wie in `AGENTS.md` |
+| | Update-Installer (Empfehlung) | Dateitausch (bisherige Regel) |
 |---|---|---|
 | Firewall, Autostart, Registry, Deinstallation | wie bei jeder Installation, E2E-erprobt | alles nachzubauen |
 | Pakete pro Version | eines für alle Kunden | eines für alle Kunden |
@@ -255,8 +256,8 @@ nicht. Während dieser Sekunden kann der PC aber selbst keinen Alarm auslösen. 
 aktualisieren nie alle gleichzeitig, nie während eines laufenden Alarms, und der Nutzer sieht vorher
 einen Hinweis mit „Später“ (begrenzt oft).
 
-Das ändert eine „nicht verhandelbare“ Regel in `AGENTS.md` („ausschließlich über die Swap-Pipeline“)
-und braucht die Zustimmung des Repo-Owners (Entscheidung 2).
+Das ändert eine „nicht verhandelbare“ Regel in `AGENTS.md` („ausschließlich über die Swap-Pipeline“);
+der Repo-Owner hat zugestimmt (Entscheidung 2).
 
 ### Schritte
 
@@ -390,7 +391,7 @@ Anmeldung. Das folgt aus der Regel, dass nur der Agent ins Netz spricht.
 
 ### Vorbereitung durch den Anbieter
 
-1. #248 abschließen und Bestandskunden importieren. Derselbe Kundenkreis und derselbe Lizenzschlüssel
+1. #248 ist gemergt (v0.48.22); Bestandskunden importieren. Derselbe Kundenkreis und derselbe Lizenzschlüssel
    müssen erhalten bleiben (#62).
 2. Anbieter- und Reserveschlüssel einmalig erzeugen; Reserve offline ablegen und die Wiederherstellung üben.
 3. Beim ersten 1.0-Build eines Kunden erzeugt der Install-Creator Kundenwurzel und Beitrittsschlüssel,
@@ -456,7 +457,8 @@ Liegt eine Bestandsinstallation woanders, zieht der Installer sie um oder bricht
 ## E. Arbeitspakete
 
 Schätzung in Sessions zu etwa 4 h einschließlich Unit-Tests, Review und Doku. Wartezeit auf E2E-Läufe und
-Entscheidungen kommt hinzu. Jedes Paket wird nach Freigabe ein eigenes Ticket.
+Entscheidungen kommt hinzu. Tickets: AP 0 bis 9 sind #317 bis #326 (Sammel-Ticket #331), AP 10 bis 13 sind
+#327 bis #330.
 
 ### Für 1.0
 
@@ -536,7 +538,7 @@ Jeder Angriffstest enthält eine Gegenprobe: Dieselbe Nachricht mit gültiger Si
 Fehler, die heute nachweisbar sind, kommt ein Negativtest auf dem Altstand hinzu. Vor 1.0 läuft die volle
 Suite, dazu ein Handtest mit echtem Update-Paket.
 
-## F. Risiken und offene Entscheidungen
+## F. Risiken und Entscheidungen
 
 ### Risiken
 
@@ -547,9 +549,18 @@ Suite, dazu ein Handtest mit echtem Update-Paket.
 | Neuer SYSTEM-Dienst vergrößert die Angriffsfläche | kleine Schnittstelle, keine Netzfunktion, eigenes Sicherheitsreview |
 | Vaultwarden fällt aus oder geht verloren | Sicherung des Tresors, Reserveschlüssel getrennt und offline |
 | Große Installationen: Geräteliste und Konfiguration stoßen an Nachrichtengrenzen | Ausweise getrennt per TCP abrufen, Grenze beim Konfigurationsabruf erhöhen (AP 4) |
-| #248 ist noch nicht gemergt | AP 2 beginnt erst danach; AP 0 und 1 gehen vorher |
 
-### Entscheidungen für den Repo-Owner
+### Entscheidungen des Repo-Owners
+
+Entschieden am 2026-12-07, Vorgang v-bf37c0348d0f:
+
+| Frage | Gewählt |
+|---|---|
+| 1. Umfang von 1.0 | **A:** Update-Hintergrundprozess und signierte Konfiguration mit Deaktivierung (#15) |
+| 2. Installation eines Updates | **A:** stiller Update-Installer mit Rückweg |
+| 3. Einrichtung eines Admin-Geräts | **A:** Admin-Installer mit Pflichtpasswort |
+
+Signierte Alarme (AP 10, 11) kommen in 1.1, #14 (AP 13) in 1.2. Zur Auswahl standen:
 
 **1. Was kommt in 1.0?**
 
@@ -582,7 +593,8 @@ Zeiten und Aufwand sind Schätzungen.
 
 ### Nötige Regeländerungen nach der Entscheidung
 
-Nur durch den Repo-Owner, in `AGENTS.md` Teil B:
+Regeländerung vom Repo-Owner am 07.12.2026 angenommen (Vorgang v-bf37c0348d0f, Wahl A).
+Umgesetzt in `AGENTS.md` Teil B und `docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`:
 
 - Programm-Updates über Update-Installer statt Swap-Pipeline (Entscheidung 2, A)
 - Verteilung in 1.0 nur durch Admin-Geräte statt durch jedes aktualisierte Gerät; ändert

@@ -239,7 +239,7 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
   - `HaelpMi.Agent`: einziger Prozess mit Sockets; läuft rechtelos im User-Kontext.
   - `HaelpMi.Config`: spricht nie ins Netz, nur per Named Pipe mit dem Agent.
   - `HaelpMi.InstallCreator`: Entwickler-Tool, bewusst ohne ProjectReference auf Core/UI; benötigte Kleinteile werden dort bewusst dupliziert.
-  - `HaelpMi.UpdateService` (Windows-Dienst): ausschließlich Install/Test/Swap/Deinstall bei Auto-Updates, Kommunikation nur per Named Pipe (localhost), nie TCP übers Netz. Mit `HaelpMi.UpdateSigner` derzeit inaktiv.
+  - `HaelpMi.UpdateService` (Windows-Dienst): ausschließlich Prüfung, Installation, Selbsttest und Rückweg bei Auto-Updates, Kommunikation nur per Named Pipe (localhost), nie TCP übers Netz. Mit `HaelpMi.UpdateSigner` derzeit inaktiv.
 
 ### Architekturprinzipien – nicht verhandelbar
 - Kein zentraler Server-Prozess oder Broker. Netzwerkkommunikation ist P2P zwischen Geräten.
@@ -250,8 +250,8 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
 - „Kreis“ ist ausschließlich die ID-basierte Netz-Isolation, nie ein Dashboard-Objekt. „Gruppe“ ist die einzige organisatorische Einheit im Admin-Dashboard (Zusammenschluss von Geräten/Räumen).
 - Exklusiv-Edit-Lock statt Datei-Lock: Beim Auswählen einer Gruppe oder eines Alarm-Profils geht ein TCP-Call „will editieren“ an alle erreichbaren Admin-Geräte derselben Kunden-Gruppe, Antwort ja/nein. Granularität pro Datensatz. Bei Gleichstand lehnen beide ab, geben frei und versuchen es nach zufälligem Backoff (200–800 ms) erneut. Auto-Freigabe nach 10 Minuten ohne Edit-Aktivität.
 - Config-Sync ist Hot-Reload: Speichern und Broadcast (mit neuer Config-Versionsnummer) bei Blur eines gültig ausgefüllten Pflichtfelds, kein Save-Button. Empfänger laden im laufenden Prozess neu, kein Swap. Jede Änderung landet in einer Änderungshistorie pro Gruppe/Alarm-Profil (letzte n Einträge, mit Undo).
-- Programm-Updates laufen ausschließlich über die Swap-Pipeline: signiert, parallele Testinstanz auf separatem Testport, Übernahme erst nach lokalem Erfolg und mindestens einer Peer-Bestätigung, danach Port-Übernahme und Deinstallation der Altversion.
-- Rollout (bei aktiver Update-Pipeline): Der Admin gibt jede Version genau einmal frei, keine manuellen Stufen. Danach verbreitet sich das Update automatisch P2P; die Wellenbreite ergibt sich aus der Zahl bereits aktualisierter Peers (`UpdateOrchestrator.IsMyTurn`). Jitter vor dem Pull, Retry-Obergrenze pro Gerät, Fehlermeldung an den Admin, Not-Aus pro Kreis bei mehreren Fehlschlägen. Hintergrund: `docs/entscheidungen/0003-update-rollout.md`.
+- Automatische Programm-Updates laufen ausschließlich über den stillen Update-Installer, gestartet vom Update-Dienst: Installation nur mit gültiger Anbieter-Signatur und signierter Admin-Freigabe, danach Selbsttest und bei Fehlschlag automatischer Rückweg auf die gesicherte Altversion. Die erste Welle ist genau ein Gerät; weitere folgen erst nach dessen Erfolgsmeldung. Hintergrund: `docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`.
+- Rollout (bei aktiver Update-Pipeline): Der Admin gibt jede Version genau einmal frei, keine manuellen Stufen. Danach holen sich die Geräte das Update automatisch von einem Admin-Gerät; User-Geräte geben in 1.0 keine Pakete weiter. Die Wellenbreite ergibt sich aus der Zahl bereits aktualisierter Peers (`UpdateOrchestrator.IsMyTurn`). Jitter vor dem Pull, Retry-Obergrenze pro Gerät, Fehlermeldung an den Admin, Not-Aus pro Kreis bei mehreren Fehlschlägen. Hintergrund: `docs/entscheidungen/0003-update-rollout.md`.
 - Ladevorgänge: Fenster bzw. Prozess zuerst, Daten danach, unabhängige Vorgänge parallel (Teil A „Geschwindigkeit“; Inventar und Zielwerte: `docs/wissen/wartezeit-konzept.md`).
 
 ### Datenschutz
@@ -275,8 +275,12 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
 - Getrennte Schlüssel, nie verwechseln oder zusammenlegen:
   1. Kunden-Lizenzsignatur (Ed25519): Soft-Expiry, kein Hard-Lock.
   2. Update-Signatur (Ed25519, eigener Schlüssel): Nur signierte Programm-Updates werden angenommen und weiterverteilt.
-  3. Installer-Passwort pro Kunde (optional, kein Schlüsselpaar).
-  4. Admin-Rollen-Signatur (Ed25519, pro Kunden-Gruppe): im aktuellen Stand nicht umgesetzt (nur `legacy/main-0.39.x`); bei einer Neuentwicklung pro Gruppe, nicht global.
+  3. Installer-Passwort pro Kunde (kein Schlüsselpaar): für den Admin-Installer Pflicht.
+  4. Admin-Signatur (ECDSA P-256, pro Kunden-Gruppe, nie global): Jeder Admin-PC hat einen eigenen Admin-Schlüssel, nicht exportierbar im Windows-Schlüsselspeicher; er signiert Konfiguration, Gerätestatus und Update-Freigabe. Vertrauensanker ist die Kundenwurzel der Gruppe; ihr geheimer Teil liegt nur in Vaultwarden.
+  5. Reserveschlüssel für Updates (Ed25519): nur für den Notfall, geheimer Teil offline und getrennt von Vaultwarden.
+  6. Beitrittsschlüssel User und Admin (pro Kunden-Gruppe, von der Kundenwurzel zertifiziert): stellen bei der Installation die Geräteausweise der jeweiligen Rolle aus. Der geheime Teil liegt im User-Installer bzw. im passwortverschlüsselten Admin-Installer, nie im Repo.
+  7. Geräteschlüssel (ECDSA P-256, pro PC): nicht exportierbar im Windows-Schlüsselspeicher; signiert Meldungen des Geräts, nie Konfiguration oder Freigaben.
+  - Umsetzungsstand von 4 bis 7 und der Passwortpflicht: `docs/STATUS.md`.
 - Nur öffentliche Schlüssel kommen ins Repo bzw. in die Binary.
 - Der private Update-Signaturschlüssel liegt verschlüsselt in Vaultwarden. Der Install-Creator holt ihn per Bitwarden-CLI, hält ihn nur im Arbeitsspeicher und schreibt ihn nie auf die Platte. Fallback ohne Vaultwarden: `HaelpMi.UpdateSigner` mit lokaler Schlüsseldatei (Handbuch, Schritt 1b).
 - Keine Kunden-IDs mit Klartextbezug im Code oder in Kommentaren.
@@ -333,7 +337,7 @@ Suite `tests/HaelpMi.E2E.Tests` (FlaUI auf PVE-VMs, Testfälle T1 ff. mit Trait 
 - Voraussetzung: pve-nzxt und die Test-VMs laufen. Kommt kein Lauf zustande (pve-nzxt aus, Wecken nicht automatisiert, Suite noch nicht im Ziel-Branch), steht im PR „E2E: ausstehend“ mit Grund und die Session meldet das dem Auftraggeber, statt grün zu behaupten. Gemergt wird erst nach grünem Lauf oder ausdrücklichem Verzicht des Auftraggebers.
 
 ## Logging
-- Audit-Ereignisse: Alarm ausgelöst, empfangen, beantwortet (Geräte-IDs, Zeitpunkte, nie Alarmtext); Autostart-Einrichtung inkl. Fehler; Rollen- und Lizenzänderungen. Klarnamen nur im Alarm-Log (siehe Datenschutz).
+- Audit-Ereignisse: Alarm ausgelöst, empfangen, beantwortet (Geräte-IDs, Zeitpunkte, nie Alarmtext); Autostart-Einrichtung inkl. Fehler; Rollen- und Lizenzänderungen; Updates und Signaturen: Freigabe, Stopp, Installation, Rückweg, Sperre, abgelehnte Signatur. Klarnamen nur im Alarm-Log (siehe Datenschutz).
 - Aufbewahrung Audit-Log: 1 Jahr (im aktuellen Stand nicht umgesetzt, siehe `docs/STATUS.md`)
 - Ablageort Betriebs-Log: `docs/betrieb.md`, Abschnitt „Logs“
 - Abweichende Grenzen: Das Programm läuft auf fremden PCs; 20 MB / 200 MB (Repo-Owner, 2026-11-18)

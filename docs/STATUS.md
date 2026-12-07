@@ -38,6 +38,11 @@ Stand: 2026-12-07
   nicht mehr weiterentwickelte Stand (siehe `docs/entscheidungen/0001-neustart-auf-v0-16.md`).
 - Update-Pipeline (Update-Dienst, P2P-Verteilung) ist in dieser Linie inaktiv; Updates erfolgen
   manuell per Installer.
+- Beschlossen am 2026-12-07: Auto-Update und signierte Konfiguration (#15) kommen in 1.0
+  (`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`, Plan `docs/plan/sicherheit-update-1.0.md`,
+  Sammel-Ticket #331). Noch nichts umgesetzt: Update-Installer, Admin-Signatur, Reserve-, Beitritts- und
+  Geräteschlüssel, Pflichtpasswort des Admin-Installers und die neuen Audit-Ereignisse aus `AGENTS.md`
+  Teil B fehlen im Code. Der Termin 08.01.2027 ist laut Plan damit nicht haltbar.
 - E2E deckt die Kundenaktionen über den Kundenweg ab (#259): Installation, Reparatur, Update vom
   Kundenstand 0.46.1, Downgrade, Deinstallation über das Startmenü, Tray, Einstellungen und die
   Dashboard-Aktionen laufen per Doppelklick bzw. Klick (T1, T28 bis T40). Inventar mit Abdeckung,
@@ -126,4 +131,5 @@ Bei #151 aufgefallen, nicht Teil des Tickets, jeweils als eigenes Issue angelegt
 - Offene E2E-Lücken aus #259 (Entscheidung des Repo-Owners): Installer mit Kundenpasswort (I14),
   Edit-Lock zweier Admins (D18), Kontingent-Hinweis „Gelesen“ (L8), Hinweis „Dashboard öffnen“ (L7),
   belegtes Tastenkürzel (F5, wartet auf Produktentscheidung).
+- Auto-Update und Absicherung für 1.0: Reihenfolge der Arbeitspakete in #331, Beginn mit #317.
 - Tickets im Milestone `v1.0`, danach `Regelentwicklung`; zurückgestellte Themen in `release-2.0-…` bzw. `Backlog`.
