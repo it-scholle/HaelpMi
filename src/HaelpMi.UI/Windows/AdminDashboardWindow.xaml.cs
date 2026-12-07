@@ -1109,7 +1109,17 @@ public partial class AdminDashboardWindow : Window
     // normal erfassbarer Key wie jeder andere (Nutzerwunsch 04.08.2026).
     private void ProfileHotkeyBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (HotkeyInputHelper.IsFocusNavigation(e.Key, Keyboard.Modifiers))
+        {
+            return;
+        }
+
         e.Handled = true;
+        if (e.IsRepeat)
+        {
+            return; // Wer Strg/Alt zuerst loslässt, bekäme sonst durch die Tastenwiederholung die Taste allein als Kürzel.
+        }
+
         if (e.Key is Key.Delete or Key.Back)
         {
             _capturedProfileHotkey = null;
@@ -1143,7 +1153,11 @@ public partial class AdminDashboardWindow : Window
             || (_lastHotkeyInputKey != Key.None && Keyboard.IsKeyDown(_lastHotkeyInputKey));
         if (_hotkeyCaptureGuard.ShouldLeave(keysStillDown))
         {
-            ProfileHotkeyBox.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+            // Nicht ins nächste Eingabefeld: Weitere Tasten (z. B. Entf zum Löschen) würden dort den Schwellwert ändern.
+            if (!ProfileHotkeyHint.Focus())
+            {
+                Keyboard.ClearFocus();
+            }
         }
     }
 

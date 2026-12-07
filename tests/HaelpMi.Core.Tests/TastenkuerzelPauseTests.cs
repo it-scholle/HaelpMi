@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using System.Runtime.InteropServices;
 using HaelpMi.Core.Interop;
 using HaelpMi.Core.Ipc;
@@ -166,6 +167,16 @@ public class TastenkuerzelPauseTests
         guard.Start();
 
         Assert.False(guard.ShouldLeave(keysStillDown: false));
+    }
+
+    [Theory]
+    [InlineData(Key.Tab, ModifierKeys.None, true)]
+    [InlineData(Key.Tab, ModifierKeys.Shift, true)]
+    [InlineData(Key.Tab, ModifierKeys.Control, false)]
+    [InlineData(Key.F8, ModifierKeys.None, false)]
+    public void Feld_TabWechseltDasFeld_UndWirdNichtZumKuerzel(Key key, ModifierKeys modifiers, bool navigation)
+    {
+        Assert.Equal(navigation, HotkeyInputHelper.IsFocusNavigation(key, modifiers));
     }
 
     /// <summary>Windows vergibt eine Kombination nur einmal; lässt sie sich hier anmelden, hält sie niemand sonst.</summary>
