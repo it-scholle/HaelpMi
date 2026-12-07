@@ -175,6 +175,21 @@ public class VertrauenUmschlagTests
         Assert.Equal(Ablehnungsgrund.SignaturUngueltig, Grund(MitAnderemAusweis(_kunde.Signiere(UmschlagArt.Konfiguration, admin), getauscht)));
     }
 
+    [Theory]
+    [InlineData("0000000000000000000000000000000000000000000000000000000000000000")]
+    [InlineData("FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551")]
+    [InlineData("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF")]
+    public void SignaturwerteAusserhalbDesBereichs_WerdenOhneAusnahmeAbgelehnt(string wert)
+    {
+        var umschlag = _kunde.Signiere(UmschlagArt.Konfiguration, _kunde.Geraet(Role.Admin));
+        var liste = _kunde.ListeBytes();
+        Convert.FromHexString(wert + wert).CopyTo(umschlag, umschlag.Length - UmschlagFormat.SignaturLaenge);
+        Convert.FromHexString(wert + wert).CopyTo(liste, liste.Length - UmschlagFormat.SignaturLaenge);
+
+        Assert.Equal(Ablehnungsgrund.SignaturUngueltig, Grund(umschlag));
+        Assert.Equal(Ablehnungsgrund.SignaturUngueltig, Vertrauensliste.Pruefe(liste, _kunde.Anker, null).Grund);
+    }
+
     [Fact]
     public void OhneAusweis_WirdAbgelehnt_AuchMitWurzelsignatur() =>
         Assert.Equal(Ablehnungsgrund.AusweisUngueltig, Grund(_kunde.SigniereRoh(UmschlagArt.Konfiguration, _kunde.Wurzel.Schluessel, null)));

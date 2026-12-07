@@ -106,6 +106,7 @@ public class VertrauenAusweisTests
             Stelle.Erzeuge("CN=ohne Pfadlänge", _kunde.Wurzel, pfad: -1, rolle: Role.User),
             Stelle.Erzeuge("CN=keine Stelle", _kunde.Wurzel, ca: false, rolle: Role.User),
             Stelle.Erzeuge("CN=falsche Nutzung", _kunde.Wurzel, rolle: Role.User, nutzung: X509KeyUsageFlags.DigitalSignature),
+            Stelle.Erzeuge("CN=kritische Rolle", _kunde.Wurzel, zusatz: new X509Extension(AusweisFormat.RollenOid, AusweisFormat.RollenWert(Role.User), true)),
             Stelle.Erzeuge("CN=kritisch", _kunde.Wurzel, rolle: Role.User, zusatz: new X509Extension("1.2.3.4", [5, 0], true)),
             Stelle.Erzeuge("CN=SHA-384", _kunde.Wurzel, rolle: Role.User, hash: HashAlgorithmName.SHA384),
             Stelle.Erzeuge("CN=P-384", _kunde.Wurzel, rolle: Role.User, schluessel: ECDsa.Create(ECCurve.NamedCurves.nistP384)),

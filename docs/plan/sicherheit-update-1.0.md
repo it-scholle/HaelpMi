@@ -2,7 +2,7 @@
 
 - Stand: 2026-12-07, gelesen auf `develop` v0.48.6 (`9bd9b36`)
 - Status: beschlossen am 2026-12-07 durch den Repo-Owner (Vorgang v-bf37c0348d0f, Entscheidungen A/A/A, siehe
-  Abschnitt F). Noch nichts umgesetzt.
+  Abschnitt F). Umgesetzt: AP 1 (#318), noch ohne Wirkung im Produkt.
 - Auftrag: Auto-Update soll ab 1.0 so vorbereitet sein, dass künftig nur noch **ein** Admin-Gerät
   von Hand aktualisiert wird. Updates dürfen sich nicht von außen einschleusen lassen.
 
