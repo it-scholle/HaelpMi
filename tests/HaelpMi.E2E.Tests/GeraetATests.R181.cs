@@ -13,9 +13,6 @@ public partial class GeraetATests
     /// <summary>Vorlauf vor dem Ablauf: Agent-Start und Anlauf auf beiden Geräten müssen vorher fertig sein.</summary>
     private static readonly TimeSpan T17Vorlauf = TimeSpan.FromMinutes(3);
 
-    /// <summary>Reserve für die Sofort-Diagnose auf B, die vor "t17-b-fertig" läuft; sonst scheitert A nur an der Wartezeit und wechselt die Lizenz nicht zurück.</summary>
-    private static readonly TimeSpan T17DiagnoseB = TimeSpan.FromMinutes(2);
-
     /// <summary>
     /// A und B bekommen eine Lizenz, die wenige Minuten nach dem Agent-Start abläuft. Ohne Neustart zeigt A danach den
     /// Erinnerungs-Toast "Lizenz seit … abgelaufen" (B prüft seinen eigenen Hinweis). Danach beide wieder lizenz.json.
@@ -90,7 +87,7 @@ public partial class GeraetATests
                 Artefakte.SammleProzesse(diagnose);
             }
 
-            var meldungB = (await Rendezvous.WaitForAsync("t17-b-fertig", SchrittTimeout + T17DiagnoseB + (ablauf - DateTime.UtcNow))).Trim();
+            var meldungB = (await Rendezvous.WaitForAsync("t17-b-fertig", SchrittTimeout + DiagnoseReserve + (ablauf - DateTime.UtcNow))).Trim();
             _ausgabe.WriteLine($"T17: B meldet '{meldungB}'");
 
             await Lizenz.WechselnAsync("nachher", "a", () => Lizenz.Einspielen(Lizenz.Gueltig), SchrittTimeout, "t17");

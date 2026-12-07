@@ -49,7 +49,7 @@ public partial class GeraetBTests
                 Artefakte.SammleProzesse(diagnose);
             }
 
-            await Rendezvous.WaitForAsync("t17-a-fertig", SchrittTimeout);
+            await Rendezvous.WaitForAsync("t17-a-fertig", SchrittTimeout + DiagnoseReserve);
             await Lizenz.WechselnAsync("nachher", "b", () => Lizenz.Einspielen(Lizenz.Gueltig), SchrittTimeout, "t17");
             MeldeBefunde(befunde);
         }, "t17");
