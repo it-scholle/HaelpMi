@@ -3,6 +3,8 @@
 - Stand: 2026-12-07, gelesen auf `develop` v0.48.6 (`9bd9b36`)
 - Status: beschlossen am 2026-12-07 durch den Repo-Owner (Vorgang v-bf37c0348d0f, Entscheidungen A/A/A, siehe
   Abschnitt F). Umgesetzt: AP 1 (#318), noch ohne Wirkung im Produkt.
+- Machbarkeit unter Windows geprüft (AP 0, #317): `docs/plan/ap0-machbarkeit.md`. Die neun Änderungen daraus hat die
+  Projektleitung am 2026-12-07 angenommen; sie sind hier eingearbeitet.
 - Auftrag: Auto-Update soll ab 1.0 so vorbereitet sein, dass künftig nur noch **ein** Admin-Gerät
   von Hand aktualisiert wird. Updates dürfen sich nicht von außen einschleusen lassen.
 
@@ -17,7 +19,7 @@
 4. **Dringend empfohlen in 1.0:** die signierte Konfiguration einschließlich Deaktivierung (#15).
 5. **In 1.1**, als erstes automatisch verteiltes Update: signierte Alarme. So bleibt der frisch
    stabilisierte Alarmweg in 1.0 unverändert. Verschlüsselung (#14) folgt danach.
-6. **Aufwand:** Hintergrundprozess in 1.0 etwa 24 Sessions (94 h), mit #15 etwa 28 Sessions (110 h).
+6. **Aufwand:** Hintergrundprozess in 1.0 etwa 24 Sessions (98 h), mit #15 etwa 28 Sessions (114 h).
 
 ### Begriffe
 
@@ -102,6 +104,9 @@ ungeprüft. „Empfangen: 1 von 1“ ist bis dahin kein Beweis.
 - **Die Rolle kommt aus der ausstellenden Zwischenstelle**, nie aus einer Angabe im Geräteausweis. Wer
   nur den User-Installer hat, kann deshalb keinen Admin-Ausweis erzeugen. Die Kette hat genau drei
   Glieder: Kundenwurzel, Zwischenstelle (`pathLen=0`, Rolle als Erweiterung), Geräteausweis (`CA=false`).
+- **Was der eigene Code zusätzlich prüft:** Die Rollen-Erweiterung ist **nicht kritisch** markiert, weil Windows
+  unbekannte kritische Erweiterungen ablehnt; der eigene Code verlangt sie. Er prüft auch, dass die Kette genau
+  drei Glieder hat (`X509Chain` nimmt auch zwei an) und der Geräteausweis `CA=false` trägt.
 - **Uhr und Netz:** Die Prüfung ignoriert die Gültigkeitszeit (`IgnoreNotTimeValid`), ruft keine
   Sperrlisten ab (`NoCheck`) und lädt keine Zertifikate nach (`DisableCertificateDownloads`).
 - **Geräteverzeichnis:** Mit dem User-Installer lässt sich ein Ausweis auf jede beliebige Geräte-ID
@@ -207,12 +212,13 @@ Vorgesehen für 1.1. Schlüssel und Ausweise liegen ab 1.0 auf jedem PC bereit.
 
 ### Latenz
 
-| Schritt | Erwartung (Schätzung, in AP0 und AP10 messen) |
+| Schritt | Erwartung (Rechenzeiten in AP 0 gemessen, Netz und Summe geschätzt; Messung in AP 10) |
 |---|---|
-| Signieren und Prüfen mit P-256 in Software | je unter 1 ms |
-| Ausweiskette prüfen, beim ersten Mal | wenige ms; Ergebnis danach im Speicher halten |
+| Signieren und Prüfen mit P-256 in Software | je unter 1 ms (gemessen 0,12–0,21 ms) |
+| Schlüssel öffnen und erste Signatur | rund 10 ms (gemessen), beim Agent-Start vorwegnehmen |
+| Ausweiskette prüfen, beim ersten Mal | 11–17 ms, danach rund 2 ms (gemessen); Ergebnis danach im Speicher halten |
 | Zusätzlicher Hin- und Rückweg | LAN unter 1 ms, WLAN 5–20 ms |
-| Summe pro Empfänger, parallel | LAN unter 10 ms, WLAN unter 40 ms |
+| Summe pro Empfänger, parallel | LAN unter 10 ms, WLAN unter 40 ms; gilt nur nach dem Vorwärmen beim Agent-Start |
 
 Zum Vergleich: Vom Empfang bis zum sichtbaren Fenster dauert es heute 0,3–0,8 s (T26). Vorgaben:
 höchstens 50 ms zusätzlich im Mittel und 150 ms in 95 % der Fälle. Schlüssel und Krypto-Bibliothek
@@ -247,6 +253,11 @@ anderen senden.
 Empfohlen wird ein **kundenneutrales Update-Paket**: ein stiller Update-Installer (neue Variante
 `HaelpMi-Update.iss`) mit signiertem Manifest. Er aktualisiert nur eine vorhandene Installation und lässt
 Rolle, Kundengruppe, Geräte-ID und Schlüssel unverändert.
+
+- **Deinstallation:** Das Update ersetzt den Deinstallations-Code des Produkts durch seinen eigenen. Fehlt er,
+  bleiben bei einer späteren Deinstallation Datenordner, Autostart-Aufgabe und Programmreste zurück. Admin-,
+  User- und Update-Installer binden ihn deshalb aus **einer gemeinsamen Datei** ein.
+- **Keine persönlichen Verknüpfungen:** Ordner wie `{userprograms}` zeigen beim Lauf als SYSTEM auf dessen Profil.
 
 | | Update-Installer (Empfehlung) | Dateitausch (bisherige Regel) |
 |---|---|---|
@@ -331,9 +342,14 @@ neuen Admin-Installer.
   Administratoren. Der Dienst prüft diese Rechte beim Start und verweigert sonst Updates.
 - **Kein SYSTEM-Zugriff auf `%ProgramData%\HaelpMi`:** Normale Nutzer können diesen Ordner ersetzen, etwa durch
   eine Umleitung (Junction) auf Systemordner. Dienst und Helfer lesen, schreiben und löschen dort nie. Auch
-  `HaelpMi-Update.iss` fasst den Ordner nicht an und setzt `RedirectionGuard=yes` ausdrücklich.
+  `HaelpMi-Update.iss` fasst den Ordner beim Update nicht an und setzt `RedirectionGuard=yes` ausdrücklich. Der
+  eingebundene Deinstallations-Code löscht ihn erst bei einer späteren Deinstallation und bleibt vollständig. Wie
+  sich eine Deinstallation als SYSTEM (z. B. durch Softwareverteilung) verhalten soll, ist offen und in AP 5 zu klären.
   Das gilt auch für alle Programme, die mit SYSTEM-Rechten gestartet werden: `HaelpMi.Agent.exe` läuft nie als
   SYSTEM. Den Autostart richtet beim Update der Helfer ein, nicht wie heute `--register-autostart`.
+- **`RedirectionGuard` in Dienst und Helfer:** Die Einstellung im Installer schützt die beiden nicht. Sie schalten den
+  Schutz beim Start selbst ein (`SetProcessMitigationPolicy`) und prüfen, dass er wirkt. Ob ihn der vom Helfer gestartete
+  Agent erbt, ist offen und wird als erster Schritt in AP 6 geklärt.
 - Windows-Programme wie `netsh.exe` werden nur mit vollem Pfad und festem Arbeitsordner gestartet.
 
 ### Helfer und Rückweg
@@ -346,7 +362,10 @@ funktionierenden Dienst-Version samt .NET-Laufzeit im geschützten Ordner. Er l�
    lesen können, auch nach einem Sprung über mehrere Versionen.
 2. Zustand ins Journal schreiben und eine einmalige SYSTEM-Aufgabe „beim Hochfahren fortsetzen“ anlegen.
 3. Installer still starten. Er startet selbst keinen Agent.
-4. Dienst starten, Agent in **jeder** zuvor aktiven Benutzersitzung mit deren Rechten starten (löst #178).
+4. Dienst starten, Agent in **jeder** Benutzersitzung, in der vorher ein Agent lief, mit deren Rechten starten
+   (löst #178). Das gilt auch für getrennte Sitzungen („Benutzer wechseln“). Der Helfer startet ihn direkt
+   (`WTSQueryUserToken`, `CreateProcessAsUser`), nicht über die Autostart-Aufgabe: Nur so kennt er den Prozess und
+   kann ihm den Einmalwert für „Bereit“ geben.
 5. Selbsttest binnen 2 min: richtige Version, Konfiguration lesbar, Ports gebunden, Signieren und Prüfen
    gehen, Agent meldet sich bereit.
 6. Erfolg: Sicherung bis zum nächsten Update behalten, Aufgabe entfernen.
@@ -354,6 +373,11 @@ funktionierenden Dienst-Version samt .NET-Laufzeit im geschützten Ordner. Er l�
    als gescheitert merken, Admin benachrichtigen.
 
 Der Rückweg ist kein Downgrade von außen: Er nutzt nur die lokale, geschützte Sicherung.
+
+**Hingenommen:** Beim eingebauten Administratorkonto läuft der Agent nach dem Update erhöht, weil es dort kein
+eingeschränktes Token gibt. Die Autostart-Aufgabe verhält sich genauso. Das Handbuch nennt es (AP 9).
+Das weicht von „läuft rechtelos im User-Kontext“ in `AGENTS.md` Teil B ab; die Klarstellung dort entscheidet der
+Repo-Owner (Regel-Vorschlag #335).
 
 ### Wellen
 
@@ -458,6 +482,14 @@ Liegt eine Bestandsinstallation woanders, zieht der Installer sie um oder bricht
   an den Namen wie heute in `installed-by.json`. Der Name ist nicht eindeutig, und bei einer Installation mit
   fremdem Administratorkonto kann es das falsche sein. Der Admin-Installer zeigt deshalb das Konto
   (Domäne\Name) und lässt es bestätigen oder ändern. #293 (Wechsel User → Admin) muss dieselbe Stelle nutzen.
+- Vorgeschlagen wird die Person, in deren Sitzung der Installer läuft (`WTSQuerySessionInformation`), nicht
+  `{username}`: Das liefert bei einer Installation mit fremdem Administratorkonto dieses fremde Konto. Die
+  Dashboard-Verknüpfung kommt in das Startmenü des bestätigten Kontos.
+- **Fehlendes Recht sieht aus wie ein fehlender Schlüssel:** Windows meldet in beiden Fällen „Keyset does not exist“
+  (0x80090016). Der Agent legt daraufhin nie einen neuen Schlüssel an, sondern meldet den Fehler mit Lösungsweg.
+- **Hingenommen:** SYSTEM und Administratoren behalten Zugriff auf beide Schlüssel (Reparatur, Deinstallation). Erhöhte
+  Administratoren können also auch mit dem Admin-Schlüssel signieren; lokale Administratoren gelten als nicht
+  abwehrbar (Abschnitt 1).
 - Reparatur und Update behalten Schlüssel. Deinstallation mit „Daten entfernen“ löscht sie.
 
 ## E. Arbeitspakete
@@ -466,6 +498,9 @@ Schätzung in Sessions zu etwa 4 h einschließlich Unit-Tests, Review und Doku. 
 Entscheidungen kommt hinzu. Tickets: AP 0 bis 9 sind #317 bis #326 (Sammel-Ticket #331), AP 10 bis 13 sind
 #327 bis #330.
 
+Die Stunden enthalten den Mehraufwand aus AP 0 (geschätzt 3–4 h, hier mit 4 h gerechnet): AP 3 +1 h, AP 5 +1 h,
+AP 6 +1,5 h, AP 8 +0,5 h. Die Zahl der Sessions bleibt gleich.
+
 ### Für 1.0
 
 | AP | Inhalt | Hängt ab von | Sessions | Stunden | Pflicht für Hintergrundprozess |
@@ -473,15 +508,15 @@ Entscheidungen kommt hinzu. Tickets: AP 0 bis 9 sind #317 bis #326 (Sammel-Ticke
 | 0 | Machbarkeit unter Windows: Schlüsselrechte, X.509-Prüfung ohne Netz, stiller Installer als SYSTEM, `RedirectionGuard`, Installation mit fremdem Administratorkonto, Agent-Start je Sitzung, Zeiten messen | Entscheidungen | 1 | 4 | ja |
 | 1 | Vertrauenskern in Core: Umschlag, Ausweise, Rollenprüfung, Vertrauensliste, Angriffs-Unit-Tests | 0 | 2 | 8 | ja |
 | 2 | Install-Creator: Kundenwurzel, Beitrittsschlüssel, Anfangs-Vertrauensliste, Schema v2 im Tresor, Pflichtpasswort mit Verschlüsselung | 1, #248 | 2 | 7 | ja |
-| 3 | Installer und Agent: Schlüssel und Ausweise bei Installation, `deployment.json`, fester Ordner mit Rechten, Kontowahl, Reparatur, Migration | 1, 2 | 3 | 12 | ja |
+| 3 | Installer und Agent: Schlüssel und Ausweise bei Installation, `deployment.json`, fester Ordner mit Rechten, Kontowahl (Vorschlag: Person der Sitzung), Deinstallations-Code in gemeinsamer Datei, Reparatur, Migration | 1, 2 | 3 | 13 | ja |
 | 4 | **#15:** signierte Konfiguration mit Gerätestatus und Geräteverzeichnis (Bestätigung neuer Geräte), signierte Selbstabmeldung bei Deinstallation, Statusangaben aus unsignierten Boot-Calls ignorieren, Konfliktregel (#184), gemischter Betrieb, größere Konfigurationen | 1, 3 | 4 | 16 | nein, dringend empfohlen |
-| 5 | Anbieter-Signatur: Manifest v2 mit Signaturliste, echte Schlüssel, `HaelpMi-Update.iss`, Signieren im Install-Creator, CI-Gate (#123) | 0, 2 | 2 | 8 | ja |
-| 6 | Update-Dienst: Prüfung, Pipe-Härtung (#122), Helfer, Selbsttest, Rückweg, Agent je Sitzung (#178) | 1, 3, 5 | 5 | 20 | ja |
+| 5 | Anbieter-Signatur: Manifest v2 mit Signaturliste, echte Schlüssel, `HaelpMi-Update.iss` mit gemeinsamem Deinstallations-Code, Signieren im Install-Creator, CI-Gate (#123) | 0, 2 | 2 | 9 | ja |
+| 6 | Update-Dienst: Prüfung, Pipe-Härtung (#122), Helfer, `RedirectionGuard` in beiden, Selbsttest, Rückweg, Agent je Sitzung (#178) | 1, 3, 5 | 5 | 21,5 | ja |
 | 7 | Agent und Dashboard: Freigabe, Aktualitätsprüfung, Abruf, Brückenversion, Wellen mit signierten Meldungen, Stopp, Vertrauensliste verteilen, Stand je Gerät; vorher Mockup | 1, 3, 5, 6 | 4 | 16 | ja |
-| 8 | E2E einschließlich Angriffstests, Generalprobe 0.46.1 → 1.0.0 → 1.0.1, Handtest | 3 bis 7 | 4 | 16 | ja |
-| 9 | Handbuch, Betrieb, Entscheidungen, Regeländerungen nach Freigabe | laufend | 1 | 3 | ja |
-| | **Summe Hintergrundprozess (ohne AP 4)** | | **24** | **94** | |
-| | **Summe Empfehlung für 1.0 (mit AP 4)** | | **28** | **110** | |
+| 8 | E2E einschließlich Angriffstests, Deinstallation nach Auto-Update, Generalprobe 0.46.1 → 1.0.0 → 1.0.1, Handtest | 3 bis 7 | 4 | 16,5 | ja |
+| 9 | Handbuch (auch: erhöhter Agent beim eingebauten Administratorkonto), Betrieb, Entscheidungen, Regeländerungen nach Freigabe | laufend | 1 | 3 | ja |
+| | **Summe Hintergrundprozess (ohne AP 4)** | | **24** | **98** | |
+| | **Summe Empfehlung für 1.0 (mit AP 4)** | | **28** | **114** | |
 
 Reihenfolge: 0 → 1 → 2 → 3, danach AP 4 parallel zu 5 → 6 → 7, zum Schluss 8 und 9. Höchstens zwei
 Stränge gleichzeitig, weil nur ein E2E-Lauf zur Zeit möglich ist.
@@ -507,6 +542,8 @@ die erneuten Dauerläufe zu #136 (T10, T18, T19).
 
 - Umschlag: jedes Feld einzeln verändert, falsche Art, falsche Kundengruppe, fremde Wurzel, gesperrter
   Ausweis, getauschter Absender-Ausweis, User-Ausweis signiert Konfiguration, übergroße und abgeschnittene Eingaben
+- Ausweiskette: Zwischenstelle ohne Rollen-Erweiterung, Kette mit zwei Gliedern, Geräteausweis mit `CA=true`, anders
+  benannte fremde Wurzel im Windows-Speicher
 - Sperre: Ausweis eines gesperrten Ausstellers mit selbst signiertem Verzeichnis wird abgelehnt; letzte
   Konfiguration eines gesperrten Admins bleibt in Betrieb; Freigabe mit zu hoher Epoche
 - Konfiguration: alter Zähler, Gleichstand, neue Epoche, Neustart, veränderte Datei auf der Platte
@@ -529,7 +566,8 @@ die erneuten Dauerläufe zu #136 (T10, T18, T19).
 | Absichtlich defektes, echt signiertes Paket | Update | Rückweg auf B, Meldung auf A, C bleibt unberührt |
 | Rückweg nach einem Sprung über mehrere Versionen; Konfigurationsänderung während der Verteilung | Update | alter Stand liest seine Daten; alle PCs übernehmen die Änderung |
 | Stromausfall (VM hart aus) während der Installation | Update | nach dem Start läuft alter oder neuer Stand vollständig |
-| Alarm während der Verteilung; zwei Sitzungen auf einem PC | Update | kein Update im laufenden Alarm; Agent läuft in beiden Sitzungen |
+| Alarm während der Verteilung; zwei Sitzungen auf einem PC, eine davon getrennt („Benutzer wechseln“) | Update | kein Update im laufenden Alarm; Agent läuft in beiden Sitzungen |
+| Deinstallation nach Auto-Update mit laufendem Agent | Update | Programmordner, Datenordner (bei „Daten entfernen“), Autostart-Aufgabe und Agent sind weg |
 | **Angriff: gefälschtes Update** (fremd signiert, verändert, ohne Freigabe) | Angriff | nicht installiert, protokolliert |
 | **Angriff: Downgrade** und umbenannte Altversion | Angriff | abgelehnt |
 | **Angriff: gefälschte Konfiguration** und Deaktivierung durch User-Gerät B | Angriff | A und C unverändert (Testfall aus #15) |
@@ -594,7 +632,7 @@ Signierte Alarme (AP 10, 11) kommen in 1.1, #14 (AP 13) in 1.2. Zur Auswahl stan
 
 Ein unabhängiger Agent hat den Entwurf am 2026-12-07 mit Sicherheitsblick gegen den Code geprüft: 5 schwere,
 13 mittlere, 6 kleine Funde. Die Nachprüfung ergab keine schweren und 5 weitere mittlere. Alle sind eingearbeitet oder als Restrisiko genannt; der Aufwand stieg dadurch
-um 4 (mit AP 4: 5) Sessions. Unter Windows wurde nichts ausgeführt; die Annahmen dazu klärt AP 0.
+um 4 (mit AP 4: 5) Sessions. Unter Windows wurde dabei nichts ausgeführt; die Annahmen dazu hat AP 0 geprüft (`docs/plan/ap0-machbarkeit.md`).
 Zeiten und Aufwand sind Schätzungen.
 
 ### Nötige Regeländerungen nach der Entscheidung
