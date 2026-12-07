@@ -44,6 +44,68 @@ public class LicenseReadFailureTests
         Assert.Equal(50, LicenseReader.Load(_customerGroupId, PublicKey).License?.UserLimit);
     }
 
+    [Fact]
+    public void GesperrteLizenzdatei_ImBetrieb_BehaeltDenBekanntenStand_UndPrueftBaldErneut()
+    {
+        using var scope = new TestAppDataScope();
+        JsonFileStore.Save(AppPaths.LicenseFilePath, Sign(DateTime.UtcNow.AddYears(1)));
+        var bekannt = LicenseRuntime.LoadCurrent(_customerGroupId, PublicKey);
+        var jetzt = DateTime.UtcNow;
+
+        LicenseCheckResult gesperrt;
+        using (Sperre(AppPaths.LicenseFilePath))
+        {
+            gesperrt = LicenseRuntime.LoadCurrent(_customerGroupId, PublicKey, bekannt, jetzt);
+        }
+
+        Assert.Equal(LicenseStatus.Valid, gesperrt.Status);
+        Assert.Equal(25, gesperrt.License?.UserLimit);
+        Assert.Equal(jetzt, gesperrt.ReadFailedSinceUtc);
+        Assert.Equal(jetzt + LicenseRecheckSchedule.StaleRetryDelay, LicenseRecheckSchedule.NextCheckUtc(gesperrt, jetzt));
+        Assert.Null(LicenseRuntime.LoadCurrent(_customerGroupId, PublicKey, gesperrt, jetzt).ReadFailedSinceUtc);
+    }
+
+    [Fact]
+    public void DauerhaftGesperrteLizenzdatei_GiltNachDerFristAlsFehlend()
+    {
+        using var scope = new TestAppDataScope();
+        JsonFileStore.Save(AppPaths.LicenseFilePath, Sign(DateTime.UtcNow.AddYears(1)));
+        var bekannt = LicenseRuntime.LoadCurrent(_customerGroupId, PublicKey);
+        var beginn = DateTime.UtcNow;
+
+        using var sperre = Sperre(AppPaths.LicenseFilePath);
+        var erste = LicenseRuntime.LoadCurrent(_customerGroupId, PublicKey, bekannt, beginn);
+        var vorAblauf = LicenseRuntime.LoadCurrent(_customerGroupId, PublicKey, erste, beginn + LicenseRuntime.ReadFailureGracePeriod - TimeSpan.FromSeconds(1));
+        var nachAblauf = LicenseRuntime.LoadCurrent(_customerGroupId, PublicKey, vorAblauf, beginn + LicenseRuntime.ReadFailureGracePeriod);
+
+        Assert.Equal(LicenseStatus.Valid, vorAblauf.Status);
+        Assert.Equal(LicenseStatus.Missing, nachAblauf.Status);
+        Assert.NotNull(nachAblauf.ReadFailedSinceUtc);
+    }
+
+    [Fact]
+    public void GesperrteLizenzdatei_AbgelaufenerBekannterStand_GiltAlsAbgelaufen()
+    {
+        using var scope = new TestAppDataScope();
+        var abgelaufen = Sign(DateTime.UtcNow.AddMinutes(-1));
+        JsonFileStore.Save(AppPaths.LicenseFilePath, abgelaufen);
+
+        using var sperre = Sperre(AppPaths.LicenseFilePath);
+        var ergebnis = LicenseRuntime.LoadCurrent(_customerGroupId, PublicKey, new LicenseCheckResult(LicenseStatus.Valid, abgelaufen));
+
+        Assert.Equal(LicenseStatus.Expired, ergebnis.Status);
+    }
+
+    [Fact]
+    public void GeloeschteLizenzdatei_GiltSofortAlsFehlend()
+    {
+        using var scope = new TestAppDataScope();
+
+        var ergebnis = LicenseRuntime.LoadCurrent(_customerGroupId, PublicKey, new LicenseCheckResult(LicenseStatus.Valid, Sign(DateTime.UtcNow.AddYears(1))));
+
+        Assert.Equal(new LicenseCheckResult(LicenseStatus.Missing, null), ergebnis);
+    }
+
     private static FileStream Sperre(string pfad) => new(pfad, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
     private License Sign(DateTime expiryUtc, int userLimit = 25)

@@ -7,4 +7,12 @@ namespace HaelpMi.Core.Licensing;
 /// Signatur- bzw. Kundengruppenprüfung ist genau dafür da), bei
 /// <see cref="LicenseStatus.Missing"/> gibt es keine Datei zum Lesen.
 /// </summary>
-public sealed record LicenseCheckResult(LicenseStatus Status, License? License);
+public sealed record LicenseCheckResult(LicenseStatus Status, License? License)
+{
+    /// <summary>
+    /// Gesetzt, solange die Datei da ist, sich aber nicht lesen lässt (z. B. gesperrt). <see cref="License"/> ist dann der
+    /// zuletzt bekannte Stand oder, ohne ihn bzw. nach <see cref="LicenseRuntime.ReadFailureGracePeriod"/>, <c>null</c>
+    /// mit <see cref="LicenseStatus.Missing"/>.
+    /// </summary>
+    public DateTime? ReadFailedSinceUtc { get; init; }
+}

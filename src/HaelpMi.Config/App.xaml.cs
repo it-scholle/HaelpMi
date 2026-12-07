@@ -442,7 +442,7 @@ public partial class App : System.Windows.Application
         // einen zusätzlichen Netzwerk-Roundtrip wartet.
         void NotifyLocalAgentOfConfigChange() => _ = ipcClient.SendAsync(IpcCommandType.Rebroadcast, TimeSpan.FromSeconds(10));
 
-        LicenseCheckResult LoadLicense() => LicenseRuntime.LoadCurrent(deployment.CustomerGroupId, Convert.FromHexString(deployment.LicensePublicKeyHex));
+        LicenseCheckResult LoadLicense() => _license = LicenseRuntime.LoadCurrent(deployment.CustomerGroupId, Convert.FromHexString(deployment.LicensePublicKeyHex), _license);
         var licenseLimitGuard = new LicenseLimitGuard(IdentityProvider, LoadLicense, deviceStore.Load);
 
         var context = new AdminDashboardContext

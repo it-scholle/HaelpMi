@@ -29,6 +29,11 @@ public static class PendingLicenseSwitch
         }
 
         var activeCheck = LicenseReader.Load(licenseFilePath, ownCustomerGroupId, publicKeyBytes);
+        if (activeCheck.ReadFailedSinceUtc is not null)
+        {
+            return false; // Ob die aktive Lizenz noch läuft, ist gerade nicht feststellbar; die nächste Prüfung entscheidet.
+        }
+
         var isDue = activeCheck.License is null || nowUtc >= activeCheck.License.ExpiryDateUtc;
         if (!isDue)
         {

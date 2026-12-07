@@ -32,6 +32,7 @@ Release-Kandidat für die erste freigegebene Version; wird nach Freigabe als 1.0
 - Der Selbsttest im Einstellungsfenster meldet, wenn er nicht möglich ist oder der Testalarm nicht ankommt, mit Grund und Lösungsweg (z. B. fehlendes Alarm-Profil) und bietet bei Bedarf das Admin-Dashboard an (#176)
 - Lizenzablauf und „läuft bald ab“ werden auch im laufenden Betrieb erkannt, nicht erst nach einem Neustart; User-Geräte zeigen bei abgelaufener Lizenz einen Hinweis, Alarme laufen weiter (#181)
 - Läuft die Lizenz ab, während der PC im Standby ist, oder wird die Uhr umgestellt, prüft HälpMi die Lizenz neu, sobald Windows das Aufwachen bzw. die Umstellung meldet; vorher konnte der Hinweis Stunden später kommen (#269)
+- Ist die Lizenzdatei kurz nicht lesbar (z. B. durch den Virenscanner gesperrt), gilt sie nicht mehr sofort als fehlend: HälpMi versucht es erneut und behält bis zu 10 Minuten den zuletzt bekannten Stand. Vorher konnte das Gerät bis zum nächsten Tag für Alarme gesperrt sein, und eine vorgemerkte kleinere Lizenz wurde vorzeitig aktiv (#302)
 - Eine gültige Lizenz wird nicht mehr durch eine später ausgestellte, aber abgelaufene Lizenz eines anderen Geräts ersetzt (#183)
 - Ein im Dashboard deaktiviertes Gerät löst kein Banner „Lizenzkontingent überschritten“ mehr aus; der Hinweis auf dem gesperrten Gerät nennt den tatsächlichen Grund (#133)
 - Der Hinweis „Alarm nicht gesendet“ auf einem gesperrten Gerät erscheint als eigenes Fenster im Vordergrund statt verdeckt unter einer anderen Meldung (#179)
