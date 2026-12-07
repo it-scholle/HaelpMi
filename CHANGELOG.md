@@ -47,6 +47,7 @@ Release-Kandidat für die erste freigegebene Version; wird nach Freigabe als 1.0
 - Ist HälpMi beim Empfang eines Alarms gerade beschäftigt (z. B. direkt nach der Anmeldung), erscheint das Alarmfenster, sobald es möglich ist, statt erst mit der nächsten Wiederholung. Bricht die Tonausgabe mit einem Fehler ab, werden Stummschaltung und Lautstärke wieder zurückgestellt (#210)
 - HälpMi schreibt seine Protokolle nur noch lokal nach `%ProgramData%\HaelpMi`. Bisher nutzte es zuerst ein verbundenes Laufwerk `Z:`; war dieses Netzlaufwerk nicht erreichbar, konnte die Oberfläche einschließlich Alarmfenster hängen. Ein vorhandener Ordner `Z:\HaelpMi-Logs` bleibt liegen und kann gelöscht werden (#290)
 - „Abbrechen“ im Sender-Fenster kann die Oberfläche nicht mehr einfrieren, wenn ein Empfänger nicht antwortet (#304)
+- „Empfangen: x von y“ zählt auch Empfänger, deren Bestätigung erst eintrifft, nachdem schon genug Personen „Ich komme“ gemeldet haben (#305)
 
 ## [0.47.3] – 2026-11-18
 - Einrichtungs-Skript für die E2E-Vorlagen-VM (#165)

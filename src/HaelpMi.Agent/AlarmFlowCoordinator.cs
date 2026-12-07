@@ -375,7 +375,7 @@ public sealed class AlarmFlowCoordinator
         // Der Rückgabewert dieser Methode war schon immer nur "kam der allererste Versand
         // an" (IPC-Antwort ans ConfigWindow, siehe HandleSelfTestRequestAsync) - das bleibt
         // unverändert, auch wenn die Session danach im Hintergrund weiterläuft.
-        var firstStatus = new TaskCompletionSource<bool>();
+        var firstStatus = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         void OnFirstStatus(object? _, AlarmSessionStatus status)
         {
             session.StatusChanged -= OnFirstStatus;

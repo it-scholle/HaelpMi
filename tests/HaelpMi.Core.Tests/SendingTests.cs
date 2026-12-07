@@ -435,6 +435,54 @@ public class SendingTests
     }
 
     [Fact]
+    public async Task RepeatingAlarmSession_ThresholdReachedDuringWave_StillCountsLaterAcks()
+    {
+        var customerGroupId = Guid.NewGuid();
+        var senderIdentity = new LiveIdentity(customerGroupId, Guid.NewGuid(), "Sender-PC", "Frau Meier", "Zimmer", "1", Role.User, false, "0.0.0", 0, DateTimeOffset.UtcNow);
+        var feedbackChannel = new AlarmFeedbackChannel(() => senderIdentity);
+        var fastResponder = UnreachableTarget();
+        using var slowReceiver = new TcpListener(IPAddress.Loopback, 0);
+        slowReceiver.Start();
+        var slowTarget = new DeviceEntry { DeviceId = Guid.NewGuid(), IpAddress = "127.0.0.1", TcpPort = ((IPEndPoint)slowReceiver.LocalEndpoint).Port };
+
+        var session = new RepeatingAlarmSession(
+            new AlarmProfile { Text = "Bitte kommen!", ResponseThreshold = 1 }, new[] { fastResponder, slowTarget },
+            senderIdentity, new AlarmSender(), feedbackChannel, DateTimeOffset.UtcNow);
+        try
+        {
+            var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            session.Finished += (_, _) => finished.TrySetResult();
+            var bothReceived = new TaskCompletionSource<AlarmSessionStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+            session.StatusChanged += (_, status) =>
+            {
+                if (status.AckedCount == 2)
+                {
+                    bothReceived.TrySetResult(status);
+                }
+            };
+            _ = session.RunAsync();
+
+            using var connection = await slowReceiver.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            await using var stream = connection.GetStream();
+            Assert.NotNull(await BoundedLineReader.ReadLineAsync(stream, CancellationToken.None));
+            InvokeOnMyWay(session, feedbackChannel, OnMyWay(customerGroupId, session, fastResponder.DeviceId));
+
+            // Das Ende der Sitzung wartet nicht auf die ausstehende Quittung, sie zählt aber noch.
+            await finished.Task.WaitAsync(AppConstants.AlarmAckTimeout - TimeSpan.FromSeconds(1));
+            Assert.False(bothReceived.Task.IsCompleted);
+            var ack = new AlarmAckMessage(customerGroupId, session.Profile.Id, session.AlarmSessionId, slowTarget.DeviceId, DateTimeOffset.UtcNow);
+            await stream.WriteAsync(NetworkSerializer.Encoding.GetBytes(NetworkSerializer.ToJsonLine(ack)));
+
+            var status = await bothReceived.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(status.StillSending);
+        }
+        finally
+        {
+            session.Dispose();
+        }
+    }
+
+    [Fact]
     public async Task RepeatingAlarmSession_OnMyWayWithoutAck_CountsAsReceived()
     {
         var customerGroupId = Guid.NewGuid();

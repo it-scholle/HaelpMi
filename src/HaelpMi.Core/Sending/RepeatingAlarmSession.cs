@@ -69,6 +69,9 @@ public sealed class RepeatingAlarmSession : IDisposable
     private readonly Func<IReadOnlyList<DeviceEntry>>? _currentDevicesProvider;
     private volatile IReadOnlyList<DeviceEntry> _currentTargets;
     private readonly CancellationTokenSource _stopCts = new();
+    // Nur „Abbrechen“ trennt offene Verbindungen. Nach Erreichen der Schwelle läuft die letzte Welle bis zum
+    // Quittungs-Timeout aus, sonst fehlen im Zähler Empfänger, deren Quittung noch unterwegs ist.
+    private readonly CancellationTokenSource _cancelCts = new();
     private readonly HashSet<Guid> _onTheWayResponderIds = new();
     private readonly List<string> _onTheWayNames = new();
     private readonly DateTimeOffset _startedAtUtc;
@@ -76,6 +79,9 @@ public sealed class RepeatingAlarmSession : IDisposable
     // Quittung einer späteren Runde darf einen schon bestätigten Empfänger nicht wieder
     // auf "nicht empfangen" zurücksetzen. "Bin unterwegs" zählt ebenfalls als Empfang.
     private readonly HashSet<Guid> _receivedDeviceIds = new();
+    // Quittungen und Antworten kommen von verschiedenen Threads. Auch das Melden liegt unter der Sperre, sonst könnte ein
+    // älterer Stand den neueren überholen und als letzter stehen bleiben; Empfänger von StatusChanged dürfen nicht blockieren.
+    private readonly Lock _statusLock = new();
     private bool _pingingActive = true;
     private bool _cancelledByUser;
 
@@ -131,8 +137,9 @@ public sealed class RepeatingAlarmSession : IDisposable
                     }
                 }
 
-                var result = await _alarmSender.SendAsync(Profile, AlarmSessionId, _ownIdentity, _currentTargets, ct: _stopCts.Token);
-                MarkReceived(result.AckedDeviceIds);
+                await _alarmSender.SendAsync(
+                    Profile, AlarmSessionId, _ownIdentity, _currentTargets, progress: new AckProgress(OnSendProgress), ct: _cancelCts.Token)
+                    .WaitAsync(_stopCts.Token);
 
                 // Nicht abwarten: ein ausgeschaltetes Gerät hält das Relay bis zum Verbindungs-Timeout auf und bremst
                 // sonst die nächste Welle für alle. Relays dürfen ohnehin in beliebiger Reihenfolge ankommen (AlarmCloseGate).
@@ -230,16 +237,16 @@ public sealed class RepeatingAlarmSession : IDisposable
         }
 
         _cancelledByUser = true;
-        _ = StopSendingAsync();
+        _ = StopSendingAsync(_stopCts, _cancelCts);
     }
 
     // CancelAsync statt Cancel: Cancel() führt den Socket-Abbau aller offenen Verbindungen auf dem aufrufenden
     // Thread aus, meist dem UI-Thread; ein nicht antwortender Empfänger könnte die Oberfläche einfrieren.
-    private async Task StopSendingAsync()
+    private async Task StopSendingAsync(params CancellationTokenSource[] sources)
     {
         try
         {
-            await _stopCts.CancelAsync().ConfigureAwait(false);
+            await Task.WhenAll(sources.Select(s => s.CancelAsync())).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -259,8 +266,11 @@ public sealed class RepeatingAlarmSession : IDisposable
             return; // already counted this device for this session
         }
 
-        _onTheWayNames.Add($"{message.ResponderRoomName} - {message.ResponderComputerName} ({message.ResponderUser})");
-        MarkReceived(new[] { message.ResponderDeviceId });
+        lock (_statusLock)
+        {
+            _onTheWayNames.Add($"{message.ResponderRoomName} - {message.ResponderComputerName} ({message.ResponderUser})");
+        }
+        MarkReceived(message.ResponderDeviceId);
 
         // Fire-and-forget: RelayStatusAsync/SendEnvelopeAsync already swallow per-target
         // failures internally, so there is nothing here that can throw unobserved.
@@ -286,48 +296,49 @@ public sealed class RepeatingAlarmSession : IDisposable
         // Sender hatte nie wirklich aufgehört zu senden".
         if (_onTheWayResponderIds.Count >= Profile.ResponseThreshold)
         {
-            _ = StopSendingAsync(); // FR-50: auto-stop once enough people are on their way
+            _ = StopSendingAsync(_stopCts); // FR-50: auto-stop once enough people are on their way
         }
     }
 
-    private void MarkReceived(IEnumerable<Guid> deviceIds)
+    private void OnSendProgress(AlarmSendProgress progress)
     {
-        lock (_receivedDeviceIds)
+        // Solange gesendet wird, meldet das Ende der Welle den Stand; danach kommt von dort nichts mehr.
+        if (progress.Acked && MarkReceived(progress.Target.DeviceId) && _stopCts.IsCancellationRequested)
         {
-            foreach (var deviceId in deviceIds)
+            // Nur an dieses Gerät: Es könnte das Ende des Alarms verpasst haben. Für die anderen ändert sich nichts.
+            _ = RaiseAndRelayAsync(stillSending: false, [progress.Target]);
+        }
+    }
+
+    /// <returns>true, wenn das Gerät ein Empfänger ist und bisher nicht als empfangen zählte.</returns>
+    private bool MarkReceived(Guid deviceId)
+    {
+        lock (_statusLock)
+        {
+            return Targets.Any(t => t.DeviceId == deviceId) && _receivedDeviceIds.Add(deviceId);
+        }
+    }
+
+    /// <param name="recipients">Wer die Statusmeldung bekommt; null = alle Empfänger.</param>
+    private async Task<AlarmStatusRelayMessage> RaiseAndRelayAsync(bool stillSending, IReadOnlyList<DeviceEntry>? recipients = null)
+    {
+        AlarmSessionStatus status;
+        lock (_statusLock)
+        {
+            status = new AlarmSessionStatus
             {
-                if (Targets.Any(t => t.DeviceId == deviceId))
-                {
-                    _receivedDeviceIds.Add(deviceId);
-                }
-            }
+                TargetCount = Targets.Count,
+                AckedCount = _receivedDeviceIds.Count,
+                OnTheWayNames = _onTheWayNames.ToList(),
+                StillSending = stillSending,
+            };
+            StatusChanged?.Invoke(this, status);
         }
-    }
-
-    private int ReceivedCount()
-    {
-        lock (_receivedDeviceIds)
-        {
-            return _receivedDeviceIds.Count;
-        }
-    }
-
-    private async Task<AlarmStatusRelayMessage> RaiseAndRelayAsync(bool stillSending)
-    {
-        var ackedCount = ReceivedCount();
-        var status = new AlarmSessionStatus
-        {
-            TargetCount = Targets.Count,
-            AckedCount = ackedCount,
-            OnTheWayNames = _onTheWayNames.ToList(),
-            StillSending = stillSending,
-        };
-        StatusChanged?.Invoke(this, status);
 
         var relay = new AlarmStatusRelayMessage(
             _ownIdentity.CustomerGroupId, Profile.Id, AlarmSessionId,
-            Targets.Count, ackedCount, status.OnTheWayNames, stillSending, DateTimeOffset.UtcNow);
-        await _feedbackChannel.RelayStatusAsync(_currentTargets, relay);
+            Targets.Count, status.AckedCount, status.OnTheWayNames, stillSending, DateTimeOffset.UtcNow);
+        await _feedbackChannel.RelayStatusAsync(recipients ?? _currentTargets, relay);
         return relay;
     }
 
@@ -357,5 +368,12 @@ public sealed class RepeatingAlarmSession : IDisposable
     {
         _feedbackChannel.OnMyWayReceived -= OnMyWayReceived;
         _stopCts.Dispose();
+        _cancelCts.Dispose();
+    }
+
+    /// <summary>Meldet direkt aus dem Sende-Task; <see cref="Progress{T}"/> würde über den UI-Thread gehen.</summary>
+    private sealed class AckProgress(Action<AlarmSendProgress> handler) : IProgress<AlarmSendProgress>
+    {
+        public void Report(AlarmSendProgress value) => handler(value);
     }
 }
