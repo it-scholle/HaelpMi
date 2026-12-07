@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net.NetworkInformation;
+using System.Security.Cryptography;
 
 namespace Probe317;
 
@@ -50,22 +51,45 @@ internal static class Update
             luecken.Add(ms);
             var agents = AgentsWarten(sitzungen);
 
+            // Die neue Nutzlast ist hier gleich der alten. Eine veränderte, eine fehlende und eine zusätzliche Datei zeigen,
+            // dass der Rückweg wirklich den gesicherten Stand herstellt.
+            var soll = Stand(sicherung);
+            File.AppendAllText(Path.Combine(Programm, "HaelpMi.Notify.dll"), "verändert");
+            File.Delete(Path.Combine(Programm, "HaelpMi.UpdateService.dll"));
+            File.WriteAllText(Path.Combine(Programm, "neu-im-update.txt"), "");
+            if (Stand(Programm) == soll) throw new InvalidOperationException("Vergleich erkennt die Veränderung nicht");
+
             using var rueck = new Luecke();
             uhr.Restart();
             BeendeAgents();
             var beendet = uhr.ElapsedMilliseconds;
+            Directory.Delete(Programm, true);
             Kopiere(sicherung, Programm);
             var kopiert = uhr.ElapsedMilliseconds;
             StarteAgents(sitzungen);
             if (!WartePort(true, TimeSpan.FromMinutes(2))) throw new TimeoutException("Alarm-Port nach Rückweg nicht offen");
             var (rueckMs, rueckAuf) = rueck.Ende();
             rueckwege.Add(rueckMs);
+            if (Stand(Programm) != soll) throw new InvalidOperationException("Rückweg hat den gesicherten Stand nicht hergestellt");
             AgentsWarten(sitzungen);
             zeilen.Add(FormattableString.Invariant($"Zyklus {i}: Sichern {sichern} ms, Installer {setup} ms, Unterbrechung {ms:0} ms (Port {auf}× geöffnet), Rückweg-Unterbrechung {rueckMs:0} ms (beendet nach {beendet} ms, kopiert nach {kopiert} ms, Port {rueckAuf}× geöffnet), Agent in Sitzung {agents}"));
         }
         zeilen.Add($"Unterbrechung Update: {Statistik.Ms(luecken)}");
         zeilen.Add($"Unterbrechung Rückweg: {Statistik.Ms(rueckwege)}");
         return string.Join("\n", zeilen);
+    }
+
+    /// <summary>Prüfsumme über alle relativen Pfade und Inhalte eines Ordners.</summary>
+    private static string Stand(string ordner)
+    {
+        using var h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var d in Directory.EnumerateFiles(ordner, "*", SearchOption.AllDirectories).Order(StringComparer.OrdinalIgnoreCase))
+        {
+            h.AppendData(System.Text.Encoding.UTF8.GetBytes(Path.GetRelativePath(ordner, d).ToLowerInvariant()));
+            using var s = new FileStream(d, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            h.AppendData(SHA256.HashData(s));
+        }
+        return Convert.ToHexString(h.GetHashAndReset());
     }
 
     private static string AgentsWarten(int[] sitzungen)
@@ -91,9 +115,8 @@ internal static class Update
 
     private static void Kopiere(string von, string nach)
     {
-        // Robocopy: Exit-Codes unter 8 sind Erfolg. /IS /IT kopiert auch unveränderte Dateien: Hier sind alte und neue
-        // Nutzlast gleich, beim echten Update nicht.
-        var (code, text) = Umgebung.Starte(Path.Combine(Environment.SystemDirectory, "robocopy.exe"), von, nach, "/MIR", "/IS", "/IT", "/R:2", "/W:1", "/NFL", "/NDL", "/NP", "/NJH");
+        // Robocopy: Exit-Codes unter 8 sind Erfolg.
+        var (code, text) = Umgebung.Starte(Path.Combine(Environment.SystemDirectory, "robocopy.exe"), von, nach, "/MIR", "/R:2", "/W:1", "/NFL", "/NDL", "/NP", "/NJH");
         if (code >= 8) throw new IOException($"robocopy {code}: {text}");
     }
 
