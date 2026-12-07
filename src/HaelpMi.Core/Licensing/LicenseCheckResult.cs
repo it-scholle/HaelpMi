@@ -15,4 +15,7 @@ public sealed record LicenseCheckResult(LicenseStatus Status, License? License)
     /// mit <see cref="LicenseStatus.Missing"/>.
     /// </summary>
     public DateTime? ReadFailedSinceUtc { get; init; }
+
+    /// <summary>Ob eine vorgemerkte Lizenz jetzt gilt, ließ sich wegen einer gesperrten Datei nicht feststellen; bald erneut prüfen.</summary>
+    public bool PendingSwitchUndecided { get; init; }
 }

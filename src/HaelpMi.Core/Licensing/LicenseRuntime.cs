@@ -22,16 +22,18 @@ public static class LicenseRuntime
 
     internal static LicenseCheckResult LoadCurrent(Guid ownCustomerGroupId, byte[] publicKeyBytes, LicenseCheckResult? lastKnown, DateTime utcNow)
     {
-        PendingLicenseSwitch.ApplyIfDue(ownCustomerGroupId, publicKeyBytes);
+        PendingLicenseSwitch.ApplyIfDue(ownCustomerGroupId, publicKeyBytes, out var pendingUndecided);
         var result = LicenseReader.Load(
-            AppPaths.LicenseFilePath, ownCustomerGroupId, publicKeyBytes, lastKnown is null ? FirstReadAttempts : LicenseReader.DefaultReadAttempts);
+            AppPaths.LicenseFilePath, ownCustomerGroupId, publicKeyBytes, lastKnown is null ? FirstReadAttempts : LicenseReader.DefaultReadAttempts)
+            with { PendingSwitchUndecided = pendingUndecided };
         if (result.ReadFailedSinceUtc is null || lastKnown?.License is not { } license)
         {
             return result;
         }
 
         var failedSince = lastKnown.ReadFailedSinceUtc ?? utcNow;
-        return utcNow - failedSince < ReadFailureGracePeriod
+        // Duration(): Eine zurückgestellte Uhr darf die Frist nicht verlängern.
+        return (utcNow - failedSince).Duration() < ReadFailureGracePeriod
             ? LicenseReader.Classify(license, ownCustomerGroupId) with { ReadFailedSinceUtc = failedSince }
             : result;
     }

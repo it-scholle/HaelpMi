@@ -13,14 +13,14 @@ public static class LicenseRecheckSchedule
     private static readonly TimeSpan AfterThresholdMargin = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// Abstand, wenn die Lizenzdatei nicht lesbar war oder die Lizenz beim Lesen noch gültig war und seitdem abgelaufen ist. Nicht sofort: Scheitert das
-    /// Neulesen dauerhaft (Datei gesperrt, Platte voll), liefe die Prüfung sonst ohne Pause auf dem UI-Thread.
+    /// Abstand, wenn die Lizenzdatei nicht lesbar war oder die Lizenz beim Lesen noch gültig war und seitdem
+    /// abgelaufen ist. Nicht sofort: Scheitert das Neulesen dauerhaft (Datei gesperrt, Platte voll), liefe die Prüfung sonst ohne Pause auf dem UI-Thread.
     /// </summary>
     public static readonly TimeSpan StaleRetryDelay = TimeSpan.FromMinutes(1);
 
     public static DateTime NextCheckUtc(LicenseCheckResult result, DateTime utcNow)
     {
-        if (result.ReadFailedSinceUtc is not null)
+        if (result.ReadFailedSinceUtc is not null || result.PendingSwitchUndecided)
         {
             return utcNow + StaleRetryDelay;
         }

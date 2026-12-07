@@ -455,8 +455,13 @@ public partial class App : System.Windows.Application
     private void OnPeerPendingLicenseObserved(object? sender, PeerPendingLicenseInfo info)
     {
         var publicKeyBytes = Convert.FromHexString(_deployment.LicensePublicKeyHex);
-        var ownPending = LicenseReader.LoadPending(_deployment.CustomerGroupId, publicKeyBytes).License;
-        var adopted = LicenseImporter.TryAdoptPendingFromPeer(info.PendingLicenseKeyText, _deployment.CustomerGroupId, publicKeyBytes, _license.License, ownPending);
+        var ownPending = LicenseReader.LoadPending(_deployment.CustomerGroupId, publicKeyBytes);
+        if (ownPending.ReadFailedSinceUtc is not null)
+        {
+            return; // sonst könnte eine ältere Vormerkung die eigene, gerade gesperrte ersetzen
+        }
+
+        var adopted = LicenseImporter.TryAdoptPendingFromPeer(info.PendingLicenseKeyText, _deployment.CustomerGroupId, publicKeyBytes, _license.License, ownPending.License);
         if (!adopted)
         {
             return;

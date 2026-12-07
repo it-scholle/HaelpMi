@@ -93,6 +93,7 @@ public partial class LicenseKeyImportWindow : Window
         LicenseImportOutcome.NotRecognized => "Der eingefügte Text wurde nicht als Lizenzschlüssel erkannt (falsch kopiert, unvollständig, oder Signatur ungültig).",
         LicenseImportOutcome.WrongCustomer => "Dieser Lizenzschlüssel ist für eine andere Installation ausgestellt und passt nicht zu dieser Kundengruppe.",
         LicenseImportOutcome.Expired => $"Dieser Lizenzschlüssel ist bereits seit {diagnosis.License!.ExpiryDateUtc:d} abgelaufen. Bitte einen aktuellen Schlüssel anfordern.",
+        LicenseImportOutcome.CurrentLicenseUnreadable => "Die vorhandene Lizenzdatei ist gerade gesperrt, z. B. durch den Virenscanner. Es wurde nichts geändert. Bitte in einer Minute noch einmal versuchen.",
         _ => "Unbekannter Fehler beim Einspielen.",
     };
 
