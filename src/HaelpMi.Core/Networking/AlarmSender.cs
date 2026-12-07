@@ -31,6 +31,9 @@ public sealed class AlarmSendResult
 /// repeat-every-5-seconds / auto-stop orchestration (Teil 2, Abschnitt 7) is a thin
 /// wrapper around repeated calls to this with the *same* <c>alarmSessionId</c> each
 /// time - see <c>RepeatingAlarmSender</c> in HaelpMi.Agent.
+///
+/// Überall <c>ConfigureAwait(false)</c>: Der Aufruf kommt vom UI-Thread (Tastenkürzel). Ohne das liefe
+/// auch das Schließen der Sockets dort und könnte die Oberfläche aufhalten.
 /// </summary>
 public sealed class AlarmSender
 {
@@ -51,7 +54,7 @@ public sealed class AlarmSender
         CancellationToken ct = default)
     {
         confirmation ??= NoConfirmation.Instance;
-        var proceed = await confirmation.ConfirmAsync(profile, targets, ct);
+        var proceed = await confirmation.ConfirmAsync(profile, targets, ct).ConfigureAwait(false);
         if (!proceed)
         {
             return new AlarmSendResult { TargetCount = targets.Count, AckedCount = 0, AckedDeviceIds = Array.Empty<Guid>() };
@@ -66,7 +69,7 @@ public sealed class AlarmSender
         var ackedDeviceIds = new List<Guid>();
         var sendTasks = targets.Select(async target =>
         {
-            var acked = await SendToOneAsync(request, target, ct);
+            var acked = await SendToOneAsync(request, target, ct).ConfigureAwait(false);
             if (acked)
             {
                 lock (ackedDeviceIds)
@@ -77,7 +80,7 @@ public sealed class AlarmSender
             progress?.Report(new AlarmSendProgress { Target = target, Acked = acked });
         });
 
-        await Task.WhenAll(sendTasks);
+        await Task.WhenAll(sendTasks).ConfigureAwait(false);
 
         return new AlarmSendResult { TargetCount = targets.Count, AckedCount = ackedDeviceIds.Count, AckedDeviceIds = ackedDeviceIds };
     }
@@ -95,15 +98,15 @@ public sealed class AlarmSender
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeoutCts.CancelAfter(AppConstants.AlarmAckTimeout);
 
-            await client.ConnectAsync(address, target.TcpPort, timeoutCts.Token);
+            await client.ConnectAsync(address, target.TcpPort, timeoutCts.Token).ConfigureAwait(false);
             await using var stream = client.GetStream();
 
             var payload = NetworkSerializer.Encoding.GetBytes(NetworkSerializer.ToJsonLine(request));
-            await stream.WriteAsync(payload, timeoutCts.Token);
-            await stream.FlushAsync(timeoutCts.Token);
+            await stream.WriteAsync(payload, timeoutCts.Token).ConfigureAwait(false);
+            await stream.FlushAsync(timeoutCts.Token).ConfigureAwait(false);
 
             using var reader = new StreamReader(stream, NetworkSerializer.Encoding);
-            var line = await reader.ReadLineAsync(timeoutCts.Token);
+            var line = await reader.ReadLineAsync(timeoutCts.Token).ConfigureAwait(false);
             if (line is null)
             {
                 return false;

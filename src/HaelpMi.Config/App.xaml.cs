@@ -121,14 +121,14 @@ public partial class App : System.Windows.Application
             // Schon eine laufende Instanz da: statt blind irgendein schon offenes Fenster
             // nach vorne zu holen, erst feststellen, OB dieser Aufruf explizit das Dashboard
             // will (--open-dashboard, Admin-Rolle) - siehe ActivateDashboardEventName oben.
-            // Best-effort/try-catch: das Laden von settings.json darf diesen ohnehin schon
+            // Best-effort/try-catch: das Laden von deployment.json darf diesen ohnehin schon
             // kurzen Beende-Pfad nicht zum Absturz bringen, dann eben normal aktivieren.
             var wantsDashboard = false;
             if (e.Args.Contains("--open-dashboard"))
             {
                 try
                 {
-                    wantsDashboard = DashboardAccessGuard.CurrentUserMayOpenDashboard(new SettingsStore().Load().Role);
+                    wantsDashboard = DashboardAccessGuard.CurrentUserMayOpenDashboard(DeploymentInfoStore.Load());
                 }
                 catch (Exception)
                 {
@@ -161,12 +161,12 @@ public partial class App : System.Windows.Application
         new Thread(WaitForActivationRequests) { IsBackground = true }.Start();
 
         var settingsStore = new SettingsStore();
-        OwnSettings settings;
         DeploymentInfo deployment;
 
         try
         {
-            settings = settingsStore.Load();
+            // Nur prüfen, ob settings.json lesbar ist; die Fenster laden sie selbst.
+            settingsStore.Load();
             deployment = DeploymentInfoStore.Load();
             _license = LicenseRuntime.LoadCurrent(deployment.CustomerGroupId, Convert.FromHexString(deployment.LicensePublicKeyHex));
         }
@@ -202,7 +202,7 @@ public partial class App : System.Windows.Application
         // normale Fenster, falls das Dashboard z. B. wegen eines belegten Edit-Locks nicht
         // geöffnet werden kann - sonst liefe der Prozess sonst fensterlos weiter (kein
         // "letztes Fenster geschlossen"-Ereignis, das den Shutdown auslösen würde).
-        if (e.Args.Contains("--open-dashboard") && DashboardAccessGuard.CurrentUserMayOpenDashboard(settings.Role))
+        if (e.Args.Contains("--open-dashboard") && DashboardAccessGuard.CurrentUserMayOpenDashboard(deployment))
         {
             bool opened;
             try
@@ -228,7 +228,7 @@ public partial class App : System.Windows.Application
             }
         }
 
-        var context = BuildContext(settingsStore, settings, deployment);
+        var context = BuildContext(settingsStore, deployment);
         var configWindow = new ConfigWindow(context);
         MainWindow = configWindow;
         configWindow.Show();
@@ -350,7 +350,7 @@ public partial class App : System.Windows.Application
         }
     }
 
-    private ConfigWindowContext BuildContext(SettingsStore settingsStore, OwnSettings settings, DeploymentInfo deployment)
+    private ConfigWindowContext BuildContext(SettingsStore settingsStore, DeploymentInfo deployment)
     {
         var deviceStore = new DeviceStore();
         var ipcClient = new IpcClient();
@@ -387,12 +387,16 @@ public partial class App : System.Windows.Application
                 };
             },
             LoadConfig = sharedConfigStore.LoadOrCreate,
+            GetDisabledDeviceIds = new LicenseLimitGuard(
+                () => LiveIdentityFactory.Create(settingsStore.Load(), deployment),
+                () => LicenseRuntime.LoadCurrent(deployment.CustomerGroupId, Convert.FromHexString(deployment.LicensePublicKeyHex)),
+                deviceStore.Load).GetDisabledDeviceIds,
             RequestRebroadcast = async () => (await ipcClient.SendAsync(IpcCommandType.Rebroadcast, TimeSpan.FromSeconds(10))).Success,
             RequestSearchAgain = async () => (await ipcClient.SendAsync(IpcCommandType.SearchAgain, TimeSpan.FromSeconds(10))).Success,
             RequestSelfTest = () => ipcClient.SendAsync(IpcCommandType.SelfTest, TimeSpan.FromSeconds(10)),
             // Issue #10: nur beim installierenden Windows-Nutzer, nicht bei jedem, der auf
             // diesem Admin-Gerät angemeldet ist (Fast User Switching).
-            OpenAdminDashboard = DashboardAccessGuard.CurrentUserMayOpenDashboard(settings.Role)
+            OpenAdminDashboard = DashboardAccessGuard.CurrentUserMayOpenDashboard(deployment)
                 ? () => OpenAdminDashboardAsync(settingsStore, deployment, deviceStore)
                 : null,
         };
@@ -442,7 +446,7 @@ public partial class App : System.Windows.Application
         // einen zusätzlichen Netzwerk-Roundtrip wartet.
         void NotifyLocalAgentOfConfigChange() => _ = ipcClient.SendAsync(IpcCommandType.Rebroadcast, TimeSpan.FromSeconds(10));
 
-        LicenseCheckResult LoadLicense() => LicenseRuntime.LoadCurrent(deployment.CustomerGroupId, Convert.FromHexString(deployment.LicensePublicKeyHex));
+        LicenseCheckResult LoadLicense() => _license = LicenseRuntime.LoadCurrent(deployment.CustomerGroupId, Convert.FromHexString(deployment.LicensePublicKeyHex), _license);
         var licenseLimitGuard = new LicenseLimitGuard(IdentityProvider, LoadLicense, deviceStore.Load);
 
         var context = new AdminDashboardContext
@@ -494,6 +498,7 @@ public partial class App : System.Windows.Application
                 return _editLock.TryAcquireAsync(scopeKind, scopeId, peers);
             },
             ReleaseLock = (scopeKind, scopeId) => _editLock.Release(scopeKind, scopeId),
+            SuspendAlarmHotkeys = () => ipcClient.HoldAsync(IpcCommandType.HotkeyCapture, TimeSpan.FromSeconds(5)),
             ExportUserInstaller = ExportUserInstallerAsync,
             ListAvailableUpdateVersions = () => new UpdatePackageCacheStore().ListAvailableVersions(),
             GetLicenseStatus = LoadLicense,

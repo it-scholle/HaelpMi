@@ -25,7 +25,8 @@ public static class LicenseCheckLog
         DateTime jetztUtc)
     {
         var hinweis = hinweisFaellig ? "ja" : ohneHinweisGrund is null ? "nein" : $"nein ({ohneHinweisGrund})";
-        return $"Lizenz-Nachprüfung ({anlass}): Status {ergebnis.Status}, {Restlaufzeit(ergebnis, jetztUtc)}, "
+        var nichtLesbar = ergebnis.ReadFailedSinceUtc is { } seit ? $"Lizenzdatei nicht lesbar seit {Utc(seit)}, " : string.Empty;
+        return $"Lizenz-Nachprüfung ({anlass}): Status {ergebnis.Status}, {nichtLesbar}{Restlaufzeit(ergebnis, jetztUtc)}, "
             + $"Warnstufe {vorher?.ToString() ?? "-"} -> {jetzt}, Hinweis fällig: {hinweis}, "
             + $"nächste Prüfung {Utc(naechstePruefungUtc)}.";
     }

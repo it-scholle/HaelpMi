@@ -1,16 +1,19 @@
 # Status
 
-Stand: 2026-12-05
+Stand: 2026-12-07
 
 ## Aktueller Stand
 
-- Release-Kandidat **0.48.6** (Owner-Entscheidung 32 in #204: zuerst 0.48.0, nach Handtest und
+- Release-Kandidat **0.48.21** (Owner-Entscheidung 32 in #204: zuerst 0.48.0, nach Handtest und
   Freigabe des Repo-Owners Umstellung auf 1.0.0; seit 0.48.0 kamen die Änderungen #254, #263, #267,
-  #270, #275 und die Kundenweg-Tests #259 hinzu). `CHANGELOG.md` Abschnitt „[0.48.6] –
-  Release-Kandidat“, Versionshinweise `docs/release-notes/0.48.6.md`, Handtest
-  `docs/handbuch/handtest-0.48.6.md`, Version 0.48.6 in `Directory.Build.props`.
-- Volle E2E-Suite auf `develop` v0.48.6 steht aus (pve-nzxt aus); die Nachweise unten beziehen
-  sich auf v0.47.40. `ci.yml` läuft nicht bei einem Push auf `develop` (#278).
+  #270, #275, die Kundenweg-Tests #259 und das 1.0-Paket mit #210, #269, #283, #285, #290, #295, #296,
+  #302, #303, #304 und #305 hinzu). `CHANGELOG.md` Abschnitt „[0.48.21] –
+  Release-Kandidat“, Versionshinweise `docs/release-notes/0.48.21.md`, Handtest
+  `docs/handbuch/handtest-0.48.21.md`, Version 0.48.21 in `Directory.Build.props`.
+- Volle E2E-Suite (a,b,c) über das 1.0-Paket auf dem Sammel-Branch (PR #312): grün am
+  2026-12-07, [47816454952](https://github.com/it-scholle/HaelpMi/actions/runs/47816454952), Produktstand wie
+  v0.48.20 (v0.48.21 ändert nur Doku und Versionsnummer).
+  Die Nachweise unten beziehen sich auf v0.47.40. `ci.yml` läuft nicht bei einem Push auf `develop` (#278).
 - Nachweise (#204), alle auf `develop` v0.47.40 (`13acd97`):
   - DoD 1 (#136 weg, je 100 Zyklen, zwei Runden): T10
     [45908226232](https://github.com/it-scholle/HaelpMi/actions/runs/45908226232),
@@ -25,7 +28,7 @@ Stand: 2026-12-05
   - DoD 4: CI (Build, Unit-Tests, gitleaks) grün, zuletzt auf dem RC-Stand (develop v0.47.40 plus
     Doku und Version 0.48.0): [45956263306](https://github.com/it-scholle/HaelpMi/actions/runs/45956263306).
 - Entwicklung läuft auf `develop` (GitHub-Default) mit PATCH-Version und Tag pro Merge, Stand
-  v0.48.6 (Release-Kandidat). Milestone `v1.0` (geplant 08.01.2027). Alarmweg einschließlich
+  v0.48.21 (Release-Kandidat). Milestone `v1.0` (geplant 08.01.2027). Alarmweg einschließlich
   Schließpfad (#136, #36), Empfangsbestätigung (#37, #182), Wiederholungstakt (#177), Erreichbarkeit
   beim Start (#73), Firewall (#150, #222), Erstinstallation (#229), Lizenz- und Sperrhinweise (#133,
   #179, #180, #181, #183), Betriebs-Log (#227, #214), „Kein Empfänger eingestellt!“ (#232) und
@@ -37,7 +40,7 @@ Stand: 2026-12-05
   manuell per Installer.
 - E2E deckt die Kundenaktionen über den Kundenweg ab (#259): Installation, Reparatur, Update vom
   Kundenstand 0.46.1, Downgrade, Deinstallation über das Startmenü, Tray, Einstellungen und die
-  Dashboard-Aktionen laufen per Doppelklick bzw. Klick (T1, T28 bis T37). Inventar mit Abdeckung,
+  Dashboard-Aktionen laufen per Doppelklick bzw. Klick (T1, T28 bis T40). Inventar mit Abdeckung,
   Lücken und Ausnahmen: `docs/wissen/kundenaktionen-e2e.md`.
 - CI (Windows-Build + Tests), gitleaks und Dependabot: aktiv seit v0.47.1 (#145).
 - Ziel-Framework .NET 10 (`net10.0-windows`, LTS bis 14.11.2028) statt .NET 8 (Support seit
@@ -52,19 +55,19 @@ Stand: 2026-12-05
   mehr. Der Fix behebt die im Code belegten Wege (veraltete Adresse in der laufenden Session,
   Gossip überschreibt direkt gemeldete Adresse, Boot-Call vor Alarm-Port). Andere Ursachen aus dem
   Ticket (Mutex, Abbruch von `StartBackgroundServices`) sind damit nicht ausgeschlossen. In den
-  Versionshinweisen 0.48.6 als bekannte Einschränkung („Startprobleme sind nicht sichtbar“, #226).
+  Versionshinweisen 0.48.21 als bekannte Einschränkung („Startprobleme sind nicht sichtbar“, #226).
 - #232 (PR #233): Absender „Arbeitsplatz-Dienst“ und neutrales Symbol der Windows-Benachrichtigung
   „Wartung erforderlich“ (eigenes Hilfsprogramm `HaelpMi.Notify.exe`): Die Dateibeschreibung prüft
   E2E (T1), die Anzeige von Absender und Symbol unter Windows ist nicht von Hand geprüft. Handtest
-  0.48.6 Abschnitt 3.
+  0.48.21 Abschnitt 3.
 - #224: Ursache vermutlich mit #238 beseitigt, nie reproduziert; `status:review`, Abschluss nach
-  weiteren grünen T20/T26-Läufen bzw. dem Handtest 0.48.6 Abschnitt 2 („Erster Alarm nach dem
+  weiteren grünen T20/T26-Läufen bzw. dem Handtest 0.48.21 Abschnitt 2 („Erster Alarm nach dem
   Hochfahren“).
 - #244 (Barrierefreiheit): Alarmfenster erst 2,5–6 s nach dem Öffnen per UI-Automation
   (Screenreader) erreichbar; Meldung „Kein Empfänger eingestellt!“ ohne Ansage. In den
-  Versionshinweisen 0.48.6 als bekannte Einschränkung geführt.
+  Versionshinweisen 0.48.21 als bekannte Einschränkung geführt.
 - #180 (Owner-Entscheidung 22d): Altbestände mit `ForceEnabled` werden nicht migriert; Hinweis in
-  den Versionshinweisen 0.48.6 („Update von einer Vorversion“).
+  den Versionshinweisen 0.48.21 („Update von einer Vorversion“).
 
 ## Bekannte Abweichungen von `AGENTS.md` Teil A
 
@@ -72,10 +75,10 @@ Nicht als Ausnahme freigegeben, Umsetzung steht noch aus:
 
 - Audit-Log ohne Hash-Kette, Aufbewahrung und Schutz (`src/HaelpMi.Core/Storage/AuditLog.cs`).
 - Betriebs-Log (`BetriebsLog.cs`, #227) bisher nur mit Start, Ende, Startfehlern, unbehandelten
-  Ausnahmen, Alarmempfang und Vordergrund (#238) sowie verworfenen Nachrichten fremder
-  Kundengruppen (#214); die übrigen Module schreiben noch nicht hinein.
-- Feste Werte im Code (z. B. Log-Laufwerk `Z:` in `SharedLogPaths.cs`, Ports in
-  `AppConstants.cs`, dort bewusst fest).
+  Ausnahmen, Alarmempfang und Vordergrund (#238), verworfenen Nachrichten fremder
+  Kundengruppen (#214), Lizenzprüfung (#275, #302), Fehlern beim Beenden eines Alarms (#304) und der
+  Verbindung zwischen Dashboard und Agent (#295); die übrigen Module schreiben noch nicht hinein.
+- Feste Werte im Code (z. B. Ports in `AppConstants.cs`, dort bewusst fest).
 - Kein Linter/Formatierer konfiguriert.
 
 ## Offene Funde aus #151
@@ -98,20 +101,22 @@ Bei #151 aufgefallen, nicht Teil des Tickets, jeweils als eigenes Issue angelegt
 
 ## Nächste Schritte
 
-- Handtest des Repo-Owners nach `docs/handbuch/handtest-0.48.6.md`.
-- Davor volle E2E-Suite (`a,b,c`, ohne Filter) grün auf dem Stand, der nach `main` geht
+- Volle E2E-Suite (`a,b,c`, ohne Filter) grün auf dem Stand, der nach `main` geht
   (`AGENTS.md` Teil B „E2E-Tests“, Release nur mit grünem Lauf).
+- Handtest des Repo-Owners nach `docs/handbuch/handtest-0.48.21.md`.
 - Danach Release-PR `develop` → `main` (normaler Merge oder Fast-Forward, kein Squash) durch den
   Repo-Owner; Kundeninstaller baut der Repo-Owner.
 - Nach Freigabe: Umstellung auf 1.0.0 (eigener kleiner PR: Version, CHANGELOG, Versionshinweise,
-  Datum), Tag `v1.0.0` durch den Repo-Owner. Der Handtest wurde für 0.48.6 bereits umbenannt
-  (`handtest-0.48.6.md`); seine Handbuch-`id` bleibt `handtest-0-48-0`.
+  Datum), Tag `v1.0.0` durch den Repo-Owner. Der Handtest wurde für 0.48.21 bereits umbenannt
+  (`handtest-0.48.21.md`); seine Handbuch-`id` bleibt `handtest-0-48-0`.
 - Release-Weg klären: `AGENTS.md` Teil B (Ausnahme „Release-Stabilisierung“) sieht
   `develop` → `release-X.Y` → `main` vor, #204 DoD 5 einen Release-PR `develop` → `main`; dazu
   Konflikte mit drei älteren Lizenz-Commits auf `main` (README, THIRD-PARTY-NOTICES) und die
   lineare Historie (Owner-Frage 21). Entscheidung des Repo-Owners vor dem Merge nach `main`.
 - Rulesets an das neue Modell anpassen (#160): Fast-Forward `develop` → `release-X.Y` kann ein
   GitHub-PR nicht; vor dem ersten Release klären.
+- Noch nicht gemergt: Kundendaten des InstallCreators in Vaultwarden (#248, PR #309).
+- E2E-Fall mit drei Geräten für #303: #313.
 - Offene E2E-Lücken aus #259 (Entscheidung des Repo-Owners): Installer mit Kundenpasswort (I14),
   Edit-Lock zweier Admins (D18), Kontingent-Hinweis „Gelesen“ (L8), Hinweis „Dashboard öffnen“ (L7),
   belegtes Tastenkürzel (F5, wartet auf Produktentscheidung).
