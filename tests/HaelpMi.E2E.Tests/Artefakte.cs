@@ -1,3 +1,4 @@
+using System.Management;
 using FlaUI.Core.Capturing;
 
 namespace HaelpMi.E2E.Tests;
@@ -46,7 +47,8 @@ internal static class Artefakte
 
     /// <summary>
     /// Diagnose im Moment eines Befunds, noch bevor der Test aufräumt oder die Lizenz zurückwechselt: zuerst Screenshot,
-    /// dann die Fensterliste des Agents und das Ende der Betriebs-Logs, danach Logs und Daten wie bei <see cref="Sammle"/>.
+    /// dann die Fensterliste des Agents und das Ende der Betriebs-Logs, danach Logs und Daten wie bei <see cref="Sammle"/>,
+    /// zuletzt die Prozesse mit der höchsten CPU-Last.
     /// </summary>
     public static string SammleSofort(string testName, HaelpMiApp app)
     {
@@ -60,7 +62,38 @@ internal static class Artefakte
         Versuche(ziel, () => KopiereDateien(E2EUmgebung.DatenOrdner, "*.log", ziel));
 
         Versuche(ziel, () => KopiereDateien(E2EUmgebung.DatenOrdner, "*.json", Path.Combine(ziel, "daten")));
+        Versuche(ziel, () => File.WriteAllText(Path.Combine(ziel, "prozesse.txt"), ProzesseNachCpu()));
         return ziel;
+    }
+
+    private static readonly TimeSpan CpuMessdauer = TimeSpan.FromSeconds(3);
+    private const int CpuProzesse = 15;
+
+    /// <summary>CPU-Zeit je Prozess während <see cref="CpuMessdauer"/>; zeigt, ob etwas anderes die VM auslastet.</summary>
+    private static string ProzesseNachCpu()
+    {
+        var uhr = System.Diagnostics.Stopwatch.StartNew();
+        var vorher = CpuZeiten();
+        Thread.Sleep(CpuMessdauer);
+        var nachher = CpuZeiten();
+        var zeilen = nachher
+            .Select(p => (p.Key, p.Value.Name, Sekunden: (p.Value.Cpu - (vorher.TryGetValue(p.Key, out var v) ? v.Cpu : TimeSpan.Zero)).TotalSeconds))
+            .OrderByDescending(p => p.Sekunden)
+            .Take(CpuProzesse)
+            .Select(p => $"{p.Sekunden,7:F2} s  PID {p.Key,6}  {p.Name}");
+        return $"{DateTime.Now:O} CPU-Zeit je Prozess, Messung {uhr.Elapsed.TotalSeconds:F1} s, {Environment.ProcessorCount} Kerne{Environment.NewLine}"
+            + string.Join(Environment.NewLine, zeilen);
+    }
+
+    // WMI statt Process.TotalProcessorTime: liefert auch Systemprozesse (z. B. Defender, Wartung) ohne Adminrechte.
+    private static Dictionary<uint, (string Name, TimeSpan Cpu)> CpuZeiten()
+    {
+        using var suche = new ManagementObjectSearcher("SELECT ProcessId, Name, KernelModeTime, UserModeTime FROM Win32_Process WHERE ProcessId <> 0");
+        suche.Options.Timeout = TimeSpan.FromSeconds(15);
+        using var treffer = suche.Get();
+        return treffer.Cast<ManagementObject>().ToDictionary(
+            p => (uint)p["ProcessId"],
+            p => ((string)p["Name"], TimeSpan.FromTicks((long)((ulong)(p["KernelModeTime"] ?? 0UL) + (ulong)(p["UserModeTime"] ?? 0UL)))));
     }
 
     private const int LogEndeZeilen = 200;

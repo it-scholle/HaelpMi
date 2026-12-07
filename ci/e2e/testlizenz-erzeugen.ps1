@@ -23,7 +23,9 @@
     Kontingent der Testlizenzen; der Admin zählt mit (LicenseLimitGuard).
 
 .PARAMETER KurzAbstandMinuten
-    Abstand der Ablaufzeiten unter lizenz-kurz/ (T17 wartet höchstens so lange plus Vorlauf).
+    Abstand der Ablaufzeiten unter lizenz-kurz/ (T17 wartet höchstens so lange plus Vorlauf). Beides zusammen
+    muss unter 5 min bleiben: Nach längerer Zeit ohne Eingabe waren die Test-VMs so langsam, dass T17 und der
+    folgende T22 scheiterten.
 
 .PARAMETER KurzStunden
     Wie lange nach dem Build es noch eine passende Lizenz unter lizenz-kurz/ gibt.
@@ -37,7 +39,7 @@ param(
     [Parameter(Mandatory)] [string] $Ausgabe,
     [int] $UserLimit = 5,
     [int] $GueltigTage = 365,
-    [int] $KurzAbstandMinuten = 5,
+    [int] $KurzAbstandMinuten = 1,
     [int] $KurzStunden = 8
 )
 $ErrorActionPreference = 'Stop'
