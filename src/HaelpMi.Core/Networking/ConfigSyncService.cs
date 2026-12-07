@@ -35,6 +35,13 @@ public sealed class ConfigSyncService : IAsyncDisposable
     /// <summary>Raised after a newer config has been pulled and applied - callers should re-register hotkeys, refresh UI, etc.</summary>
     public event EventHandler<SharedConfig>? ConfigApplied;
 
+    /// <summary>
+    /// Die gerade gespeicherten eigenen Einstellungen (Config-Version, Raum, Signalton), direkt vor <see cref="ConfigApplied"/>.
+    /// Wer Einstellungen im Speicher hält, übernimmt sie hier; sonst meldet das Gerät weiter die alte Config-Version,
+    /// und ein neues Gerät holt sich die Config nicht von ihm.
+    /// </summary>
+    public event EventHandler<OwnSettings>? SettingsApplied;
+
     public ConfigSyncService(Func<LiveIdentity> identityProvider, Func<List<DeviceEntry>> deviceListProvider, Action<string>? audit = null)
     {
         _identityProvider = identityProvider;
@@ -180,6 +187,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
         }
 
         _settingsStore.Save(settings);
+        SettingsApplied?.Invoke(this, settings);
         ConfigApplied?.Invoke(this, config);
     }
 
@@ -273,7 +281,8 @@ public sealed class ConfigSyncService : IAsyncDisposable
 
         if (remoteConfigVersion <= settings.AppliedConfigVersion)
         {
-            return; // already current or stale - nothing to do
+            CatchUpWithOtherProcess(settings);
+            return; // already current or stale - nothing to pull
         }
 
         var originDevice = _deviceListProvider().FirstOrDefault(d => d.DeviceId == originDeviceId);
@@ -290,6 +299,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
             settings = _settingsStore.Load();
             if (remoteConfigVersion <= settings.AppliedConfigVersion)
             {
+                CatchUpWithOtherProcess(settings);
                 return;
             }
 
@@ -304,6 +314,19 @@ public sealed class ConfigSyncService : IAsyncDisposable
         finally
         {
             _applyLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Dashboard und Agents weiterer Windows-Sitzungen teilen sich settings.json. Hat einer von ihnen die Config zuerst
+    /// übernommen, gibt es hier nichts zu holen, dieser Prozess kennt den neuen Stand aber noch nicht.
+    /// </summary>
+    private void CatchUpWithOtherProcess(OwnSettings settings)
+    {
+        if (settings.AppliedConfigVersion > _identityProvider().ConfigVersion)
+        {
+            SettingsApplied?.Invoke(this, settings);
+            ConfigApplied?.Invoke(this, _configStore.LoadOrCreate());
         }
     }
 

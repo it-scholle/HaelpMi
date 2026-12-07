@@ -30,14 +30,9 @@
             <StackPanel Grid.Column="1">
                 <TextBlock x:Name="TitleText" Foreground="White" FontWeight="Bold" FontSize="14" TextWrapping="Wrap" />
                 <TextBlock x:Name="SubText" Foreground="{StaticResource ToastSuccessSubtextBrush}" FontSize="11" Margin="0,2,0,10" TextWrapping="Wrap" />
-                <StackPanel Orientation="Horizontal">
-                    <Button x:Name="ShowInExplorerButton" Content="Anzeigen" HorizontalAlignment="Left" Padding="12,5"
-                            Background="White" Foreground="{StaticResource ToastSuccessAccentBrush}" FontWeight="SemiBold"
-                            Click="ShowInExplorerButton_Click" />
-                    <Button x:Name="MoveToMountButton" Content="Nach Z: verschieben" HorizontalAlignment="Left" Padding="12,5"
-                            Margin="8,0,0,0" Background="White" Foreground="{StaticResource ToastSuccessAccentBrush}" FontWeight="SemiBold"
-                            Click="MoveToMountButton_Click" />
-                </StackPanel>
+                <Button x:Name="ShowInExplorerButton" Content="Anzeigen" HorizontalAlignment="Left" Padding="12,5"
+                        Background="White" Foreground="{StaticResource ToastSuccessAccentBrush}" FontWeight="SemiBold"
+                        Click="ShowInExplorerButton_Click" />
             </StackPanel>
 
             <Button Grid.Column="2" x:Name="CloseButton" AutomationProperties.Name="Schließen" Width="20" Height="20"

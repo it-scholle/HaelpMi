@@ -52,18 +52,7 @@ public sealed class BetriebsLog
     public static BetriebsLog StarteFuerProzess(string name)
     {
         var stufe = LeseStufe(AppPaths.BetriebsLogEinstellungenPath, out var hinweis);
-        string ordner;
-        try
-        {
-            ordner = SharedLogPaths.ResolveDirectory(AppPaths.RootFolder);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Ohne beschreibbaren Ordner schreibt Schreibe nichts; der Start des Prozesses darf daran nicht scheitern.
-            ordner = AppPaths.RootFolder;
-        }
-
-        var log = new BetriebsLog(new BetriebsLogOptionen(ordner, name) { MinStufe = stufe });
+        var log = new BetriebsLog(new BetriebsLogOptionen(AppPaths.RootFolder, name) { MinStufe = stufe });
         Prozess = log;
         if (hinweis is not null)
         {
@@ -256,7 +245,7 @@ public sealed class BetriebsLog
         }
     }
 
-    /// <summary>Komprimieren und Löschen kann bei großen Archiven auf Z: dauern; der Eintrag und der Alarmweg warten nicht darauf.</summary>
+    /// <summary>Komprimieren und Löschen kann bei großen Archiven dauern; der Eintrag und der Alarmweg warten nicht darauf.</summary>
     private void StarteAufraeumen(DateOnly heute)
     {
         lock (_sperre)
