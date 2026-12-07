@@ -34,7 +34,7 @@ Stand: 2026-12-04
   manuell per Installer.
 - E2E deckt die Kundenaktionen über den Kundenweg ab (#259): Installation, Reparatur, Update vom
   Kundenstand 0.46.1, Downgrade, Deinstallation über das Startmenü, Tray, Einstellungen und die
-  Dashboard-Aktionen laufen per Doppelklick bzw. Klick (T1, T28 bis T37). Inventar mit Abdeckung,
+  Dashboard-Aktionen laufen per Doppelklick bzw. Klick (T1, T28 bis T38). Inventar mit Abdeckung,
   Lücken und Ausnahmen: `docs/wissen/kundenaktionen-e2e.md`.
 - CI (Windows-Build + Tests), gitleaks und Dependabot: aktiv seit v0.47.1 (#145).
 - Ziel-Framework .NET 10 (`net10.0-windows`, LTS bis 14.11.2028) statt .NET 8 (Support seit
@@ -71,8 +71,7 @@ Nicht als Ausnahme freigegeben, Umsetzung steht noch aus:
 - Betriebs-Log (`BetriebsLog.cs`, #227) bisher nur mit Start, Ende, Startfehlern, unbehandelten
   Ausnahmen, Alarmempfang und Vordergrund (#238) sowie verworfenen Nachrichten fremder
   Kundengruppen (#214); die übrigen Module schreiben noch nicht hinein.
-- Feste Werte im Code (z. B. Log-Laufwerk `Z:` in `SharedLogPaths.cs`, Ports in
-  `AppConstants.cs`, dort bewusst fest).
+- Feste Werte im Code (z. B. Ports in `AppConstants.cs`, dort bewusst fest).
 - Kein Linter/Formatierer konfiguriert.
 
 ## Offene Funde aus #151

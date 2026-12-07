@@ -167,9 +167,7 @@ public partial class GeraetATests
         }
     }
 
-    private static long CrashLogLaenge() => E2EUmgebung.LogOrdner()
-        .Select(o => new FileInfo(Path.Combine(o, "crash.log")))
-        .Sum(f => SichereLaenge(f));
+    private static long CrashLogLaenge() => SichereLaenge(new FileInfo(Path.Combine(E2EUmgebung.DatenOrdner, "crash.log")));
 
     private static long SichereLaenge(FileInfo datei)
     {

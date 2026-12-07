@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
@@ -132,6 +133,53 @@ internal static class Bedienwege
         {
             BeendeKonfiguration();
         }
+    }
+
+    /// <summary>
+    /// T38: Das Einstellungsfenster nennt die Rolle und zeigt den Dashboard-Knopf nur auf einem Admin-Gerät. Dort öffnet
+    /// „HälpMi Dashboard“ das Dashboard auch, während das Einstellungsfenster schon offen ist, ebenso der Knopf. Auf einem
+    /// User-Gerät führt --open-dashboard nur zu den Einstellungen.
+    /// </summary>
+    public static async Task RolleInEinstellungenAsync(Role rolle)
+    {
+        BeendeKonfiguration();
+        using var app = new HaelpMiApp();
+        try
+        {
+            var fenster = app.OeffneEinstellungen(FensterTimeout);
+            await WarteBisAsync(() => SichtbarerText(fenster, "RoleText") == rolle.ToString(), TimeSpan.FromSeconds(10),
+                () => $"Einstellungen nennen die Rolle „{SichtbarerText(fenster, "RoleText")}“ statt „{rolle}“.");
+            var knopf = fenster.FindFirstDescendant(cf => cf.ByAutomationId("OpenAdminDashboardButton"));
+            var sichtbar = knopf is not null && !knopf.IsOffscreen;
+            Assert.True(sichtbar == (rolle == Role.Admin),
+                $"Knopf „Admin-Dashboard öffnen“ ist {(sichtbar ? "sichtbar" : "nicht sichtbar")} auf einem {rolle}-Gerät.");
+            if (rolle == Role.Admin)
+            {
+                app.OeffneUeberVerknuepfung(Role.Admin, FensterTimeout);
+                BeendeKonfiguration();
+
+                fenster = app.OeffneEinstellungen(FensterTimeout);
+                Element(fenster, "OpenAdminDashboardButton").AsButton().Invoke();
+                ErwarteFenster(app, TitelDashboard, "Knopf „Admin-Dashboard öffnen“");
+                return;
+            }
+
+            await ErwarteKeinDashboardAsync(app, "bei offenem Einstellungsfenster");
+            BeendeKonfiguration();
+            await ErwarteKeinDashboardAsync(app, "ohne offenes Fenster");
+        }
+        finally
+        {
+            BeendeKonfiguration();
+        }
+    }
+
+    private static async Task ErwarteKeinDashboardAsync(HaelpMiApp app, string fall)
+    {
+        Process.Start(new ProcessStartInfo(KonfigExe, "--open-dashboard") { UseShellExecute = true })?.Dispose();
+        ErwarteFenster(app, TitelEinstellungen, $"--open-dashboard auf einem User-Gerät ({fall})");
+        await WarteKeinFensterAsync(() => app.FindeFenster(KonfigProzess, TitelDashboard, null), TimeSpan.FromSeconds(5),
+            $"--open-dashboard öffnet auf einem User-Gerät das Dashboard ({fall}).");
     }
 
     private static async Task SetzeRaumfeldAsync(Window fenster, string feldId, string text)
