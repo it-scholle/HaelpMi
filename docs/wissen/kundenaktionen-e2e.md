@@ -83,7 +83,7 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | # | Aktion | Testfall | Stand |
 |---|---|---|---|
 | D1 | Neues Alarm-Profil | T6 | Kundenweg |
-| D2 | Profilname, Schwelle, Tastenkürzel ändern (Speichern beim Verlassen) | T6, T7 | Kundenweg |
+| D2 | Profilname, Schwelle, Tastenkürzel (auch mit Sondertaste `^`) ändern (Speichern beim Verlassen) | T6, T7 | Kundenweg |
 | D3 | Alarmtext ändern | T35 | Kundenweg |
 | D4 | Sender und Empfänger: Nutzer | T6 | Kundenweg |
 | D5 | Empfänger: Gruppe | T6 | Kundenweg |

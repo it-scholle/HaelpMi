@@ -1217,13 +1217,13 @@ public partial class AdminDashboardWindow : Window
             return;
         }
 
-        var oldFormat = _selectedProfile.Hotkey?.Format() ?? "keins";
-        var newFormat = _capturedProfileHotkey?.Format() ?? "keins";
-        if (oldFormat == newFormat)
+        if (_selectedProfile.Hotkey == _capturedProfileHotkey)
         {
             return;
         }
 
+        var oldFormat = _selectedProfile.Hotkey?.Format() ?? "keins";
+        var newFormat = _capturedProfileHotkey?.Format() ?? "keins";
         var capturedHotkey = _capturedProfileHotkey;
         await SaveProfileFieldAsyncCore("Tastenkürzel", oldFormat, newFormat, cfg =>
         {
