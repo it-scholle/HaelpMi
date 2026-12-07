@@ -216,8 +216,9 @@
                                 <TextBox x:Name="ProfileThresholdBox" Padding="4" Margin="0,4,0,0" LostFocus="ProfileThresholdBox_LostFocus" />
                             </StackPanel>
                         </Grid>
-                        <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,2,0,10" TextWrapping="Wrap"
-                                   Text="Tastenkürzel: Klick rein, Tastenkombination drücken - Entf/Rücktaste löscht wieder. Solange das Feld aktiv ist, löst auf diesem Gerät kein Tastenkürzel einen Alarm aus; nach der Eingabe springt die Auswahl von selbst weiter." />
+                        <TextBlock x:Name="ProfileHotkeyHint" Focusable="True" KeyboardNavigation.IsTabStop="False"
+                                   Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,2,0,10" TextWrapping="Wrap"
+                                   Text="Tastenkürzel: Klick rein, Tastenkombination drücken - Entf/Rücktaste löscht wieder. Solange das Feld aktiv ist, löst auf diesem Gerät kein Tastenkürzel einen Alarm aus; nach der Eingabe verlässt das Programm das Feld von selbst. Zum Ändern oder Löschen erneut hineinklicken." />
 
                         <TextBlock Text="Anzeigetext (Text, den Empfänger beim Alarm sehen)" FontWeight="SemiBold" />
                         <TextBox x:Name="ProfileTextBox" Padding="4" Margin="0,4,0,0" LostFocus="ProfileTextBox_LostFocus" />

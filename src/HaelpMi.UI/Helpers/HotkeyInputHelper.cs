@@ -37,6 +37,10 @@ public static class HotkeyInputHelper
         _ => key,
     };
 
+    /// <summary>Tab und Umschalt+Tab wechseln das Feld und werden nie zum Alarm-Kürzel; mit Strg oder Alt ist Tab ein Kürzel wie jedes andere.</summary>
+    public static bool IsFocusNavigation(Key key, ModifierKeys modifiers) =>
+        key == Key.Tab && (modifiers & ~ModifierKeys.Shift) == ModifierKeys.None;
+
     private static bool IsModifierOnly(Key key) => key is Key.LeftCtrl or Key.RightCtrl
         or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift
         or Key.LWin or Key.RWin or Key.System or Key.None;
