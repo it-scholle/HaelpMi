@@ -210,6 +210,36 @@ public class BwTresorTests
     }
 
     [Fact]
+    public async Task Speichern_StelltNichtUm_WennDerAnhangAufDemServerBeschaedigtIst()
+    {
+        var rechner = await TestRechner.AnmeldenAsync(_server);
+        await rechner.KundeAnlegenAsync(10001, "Musterwerk");
+        _server.SpeicherDefekt = true;
+
+        await Assert.ThrowsAsync<TresorException>(() => rechner.KundeAnlegenAsync(10002, "Beispielamt"));
+
+        Assert.Single((await TestRechner.AnmeldenAsync(_server)).Speicher.Daten.Produktiv.Kunden);
+    }
+
+    /// <summary>Der im Handbuch beschriebene Rückweg, wenn der gültige Anhang verloren ging.</summary>
+    [Fact]
+    public async Task Vorgaenger_LaesstSichMitDenFeldernDesEintragsWiederherstellen()
+    {
+        var rechner = await TestRechner.AnmeldenAsync(_server);
+        await rechner.KundeAnlegenAsync(10001, "Musterwerk");
+        await rechner.KundeAnlegenAsync(10002, "Beispielamt");
+
+        foreach (var name in new[] { "stand", "schluessel" })
+        {
+            Feld(name)["value"] = Feld($"vorgaenger-{name}")["value"]!.GetValue<string>();
+        }
+
+        Assert.Equal("Musterwerk", Assert.Single((await TestRechner.AnmeldenAsync(_server)).Speicher.Daten.Produktiv.Kunden).Kundenname);
+        await (await TestRechner.AnmeldenAsync(_server)).KundeAnlegenAsync(10003, "Probeverein");
+        Assert.Equal(2, (await TestRechner.AnmeldenAsync(_server)).Speicher.Daten.Produktiv.Kunden.Count);
+    }
+
+    [Fact]
     public async Task ErstesSpeichern_LaesstSichWiederholen_WennDasHochladenScheitert()
     {
         var rechner = await TestRechner.AnmeldenAsync(_server);

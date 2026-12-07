@@ -23,7 +23,7 @@ public sealed class VaultwardenServer : IAsyncLifetime
     private static readonly TimeSpan Startzeit = TimeSpan.FromSeconds(90);
 
     private readonly string _name = $"haelpmi-vw-test-{Guid.NewGuid():N}";
-    private readonly string _ordner = Directory.CreateTempSubdirectory("haelpmi-vw-test-").FullName;
+    private string? _ordner;
     private readonly bool _mariaDb = Environment.GetEnvironmentVariable(DatenbankVariable) switch
     {
         null or "" or "sqlite" => false,
@@ -45,10 +45,17 @@ public sealed class VaultwardenServer : IAsyncLifetime
         {
             await StartenAsync();
         }
-        catch
+        catch (Exception ex)
         {
             // xunit ruft DisposeAsync nach einem Fehler hier nicht auf.
-            await DisposeAsync();
+            try
+            {
+                await DisposeAsync();
+            }
+            catch (Exception beimAufraeumen)
+            {
+                throw new AggregateException(ex, beimAufraeumen);
+            }
             throw;
         }
     }
@@ -114,18 +121,25 @@ public sealed class VaultwardenServer : IAsyncLifetime
     public async Task DisposeAsync()
     {
         _http?.Dispose();
-        await DockerAsync(["rm", "--force", "--volumes", _name], fehlerErlaubt: true);
-        if (_mariaDb)
+        try
         {
-            await DockerAsync(["rm", "--force", "--volumes", DatenbankName], fehlerErlaubt: true);
+            // „--force“ meldet für nie angelegte Container und Netze keinen Fehler.
+            await DockerAsync(["rm", "--force", "--volumes", _name, DatenbankName]);
+            await DockerAsync(["network", "rm", "--force", _name]);
         }
-        await DockerAsync(["network", "rm", _name], fehlerErlaubt: true);
-        Directory.Delete(_ordner, recursive: true);
+        finally
+        {
+            if (_ordner is not null)
+            {
+                Directory.Delete(_ordner, recursive: true);
+            }
+        }
     }
 
     /// <summary>bw nimmt nur https an. Es vertraut dem Wegwerf-Zertifikat über NODE_EXTRA_CA_CERTS, die Prüfung bleibt an.</summary>
     private void ZertifikatErzeugen()
     {
+        _ordner = Directory.CreateTempSubdirectory("haelpmi-vw-test-").FullName;
         using var rsa = RSA.Create(2048);
         var antrag = new CertificateRequest("CN=localhost", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         var namen = new SubjectAlternativeNameBuilder();

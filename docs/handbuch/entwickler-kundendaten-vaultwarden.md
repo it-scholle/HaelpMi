@@ -130,8 +130,18 @@ es Installer, deren Schlüssel nirgends gesichert sind.
 | Der Eintrag ist nicht mehr im Tresor | In Vaultwarden im Papierkorb nachsehen und wiederherstellen. |
 | liegt im Papierkorb oder Archiv | In Vaultwarden wiederherstellen, dann erneut anmelden. |
 | speichert ihre Daten dauerhaft neben dem Programm | Den genannten Ordner `bw-data` umbenennen oder die CLI mit `winget` installieren. |
-| Im Tresor gibt es 2 Einträge | In Vaultwarden den falschen umbenennen. Im Zweifel den älteren behalten und nichts löschen. |
-| unvollständig oder beschädigt | Vaultwarden aus der Sicherung wiederherstellen, Datenbank und Ordner `attachments` vom selben Zeitpunkt. |
+| Im Tresor gibt es 2 Einträge | In Vaultwarden den Eintrag ohne Anhänge umbenennen. Haben beide Anhänge, nichts löschen und den mit den neueren Daten behalten. |
+| unvollständig oder beschädigt | Vaultwarden aus der Sicherung wiederherstellen, Datenbank und Ordner `attachments` vom selben Zeitpunkt. Geht das nicht, siehe „Vorgänger verwenden“. |
 | Der Anhang ließ sich nicht herunterladen | Den Anhang im Browser herunterladen. Geht das auch nicht, stimmt meist die Einstellung `DOMAIN` von Vaultwarden nicht mit der Adresse überein. |
 | ließen sich nicht speichern (413, „too large“ oder „limit exceeded“) | Vaultwarden oder der Proxy davor begrenzt die Größe von Anhängen. Die Grenze erhöhen (nginx: `client_max_body_size`). |
 | neuere Format | Den Install-Creator auf diesem Rechner aktualisieren. |
+
+### Vorgänger verwenden
+Nur, wenn der aktuelle Anhang fehlt oder beschädigt ist und keine Sicherung hilft. Die letzte Änderung (z. B. der
+zuletzt angelegte Kunde mit seinem Schlüssel) geht dabei verloren.
+
+1. Schließe den Install-Creator auf allen Rechnern und sichere Vaultwarden, wie es ist.
+2. Öffne den Eintrag „HälpMi InstallCreator – Kundendaten“ in Vaultwarden zum Bearbeiten.
+3. Kopiere den Wert von `vorgaenger-stand` nach `stand` und den Wert von `vorgaenger-schluessel` nach
+   `schluessel`. Speichern.
+4. Starte den Install-Creator und prüfe im Reiter „Lizenzen“, welche Kunden da sind.

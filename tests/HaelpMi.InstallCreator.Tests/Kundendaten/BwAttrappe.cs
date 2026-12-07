@@ -21,6 +21,9 @@ internal sealed class TresorServer
     /// <summary>Inhalt je Anhang-Kennung, wie ihn bw aus der Datei gelesen hat.</summary>
     public Dictionary<string, string> Dateien { get; } = [];
     public bool Erreichbar { get; set; } = true;
+
+    /// <summary>Meldet beim Hochladen Erfolg, speichert aber nur einen Teil.</summary>
+    public bool SpeicherDefekt { get; set; }
     public bool ZweiterFaktorNoetig { get; set; }
     public string CodeFehler { get; set; } = "Two-step token is invalid. Try again.";
 
@@ -167,7 +170,7 @@ internal sealed class BwAttrappe(TresorServer server) : IBwProzess
             return Fehler("FetchError: request failed");
         }
         var id = Guid.NewGuid().ToString("N");
-        server.Dateien[id] = anhang.Inhalt;
+        server.Dateien[id] = server.SpeicherDefekt ? anhang.Inhalt[..100] : anhang.Inhalt;
         Anhaenge(argumente[3]).Add((JsonNode)new JsonObject { ["id"] = id, ["fileName"] = anhang.Name });
         return Ok("{}");
     }

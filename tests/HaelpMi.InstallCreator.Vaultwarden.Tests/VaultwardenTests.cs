@@ -130,7 +130,7 @@ public sealed class VaultwardenTests(VaultwardenServer server) : IClassFixture<V
         }
 
         var json = rechner.Speicher.Daten.AlsJson();
-        // Mehr als eine 64-KiB-Spalte und mehr als das frühere Limit von 45.000 Zeichen.
+        // Weit mehr, als eine 64-KiB-Spalte von MySQL oder MariaDB fasst.
         Assert.True(json.Length > 300_000, $"Nur {json.Length} Zeichen");
         Assert.Equal(json, (await AnmeldenAsync(konto)).Speicher.Daten.AlsJson());
 

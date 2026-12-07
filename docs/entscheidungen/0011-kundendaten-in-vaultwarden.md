@@ -24,21 +24,23 @@ Möglichkeiten für die Ablage in einem Tresor-Eintrag:
   werden von dort gelesen und weiterverwendet, neue sofort dort hinterlegt.
 - Der Import liest die alten Dateien an ihrem Ort und schreibt direkt in den Tresor.
 - Ein Eintrag „HälpMi InstallCreator – Kundendaten“ (sichere Notiz). Das JSON mit Schema-`Version`
-  liegt als Anhang `kundendaten-<SchreibId>` daran. Der Eintrag selbst enthält nur zwei kurze Textfelder:
-  den gültigen Stand (`SchreibId`) und den Schlüssel des Anhangs. Keine verborgenen Felder, weil `bw`
+  liegt als Anhang `kundendaten-<SchreibId>` daran. Der Eintrag selbst enthält nur kurze Textfelder: den
+  gültigen Stand (`SchreibId`) und den Schlüssel des Anhangs, dazu beides für den Vorgänger. Keine verborgenen Felder, weil `bw`
   deren alte Werte bei jeder Änderung in den Passwortverlauf kopiert.
 - Der Anhang ist schon verschlüsselt, bevor `bw` ihn zu sehen bekommt (AES-256-GCM aus .NET, neuer
   Zufallsschlüssel je Speichern). So liegt auch während des Hochladens nichts im Klartext auf der Platte.
   `bw` verschlüsselt ihn zusätzlich wie jeden Anhang. Das ist kein eigenes Verfahren: Nur der
   Standardbaustein von .NET wird aufgerufen, und der Schlüssel liegt ausschließlich im Tresor.
-- Speichern in drei Schritten: neuen Anhang hochladen, Eintrag auf ihn umstellen, zurücklesen. Gültig wird
-  der neue Stand erst mit dem zweiten Schritt. Bricht es vorher ab, gilt unverändert der alte.
-- Der unmittelbare Vorgänger bleibt als Anhang erhalten, ältere werden gelöscht. Sonst wäre eine Sicherung
-  unbrauchbar, deren Datenbank kurz vor einem Speichern und deren Anhänge kurz danach kopiert wurden.
+- Speichern in drei Schritten: neuen Anhang hochladen, ihn herunterladen und vergleichen, dann den Eintrag
+  auf ihn umstellen. Gültig wird der neue Stand erst mit dem letzten Schritt. Bricht es vorher ab oder kam der
+  Anhang beschädigt an, gilt unverändert der alte.
+- Der unmittelbare Vorgänger bleibt samt Schlüssel erhalten, ältere Anhänge werden gelöscht. So bleibt ein
+  Rückweg, wenn der gültige Anhang verloren geht oder Datenbank und Anhänge zu leicht verschiedenen Zeitpunkten
+  gesichert wurden. Der Rückgriff geschieht nur von Hand (Handbuch), nie still durch das Programm.
 - Test- und Produktivdaten sind im JSON vollständig getrennt (`Produktiv`, `Test`).
 - Konflikte: Jeder Schreibvorgang trägt eine neue `SchreibId`. Vor und nach dem Hochladen wird neu geladen
   und verglichen, beim Umstellen des Eintrags prüft der Server das Änderungsdatum (Vaultwarden mit knapp zwei
-  Sekunden Spielraum), danach wird zurückgelesen. Bei
+  Sekunden Spielraum), danach wird der Stand noch einmal gelesen. Bei
   einem Konflikt lädt das Programm neu und wendet die Änderung erneut an (höchstens drei Versuche).
 - Beim Bauen: erst Kunde und Schlüssel sichern, dann kompilieren, dann den Build eintragen, dann den
   Installer in den Ausgabeordner legen. Scheitert das Speichern, gibt es keinen Installer. Der

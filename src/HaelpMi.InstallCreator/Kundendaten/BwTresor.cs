@@ -25,6 +25,7 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
     private const string PasswortVariable = "HAELPMI_BW_PASSWORT";
     private const string StandFeld = "stand";
     private const string SchluesselFeld = "schluessel";
+    private const string VorgaengerVorsilbe = "vorgaenger-";
     private const int TypSichereNotiz = 2;
 
     // Kein verborgenes Feld (1): bw übernimmt deren alte Werte bei jeder Änderung in den Passwortverlauf.
@@ -149,7 +150,7 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
     public async Task<KundenDaten?> LadenAsync()
     {
         var eintrag = await EintragHolenAsync();
-        return eintrag is null || Stand(eintrag) is not { } stand ? null : await InhaltHolenAsync(eintrag, stand);
+        return eintrag is null || Stand(eintrag) is not { } stand ? null : await InhaltHolenAsync(eintrag, stand, FeldWert(eintrag, SchluesselFeld));
     }
 
     public async Task SpeichernAsync(KundenDaten daten, Guid? erwarteteSchreibId)
@@ -170,22 +171,16 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
         // einmal vergleichen; ab diesem Stand lehnt der Server eine zwischenzeitliche Änderung ab.
         var aktuell = await EintragHolenAsync();
         StandPruefen(aktuell, erwarteteSchreibId);
-        if (!Anhaenge(aktuell!).ContainsKey(AnhangName(daten.SchreibId)))
+        // Vor dem Umstellen prüfen: Danach wäre ein unlesbarer Anhang der gültige Stand.
+        if ((await InhaltHolenAsync(aktuell!, daten.SchreibId, schluessel)).AlsJson() != daten.AlsJson())
         {
-            throw new TresorException($"{SpeichernFehlgeschlagen}. (Der Anhang fehlt.) Bitte noch einmal versuchen.");
+            throw new TresorException("Die gespeicherten Kundendaten stimmen nicht mit den gesendeten überein. Es gilt weiter der alte Stand. Bitte noch einmal versuchen.");
         }
-        aktuell!["fields"] = new JsonArray(Feld(StandFeld, daten.SchreibId.ToString()), Feld(SchluesselFeld, schluessel));
+
+        aktuell!["fields"] = Felder(daten.SchreibId, schluessel, aktuell, erwarteteSchreibId);
         await MitSitzungAsync(["edit", "item", Id(aktuell)], SpeichernFehlgeschlagen, Kodiert(aktuell));
 
-        var kontrolle = await LadenAsync();
-        if (kontrolle is null || kontrolle.SchreibId != daten.SchreibId)
-        {
-            throw new TresorKonfliktException();
-        }
-        if (kontrolle.AlsJson() != daten.AlsJson())
-        {
-            throw new TresorException("Die gespeicherten Kundendaten stimmen nicht mit den gesendeten überein. Bitte „Neu laden“ und noch einmal versuchen.");
-        }
+        StandPruefen(await EintragHolenAsync(), daten.SchreibId);
         await AlteAnhaengeLoeschenAsync(vorher!, erwarteteSchreibId);
     }
 
@@ -203,7 +198,7 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
     }
 
     /// <summary>
-    /// Der unmittelbare Vorgänger bleibt: Eine Sicherung der Datenbank kurz vor diesem Speichern verweist auf ihn.
+    /// Der unmittelbare Vorgänger bleibt als Rückweg, falls der gültige Anhang auf dem Server oder in einer Sicherung fehlt.
     /// Gelöscht wird nur, was schon vor dem Speichern da war. Lädt ein anderer Rechner gerade hoch, scheitert
     /// dessen Änderung am Stand dieses Speicherns; sein Anhang wird nicht mehr gebraucht.
     /// </summary>
@@ -330,6 +325,18 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
     private static JsonNode Feld(string name, string wert) =>
         new JsonObject { ["name"] = name, ["value"] = wert, ["type"] = TypTextfeld };
 
+    /// <summary>Der Schlüssel des Vorgängers bleibt mit im Eintrag, sonst wäre dessen Anhang nicht mehr lesbar.</summary>
+    private static JsonArray Felder(Guid stand, string schluessel, JsonObject bisher, Guid? vorgaenger)
+    {
+        var felder = new JsonArray(Feld(StandFeld, stand.ToString()), Feld(SchluesselFeld, schluessel));
+        if (vorgaenger is { } v && FeldWert(bisher, SchluesselFeld) is { } alterSchluessel)
+        {
+            felder.Add(Feld(VorgaengerVorsilbe + StandFeld, v.ToString()));
+            felder.Add(Feld(VorgaengerVorsilbe + SchluesselFeld, alterSchluessel));
+        }
+        return felder;
+    }
+
     private static string? FeldWert(JsonObject eintrag, string name) =>
         (eintrag["fields"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(f => Text(f, "name") == name) is { } feld ? Text(feld, "value") : null;
 
@@ -365,9 +372,9 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
         return Guid.TryParse(wert, out var stand) ? stand : throw KundenDaten.Beschaedigt();
     }
 
-    private async Task<KundenDaten> InhaltHolenAsync(JsonObject eintrag, Guid stand)
+    private async Task<KundenDaten> InhaltHolenAsync(JsonObject eintrag, Guid stand, string? schluessel)
     {
-        if (!Anhaenge(eintrag).TryGetValue(AnhangName(stand), out var anhangId) || FeldWert(eintrag, SchluesselFeld) is not { } schluessel)
+        if (!Anhaenge(eintrag).TryGetValue(AnhangName(stand), out var anhangId) || schluessel is null)
         {
             throw KundenDaten.Beschaedigt();
         }
