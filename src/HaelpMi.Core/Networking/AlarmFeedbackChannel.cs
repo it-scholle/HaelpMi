@@ -156,9 +156,10 @@ public sealed class AlarmFeedbackChannel : IAsyncDisposable
     public async Task RelayStatusAsync(IReadOnlyList<DeviceEntry> recipients, AlarmStatusRelayMessage message, CancellationToken ct = default)
     {
         var payload = NetworkSerializer.ToJsonLine(message);
-        await Task.WhenAll(recipients.Select(r => SendEnvelopeAsync(r, AlarmFeedbackMessageType.StatusRelay, payload, ct)));
+        await Task.WhenAll(recipients.Select(r => SendEnvelopeAsync(r, AlarmFeedbackMessageType.StatusRelay, payload, ct))).ConfigureAwait(false);
     }
 
+    // ConfigureAwait(false) aus demselben Grund wie in AlarmSender: Der Aufruf kommt oft vom UI-Thread.
     private static async Task SendEnvelopeAsync(DeviceEntry target, AlarmFeedbackMessageType type, string payloadJson, CancellationToken ct)
     {
         try
@@ -172,13 +173,13 @@ public sealed class AlarmFeedbackChannel : IAsyncDisposable
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
 
-            await client.ConnectAsync(address, AppConstants.AlarmFeedbackTcpPort, timeoutCts.Token);
+            await client.ConnectAsync(address, AppConstants.AlarmFeedbackTcpPort, timeoutCts.Token).ConfigureAwait(false);
             await using var stream = client.GetStream();
 
             var envelope = new AlarmFeedbackEnvelope(type, payloadJson);
             var bytes = NetworkSerializer.Encoding.GetBytes(NetworkSerializer.ToJsonLine(envelope));
-            await stream.WriteAsync(bytes, timeoutCts.Token);
-            await stream.FlushAsync(timeoutCts.Token);
+            await stream.WriteAsync(bytes, timeoutCts.Token).ConfigureAwait(false);
+            await stream.FlushAsync(timeoutCts.Token).ConfigureAwait(false);
         }
         catch (Exception)
         {
