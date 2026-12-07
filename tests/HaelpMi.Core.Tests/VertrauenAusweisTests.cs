@@ -191,6 +191,39 @@ public class VertrauenAusweisTests
                 _kunde.SigniereRoh(UmschlagArt.Updatemeldung, gut.Schluessel, ausweis), UmschlagArt.Updatemeldung, _kunde.Liste(), null).Grund);
     }
 
+    /// <summary>Wer einen Beitrittsschlüssel hat, kann beliebigen Unsinn gültig signieren; auch der darf keine Ausnahme auslösen.</summary>
+    [Theory]
+    [InlineData(0x01)]
+    [InlineData(0x80)]
+    [InlineData(0xFF)]
+    public void JedesVeraenderteByteImNeuSigniertenAusweis_LoestKeineAusnahmeUndKeineAdminRolleAus(byte maske)
+    {
+        var geraet = Stelle.Erzeuge(Name(), _kunde.BeitrittUser, ca: false, rolle: Role.Admin);
+        var laenge = new AsnReader(geraet.Der, AsnEncodingRules.DER).ReadSequence().ReadEncodedValue().Length;
+        List<string> fehler = [];
+        for (var i = 0; i < laenge; i++)
+        {
+            var der = AendereUndSigniere(geraet.Der, _kunde.BeitrittUser.Schluessel, tbs =>
+            {
+                tbs[i] ^= maske;
+                return tbs;
+            }, pruefeKodierung: false);
+            try
+            {
+                if (AusweisPruefer.Pruefe(new Ausweis(der, _kunde.BeitrittUser.Der), _kunde.Anker) is { Rolle: not Role.User })
+                {
+                    fehler.Add($"Byte {i}: falsche Rolle");
+                }
+            }
+            catch (Exception ex)
+            {
+                fehler.Add($"Byte {i}: {ex.GetType().Name}");
+            }
+        }
+
+        Assert.Empty(fehler);
+    }
+
     [Fact]
     public void SignaturwertOhneFuehrendeNull_WirdAbgelehnt()
     {
@@ -293,11 +326,19 @@ public class VertrauenAusweisTests
     }
 
     /// <summary>Verändert den signierten Teil und signiert ihn neu, wie es der Inhaber des Ausstellerschlüssels könnte.</summary>
-    private static byte[] AendereUndSigniere(ReadOnlyMemory<byte> zertifikat, ECDsa aussteller, Func<byte[], byte[]> aendere)
+    private static byte[] AendereUndSigniere(ReadOnlyMemory<byte> zertifikat, ECDsa aussteller, Func<byte[], byte[]> aendere, bool pruefeKodierung = true)
     {
         var teile = new AsnReader(zertifikat, AsnEncodingRules.DER).ReadSequence();
         var inhalt = aendere(teile.ReadEncodedValue().ToArray());
         var verfahren = teile.ReadEncodedValue();
+        if (!pruefeKodierung)
+        {
+            // AsnWriter nimmt nur wohlgeformte Werte an; die Längen der Hülle stimmen hier von Hand.
+            var signatur = aussteller.SignData(inhalt, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+            byte[] rest = [.. inhalt, .. verfahren.Span, 0x03, (byte)(signatur.Length + 1), 0, .. signatur];
+            return [0x30, 0x82, (byte)(rest.Length >> 8), (byte)rest.Length, .. rest];
+        }
+
         return Huelle(inhalt, verfahren.Span, aussteller.SignData(inhalt, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence));
     }
 

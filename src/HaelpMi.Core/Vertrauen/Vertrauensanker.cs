@@ -30,10 +30,9 @@ public sealed class Vertrauensanker
 
         using var zertifikat = Zertifikate.Lade(wurzelDer);
         var schluessel = Zertifikate.Schluessel(zertifikat);
-        var (signierterTeil, signatur) = Zertifikate.ZerlegeStreng(wurzelDer);
         if (!Zertifikate.IstStelle(zertifikat, out var pfadlaenge) || pfadlaenge == 0
             || !zertifikat.SubjectName.RawData.AsSpan().SequenceEqual(zertifikat.IssuerName.RawData)
-            || !schluessel.Prueft(signierterTeil.Span, signatur, DSASignatureFormat.Rfc3279DerSequence))
+            || !Zertifikate.IstSigniertVon(wurzelDer, schluessel))
         {
             throw new CryptographicException("Das Zertifikat ist keine Kundenwurzel.");
         }

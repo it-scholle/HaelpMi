@@ -57,6 +57,13 @@ internal static class Zertifikate
         }
     }
 
+    /// <exception cref="CryptographicException">Siehe <see cref="ZerlegeStreng"/>.</exception>
+    public static bool IstSigniertVon(ReadOnlyMemory<byte> der, OeffentlicherSchluessel aussteller)
+    {
+        var (signierterTeil, signatur) = ZerlegeStreng(der);
+        return aussteller.Prueft(signierterTeil.Span, signatur, DSASignatureFormat.Rfc3279DerSequence);
+    }
+
     public static OeffentlicherSchluessel Schluessel(X509Certificate2 zertifikat) =>
         OeffentlicherSchluessel.Aus(zertifikat.PublicKey.ExportSubjectPublicKeyInfo());
 

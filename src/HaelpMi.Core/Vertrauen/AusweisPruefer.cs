@@ -20,9 +20,21 @@ internal static class AusweisPruefer
 
         try
         {
-            using var wurzel = Zertifikate.Lade(anker.Wurzel);
+            // Signaturen zuerst: Bytes ohne gültige Unterschrift erreichen die Zertifikatsfunktionen des Systems gar nicht.
+            if (!Zertifikate.IstSigniertVon(ausweis.Zwischenstelle, anker.Schluessel))
+            {
+                return null;
+            }
+
             using var zwischenstelle = Zertifikate.Lade(ausweis.Zwischenstelle);
+            var ausstellerschluessel = Zertifikate.Schluessel(zwischenstelle);
+            if (!Zertifikate.IstSigniertVon(ausweis.Geraet, ausstellerschluessel))
+            {
+                return null;
+            }
+
             using var geraet = Zertifikate.Lade(ausweis.Geraet);
+            using var wurzel = Zertifikate.Lade(anker.Wurzel);
 
             if (!Zertifikate.IstStelle(zwischenstelle, out var pfadlaenge) || pfadlaenge != 0
                 || !Zertifikate.IstGeraet(geraet)
@@ -32,15 +44,15 @@ internal static class AusweisPruefer
                 return null;
             }
 
-            var aussteller = Zertifikate.Schluessel(zwischenstelle).Fingerabdruck;
             var schluessel = Zertifikate.Schluessel(geraet);
             return KetteGilt(geraet, zwischenstelle, wurzel)
-                ? new GepruefterAusweis(anker, geraeteId, rolle, schluessel, aussteller)
+                ? new GepruefterAusweis(anker, geraeteId, rolle, schluessel, ausstellerschluessel.Fingerabdruck)
                 : null;
         }
-        catch (CryptographicException)
+        catch (Exception ex) when (ex is CryptographicException or ArgumentException)
         {
             // Erwartbar bei fremden Eingaben: kein Zertifikat, anderes Schlüsselverfahren, kaputte Erweiterung.
+            // ArgumentException wirft .NET unter Windows bei einer Erweiterung mit unlesbarer OID.
             return null;
         }
     }
