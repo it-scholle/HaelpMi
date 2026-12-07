@@ -76,6 +76,8 @@ public partial class AdminDashboardWindow : Window
     private DeviceGroup? _selectedGroup;
     private AlarmProfile? _selectedProfile;
     private HotkeyDefinition? _capturedProfileHotkey;
+    private Key _lastHotkeyInputKey;
+    private readonly HotkeyCaptureGuard _hotkeyCaptureGuard;
 
     // Welcher Sender (Gerät/Raum/Gruppe) gerade in der rechten Spalte bearbeitet wird -
     // unabhängig davon, ob er schon Empfänger hat oder gerade zum ersten Mal konfiguriert wird.
@@ -120,6 +122,7 @@ public partial class AdminDashboardWindow : Window
     {
         InitializeComponent();
         _context = context;
+        _hotkeyCaptureGuard = new HotkeyCaptureGuard(context.SuspendAlarmHotkeys);
 
         VersionText.Text = $"v{LiveIdentityFactory.CurrentProgramVersion}";
 
@@ -134,6 +137,7 @@ public partial class AdminDashboardWindow : Window
         _deviceFileWatcher.Changed += (_, _) => RefreshDeviceDerivedViews();
         Closed += (_, _) =>
         {
+            _hotkeyCaptureGuard.Stop();
             ReleaseAllLocks();
             _deviceFileWatcher.Dispose();
         };
@@ -1095,17 +1099,32 @@ public partial class AdminDashboardWindow : Window
         }
     }
 
+    // Der Tastaturfokus geht auch verloren, wenn ein anderes Fenster nach vorne kommt; der Alarm ist dann wieder scharf.
+    private void ProfileHotkeyBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => _hotkeyCaptureGuard.Start();
+
+    private void ProfileHotkeyBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => _hotkeyCaptureGuard.Stop();
+
     // Escape löste bisher "Tastenkürzel löschen" aus - das verhindert, Escape selbst als
     // Hotkey zu benutzen. Entf/Rücktaste übernehmen jetzt das Löschen, Escape ist ein
     // normal erfassbarer Key wie jeder andere (Nutzerwunsch 04.08.2026).
     private void ProfileHotkeyBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (HotkeyInputHelper.IsFocusNavigation(e.Key, Keyboard.Modifiers))
+        {
+            return;
+        }
+
         e.Handled = true;
+        if (e.IsRepeat)
+        {
+            return; // Wer Strg/Alt zuerst loslässt, bekäme sonst durch die Tastenwiederholung die Taste allein als Kürzel.
+        }
+
         if (e.Key is Key.Delete or Key.Back)
         {
             _capturedProfileHotkey = null;
             ProfileHotkeyBox.Text = "Kein Tastenkürzel";
-            SaveProfileHotkeyAsync();
+            AcceptHotkeyInput(e.Key);
             return;
         }
 
@@ -1117,7 +1136,29 @@ public partial class AdminDashboardWindow : Window
 
         _capturedProfileHotkey = hotkey;
         ProfileHotkeyBox.Text = hotkey.Format();
+        AcceptHotkeyInput(KeyInterop.KeyFromVirtualKey(hotkey.VirtualKeyCode));
+    }
+
+    private void AcceptHotkeyInput(Key key)
+    {
+        _lastHotkeyInputKey = key;
+        _hotkeyCaptureGuard.Accept();
         SaveProfileHotkeyAsync();
+    }
+
+    private void ProfileHotkeyBox_PreviewKeyUp(object sender, KeyEventArgs e)
+    {
+        // Key.None (noch keine Eingabe, oder Taste ohne WPF-Entsprechung) lehnt IsKeyDown mit einer Ausnahme ab.
+        var keysStillDown = Keyboard.Modifiers != ModifierKeys.None
+            || (_lastHotkeyInputKey != Key.None && Keyboard.IsKeyDown(_lastHotkeyInputKey));
+        if (_hotkeyCaptureGuard.ShouldLeave(keysStillDown))
+        {
+            // Nicht ins nächste Eingabefeld: Weitere Tasten (z. B. Entf zum Löschen) würden dort den Schwellwert ändern.
+            if (!ProfileHotkeyHint.Focus())
+            {
+                Keyboard.ClearFocus();
+            }
+        }
     }
 
     private async void NewProfileButton_Click(object sender, RoutedEventArgs e)
