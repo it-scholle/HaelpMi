@@ -151,6 +151,7 @@ Getrennte Schlüssel, nie verwechseln oder zusammenlegen (Regeln: `AGENTS.md` Te
 | 1 | Kunden-Lizenzsignatur (Ed25519) | im Install-Creator erzeugt und signiert |
 | 2 | Update-Signatur (Ed25519, eigener Schlüssel) | implementiert, auf `release-1.0-MVP` inaktiv; eingebetteten Public Key vor Reaktivierung prüfen |
 | 3 | Installer-Passwort pro Kunde | kein Schlüsselpaar, optionales Inno-Setup-Passwort |
+| 4 | Kundenwurzel, Beitritts-, Geräte- und Admin-Schlüssel (ECDSA P-256) | Prüfkern in `HaelpMi.Core/Vertrauen`, noch von keinem Programmteil genutzt; Formate: `docs/wissen/vertrauenskern.md` |
 
 ## Externe Abhängigkeiten
 

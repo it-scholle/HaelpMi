@@ -38,6 +38,9 @@ Stand: 2026-12-07
   nicht mehr weiterentwickelte Stand (siehe `docs/entscheidungen/0001-neustart-auf-v0-16.md`).
 - Update-Pipeline (Update-Dienst, P2P-Verteilung) ist in dieser Linie inaktiv; Updates erfolgen
   manuell per Installer.
+- Vertrauenskern für Auto-Update und signierte Konfiguration (#318, AP 1): Umschlag, Ausweise, Rollen,
+  Vertrauensliste und Replay-Schutz in `HaelpMi.Core/Vertrauen`, noch ohne Wirkung im Produkt. Formate und
+  Pflichten der Aufrufer: `docs/wissen/vertrauenskern.md`.
 - E2E deckt die Kundenaktionen über den Kundenweg ab (#259): Installation, Reparatur, Update vom
   Kundenstand 0.46.1, Downgrade, Deinstallation über das Startmenü, Tray, Einstellungen und die
   Dashboard-Aktionen laufen per Doppelklick bzw. Klick (T1, T28 bis T40). Inventar mit Abdeckung,
@@ -51,6 +54,8 @@ Stand: 2026-12-07
 ## Offene Annahmen
 <!-- Jede mit Fundstelle (Datei oder Ticket). Sonst „keine“. -->
 
+- #318: Größengrenzen (`UmschlagFormat.cs`) und Kennung der Rollen-Erweiterung (`AusweisFormat.cs`) stehen nicht
+  im Plan und sind mit der Auslieferung von 1.0 dauerhaft fest.
 - #73 (PR #220): Ursache des Original-Vorfalls (v0.34.1) nicht per Log belegt, Logs gibt es nicht
   mehr. Der Fix behebt die im Code belegten Wege (veraltete Adresse in der laufenden Session,
   Gossip überschreibt direkt gemeldete Adresse, Boot-Call vor Alarm-Port). Andere Ursachen aus dem
