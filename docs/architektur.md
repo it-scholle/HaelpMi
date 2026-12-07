@@ -108,7 +108,9 @@ nach 10 Minuten ohne Aktivität.
 **Auf `release-1.0-MVP` inaktiv** (seit v0.45.1): Update-Dienst, Update-Signer und die
 zugehörigen Core-Klassen sind als `DEPRECATED für release-1.0-MVP` markiert und werden weder
 installiert noch gestartet; der Quellcode bleibt für die Reaktivierung in einem späteren Release
-erhalten. Updates erfolgen manuell per Installer. Vorgesehene Pipeline:
+erhalten. Updates erfolgen manuell per Installer. Für 1.0 ist ein anderer Weg beschlossen: stiller
+Update-Installer mit Rückweg, verteilt nur durch Admin-Geräte
+(`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`). Der vorhandene, inaktive Code arbeitet so:
 
 Getrennt vom Config-Hot-Reload, über die Swap-Pipeline (`UpdateOrchestrator`,
 `UpdateServiceWorker`): neuere Peer-Version erkannt → Admin-Freigabe für genau diese Version →

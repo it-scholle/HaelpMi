@@ -5,7 +5,7 @@ Stand: 2026-12-07
 ## Aktueller Stand
 
 - Release-Kandidat **0.48.21** (Owner-Entscheidung 32 in #204: zuerst 0.48.0, nach Handtest und
-  Freigabe des Repo-Owners Umstellung auf 1.0.0; seit 0.48.0 kamen die Änderungen #254, #263, #267,
+  Freigabe des Repo-Owners Umstellung auf 1.0.0, seit dem Beschluss vom 2026-12-07 erst nach #331; seit 0.48.0 kamen die Änderungen #254, #263, #267,
   #270, #275, die Kundenweg-Tests #259 und das 1.0-Paket mit #210, #269, #283, #285, #290, #295, #296,
   #302, #303, #304 und #305 hinzu). `CHANGELOG.md` Abschnitt „[0.48.21] –
   Release-Kandidat“, Versionshinweise `docs/release-notes/0.48.21.md`, Handtest
@@ -28,7 +28,7 @@ Stand: 2026-12-07
   - DoD 4: CI (Build, Unit-Tests, gitleaks) grün, zuletzt auf dem RC-Stand (develop v0.47.40 plus
     Doku und Version 0.48.0): [45956263306](https://github.com/it-scholle/HaelpMi/actions/runs/45956263306).
 - Entwicklung läuft auf `develop` (GitHub-Default) mit PATCH-Version und Tag pro Merge, Stand
-  v0.48.22 (Release-Kandidat 0.48.21 plus InstallCreator mit Vaultwarden, #248). Milestone `v1.0` (geplant 08.01.2027). Alarmweg einschließlich
+  v0.48.24 (Release-Kandidat 0.48.21 plus InstallCreator mit Vaultwarden, #248, Plan für Auto-Update und Absicherung, #4, und Vertrauenskern, #318). Milestone `v1.0` (geplant 08.01.2027). Alarmweg einschließlich
   Schließpfad (#136, #36), Empfangsbestätigung (#37, #182), Wiederholungstakt (#177), Erreichbarkeit
   beim Start (#73), Firewall (#150, #222), Erstinstallation (#229), Lizenz- und Sperrhinweise (#133,
   #179, #180, #181, #183), Betriebs-Log (#227, #214), „Kein Empfänger eingestellt!“ (#232) und
@@ -38,6 +38,13 @@ Stand: 2026-12-07
   nicht mehr weiterentwickelte Stand (siehe `docs/entscheidungen/0001-neustart-auf-v0-16.md`).
 - Update-Pipeline (Update-Dienst, P2P-Verteilung) ist in dieser Linie inaktiv; Updates erfolgen
   manuell per Installer.
+- Beschlossen am 2026-12-07: Auto-Update und signierte Konfiguration (#15) kommen in 1.0
+  (`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`, Plan `docs/plan/sicherheit-update-1.0.md`,
+  Sammel-Ticket #331). Im Produkt noch nicht umgesetzt: Update-Installer, Admin-Signatur, Reserve-, Beitritts- und
+  Geräteschlüssel, Pflichtpasswort des Admin-Installers und die neuen Audit-Ereignisse aus `AGENTS.md`
+  Teil B fehlen im Code, ebenso Geräteausweise (bis dahin ist die Rolle eine Selbstauskunft des Geräts)
+  und die Übergabe des Installer-Passworts als kurzlebige Datei (heute Kommandozeilen-Argument).
+  Der Termin 08.01.2027 ist laut Plan damit nicht haltbar.
 - Vertrauenskern für Auto-Update und signierte Konfiguration (#318, AP 1): Umschlag, Ausweise, Rollen,
   Vertrauensliste und Replay-Schutz in `HaelpMi.Core/Vertrauen`, noch ohne Wirkung im Produkt. Formate und
   Pflichten der Aufrufer: `docs/wissen/vertrauenskern.md`.
@@ -54,8 +61,6 @@ Stand: 2026-12-07
 ## Offene Annahmen
 <!-- Jede mit Fundstelle (Datei oder Ticket). Sonst „keine“. -->
 
-- #318: Größengrenzen (`UmschlagFormat.cs`) und Kennung der Rollen-Erweiterung (`AusweisFormat.cs`) stehen nicht
-  im Plan und sind mit der Auslieferung von 1.0 dauerhaft fest.
 - #73 (PR #220): Ursache des Original-Vorfalls (v0.34.1) nicht per Log belegt, Logs gibt es nicht
   mehr. Der Fix behebt die im Code belegten Wege (veraltete Adresse in der laufenden Session,
   Gossip überschreibt direkt gemeldete Adresse, Boot-Call vor Alarm-Port). Andere Ursachen aus dem
@@ -116,9 +121,9 @@ Bei #151 aufgefallen, nicht Teil des Tickets, jeweils als eigenes Issue angelegt
 - Volle E2E-Suite (`a,b,c`, ohne Filter) grün auf dem Stand, der nach `main` geht
   (`AGENTS.md` Teil B „E2E-Tests“, Release nur mit grünem Lauf).
 - Handtest des Repo-Owners nach `docs/handbuch/handtest-0.48.21.md`.
-- Danach Release-PR `develop` → `main` (normaler Merge oder Fast-Forward, kein Squash) durch den
+- Falls der Repo-Owner 0.48.21 als Zwischenstand freigibt: Release-PR `develop` → `main` (normaler Merge oder Fast-Forward, kein Squash) durch den
   Repo-Owner; Kundeninstaller baut der Repo-Owner.
-- Nach Freigabe: Umstellung auf 1.0.0 (eigener kleiner PR: Version, CHANGELOG, Versionshinweise,
+- Nach Abschluss von #331 mit Generalprobe und Handtest: Umstellung auf 1.0.0 (eigener kleiner PR: Version, CHANGELOG, Versionshinweise,
   Datum), Tag `v1.0.0` durch den Repo-Owner. Der Handtest wurde für 0.48.21 bereits umbenannt
   (`handtest-0.48.21.md`); seine Handbuch-`id` bleibt `handtest-0-48-0`.
 - Release-Weg klären: `AGENTS.md` Teil B (Ausnahme „Release-Stabilisierung“) sieht
@@ -131,4 +136,5 @@ Bei #151 aufgefallen, nicht Teil des Tickets, jeweils als eigenes Issue angelegt
 - Offene E2E-Lücken aus #259 (Entscheidung des Repo-Owners): Installer mit Kundenpasswort (I14),
   Edit-Lock zweier Admins (D18), Kontingent-Hinweis „Gelesen“ (L8), Hinweis „Dashboard öffnen“ (L7),
   belegtes Tastenkürzel (F5, wartet auf Produktentscheidung).
+- Auto-Update und Absicherung für 1.0: Reihenfolge der Arbeitspakete in #331, Beginn mit #317.
 - Tickets im Milestone `v1.0`, danach `Regelentwicklung`; zurückgestellte Themen in `release-2.0-…` bzw. `Backlog`.
