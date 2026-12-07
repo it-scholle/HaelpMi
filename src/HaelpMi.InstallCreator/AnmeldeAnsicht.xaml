@@ -11,7 +11,7 @@
     <StackPanel>
         <TextBlock Text="Anmelden" FontSize="19" FontWeight="Bold" />
         <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,16"
-                   Text="Die Kundendaten liegen verschlüsselt in deinem Vaultwarden. Gemerkt wird nur die Server-Adresse." />
+                   Text="Die Kundendaten liegen verschlüsselt in deinem Vaultwarden. Passwort und Code werden nicht gespeichert." />
 
         <Border x:Name="CliFehltPanel" Visibility="Collapsed" Background="{StaticResource CardBackgroundBrush}"
                 BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,16">

@@ -87,6 +87,53 @@ public sealed class BwProzessTests : IDisposable
         Assert.Empty(Directory.GetFileSystemEntries(_ordner));
     }
 
+    /// <summary>Wie App.OnExit: Der UI-Thread wartet und kann keine Fortsetzung mehr ausführen.</summary>
+    [Fact]
+    public void Beenden_WaehrendEinBefehlLaeuft_HaengtNicht_UndHinterlaesstNichts()
+    {
+        Task? laufend = null;
+        var abgemeldet = false;
+        var oberflaeche = new Thread(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new BlockierterKontext());
+            laufend = Shell("Start-Sleep 60", "sleep 60");
+            SpinWait.SpinUntil(() => Directory.GetFiles(_ordner, BwProzess.ZustandsDatei, SearchOption.AllDirectories).Length > 0, TimeSpan.FromSeconds(20));
+            Thread.Sleep(1000);
+            abgemeldet = Task.Run(async () =>
+            {
+                _bw!.Abbrechen();
+                await Shell("exit 0", "exit 0");
+            }).Wait(TimeSpan.FromSeconds(30));
+        });
+        oberflaeche.Start();
+        oberflaeche.Join();
+
+        Assert.True(abgemeldet);
+        Assert.True(laufend!.IsFaulted);
+        Assert.IsType<TresorException>(laufend.Exception!.InnerException);
+        Assert.Empty(Directory.GetFileSystemEntries(_ordner));
+    }
+
+    private sealed class BlockierterKontext : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+        }
+    }
+
+    [Fact]
+    public async Task PortableCli_MitEigenemDatenordner_WirdAbgelehnt()
+    {
+        var programm = Path.Combine(_ordner, "bw.exe");
+        File.WriteAllText(programm, string.Empty);
+        Directory.CreateDirectory(Path.Combine(_ordner, "bw-data"));
+
+        var ex = await Assert.ThrowsAsync<TresorException>(() =>
+            new BwProzess(programm, _ordner, GeraeteId, TimeSpan.FromSeconds(5)).AusfuehrenAsync(["status"]));
+
+        Assert.Contains("bw-data", ex.Message);
+    }
+
     [Fact]
     public async Task Reste_EinesAbsturzes_WerdenGeloescht_AberKeineLaufendenUndFremdenOrdner()
     {

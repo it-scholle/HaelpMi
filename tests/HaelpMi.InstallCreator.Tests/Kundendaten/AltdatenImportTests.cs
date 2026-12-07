@@ -253,6 +253,18 @@ public sealed class AltdatenImportTests : IDisposable
     }
 
     [Fact]
+    public void Loeschen_LaesstSichWiederholen_WennNurDasUeberschreibenGelang()
+    {
+        VollstaendigenBestandSchreiben();
+        var alt = Altdaten.Lesen(_ordner);
+        File.WriteAllText(alt.Dateien[0].Pfad, "überschrieben");
+        alt.Dateien[0].Ueberschrieben = true;
+
+        Assert.Empty(SicheresLoeschen.Loeschen(alt.Dateien));
+        Assert.Empty(Directory.GetFiles(_ordner));
+    }
+
+    [Fact]
     public void Loeschen_LaesstSeitdemGeaenderteDateienUnveraendertLiegen()
     {
         VollstaendigenBestandSchreiben();

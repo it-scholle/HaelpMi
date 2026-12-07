@@ -92,7 +92,10 @@ public partial class App : System.Windows.Application
             try
             {
                 // Task.Run, weil der UI-Thread hier blockiert. Klappt das Abmelden nicht, endet die Anmeldung mit diesem Prozess.
-                Task.Run(tresor.AbmeldenAsync).Wait(AbmeldeZeitlimit);
+                if (!Task.Run(tresor.SofortAbmeldenAsync).Wait(AbmeldeZeitlimit))
+                {
+                    CrashLogger.Log("Abmelden beim Beenden", new TimeoutException("Die Bitwarden-CLI hat sich nicht rechtzeitig beendet."));
+                }
             }
             catch (AggregateException ex)
             {

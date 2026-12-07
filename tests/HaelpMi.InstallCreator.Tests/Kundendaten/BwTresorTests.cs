@@ -61,6 +61,21 @@ public class BwTresorTests
     }
 
     [Fact]
+    public async Task Anmelden_ErreichtKeinNetz_BevorDieAdresseBestaetigtIst()
+    {
+        var bw = new BwAttrappe(_server);
+        var tresor = new BwTresor(bw);
+
+        await Assert.ThrowsAsync<TresorException>(() => tresor.AnmeldenAsync(TresorServer.Adresse, TresorServer.Email, "falsch"));
+        await tresor.AnmeldenAsync(TresorServer.Adresse, TresorServer.Email, TresorServer.Passwort);
+        await tresor.AbmeldenAsync();
+        await tresor.AbmeldenAsync();
+
+        Assert.Empty(bw.OhneNetzsperre);
+        Assert.Equal(["config", "status", "login", "config", "status", "login", "logout"], bw.Aufrufe.Select(a => a[0]));
+    }
+
+    [Fact]
     public async Task Fehlermeldungen_EnthaltenNieDasPasswort()
     {
         var bw = new BwAttrappe(_server);
@@ -133,6 +148,23 @@ public class BwTresorTests
         var ex = await Assert.ThrowsAsync<TresorException>(() => rechner.Speicher.LadenAsync());
 
         Assert.Contains("2 Einträge", ex.Message);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Laden_LegtNichtsNeuesAn_WennDerEintragImPapierkorbOderArchivLiegt(bool papierkorb)
+    {
+        var rechner = await TestRechner.AnmeldenAsync(_server);
+        await rechner.KundeAnlegenAsync(10001, "Musterwerk");
+        (papierkorb ? _server.Papierkorb : _server.Archiv).Add(_server.Eintraege.Single());
+        _server.Eintraege.Clear();
+
+        // Neuer Start: Das Programm weiß nichts mehr von dem früheren Eintrag.
+        var ex = await Assert.ThrowsAsync<TresorException>(() => TestRechner.AnmeldenAsync(_server));
+
+        Assert.Contains("wiederherstellen", ex.Message);
+        Assert.Empty(_server.Eintraege);
     }
 
     [Fact]

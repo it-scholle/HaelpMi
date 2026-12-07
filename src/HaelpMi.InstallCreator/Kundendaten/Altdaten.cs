@@ -5,7 +5,11 @@ using System.Text.Json;
 namespace HaelpMi.InstallCreator.Kundendaten;
 
 /// <param name="Pruefsumme">SHA-256 beim Einlesen; gelöscht wird nur, was seitdem unverändert ist.</param>
-internal sealed record AltdatenDatei(string Pfad, byte[] Pruefsumme);
+internal sealed record AltdatenDatei(string Pfad, byte[] Pruefsumme)
+{
+    /// <summary>Der Inhalt ist schon vernichtet, nur das Löschen steht noch aus.</summary>
+    public bool Ueberschrieben { get; set; }
+}
 
 /// <summary>Meldung ist für die Oberfläche bestimmt und nennt Datei und Stelle, nie deren Inhalt.</summary>
 internal sealed class AltdatenException(string meldung) : Exception(meldung);

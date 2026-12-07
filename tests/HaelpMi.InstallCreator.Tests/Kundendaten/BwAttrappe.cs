@@ -15,6 +15,8 @@ internal sealed class TresorServer
     public const string Code = "123456";
 
     public List<JsonObject> Eintraege { get; } = [];
+    public List<JsonObject> Papierkorb { get; } = [];
+    public List<JsonObject> Archiv { get; } = [];
     public bool Erreichbar { get; set; } = true;
     public bool ZweiterFaktorNoetig { get; set; }
 
@@ -31,9 +33,13 @@ internal sealed class BwAttrappe(TresorServer server) : IBwProzess
 
     private List<JsonObject> _lokal = [];
     private string? _adresse;
+    private bool _adresseBestaetigt;
     private bool _angemeldet;
 
     public List<IReadOnlyList<string>> Aufrufe { get; } = [];
+
+    /// <summary>Befehle, die das Netz erreichen konnten, bevor die Adresse des Servers feststand.</summary>
+    public List<string> OhneNetzsperre { get; } = [];
 
     /// <summary>Läuft vor jedem schreibenden Aufruf, z. B. um einen zweiten Rechner dazwischenfunken zu lassen.</summary>
     public Func<Task>? VorSchreiben { get; set; }
@@ -41,9 +47,24 @@ internal sealed class BwAttrappe(TresorServer server) : IBwProzess
     /// <summary>Überschreibt die Antwort auf einen Befehl (erstes Argument).</summary>
     public Dictionary<string, BwErgebnis> FesteAntworten { get; } = [];
 
+    public void Abbrechen()
+    {
+    }
+
+    public Task ZustandVerwerfenAsync()
+    {
+        (_adresse, _adresseBestaetigt, _angemeldet, _lokal) = (null, false, false, []);
+        return Task.CompletedTask;
+    }
+
     public async Task<BwErgebnis> AusfuehrenAsync(IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim = null, string? eingabe = null)
     {
         Aufrufe.Add(argumente);
+        if (!_adresseBestaetigt && geheim?.GetValueOrDefault("http_proxy") is null)
+        {
+            OhneNetzsperre.Add(argumente[0]);
+        }
+        _adresseBestaetigt |= argumente[0] == "status";
         if (FesteAntworten.TryGetValue(argumente[0], out var fest))
         {
             return fest;
@@ -78,7 +99,8 @@ internal sealed class BwAttrappe(TresorServer server) : IBwProzess
                 _lokal = server.Eintraege.Select(Kopie).ToList();
                 return Ok("Syncing complete.");
             case "list":
-                return Ok(new JsonArray(_lokal.Select(e => (JsonNode)Kopie(e)).ToArray()).ToJsonString());
+                var quelle = argumente.Contains("--trash") ? server.Papierkorb : argumente.Contains("--archived") ? server.Archiv : _lokal;
+                return Ok(new JsonArray(quelle.Select(e => (JsonNode)Kopie(e)).ToArray()).ToJsonString());
             case "create" or "edit":
                 if (VorSchreiben is { } stoerung)
                 {
@@ -164,6 +186,7 @@ internal sealed class TestRechner(BwAttrappe bw, BwTresor tresor, KundenSpeicher
         await tresor.AnmeldenAsync(TresorServer.Adresse, TresorServer.Email, TresorServer.Passwort);
         var speicher = new KundenSpeicher(tresor);
         await speicher.LadenAsync();
+        speicher.NeuanlageErlauben();
         return new TestRechner(bw, tresor, speicher);
     }
 

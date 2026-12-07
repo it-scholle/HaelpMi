@@ -33,6 +33,19 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
     // Verschlüsselt und Base64-kodiert unter 5.000 Zeichen, der Grenze für Feldwerte bei Bitwarden.
     private const int TeilLaenge = 3000;
 
+    private const string LesenFehlgeschlagen = "Die Kundendaten ließen sich nicht lesen";
+    private static readonly string[] ListeBefehl = ["list", "items", "--search", "InstallCreator"];
+
+    /// <summary>
+    /// Solange die Adresse nicht bestätigt ist, kann bw bei jedem Befehl Einstellungen von bitwarden.com holen.
+    /// Ein Proxy, hinter dem nichts lauscht, verhindert das; config und status brauchen kein Netz.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, string> NetzGesperrt = new Dictionary<string, string>
+    {
+        ["http_proxy"] = "http://127.0.0.1:9",
+        ["https_proxy"] = "http://127.0.0.1:9",
+    };
+
     private string? _sitzung;
 
     /// <summary>Vereinheitlicht die Adresse; null, wenn sie ungültig oder unverschlüsselt ist.</summary>
@@ -70,7 +83,7 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
             throw new TresorException("Der Code darf nur aus Ziffern und Buchstaben bestehen.");
         }
 
-        // Bei bestehender Anmeldung lässt bw den Server nicht ändern; „nicht angemeldet“ ist hier der Normalfall.
+        // Bei bestehender Anmeldung lässt bw den Server nicht ändern.
         await AbmeldenAsync();
         await ServerFestlegenAsync(adresse);
 
@@ -101,8 +114,27 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
     /// <summary>Verwirft die Sitzung und die verschlüsselte Tresor-Kopie der CLI.</summary>
     public async Task AbmeldenAsync()
     {
+        var sitzung = _sitzung;
         _sitzung = null;
-        await bw.AusfuehrenAsync(["logout"]);
+        try
+        {
+            // Ohne Anmeldung nicht aufrufen: Dann ist womöglich noch keine Adresse eingestellt (siehe NetzGesperrt).
+            if (sitzung is not null)
+            {
+                await bw.AusfuehrenAsync(["logout"], new Dictionary<string, string> { ["BW_SESSION"] = sitzung });
+            }
+        }
+        finally
+        {
+            await bw.ZustandVerwerfenAsync();
+        }
+    }
+
+    /// <summary>Beim Beenden: wartet nicht auf einen laufenden Befehl, sondern bricht ihn ab.</summary>
+    public Task SofortAbmeldenAsync()
+    {
+        bw.Abbrechen();
+        return AbmeldenAsync();
     }
 
     public async Task<KundenDaten?> LadenAsync()
@@ -139,14 +171,14 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
 
     private async Task ServerFestlegenAsync(string adresse)
     {
-        var gesetzt = await bw.AusfuehrenAsync(["config", "server", adresse]);
+        var gesetzt = await bw.AusfuehrenAsync(["config", "server", adresse], NetzGesperrt);
         if (!gesetzt.Ok)
         {
             throw new TresorException($"Die Server-Adresse ließ sich nicht einstellen: {Bereinigt(gesetzt.Fehler)}");
         }
 
         // Ohne eingestellten Server spricht bw mit bitwarden.com; dorthin darf das Passwort nie gehen.
-        var status = await bw.AusfuehrenAsync(["status"]);
+        var status = await bw.AusfuehrenAsync(["status"], NetzGesperrt);
         if (!status.Ok || ServerAusStatus(status.Ausgabe) != adresse)
         {
             throw new TresorException("Die Bitwarden-CLI verwendet nicht die eingetragene Server-Adresse. Die Anmeldung wurde abgebrochen.");
@@ -168,23 +200,50 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
     private async Task<JsonObject?> EintragHolenAsync()
     {
         await MitSitzungAsync(["sync", "--force"], "Vaultwarden ist nicht erreichbar. Bitte Netzwerk bzw. VPN prüfen und noch einmal versuchen");
-        var liste = await MitSitzungAsync(["list", "items", "--search", "InstallCreator"], "Die Kundendaten ließen sich nicht lesen");
+        var treffer = Eintraege(await MitSitzungAsync(ListeBefehl, LesenFehlgeschlagen));
+        if (treffer.Count == 0)
+        {
+            await VerstecktenEintragMeldenAsync();
+        }
+        return treffer.Count <= 1
+            ? treffer.FirstOrDefault()
+            : throw new TresorException(
+                $"Im Tresor gibt es {treffer.Count} Einträge „{EintragName}“. Bitte in Vaultwarden prüfen und den falschen umbenennen.");
+    }
 
-        List<JsonObject> treffer;
+    /// <summary>Sonst entstünde ein zweiter Eintrag mit neuen Schlüsseln, zu denen keine ausgegebene Lizenz passt.</summary>
+    private async Task VerstecktenEintragMeldenAsync()
+    {
+        var versteckt = Eintraege(await MitSitzungAsync([.. ListeBefehl, "--trash"], LesenFehlgeschlagen)).Count > 0;
+        if (!versteckt)
+        {
+            try
+            {
+                versteckt = Eintraege(await MitSitzungAsync([.. ListeBefehl, "--archived"], LesenFehlgeschlagen)).Count > 0;
+            }
+            catch (TresorException ex) when (ex.Message.Contains("unknown option", StringComparison.OrdinalIgnoreCase))
+            {
+                // Ältere CLI ohne Archiv.
+            }
+        }
+        if (versteckt)
+        {
+            throw new TresorException(
+                $"Der Eintrag „{EintragName}“ liegt in Vaultwarden im Papierkorb oder Archiv. Bitte dort wiederherstellen und noch einmal versuchen.");
+        }
+    }
+
+    private static List<JsonObject> Eintraege(BwErgebnis liste)
+    {
         try
         {
-            treffer = JsonNode.Parse(liste.Ausgabe)!.AsArray().OfType<JsonObject>()
+            return JsonNode.Parse(liste.Ausgabe)!.AsArray().OfType<JsonObject>()
                 .Where(e => e["name"]?.GetValue<string>() == EintragName).ToList();
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or NullReferenceException)
         {
             throw new TresorException("Die Antwort der Bitwarden-CLI ist nicht lesbar. Bitte aktualisieren: winget upgrade Bitwarden.CLI");
         }
-
-        return treffer.Count <= 1
-            ? treffer.FirstOrDefault()
-            : throw new TresorException(
-                $"Im Tresor gibt es {treffer.Count} Einträge „{EintragName}“. Bitte in Vaultwarden prüfen und den falschen umbenennen.");
     }
 
     private async Task SchreibenAsync(JsonObject? vorhanden, KundenDaten daten)

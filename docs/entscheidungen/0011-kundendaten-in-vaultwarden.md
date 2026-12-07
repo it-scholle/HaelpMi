@@ -35,16 +35,26 @@ Möglichkeiten für die Ablage in einem Tresor-Eintrag:
   Zwischenstand `installer/UserInstallerPayload` wird nach dem Bauen gelöscht.
 - `bw` legt Anmeldung und verschlüsselte Tresor-Kopie immer in einer Datei (`data.json`) ab. Der
   Install-Creator hält deren Inhalt im Arbeitsspeicher, legt die Datei nur für die Dauer eines Befehls in
-  einen eigenen Temp-Ordner und löscht ihn danach. Reste eines Absturzes löscht der nächste Start. Eine
+  einen eigenen Temp-Ordner und löscht ihn danach. Reste eines Absturzes löscht der
+  nächste Start, sobald sie zehn Minuten alt sind (vorher könnten sie zu einem zweiten laufenden
+  Install-Creator gehören). Eine
   Anmeldung in der normalen CLI bleibt unberührt.
 - Lokal gemerkt werden nur die Server-Adresse und eine zufällige Gerätekennung. Ohne sie hielte
   Vaultwarden jeden Start für ein neues Gerät (Liste der Geräte, Benachrichtigung per E-Mail).
 - Master-Passwort und Sitzung gehen nur als Umgebungsvariable an den einzelnen `bw`-Prozess, Daten nur
   über stdin. Einzige Ausnahme: Den 2FA-Code nimmt `bw` nur als Argument an; er gilt einmalig.
-- Vor der Anmeldung wird geprüft, dass `bw` wirklich die eingetragene Adresse verwendet. Nur `https`
+- Ohne eingestellte Adresse kann `bw` Einstellungen von bitwarden.com abrufen. `config server` und
+  `status` laufen deshalb mit gesperrtem Netz (Proxy ohne Gegenstelle). Erst wenn `status` die
+  eingetragene Adresse bestätigt, folgt die Anmeldung. Nur `https`
   (Ausnahme: der eigene Rechner).
 
+- Findet sich kein Eintrag (auch nicht in Papierkorb und Archiv), fragt das Programm nach, bevor es einen
+  neuen Bestand beginnt.
+
 ## Folgen
+- Läuft Vaultwarden mit MySQL oder MariaDB, fasst die Spalte für die Textfelder nur 64 KiB, das sind etwa
+  45.000 Zeichen JSON. Bei SQLite und PostgreSQL gibt es diese Grenze nicht. Welche Datenbank verwendet
+  wird, ist noch offen (`docs/STATUS.md`).
 - Ohne Verbindung zu Vaultwarden lassen sich weder Installer noch Lizenzen erstellen.
 - Speichern dauert einige Sekunden, weil `bw` je Befehl neu startet.
 - Vaultwarden muss gesichert werden; eine zweite Kopie der Schlüssel gibt es nicht.

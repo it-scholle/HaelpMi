@@ -24,7 +24,7 @@ internal static class SicheresLoeschen
                 {
                     continue;
                 }
-                if (!UeberschreibenWennUnveraendert(datei))
+                if (!datei.Ueberschrieben && !UeberschreibenWennUnveraendert(datei))
                 {
                     fehler.Add($"{name} wurde seit dem Einlesen geändert und deshalb nicht gelöscht. Bitte den Import noch einmal starten.");
                     continue;
@@ -53,6 +53,7 @@ internal static class SicheresLoeschen
             strom.Write(RandomNumberGenerator.GetBytes((int)Math.Min(rest, BlockLaenge)));
         }
         strom.Flush(flushToDisk: true);
+        datei.Ueberschrieben = true;
         return true;
     }
 }

@@ -11,6 +11,8 @@ internal sealed record InstallerAuftrag(bool IstTest, int Kundennummer, string K
 /// </summary>
 internal static class InstallerAblauf
 {
+    private const string Vorsilbe = "in-arbeit-";
+
     /// <param name="kompilieren">Baut den Installer in den übergebenen Ordner; false, wenn das fehlschlug.</param>
     /// <returns>Pfad des fertigen Installers oder null, wenn das Kompilieren fehlschlug.</returns>
     public static async Task<string?> ErstellenAsync(
@@ -19,8 +21,13 @@ internal static class InstallerAblauf
         var kreis = await speicher.AendernAsync(d => d.KundenkreisSichern(
             auftrag.IstTest, auftrag.Kundennummer, auftrag.Kundenname, auftrag.BekannterKreis, DateTime.Now));
 
-        var zwischenordner = Path.Combine(ausgabeOrdner, $"in-arbeit-{Guid.NewGuid():N}");
+        var zwischenordner = Path.Combine(ausgabeOrdner, $"{Vorsilbe}{Guid.NewGuid():N}");
         Directory.CreateDirectory(zwischenordner);
+        foreach (var rest in Directory.GetDirectories(ausgabeOrdner, Vorsilbe + "*").Where(o => o != zwischenordner))
+        {
+            // Nach einem Absturz liegt dort womöglich ein Installer, der nie eingetragen wurde.
+            await KurzlebigerOrdner.LoeschenAsync(rest);
+        }
         try
         {
             if (!await kompilieren(kreis, zwischenordner))

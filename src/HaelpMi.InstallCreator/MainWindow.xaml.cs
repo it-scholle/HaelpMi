@@ -31,6 +31,8 @@ public partial class MainWindow : Window
     private readonly string _serverAdresse;
     private CustomerListItem? _selectedLicenseCustomer;
     private bool _installerWirdGebaut;
+    private bool _schliessenNachAbbruch;
+    private Process? _buildProzess;
     private string _vorgeschlageneNummer = string.Empty;
 
     internal MainWindow(KundenSpeicher speicher, string serverAdresse)
@@ -69,10 +71,39 @@ public partial class MainWindow : Window
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (_installerWirdGebaut && System.Windows.MessageBox.Show(
-                "Es wird gerade ein Installer erstellt. Beim Schließen geht er verloren. Trotzdem schließen?",
+                "Es wird gerade ein Installer erstellt. Beim Schließen wird das abgebrochen. Trotzdem schließen?",
                 "HälpMi Install-Creator", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
         {
             e.Cancel = true;
+            return;
+        }
+
+        // Erst aufräumen lassen: BuildAdminButton_Click schließt das Fenster, sobald der Zwischenstand gelöscht ist.
+        // Erneut prüfen, weil der Build während der Rückfrage fertig geworden sein kann.
+        if (_installerWirdGebaut)
+        {
+            e.Cancel = true;
+            _schliessenNachAbbruch = true;
+            Log("Wird abgebrochen. Das Fenster schließt sich gleich ...");
+            BuildProzessBeenden();
+        }
+        else if (_speicher.Beschaeftigt)
+        {
+            e.Cancel = true;
+            System.Windows.MessageBox.Show("Die Kundendaten werden gerade mit Vaultwarden abgeglichen. Bitte einen Moment warten und dann schließen.",
+                "HälpMi Install-Creator", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    private void BuildProzessBeenden()
+    {
+        try
+        {
+            _buildProzess?.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException)
+        {
+            // Bereits beendet; der nächste Schritt startet wegen _schliessenNachAbbruch nicht mehr.
         }
     }
 
@@ -271,6 +302,10 @@ public partial class MainWindow : Window
         finally
         {
             SetBusy(false);
+            if (_schliessenNachAbbruch)
+            {
+                Close();
+            }
         }
     }
 
@@ -278,14 +313,17 @@ public partial class MainWindow : Window
     private bool TryVorhandenenKundenBestaetigen(bool isTestInstaller, int customerNumber, string name, out Guid? bekannterKreis)
     {
         var vorhandene = _speicher.Daten.Bereich(isTestInstaller).KundenMitNummer(customerNumber);
-        bekannterKreis = vorhandene.FirstOrDefault()?.CustomerGroupId;
+        // Bei mehreren Kundenkreisen entscheidet die Auswahl im Reiter „Lizenzen“, sonst der älteste.
+        var kunde = vorhandene.FirstOrDefault(k => k.CustomerGroupId == _selectedLicenseCustomer?.Entry.CustomerGroupId) ?? vorhandene.FirstOrDefault();
+        bekannterKreis = kunde?.CustomerGroupId;
         var nummer = KundenDaten.NummerAnzeigen(customerNumber, isTestInstaller);
 
         string? frage = null;
         if (vorhandene.Count > 1)
         {
-            frage = $"Die Kundennummer {nummer} gehört zu {vorhandene.Count} Kundenkreisen. Verwendet wird der älteste: "
-                + $"„{vorhandene[0].Kundenname}“, erstellt am {vorhandene[0].ErstelltAm:d}, Kundengruppen-ID {vorhandene[0].CustomerGroupId}.";
+            frage = $"Die Kundennummer {nummer} gehört zu {vorhandene.Count} Kundenkreisen. Verwendet wird: "
+                + $"„{kunde!.Kundenname}“, erstellt am {kunde.ErstelltAm:d}, Kundengruppen-ID {kunde.CustomerGroupId}. "
+                + "Für einen anderen Kundenkreis bitte abbrechen und ihn zuerst im Reiter „Lizenzen“ auswählen.";
         }
         else if (vorhandene.Count == 1 && !isTestInstaller && vorhandene[0].Kundenname != name)
         {
@@ -576,8 +614,14 @@ public partial class MainWindow : Window
             args.Add(scriptPath);
         }, "[ISCC] ");
 
+    private const int AbgebrochenExitCode = -1;
+
     private async Task<int> RunProcessAsync(string exePath, string workingDirectory, Action<System.Collections.Generic.IList<string>> addArgs, string errorLogPrefix)
     {
+        if (_schliessenNachAbbruch)
+        {
+            return AbgebrochenExitCode;
+        }
         var startInfo = new ProcessStartInfo(exePath)
         {
             WorkingDirectory = workingDirectory,
@@ -608,8 +652,16 @@ public partial class MainWindow : Window
         process.Start();
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
-        await process.WaitForExitAsync();
-        return process.ExitCode;
+        _buildProzess = process;
+        try
+        {
+            await process.WaitForExitAsync();
+            return process.ExitCode;
+        }
+        finally
+        {
+            _buildProzess = null;
+        }
     }
 
     private string? _lastBuiltInstallerPath;

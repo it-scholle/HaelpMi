@@ -17,6 +17,7 @@ public partial class AnmeldeAnsicht : UserControl
     private static readonly ZweiterFaktor[] Faktoren = [ZweiterFaktor.AuthenticatorApp, ZweiterFaktor.EMail, ZweiterFaktor.YubiKey];
 
     private Einstellungen _einstellungen;
+    private string? _programm;
 
     public AnmeldeAnsicht()
     {
@@ -98,8 +99,11 @@ public partial class AnmeldeAnsicht : UserControl
 
     private async Task AnmeldenAsync(string programm)
     {
-        var tresor = new BwTresor(new BwProzess(programm, Path.GetTempPath(), _einstellungen.GeraeteId, BwZeitlimit));
-        Tresor = tresor;
+        if (Tresor is not { } tresor || _programm != programm)
+        {
+            tresor = new BwTresor(new BwProzess(programm, Path.GetTempPath(), _einstellungen.GeraeteId, BwZeitlimit));
+            (Tresor, _programm) = (tresor, programm);
+        }
         ZweiterFaktor? faktor = FaktorPanel.Visibility == Visibility.Visible ? Faktoren[FaktorBox.SelectedIndex] : null;
         await tresor.AnmeldenAsync(ServerBox.Text, EmailBox.Text, PasswortBox.Password, faktor, CodeBox.Text);
         ServerAdresse = BwTresor.AdresseNormalisieren(ServerBox.Text)!;
@@ -108,8 +112,23 @@ public partial class AnmeldeAnsicht : UserControl
         StatusText.Text = "Angemeldet. Kundendaten werden geladen …";
         var speicher = new KundenSpeicher(tresor);
         await speicher.LadenAsync();
+        if (!speicher.EintragVorhanden)
+        {
+            if (!NeuanlageBestaetigen())
+            {
+                throw new TresorException("In diesem Konto liegen keine Kundendaten. Bitte Adresse und E-Mail prüfen.");
+            }
+            speicher.NeuanlageErlauben();
+        }
         Speicher = speicher;
     }
+
+    private bool NeuanlageBestaetigen() => System.Windows.MessageBox.Show(Window.GetWindow(this)!,
+        $"In diesem Konto liegen noch keine Kundendaten ({EmailBox.Text.Trim()}, {ServerAdresse}).{Environment.NewLine}{Environment.NewLine}"
+        + "Beim allerersten Start ist das richtig. Hast du hier schon mit dem Install-Creator gearbeitet, wähle „Nein“ und prüfe in Vaultwarden, "
+        + $"ob der Eintrag „{BwTresor.EintragName}“ umbenannt wurde. Sonst bekämen deine Kunden neue Schlüssel, und ihre Lizenzen würden ungültig."
+        + $"{Environment.NewLine}{Environment.NewLine}Neu beginnen?",
+        "Keine Kundendaten gefunden", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
 
     private void AdresseMerken()
     {

@@ -90,11 +90,25 @@ public class KundenSpeicherTests
     }
 
     [Fact]
+    public async Task Aendern_LegtOhneBestaetigungKeinenErstenEintragAn()
+    {
+        var speicher = new KundenSpeicher((await TestRechner.AnmeldenAsync(_server)).Tresor);
+        await speicher.LadenAsync();
+
+        Assert.False(speicher.EintragVorhanden);
+        await Assert.ThrowsAsync<TresorException>(() => speicher.AendernAsync(_ => true));
+        Assert.Empty(_server.Eintraege);
+    }
+
+    [Fact]
     public async Task Aendern_GibtNachMehrerenKonfliktenAuf()
     {
         var tresor = new ImmerKonflikt();
 
-        await Assert.ThrowsAsync<TresorKonfliktException>(() => new KundenSpeicher(tresor).AendernAsync(_ => true));
+        var speicher = new KundenSpeicher(tresor);
+        speicher.NeuanlageErlauben();
+
+        await Assert.ThrowsAsync<TresorKonfliktException>(() => speicher.AendernAsync(_ => true));
 
         Assert.Equal(3, tresor.Versuche);
     }

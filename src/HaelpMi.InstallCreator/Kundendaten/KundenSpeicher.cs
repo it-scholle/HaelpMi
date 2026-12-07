@@ -10,9 +10,21 @@ internal sealed class KundenSpeicher(IKundenTresor tresor)
 
     private readonly SemaphoreSlim _sperre = new(1, 1);
     private bool _eintragVorhanden;
+    private bool _neuanlageErlaubt;
 
     /// <summary>Nur lesen; Änderungen ausschließlich über <see cref="AendernAsync{T}"/>.</summary>
     public KundenDaten Daten { get; private set; } = new();
+
+    public bool EintragVorhanden => _eintragVorhanden;
+
+    /// <summary>
+    /// Erst nach Rückfrage aufrufen: Fehlt der Eintrag nur wegen eines falschen Kontos oder Namens, bekämen
+    /// Bestandskunden sonst neue Schlüssel, zu denen ihre Lizenzen nicht passen.
+    /// </summary>
+    public void NeuanlageErlauben() => _neuanlageErlaubt = true;
+
+    /// <summary>Gerade wird geladen oder gespeichert.</summary>
+    public bool Beschaeftigt => _sperre.CurrentCount == 0;
 
     public async Task LadenAsync()
     {
@@ -37,6 +49,10 @@ internal sealed class KundenSpeicher(IKundenTresor tresor)
         {
             for (var versuch = 1; ; versuch++)
             {
+                if (!_eintragVorhanden && !_neuanlageErlaubt)
+                {
+                    throw new TresorException("Im Tresor liegen keine Kundendaten, und das Anlegen wurde nicht bestätigt. Bitte den InstallCreator neu starten.");
+                }
                 var neu = Daten.Kopie();
                 var ergebnis = aenderung(neu);
                 neu.Revision++;

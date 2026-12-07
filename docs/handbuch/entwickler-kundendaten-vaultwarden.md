@@ -63,6 +63,9 @@ Die Variante über `npm` wird nicht unterstützt.
 2. Trage die Adresse deines Vaultwarden (mit `https://`), E-Mail und Master-Passwort ein.
 3. Verlangt dein Konto einen zweiten Faktor, erscheint ein Feld für den Code. Bei „E-Mail“ zuerst ohne
    Code auf „Anmelden“ klicken, dann kommt die Nachricht mit dem Code.
+   Möglich sind Authenticator-App, E-Mail und YubiKey (OTP), nicht Passkey/FIDO2 und Duo.
+4. Beim allerersten Mal fragt das Programm, ob es mit einem leeren Bestand beginnen soll: „Ja“. Kommt die
+   Frage später noch einmal, wähle „Nein“ und prüfe Konto und Eintrag in Vaultwarden.
 
 Gemerkt werden nur die Adresse und eine zufällige Gerätekennung, damit Vaultwarden den Rechner
 wiedererkennt. Die Anmeldung dauert einige Sekunden.
@@ -79,8 +82,9 @@ Häufige Hinweise:
 
 | Hinweis | Bedeutung |
 |---|---|
-| Kundennummer ist doppelt vergeben | Zu einer Nummer gibt es mehrere Kundenkreise. Alle bleiben erhalten. Beim Bauen wird der älteste verwendet, das Programm fragt vorher nach. |
+| Kundennummer ist doppelt vergeben | Zu einer Nummer gibt es mehrere Kundenkreise. Alle bleiben erhalten. Beim Bauen wird der im Reiter „Lizenzen“ ausgewählte verwendet, sonst der älteste. Das Programm fragt vorher nach. |
 | hat kein Schlüsselpaar | Der Installer stammt aus der Zeit vor den eigenen Schlüsseln je Kunde. Für neue Lizenzen zuerst einen neuen Installer mit derselben Nummer bauen und beim Kunden installieren. |
+| Schlüsselpaar ist unbrauchbar | Der alte Schlüssel ist beschädigt. Die alten Dateien bleiben liegen. Suche eine ältere Sicherung der Datei `lizenzschluesselpaare.json`. |
 | gehören zu keinem bekannten Kunden | Wird aufbewahrt, aber nirgends angezeigt. |
 | Der Stand im Tresor bleibt | Der Kunde ist im Tresor schon mit anderen Angaben gespeichert. Der alte Wert wird nicht übernommen. |
 
@@ -118,6 +122,8 @@ es Installer, deren Schlüssel nirgends gesichert sind.
 | Meldung | Was tun |
 |---|---|
 | Der Eintrag ist nicht mehr im Tresor | In Vaultwarden im Papierkorb nachsehen und wiederherstellen. |
+| liegt im Papierkorb oder Archiv | In Vaultwarden wiederherstellen, dann erneut anmelden. |
+| speichert ihre Daten dauerhaft neben dem Programm | Den genannten Ordner `bw-data` umbenennen oder die CLI mit `winget` installieren. |
 | Im Tresor gibt es 2 Einträge | In Vaultwarden den falschen umbenennen. Im Zweifel den älteren behalten und nichts löschen. |
 | unvollständig oder beschädigt | Den Eintrag aus der Vaultwarden-Sicherung wiederherstellen. |
 | neuere Format | Den Install-Creator auf diesem Rechner aktualisieren. |

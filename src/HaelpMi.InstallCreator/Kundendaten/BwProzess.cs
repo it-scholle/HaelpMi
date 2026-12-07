@@ -19,6 +19,12 @@ internal interface IBwProzess
     /// <param name="geheim">Umgebungsvariablen nur für diesen einen Kindprozess.</param>
     /// <param name="eingabe">Wird über stdin übergeben, nie als Argument.</param>
     Task<BwErgebnis> AusfuehrenAsync(IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim = null, string? eingabe = null);
+
+    /// <summary>Bricht einen gerade laufenden Befehl ab; der nächste Aufruf ist wieder möglich.</summary>
+    void Abbrechen();
+
+    /// <summary>Verwirft Anmeldung, Server-Adresse und Tresor-Kopie; nur die Gerätekennung bleibt.</summary>
+    Task ZustandVerwerfenAsync();
 }
 
 /// <summary>
@@ -38,8 +44,11 @@ internal sealed class BwProzess(string programm, string tempOrdner, Guid geraete
 
     private readonly SemaphoreSlim _sperre = new(1, 1);
     private readonly List<string> _nichtGeloescht = [];
-    private byte[] _zustand = JsonSerializer.SerializeToUtf8Bytes(
-        new Dictionary<string, string> { [GeraeteSchluessel] = geraeteId.ToString() });
+    private volatile CancellationTokenSource? _laufend;
+    private byte[] _zustand = Anfangszustand(geraeteId);
+
+    private static byte[] Anfangszustand(Guid geraeteId) =>
+        JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string> { [GeraeteSchluessel] = geraeteId.ToString() });
 
     // Könnten Tresorinhalte in die Ausgabe schreiben, bw umleiten oder die Zertifikatsprüfung abschalten.
     private static readonly string[] EntfernteVariablen = ["NODE_OPTIONS", "NODE_DEBUG", "NODE_TLS_REJECT_UNAUTHORIZED"];
@@ -76,12 +85,36 @@ internal sealed class BwProzess(string programm, string tempOrdner, Guid geraete
         return geblieben;
     }
 
-    public async Task<BwErgebnis> AusfuehrenAsync(IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim = null, string? eingabe = null)
+    public void Abbrechen()
+    {
+        try
+        {
+            _laufend?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Der Befehl war gerade fertig.
+        }
+    }
+
+    public async Task ZustandVerwerfenAsync()
+    {
+        await _sperre.WaitAsync().ConfigureAwait(false);
+        _zustand = Anfangszustand(geraeteId);
+        _sperre.Release();
+    }
+
+    // Task.Run: Beim Beenden wartet der UI-Thread. Liefe das Aufräumen dort weiter, blieben Sperre und Datenordner zurück.
+    public Task<BwErgebnis> AusfuehrenAsync(IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim = null, string? eingabe = null) =>
+        Task.Run(() => MitZustandAsync(argumente, geheim, eingabe));
+
+    private async Task<BwErgebnis> MitZustandAsync(IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim, string? eingabe)
     {
         await _sperre.WaitAsync();
         var ordner = Path.Combine(tempOrdner, OrdnerVorsilbe + Guid.NewGuid().ToString("N"));
         try
         {
+            PortableInstallationAblehnen();
             Directory.CreateDirectory(ordner);
             var datei = Path.Combine(ordner, ZustandsDatei);
             await File.WriteAllBytesAsync(datei, _zustand);
@@ -106,6 +139,19 @@ internal sealed class BwProzess(string programm, string tempOrdner, Guid geraete
                 }
             }
             _sperre.Release();
+        }
+    }
+
+    /// <summary>Ein Ordner „bw-data“ neben der CLI hat Vorrang vor BITWARDENCLI_APPDATA_DIR; der Tresor läge dauerhaft dort.</summary>
+    private void PortableInstallationAblehnen()
+    {
+        // Ein fehlendes Programm meldet StartenAsync.
+        var ziel = File.Exists(programm) ? File.ResolveLinkTarget(programm, returnFinalTarget: true)?.FullName ?? programm : programm;
+        var portabel = new[] { programm, ziel }.Select(p => Path.Combine(Path.GetDirectoryName(p)!, "bw-data")).FirstOrDefault(Directory.Exists);
+        if (portabel is not null)
+        {
+            throw new TresorException(
+                $"Diese Bitwarden-CLI speichert ihre Daten dauerhaft neben dem Programm. Bitte den Ordner umbenennen oder die CLI mit „winget install Bitwarden.CLI“ installieren: {portabel}");
         }
     }
 
@@ -141,6 +187,7 @@ internal sealed class BwProzess(string programm, string tempOrdner, Guid geraete
         }
 
         using var abbruch = new CancellationTokenSource(zeitlimit);
+        _laufend = abbruch;
         try
         {
             var ausgabe = prozess.StandardOutput.ReadToEndAsync(abbruch.Token);
@@ -154,6 +201,10 @@ internal sealed class BwProzess(string programm, string tempOrdner, Guid geraete
             await BeendenAsync(prozess);
             throw new TresorException(
                 $"Vaultwarden hat nach {zeitlimit.TotalSeconds:0} Sekunden nicht geantwortet. Bitte Netzwerk bzw. VPN prüfen und noch einmal versuchen.");
+        }
+        finally
+        {
+            _laufend = null;
         }
     }
 
