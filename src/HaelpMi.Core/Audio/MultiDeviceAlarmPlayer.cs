@@ -99,40 +99,11 @@ public sealed class MultiDeviceAlarmPlayer
             }
 
             var provider = new InMemoryByteProvider(buffer, format);
-            using var output = new WasapiOut(device, AudioClientShareMode.Shared, false, 100);
-
-            var playbackFinished = new TaskCompletionSource();
-            output.PlaybackStopped += (_, args) =>
-            {
-                if (args.Exception is not null)
-                {
-                    playbackFinished.TrySetException(args.Exception);
-                }
-                else
-                {
-                    playbackFinished.TrySetResult();
-                }
-            };
-
-            output.Init(provider);
-            output.Play();
-
-            // Sicherheitsnetz zusätzlich zum eigentlichen Fix oben: eine erwartete
-            // Spieldauer von wenigen Sekunden (siehe AlarmToneGenerator/IncomingSoundCatalog)
-            // rechtfertigt kein unbegrenztes Warten - lieber diesem einen Gerät nach 10s
-            // "aufgeben" (mit Audit-Eintrag) als den gesamten Task.WhenAll in
-            // PlayOnAllActiveDevicesAsync für alle anderen Geräte mitblockieren zu lassen,
-            // sollte hier je wieder eine andere, heute nicht bekannte Fehlerursache auftreten.
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(10));
-            await using (timeoutCts.Token.Register(() => playbackFinished.TrySetCanceled(timeoutCts.Token)))
-            {
-                await playbackFinished.Task;
-            }
+            await PlayToEndAsync(new WasapiOut(device, AudioClientShareMode.Shared, false, 100), provider, ct);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            // Timeout (siehe timeoutCts oben), nicht die von außen übergebene ct - eigene
+            // Timeout (siehe timeoutCts in PlayToEndAsync), nicht die von außen übergebene ct - eigene
             // Meldung, damit das im Audit-Log nicht wie ein normaler Abbruch aussieht.
             _audit?.Invoke($"MultiDeviceAlarmPlayer: Wiedergabe auf \"{device.FriendlyName}\" nach 10s ohne Abschluss-Ereignis abgebrochen (Sicherheitsnetz - vermutlich hängt das Gerät/der Treiber).");
         }
@@ -146,6 +117,42 @@ public sealed class MultiDeviceAlarmPlayer
         {
             endpointVolume.Mute = originalMute;
             endpointVolume.MasterVolumeLevelScalar = originalVolume;
+        }
+    }
+
+    /// <summary>Spielt bis zum Ende, zum Wiedergabefehler oder zum Zeitlimit und gibt <paramref name="output"/> danach frei.</summary>
+    internal static async Task PlayToEndAsync(IWavePlayer output, IWaveProvider provider, CancellationToken ct)
+    {
+        using var _ = output;
+        // Asynchrone Fortsetzung: Sonst liefe output.Dispose() nach einem Wiedergabefehler auf NAudios eigenem
+        // Wiedergabe-Thread und wartete endlos auf sich selbst; Stummschaltung und Lautstärke blieben verstellt.
+        var playbackFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        output.PlaybackStopped += (sender, args) =>
+        {
+            if (args.Exception is not null)
+            {
+                playbackFinished.TrySetException(args.Exception);
+            }
+            else
+            {
+                playbackFinished.TrySetResult();
+            }
+        };
+
+        output.Init(provider);
+        output.Play();
+
+        // Sicherheitsnetz gegen unbekannte Fehlerursachen: eine erwartete
+        // Spieldauer von wenigen Sekunden (siehe AlarmToneGenerator/IncomingSoundCatalog)
+        // rechtfertigt kein unbegrenztes Warten - lieber diesem einen Gerät nach 10s
+        // "aufgeben" (mit Audit-Eintrag) als den gesamten Task.WhenAll in
+        // PlayOnAllActiveDevicesAsync für alle anderen Geräte mitblockieren zu lassen,
+        // sollte hier je wieder eine andere, heute nicht bekannte Fehlerursache auftreten.
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(10));
+        await using (timeoutCts.Token.Register(() => playbackFinished.TrySetCanceled(timeoutCts.Token)))
+        {
+            await playbackFinished.Task;
         }
     }
 

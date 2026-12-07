@@ -35,7 +35,10 @@ public sealed class OwnSettings
 
     public string IncomingSoundId { get; set; } = IncomingSoundCatalog.DefaultId;
 
-    /// <summary>Cached from DeploymentInfo at first run - see <see cref="Models.Role"/> for why this isn't user-togglable.</summary>
+    /// <summary>
+    /// Rolle des allerersten Installers. Veraltet, sobald ein Installer der anderen Rolle darüber läuft; maßgeblich ist
+    /// <see cref="DeploymentInfo.Role"/>.
+    /// </summary>
     public Role Role { get; set; } = Role.User;
 
     public Guid CustomerGroupId { get; set; }

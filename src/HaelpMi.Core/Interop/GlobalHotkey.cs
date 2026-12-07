@@ -49,10 +49,16 @@ public sealed class GlobalHotkey : IDisposable
 
     private readonly MessageOnlyWindow _window = new();
     private readonly Dictionary<int, Guid> _idToProfileId = new();
+    private IReadOnlyList<(Guid ProfileId, HotkeyDefinition? Hotkey)> _profiles = [];
     private int _nextId = 1;
+    private int _suspensions;
+    private bool _disposed;
 
     /// <summary>Raised on the thread that constructed this instance when a registered profile's hotkey fires.</summary>
     public event Action<Guid>? ProfilePressed;
+
+    /// <summary>Profil-Id und Meldung, wenn Windows ein Kürzel ablehnt.</summary>
+    public event Action<Guid, string>? RegistrationFailed;
 
     public GlobalHotkey()
     {
@@ -65,13 +71,45 @@ public sealed class GlobalHotkey : IDisposable
         };
     }
 
-    /// <summary>Unregisters everything, then registers one hotkey per profile (skips profiles with no hotkey). Returns per-profile errors, if any.</summary>
-    public IReadOnlyDictionary<Guid, string> ReplaceAll(IEnumerable<(Guid ProfileId, HotkeyDefinition? Hotkey)> profiles)
+    /// <summary>
+    /// Ersetzt alle Kürzel durch die der übergebenen Profile (Profile ohne Kürzel entfallen). Während einer Pause
+    /// (<see cref="Suspend"/>) wirkt die neue Liste erst an deren Ende.
+    /// </summary>
+    public void ReplaceAll(IEnumerable<(Guid ProfileId, HotkeyDefinition? Hotkey)> profiles)
     {
+        _profiles = profiles.ToList();
         UnregisterAll();
+        if (_suspensions == 0)
+        {
+            RegisterAll();
+        }
+    }
 
-        var errors = new Dictionary<Guid, string>();
-        foreach (var (profileId, hotkey) in profiles)
+    /// <summary>
+    /// Meldet alle Kürzel ab, bis das Ergebnis freigegeben wird. Pausen dürfen sich überlappen; erst die letzte Freigabe
+    /// meldet die Kürzel wieder an. Beides muss auf dem Thread laufen, der diese Instanz erzeugt hat.
+    /// </summary>
+    public IDisposable Suspend()
+    {
+        _suspensions++;
+        UnregisterAll();
+        return new Suspension(this);
+    }
+
+    private void Resume()
+    {
+        _suspensions--;
+        if (_suspensions == 0 && !_disposed)
+        {
+            RegisterAll();
+        }
+    }
+
+    private void RegisterAll()
+    {
+        // Erst alle anmelden, dann melden: Ein Fehler beim Protokollieren darf kein weiteres Alarm-Kürzel kosten.
+        var errors = new List<(Guid ProfileId, string Error)>();
+        foreach (var (profileId, hotkey) in _profiles)
         {
             if (hotkey is null)
             {
@@ -86,14 +124,17 @@ public sealed class GlobalHotkey : IDisposable
             else
             {
                 var win32Error = Marshal.GetLastWin32Error();
-                errors[profileId] = $"Tastenkürzel \"{hotkey.Format()}\" konnte nicht registriert werden (Win32-Fehler {win32Error}) - vermutlich bereits durch ein anderes Programm belegt.";
+                errors.Add((profileId, $"Tastenkürzel \"{hotkey.Format()}\" konnte nicht registriert werden (Win32-Fehler {win32Error}) - vermutlich bereits durch ein anderes Programm belegt."));
             }
         }
 
-        return errors;
+        foreach (var (profileId, error) in errors)
+        {
+            RegistrationFailed?.Invoke(profileId, error);
+        }
     }
 
-    public void UnregisterAll()
+    private void UnregisterAll()
     {
         foreach (var id in _idToProfileId.Keys)
         {
@@ -104,7 +145,19 @@ public sealed class GlobalHotkey : IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
         UnregisterAll();
         _window.DestroyHandle();
+    }
+
+    private sealed class Suspension(GlobalHotkey owner) : IDisposable
+    {
+        private GlobalHotkey? _owner = owner;
+
+        public void Dispose()
+        {
+            _owner?.Resume();
+            _owner = null;
+        }
     }
 }

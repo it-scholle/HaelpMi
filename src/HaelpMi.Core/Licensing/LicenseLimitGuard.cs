@@ -49,22 +49,23 @@ public sealed class LicenseLimitGuard
     public bool IsOwnDeviceDisabled()
     {
         var identity = _identityProvider();
-        return !LicenseLimitEvaluator.IsWithinLimit(identity.DeviceId, BuildKnownDevices(identity), EffectiveUserLimit());
+        return !LicenseLimitEvaluator.IsWithinLimit(identity.DeviceId, BuildKnownDevices(identity), EffectiveUserLimit(_licenseProvider()));
     }
 
     public IReadOnlySet<Guid> GetDisabledDeviceIds()
     {
         var identity = _identityProvider();
-        return LicenseLimitEvaluator.GetDisabledDeviceIds(BuildKnownDevices(identity), EffectiveUserLimit());
+        return LicenseLimitEvaluator.GetDisabledDeviceIds(BuildKnownDevices(identity), EffectiveUserLimit(_licenseProvider()));
     }
 
     public LicenseBlockReason GetOwnBlockReason()
     {
         var identity = _identityProvider();
         var known = BuildKnownDevices(identity);
-        return LicenseLimitEvaluator.IsWithinLimit(identity.DeviceId, known, EffectiveUserLimit())
+        var license = _licenseProvider();
+        return LicenseLimitEvaluator.IsWithinLimit(identity.DeviceId, known, EffectiveUserLimit(license))
             ? LicenseBlockReason.None
-            : ReasonFor(known[0].Override);
+            : ReasonFor(known[0].Override, license);
     }
 
     /// <summary>Sperrgrund je gesperrtem Gerät (eigenes eingeschlossen); nicht enthaltene Geräte sind aktiv.</summary>
@@ -72,25 +73,24 @@ public sealed class LicenseLimitGuard
     {
         var known = BuildKnownDevices(_identityProvider());
         var overrides = known.GroupBy(d => d.DeviceId).ToDictionary(g => g.Key, g => g.First().Override);
-        return LicenseLimitEvaluator.GetDisabledDeviceIds(known, EffectiveUserLimit())
-            .ToDictionary(id => id, id => ReasonFor(overrides[id]));
+        // Einmal lesen, nicht je Gerät: Bei gesperrter Lizenzdatei wartet jeder Lesevorgang auf dem UI-Thread.
+        var license = _licenseProvider();
+        return LicenseLimitEvaluator.GetDisabledDeviceIds(known, EffectiveUserLimit(license))
+            .ToDictionary(id => id, id => ReasonFor(overrides[id], license));
     }
 
     /// <summary>Issue #61 (Geräte-Tab "x/y lizenziert"): dieselbe Regel wie <see cref="GetDisabledDeviceIds"/>, hier nur als reiner Anzeigewert.</summary>
-    public int? GetEffectiveUserLimit() => EffectiveUserLimit();
+    public int? GetEffectiveUserLimit() => EffectiveUserLimit(_licenseProvider());
 
-    private LicenseBlockReason ReasonFor(LicenseOverride effectiveOverride) =>
+    private LicenseBlockReason ReasonFor(LicenseOverride effectiveOverride, LicenseCheckResult license) =>
         effectiveOverride == LicenseOverride.ForceDisabled ? LicenseBlockReason.ManuallyDisabled
-        : HasNoValidLicense() ? LicenseBlockReason.NoLicense
+        : HasNoValidLicense(license) ? LicenseBlockReason.NoLicense
         : LicenseBlockReason.LimitExceeded;
 
-    private bool HasNoValidLicense() => _licenseProvider().Status is LicenseStatus.Missing or LicenseStatus.Invalid;
+    private static bool HasNoValidLicense(LicenseCheckResult license) => license.Status is LicenseStatus.Missing or LicenseStatus.Invalid;
 
-    private int? EffectiveUserLimit()
-    {
-        var result = _licenseProvider();
-        return result.Status is LicenseStatus.Missing or LicenseStatus.Invalid ? 0 : result.License?.UserLimit;
-    }
+    private static int? EffectiveUserLimit(LicenseCheckResult license) =>
+        HasNoValidLicense(license) ? 0 : license.License?.UserLimit;
 
     /// <summary>Admin-Rolle-Geräte gehen standardmäßig als ForceEnabled in den Pool ein (siehe Klassenkommentar) - zählen mit, außer ein Admin hat sich per Issue #113 explizit selbst deaktiviert.</summary>
     private List<LicenseLimitEvaluator.DeviceSeen> BuildKnownDevices(LiveIdentity identity)
