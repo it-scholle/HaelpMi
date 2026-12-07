@@ -336,7 +336,9 @@ neuen Admin-Installer.
   Administratoren. Der Dienst prüft diese Rechte beim Start und verweigert sonst Updates.
 - **Kein SYSTEM-Zugriff auf `%ProgramData%\HaelpMi`:** Normale Nutzer können diesen Ordner ersetzen, etwa durch
   eine Umleitung (Junction) auf Systemordner. Dienst und Helfer lesen, schreiben und löschen dort nie. Auch
-  `HaelpMi-Update.iss` fasst den Ordner nicht an und setzt `RedirectionGuard=yes` ausdrücklich.
+  `HaelpMi-Update.iss` fasst den Ordner beim Update nicht an und setzt `RedirectionGuard=yes` ausdrücklich. Der
+  eingebundene Deinstallations-Code löscht ihn erst bei einer späteren Deinstallation und bleibt vollständig. Wie
+  sich eine Deinstallation als SYSTEM (z. B. durch Softwareverteilung) verhalten soll, ist offen und in AP 5 zu klären.
   Das gilt auch für alle Programme, die mit SYSTEM-Rechten gestartet werden: `HaelpMi.Agent.exe` läuft nie als
   SYSTEM. Den Autostart richtet beim Update der Helfer ein, nicht wie heute `--register-autostart`.
 - **`RedirectionGuard` in Dienst und Helfer:** Die Einstellung im Installer schützt die beiden nicht. Sie schalten den
@@ -368,6 +370,8 @@ Der Rückweg ist kein Downgrade von außen: Er nutzt nur die lokale, geschützte
 
 **Hingenommen:** Beim eingebauten Administratorkonto läuft der Agent nach dem Update erhöht, weil es dort kein
 eingeschränktes Token gibt. Die Autostart-Aufgabe verhält sich genauso. Das Handbuch nennt es (AP 9).
+Das weicht von „läuft rechtelos im User-Kontext“ in `AGENTS.md` Teil B ab; die Klarstellung dort entscheidet der
+Repo-Owner (Regel-Vorschlag #335).
 
 ### Wellen
 
@@ -498,7 +502,7 @@ AP 6 +1,5 h, AP 8 +0,5 h. Die Zahl der Sessions bleibt gleich.
 | 0 | Machbarkeit unter Windows: Schlüsselrechte, X.509-Prüfung ohne Netz, stiller Installer als SYSTEM, `RedirectionGuard`, Installation mit fremdem Administratorkonto, Agent-Start je Sitzung, Zeiten messen | Entscheidungen | 1 | 4 | ja |
 | 1 | Vertrauenskern in Core: Umschlag, Ausweise, Rollenprüfung, Vertrauensliste, Angriffs-Unit-Tests | 0 | 2 | 8 | ja |
 | 2 | Install-Creator: Kundenwurzel, Beitrittsschlüssel, Anfangs-Vertrauensliste, Schema v2 im Tresor, Pflichtpasswort mit Verschlüsselung | 1, #248 | 2 | 7 | ja |
-| 3 | Installer und Agent: Schlüssel und Ausweise bei Installation, `deployment.json`, fester Ordner mit Rechten, Kontowahl (Vorschlag: Person der Sitzung), Reparatur, Migration | 1, 2 | 3 | 13 | ja |
+| 3 | Installer und Agent: Schlüssel und Ausweise bei Installation, `deployment.json`, fester Ordner mit Rechten, Kontowahl (Vorschlag: Person der Sitzung), Deinstallations-Code in gemeinsamer Datei, Reparatur, Migration | 1, 2 | 3 | 13 | ja |
 | 4 | **#15:** signierte Konfiguration mit Gerätestatus und Geräteverzeichnis (Bestätigung neuer Geräte), signierte Selbstabmeldung bei Deinstallation, Statusangaben aus unsignierten Boot-Calls ignorieren, Konfliktregel (#184), gemischter Betrieb, größere Konfigurationen | 1, 3 | 4 | 16 | nein, dringend empfohlen |
 | 5 | Anbieter-Signatur: Manifest v2 mit Signaturliste, echte Schlüssel, `HaelpMi-Update.iss` mit gemeinsamem Deinstallations-Code, Signieren im Install-Creator, CI-Gate (#123) | 0, 2 | 2 | 9 | ja |
 | 6 | Update-Dienst: Prüfung, Pipe-Härtung (#122), Helfer, `RedirectionGuard` in beiden, Selbsttest, Rückweg, Agent je Sitzung (#178) | 1, 3, 5 | 5 | 21,5 | ja |
