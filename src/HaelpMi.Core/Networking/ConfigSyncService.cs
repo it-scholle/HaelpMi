@@ -35,6 +35,13 @@ public sealed class ConfigSyncService : IAsyncDisposable
     /// <summary>Raised after a newer config has been pulled and applied - callers should re-register hotkeys, refresh UI, etc.</summary>
     public event EventHandler<SharedConfig>? ConfigApplied;
 
+    /// <summary>
+    /// Die gerade gespeicherten eigenen Einstellungen (Config-Version, Raum, Signalton), direkt vor <see cref="ConfigApplied"/>.
+    /// Wer Einstellungen im Speicher hält, übernimmt sie hier; sonst meldet das Gerät weiter die alte Config-Version,
+    /// und ein neues Gerät holt sich die Config nicht von ihm.
+    /// </summary>
+    public event EventHandler<OwnSettings>? SettingsApplied;
+
     public ConfigSyncService(Func<LiveIdentity> identityProvider, Func<List<DeviceEntry>> deviceListProvider, Action<string>? audit = null)
     {
         _identityProvider = identityProvider;

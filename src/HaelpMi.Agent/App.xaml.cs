@@ -834,6 +834,7 @@ public partial class App : System.Windows.Application
         _discovery.OwnDeviceRemovedObserved += OnOwnDeviceRemoved;
 
         _configSync = new ConfigSyncService(BuildIdentity, _deviceStore.Load, _auditLog.Append);
+        _configSync.SettingsApplied += (_, settings) => _settings = settings;
         _configSync.ConfigApplied += (_, _) =>
         {
             RegisterHotkeysFromConfig();
