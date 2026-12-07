@@ -5,6 +5,7 @@ using HaelpMi.Core.Licensing;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Networking;
 using HaelpMi.Core.Networking.Protocol;
+using HaelpMi.Core.Runtime;
 using HaelpMi.Core.Storage;
 using Org.BouncyCastle.Crypto.Generators;
 using Org.BouncyCastle.Crypto.Parameters;
@@ -1350,6 +1351,70 @@ public class NetworkingTests
 
         Assert.Equal(5, new SettingsStore().Load().AppliedConfigVersion);
         await peerTask.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task NachConfigSync_MeldetDerBootCallDieNeueVersionUndDenNeuenRaum()
+    {
+        using var scope = new TestAppDataScope();
+        var discoveryPort = GetFreeUdpPort();
+        var deployment = new DeploymentInfo { CustomerGroupId = Guid.NewGuid(), CustomerNumber = 1, LicensePublicKeyHex = "", Role = Role.User };
+        var store = new SettingsStore();
+        store.Save(new OwnSettings { DeviceId = Guid.NewGuid(), CustomerGroupId = deployment.CustomerGroupId, RoomName = "Alt", RoomNumber = "1" });
+
+        // Wie im Agent: Einstellungen beim Start gelesen und im Speicher gehalten.
+        var settings = store.Load();
+        LiveIdentity Identity() => LiveIdentityFactory.Create(settings, deployment);
+        await using var discovery = new DiscoveryService(Identity, discoveryPort: discoveryPort);
+        discovery.StartListening();
+        await using var configSync = new ConfigSyncService(Identity, () => []);
+        configSync.SettingsApplied += (_, applied) => settings = applied;
+        var versionBeiConfigApplied = -1;
+        configSync.ConfigApplied += (_, _) => versionBeiConfigApplied = Identity().ConfigVersion;
+
+        await configSync.PublishAsync(
+            config =>
+            {
+                config.DeviceAssignments[settings.DeviceId] = new DeviceAssignment { RoomName = "Neu", RoomNumber = "2" };
+                return config;
+            },
+            EditScopeKind.Profile, Guid.NewGuid(), "Raum", "Alt", "Neu");
+
+        using var newDevice = new UdpClient(0);
+        var announce = JsonSerializer.SerializeToUtf8Bytes(new BootCallMessage(
+            MessageKind.Announce, deployment.CustomerGroupId, Guid.NewGuid(), "PC-NEU", "Herr Novak", "Zimmer 3", "3",
+            Role.User, false, 51999, "9.9.9", 0, DateTimeOffset.UtcNow), WireOptions);
+        await newDevice.SendAsync(announce, announce.Length, new IPEndPoint(IPAddress.Loopback, discoveryPort));
+        var reply = JsonSerializer.Deserialize<BootCallMessage>((await newDevice.ReceiveAsync().WaitAsync(TimeSpan.FromSeconds(5))).Buffer, WireOptions);
+
+        Assert.Equal(1, reply!.ConfigVersion);
+        Assert.Equal("Neu", reply.RoomName);
+        Assert.Equal(1, versionBeiConfigApplied);
+    }
+
+    [Fact]
+    public void ConfigSyncService_UebernimmtDenStand_DenEinAndererProzessSchonGespeichertHat()
+    {
+        using var scope = new TestAppDataScope();
+        var deployment = new DeploymentInfo { CustomerGroupId = Guid.NewGuid(), CustomerNumber = 1, LicensePublicKeyHex = "", Role = Role.User };
+        var store = new SettingsStore();
+        store.Save(new OwnSettings { DeviceId = Guid.NewGuid(), CustomerGroupId = deployment.CustomerGroupId, RoomName = "Zimmer", RoomNumber = "1" });
+        var settings = store.Load();
+        var configSync = new ConfigSyncService(() => LiveIdentityFactory.Create(settings, deployment), () => []);
+        configSync.SettingsApplied += (_, applied) => settings = applied;
+        var uebernommen = 0;
+        configSync.ConfigApplied += (_, _) => uebernommen++;
+
+        // Das Dashboard desselben Geräts war schneller.
+        var vomDashboard = store.Load();
+        vomDashboard.AppliedConfigVersion = 5;
+        store.Save(vomDashboard);
+
+        configSync.OnPeerConfigVersionObserved(null, new PeerConfigVersionInfo { DeviceId = Guid.NewGuid(), ConfigVersion = 5 });
+        configSync.OnPeerConfigVersionObserved(null, new PeerConfigVersionInfo { DeviceId = Guid.NewGuid(), ConfigVersion = 5 });
+
+        Assert.Equal(5, settings.AppliedConfigVersion);
+        Assert.Equal(1, uebernommen);
     }
 
     [Fact]
