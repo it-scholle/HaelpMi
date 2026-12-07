@@ -41,6 +41,9 @@ public sealed class AdminDashboardContext
     /// <summary>Gibt einen zuvor über <see cref="AcquireLock"/> erworbenen Lock wieder frei (Auswahl gewechselt oder Dashboard geschlossen).</summary>
     public required Action<EditScopeKind, Guid> ReleaseLock { get; init; }
 
+    /// <summary>Schaltet die Alarm-Kürzel dieses Geräts ab, bis das Ergebnis freigegeben wird; null, wenn der Agent nicht erreichbar ist.</summary>
+    public required Func<Task<IDisposable?>> SuspendAlarmHotkeys { get; init; }
+
     /// <summary>
     /// "User-Installer exportieren" (Nutzerwunsch): baut aus dem im Admin-Installer
     /// mitgelieferten Bausatz (siehe HaelpMiCommon.iss.inc) einen frischen, zur eigenen
