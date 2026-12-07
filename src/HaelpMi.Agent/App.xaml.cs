@@ -336,7 +336,7 @@ public partial class App : System.Windows.Application
     {
         try
         {
-            _license = LicenseRuntime.LoadCurrent(_deployment.CustomerGroupId, Convert.FromHexString(_deployment.LicensePublicKeyHex));
+            _license = LicenseRuntime.LoadCurrent(_deployment.CustomerGroupId, Convert.FromHexString(_deployment.LicensePublicKeyHex), _license);
             RefreshLicenseLimitState();
             ShowLicenseReminderToastIfNeeded(isPostInstallStart: false, anlass);
         }
@@ -380,7 +380,7 @@ public partial class App : System.Windows.Application
         // bis zum nächsten Programmneustart wirkungslos - "Aktivierung ... durch neue
         // Lizenz" (Issue #59) braucht den frischen Stand sofort, nicht erst danach.
         // Sofort lesen, damit der Announce unten schon die neue Lizenz trägt; Hinweis und Timer auf dem UI-Thread.
-        _license = LicenseRuntime.LoadCurrent(_deployment.CustomerGroupId, Convert.FromHexString(_deployment.LicensePublicKeyHex));
+        _license = LicenseRuntime.LoadCurrent(_deployment.CustomerGroupId, Convert.FromHexString(_deployment.LicensePublicKeyHex), _license);
         Dispatcher.BeginInvoke(() =>
         {
             _licenseReminderToast?.Close();
@@ -436,7 +436,7 @@ public partial class App : System.Windows.Application
         }
 
         // Lesen gleich hier für die Audit-Zeile; Hinweis und Timer auf dem UI-Thread (wir sind im Discovery-Empfang).
-        _license = LicenseRuntime.LoadCurrent(_deployment.CustomerGroupId, Convert.FromHexString(_deployment.LicensePublicKeyHex));
+        _license = LicenseRuntime.LoadCurrent(_deployment.CustomerGroupId, Convert.FromHexString(_deployment.LicensePublicKeyHex), _license);
         Dispatcher.BeginInvoke(() => ReloadLicense("Lizenz von Peer übernommen"));
         _auditLog.Append($"Lizenz von Peer deviceId={info.DeviceId} übernommen (IssuedAtUtc={_license.License?.IssuedAtUtc:O})");
 
@@ -455,8 +455,13 @@ public partial class App : System.Windows.Application
     private void OnPeerPendingLicenseObserved(object? sender, PeerPendingLicenseInfo info)
     {
         var publicKeyBytes = Convert.FromHexString(_deployment.LicensePublicKeyHex);
-        var ownPending = LicenseReader.LoadPending(_deployment.CustomerGroupId, publicKeyBytes).License;
-        var adopted = LicenseImporter.TryAdoptPendingFromPeer(info.PendingLicenseKeyText, _deployment.CustomerGroupId, publicKeyBytes, _license.License, ownPending);
+        var ownPending = LicenseReader.LoadPending(_deployment.CustomerGroupId, publicKeyBytes);
+        if (ownPending.ReadFailedSinceUtc is not null || _license is { License: null, ReadFailedSinceUtc: not null })
+        {
+            return; // Ohne lesbaren eigenen Stand fehlt der Vergleich; eine veraltete Vormerkung könnte sich sonst durchsetzen.
+        }
+
+        var adopted = LicenseImporter.TryAdoptPendingFromPeer(info.PendingLicenseKeyText, _deployment.CustomerGroupId, publicKeyBytes, _license.License, ownPending.License);
         if (!adopted)
         {
             return;
