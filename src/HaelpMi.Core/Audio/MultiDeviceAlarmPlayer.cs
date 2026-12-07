@@ -103,7 +103,7 @@ public sealed class MultiDeviceAlarmPlayer
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            // Timeout (siehe timeoutCts oben), nicht die von außen übergebene ct - eigene
+            // Timeout (siehe timeoutCts in PlayToEndAsync), nicht die von außen übergebene ct - eigene
             // Meldung, damit das im Audit-Log nicht wie ein normaler Abbruch aussieht.
             _audit?.Invoke($"MultiDeviceAlarmPlayer: Wiedergabe auf \"{device.FriendlyName}\" nach 10s ohne Abschluss-Ereignis abgebrochen (Sicherheitsnetz - vermutlich hängt das Gerät/der Treiber).");
         }
@@ -142,7 +142,7 @@ public sealed class MultiDeviceAlarmPlayer
         output.Init(provider);
         output.Play();
 
-        // Sicherheitsnetz zusätzlich zum eigentlichen Fix oben: eine erwartete
+        // Sicherheitsnetz gegen unbekannte Fehlerursachen: eine erwartete
         // Spieldauer von wenigen Sekunden (siehe AlarmToneGenerator/IncomingSoundCatalog)
         // rechtfertigt kein unbegrenztes Warten - lieber diesem einen Gerät nach 10s
         // "aufgeben" (mit Audit-Eintrag) als den gesamten Task.WhenAll in

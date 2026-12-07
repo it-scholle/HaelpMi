@@ -104,16 +104,6 @@ public sealed class AlarmFlowCoordinator
     {
         var request = args.Request;
 
-        // Bei Fast User Switching bekommt JEDE angemeldete Sitzung ein empfangenes
-        // Alarmsignal (siehe AlarmChannel), auch eine gerade weggeschaltete. Ein NEUES erzwungenes Popup dort kann niemand sehen oder
-        // wegklicken - lieber gar nicht erst zeigen, als eine Zustellung vortäuschen, die
-        // niemand wahrnimmt. Die Quittung an den Sender folgt der Anzeige (ReportDisplayed):
-        // sie geht nur raus, wenn diese oder eine andere Sitzung der Maschine das Popup zeigt
-        // (siehe AlarmTcpListener, AlarmChannel). Ein schon offenes Popup (aus der Zeit, als
-        // diese Sitzung noch aktiv war) wird trotzdem weiter aktualisiert - das erzeugt kein
-        // neues Popup.
-        var sessionVisible = ActiveSessionDetector.IsCurrentSessionActive();
-
         // Schneller Ausstieg ohne UI-Thread: hängt der Dispatcher, liefe das Warten unten ins
         // Zeitlimit und eine Welle einer längst abgeschlossenen Session löste trotzdem den Ton
         // aus. Maßgeblich bleibt die Entscheidung im Dispatcher.
@@ -134,6 +124,18 @@ public sealed class AlarmFlowCoordinator
         {
             // Entscheidung erst hier auf dem UI-Thread: ein gerade laufendes Schließen ist dann
             // vollständig verbucht, und eine Welle derselben Session öffnet kein zweites Fenster.
+            //
+            // Bei Fast User Switching bekommt JEDE angemeldete Sitzung ein empfangenes
+            // Alarmsignal (siehe AlarmChannel), auch eine gerade weggeschaltete. Ein NEUES erzwungenes Popup dort kann niemand sehen oder
+            // wegklicken - lieber gar nicht erst zeigen, als eine Zustellung vortäuschen, die
+            // niemand wahrnimmt. Die Quittung an den Sender folgt der Anzeige (ReportDisplayed):
+            // sie geht nur raus, wenn diese oder eine andere Sitzung der Maschine das Popup zeigt
+            // (siehe AlarmTcpListener, AlarmChannel). Ein schon offenes Popup (aus der Zeit, als
+            // diese Sitzung noch aktiv war) wird trotzdem weiter aktualisiert - das erzeugt kein
+            // neues Popup.
+            // Die Sichtbarkeit wird ebenfalls erst hier geprüft: Bei belegtem UI-Thread kann zwischen Empfang und
+            // Anzeige ein Benutzerwechsel liegen.
+            var sessionVisible = ActiveSessionDetector.IsCurrentSessionActive();
             var action = _receivedSessions.Decide(request.AlarmSessionId, sessionVisible, out var existing);
             switch (action)
             {
@@ -191,7 +193,7 @@ public sealed class AlarmFlowCoordinator
             BetriebsLog.Warnung(LogModul, $"UI-Thread belegt, Alarmfenster folgt später ({MsSeitEmpfang(args)} ms nach dem Empfang).", vorgangsId: vorgangsId);
         }
 
-        // Audit-Einträge erst hier: Das Log kann auf einem Netzlaufwerk liegen und hielte sonst den UI-Thread fest.
+        // Audit-Einträge erst hier, damit ein langsamer Datenträger nicht den UI-Thread festhält.
         switch (anzeige.IsCompletedSuccessfully ? anzeige.Result : (IncomingAlarmAction?)null)
         {
             case IncomingAlarmAction.IgnoreCompletedSession:
