@@ -255,7 +255,7 @@ als Test gekennzeichnet - nicht zu verwechseln mit dem bestehenden "Selbsttest"-
 - [ ] Negativfall: Toggle setzen, dann manuell wieder ausschalten (Häkchen entfernen) vor
       Ablauf → nächster Hotkey-Trigger kommt beim Empfänger als **normaler** (roter,
       nicht-Test) Alarm an
-- [ ] `audit.log` (siehe `Z:\HaelpMi-Logs\`) enthält auf Sender- wie Empfängerseite
+- [ ] `audit.log` (unter `%ProgramData%\HaelpMi\`) enthält auf Sender- wie Empfängerseite
       `isTest=true`-Einträge für den Testlauf, `isTest=false` für einen anschließenden
       echten Alarm
 

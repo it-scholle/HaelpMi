@@ -347,6 +347,42 @@ public class ModelsTests
         Assert.Equal(2, count); // deviceA + deviceB, nicht mehr
     }
 
+    [Fact]
+    public void OnlyActive_OmitsDisabledAndUninstalledDevices()
+    {
+        var active = new DeviceEntry { DeviceId = Guid.NewGuid() };
+        var disabled = new DeviceEntry { DeviceId = Guid.NewGuid() };
+        var uninstalled = new DeviceEntry { DeviceId = Guid.NewGuid(), Removed = true };
+
+        var result = RecipientResolver.OnlyActive([active, disabled, uninstalled], new HashSet<Guid> { disabled.DeviceId });
+
+        Assert.Equal([active], result);
+    }
+
+    [Fact]
+    public void SavedProfile_WithDisabledRecipient_CountsOnlyActiveOnes_UntilReactivated()
+    {
+        var sender = Guid.NewGuid();
+        var active = new DeviceEntry { DeviceId = Guid.NewGuid(), RoomNumber = "214" };
+        var disabled = new DeviceEntry { DeviceId = Guid.NewGuid(), RoomNumber = "214" };
+        var group = new DeviceGroup { DeviceIds = { active.DeviceId, disabled.DeviceId } };
+        List<DeviceGroup> groups = [group];
+        var row = new RecipientAssignment
+        {
+            Sender = new EntityRef(EntityKind.Device, sender),
+            Recipients = [new(EntityKind.Device, disabled.DeviceId), new(EntityKind.Group, group.Id), EntityRef.ForRoom("214")],
+        };
+        var profile = new AlarmProfile { RecipientAssignments = { row } };
+        List<DeviceEntry> all = [active, disabled];
+        var onlyActive = RecipientResolver.OnlyActive(all, new HashSet<Guid> { disabled.DeviceId });
+
+        Assert.Equal(1, RecipientResolver.CountDistinctRecipientDevices(row.Recipients, onlyActive, groups));
+        Assert.Equal([active], RecipientResolver.ResolveRecipientsForSender(profile, sender, "100", onlyActive, groups));
+
+        // Nach dem Aktivieren gilt die gespeicherte Zuordnung wieder.
+        Assert.Equal(2, RecipientResolver.CountDistinctRecipientDevices(row.Recipients, RecipientResolver.OnlyActive(all, new HashSet<Guid>()), groups));
+    }
+
     // --- Bugfix 08.08.2026 (docs/wissen/test-strategie.md E11, "Meine Alarme" zeigte kein Profil mehr,
     // sobald das eigene Gerät selbst zu seinen aufgelösten Empfängern zählte): der Fehler
     // saß in ConfigWindow.RebuildMyAlarms (HaelpMi.UI, WPF) - LoadDevices() lieferte dort

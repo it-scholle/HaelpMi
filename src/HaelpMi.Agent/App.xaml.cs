@@ -226,6 +226,8 @@ public partial class App : System.Windows.Application
         ShowLicenseReminderToastIfNeeded(isPostInstallStart, "Start");
         _licenseRecheckTimer = new System.Threading.Timer(_ => Dispatcher.BeginInvoke(() => ReloadLicense("Timer")));
         ScheduleLicenseRecheck();
+        Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        Microsoft.Win32.SystemEvents.TimeChanged += OnSystemTimeChanged;
         // Issue #61-Nachtrag: bewusst unconditional (kein isPostInstallStart-Filter wie
         // oben) - eine frische Installation hat nie Removed=true (neue DeviceId, siehe
         // OwnSettings.DeviceId), ein reparierter/aktualisierter Bestand hat die Markierung
@@ -280,7 +282,7 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        var mayOpenDashboard = DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment.Role);
+        var mayOpenDashboard = DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment);
         var due = LicenseReminderTrigger.ShouldShow(previous, warning.Level, isUserDevice: !mayOpenDashboard, LicenseReminderStateStore.IsSnoozed(now));
         BetriebsLog.Info(LicenseCheckLog.Modul, LicenseCheckLog.Pruefung(anlass, _license, previous, warning.Level, due, null, nextCheck, now));
         if (!due)
@@ -348,6 +350,18 @@ public partial class App : System.Windows.Application
             ScheduleLicenseRecheck();
         }
     }
+
+    // Der Timer zählt verstrichene Laufzeit, nicht die Uhrzeit: Nach Standby oder einer Uhrumstellung käme die Prüfung zu spät.
+    private void OnPowerModeChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == Microsoft.Win32.PowerModes.Resume)
+        {
+            Dispatcher.BeginInvoke(() => ReloadLicense("Standby beendet"));
+        }
+    }
+
+    private void OnSystemTimeChanged(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(() => ReloadLicense("Uhrzeit geändert"));
 
     private void ScheduleLicenseRecheck()
     {
@@ -925,7 +939,7 @@ public partial class App : System.Windows.Application
         // Nutzerwunsch 06.08.2026: "HälpMi öffnen" beschrieb nicht, was dahinter passiert -
         // für den User-Fall (eigene Hotkeys/Empfängerkreise) ist "konfigurieren" treffender.
         menu.Items.Add("HälpMi konfigurieren", null, (_, _) => OpenConfigOrDashboard());
-        if (DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment.Role))
+        if (DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment))
         {
             // Nutzerwunsch 06.08.2026: Admin soll das Dashboard direkt aus dem Tray
             // erreichen, ohne erst über die normale Konfiguration den dortigen Dashboard-
@@ -1081,6 +1095,8 @@ public partial class App : System.Windows.Application
         }
 
         _hotkey?.Dispose();
+        Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        Microsoft.Win32.SystemEvents.TimeChanged -= OnSystemTimeChanged;
         _licenseRecheckTimer?.Dispose();
         _ = _listener?.DisposeAsync();
         _ = _feedbackChannel?.DisposeAsync();

@@ -588,32 +588,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void LastBuildMoveButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_lastBuiltInstallerPath is null)
-        {
-            return;
-        }
-
-        LastBuildMoveButton.IsEnabled = false;
-        LastBuildFileText.Text = "Wird nach Z:\\HaelpMi-Installer\\ verschoben …";
-
-        try
-        {
-            _lastBuiltInstallerPath = await InstallerMountMover.MoveToMountAsync(_lastBuiltInstallerPath);
-            LastBuildFileText.Text = Path.GetFileName(_lastBuiltInstallerPath) + " liegt auf Z:\\HaelpMi-Installer\\.";
-        }
-        catch (Exception ex)
-        {
-            System.Windows.MessageBox.Show($"Verschieben nach Z: fehlgeschlagen:{Environment.NewLine}{ex.Message}",
-                "HälpMi Install-Creator", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-        finally
-        {
-            LastBuildMoveButton.IsEnabled = true;
-        }
-    }
-
     // Sucht sowohl Inno Setup 7 (aktuell) als auch 6 (falls das schon vorhanden ist -
     // laut Hersteller weitgehend abwärtskompatibel, unsere Skripte brauchen keine der
     // beiden Versionen zwingend). Deckt sowohl die "für alle Nutzer" (Program Files) als
@@ -816,8 +790,7 @@ public partial class MainWindow : Window
         // Bugfix (Nutzerbericht 01.09.2026, zunächst "Speichern fehlgeschlagen" ohne sichtbare
         // Meldung, danach ~10s eingefrorenes Fenster): CreateSigned + LicenseRegistryStore.Append
         // (lokaler Dateizugriff) liefen bisher synchron auf dem UI-Thread - ein Virenschutz-
-        // Scan auf der frisch geschriebenen Registrierungsdatei (dasselbe Muster wie beim
-        // schon bekannten Z:-Sperr-Problem, hier auf einem lokalen Pfad) reicht aus, um die
+        // Scan auf der frisch geschriebenen Registrierungsdatei reicht aus, um die
         // ganze Oberfläche für die Dauer des Scans einzufrieren. Jetzt in Task.Run
         // ausgelagert, Knopf währenddessen deaktiviert statt eines eingefrorenen Fensters
         // ohne jede Rückmeldung.

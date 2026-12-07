@@ -42,6 +42,15 @@ public class LicenseRecheckTests
         Assert.True(next > expiry && next <= expiry.AddSeconds(5), $"next={next:O}");
     }
 
+    /// <summary>Gelesen vor dem Ablauf, geplant danach: Der Hinweis darf nicht einen Tag lang ausbleiben, ein dauerhafter Lesefehler aber auch keine Schleife ohne Pause auslösen.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3600)]
+    public void NextCheck_ExpiredSinceLoading_IsAfterShortRetryDelay(int sekundenNachAblauf)
+    {
+        Assert.Equal(Now.AddMinutes(1), LicenseRecheckSchedule.NextCheckUtc(Valid(Now.AddSeconds(-sekundenNachAblauf)), Now));
+    }
+
     [Theory]
     [InlineData(LicenseStatus.Missing)]
     [InlineData(LicenseStatus.Invalid)]

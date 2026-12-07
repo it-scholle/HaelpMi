@@ -3,14 +3,15 @@ using System.Runtime.ExceptionServices;
 using HaelpMi.Core.Autostart;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Storage;
+using Microsoft.Win32;
 using Xunit;
 using Xunit.Sdk;
 
 namespace HaelpMi.E2E.Tests;
 
 /// <summary>
-/// Installer-Wege des Kunden über die Oberfläche (Inventar I5 bis I13, docs/wissen/kundenaktionen-e2e.md): stille
-/// Erstinstallation, Reparatur, Update vom Kundenstand, Downgrade, Deinstallation über das Startmenü.
+/// Installer-Wege des Kunden über die Oberfläche (Inventar I5 bis I13, I17 und I18, docs/wissen/kundenaktionen-e2e.md): stille
+/// Erstinstallation, Reparatur, Update vom Kundenstand, Downgrade, Deinstallation über das Startmenü, Rollenwechsel.
 /// </summary>
 internal static class Installerwege
 {
@@ -282,6 +283,85 @@ internal static class Installerwege
         }
     }
 
+    // AppId aus HaelpMiCommon.iss.inc; Inno hängt „_is1“ an. Der Installer läuft im 64-Bit-Modus.
+    private const string UninstallSchluessel =
+        @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}_is1";
+
+    /// <summary>
+    /// T40 (I10): Der Installer dieses Stands lehnt ein Downgrade ab. Statt eines noch neueren Installers meldet die
+    /// Registry für die Dauer des Tests eine höhere installierte Version; genau dort liest der Installer sie. Anders als in
+    /// T31 prüft das den aktuellen Installer, nicht den des Kundenstands.
+    /// </summary>
+    public static async Task DowngradeAbgelehntAsync(string geraet)
+    {
+        if (!Altstand.Kundenweg("T40"))
+        {
+            return;
+        }
+
+        const string neuer = "99.0.0";
+        var vorher = LadeEinstellungen("T40");
+        var agentVersion = Altstand.AgentVersion();
+        Assert.True(Prozess.LaeuftInEigenerSitzung(HaelpMiApp.AgentProzess), "T40 braucht einen laufenden Agent wie beim Kunden.");
+        Directory.CreateDirectory(Artefakte.Ordner);
+
+        var installiert = LiesDisplayVersion();
+        Assert.True(!string.IsNullOrEmpty(installiert), $"DisplayVersion fehlt unter HKLM\\{UninstallSchluessel}. {InstallierteVersionImRegister()}");
+
+        SetzeDisplayVersion(neuer);
+        try
+        {
+            var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t40-downgrade.log");
+            var ergebnis = await InstallerAssistent.StarteUndFuehreDurchAsync(E2EUmgebung.InstallerPfad, $"/LOG=\"{log}\"",
+                new AssistentOptionen { Dialoge = [new Dialogregel(TextDowngrade, Antwort.OK)], Log = log });
+            Assert.True(ergebnis.Dialoge.Count == 1, $"[T40D] Downgrade von v{neuer}: keine Meldung „{TextDowngrade} …“ (Log: {log}).");
+            Assert.True(ergebnis.ExitCode is not null and not 0, $"Downgrade-Versuch endete mit Exit-Code {ergebnis.ExitCode} statt einem Fehlercode.");
+            PruefeNichtInstalliert("nach dem abgelehnten Downgrade");
+
+            var logStill = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t40-downgrade-still.log");
+            var still = await InstallerAssistent.StarteUndFuehreDurchAsync(
+                E2EUmgebung.InstallerPfad, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{logStill}\"",
+                new AssistentOptionen { Dialoge = [new Dialogregel(TextDowngrade, Antwort.OK)], Log = logStill });
+            Assert.True(still.Dialoge.Count == 0, $"Stiller Downgrade-Versuch zeigt trotz /SUPPRESSMSGBOXES eine Meldung (Log: {logStill}).");
+            Assert.True(still.ExitCode is not null and not 0, $"[T40D] Stiller Downgrade-Versuch endete mit Exit-Code {still.ExitCode} (Log: {logStill}).");
+            Assert.Contains($"Abbruch: Version {neuer} ist installiert", File.ReadAllText(logStill));
+            PruefeNichtInstalliert("nach dem stillen Downgrade-Versuch");
+        }
+        finally
+        {
+            // Lief die Installation trotzdem durch, steht dort schon wieder die echte Version.
+            if (LiesDisplayVersion() == neuer)
+            {
+                SetzeDisplayVersion(installiert!);
+            }
+        }
+
+        void PruefeNichtInstalliert(string wann)
+        {
+            // Eine Installation schriebe DisplayVersion neu.
+            Assert.Equal(neuer, LiesDisplayVersion());
+            Assert.Equal(agentVersion, Altstand.AgentVersion());
+            PruefeUnveraendert(vorher, wann);
+            Assert.True(Prozess.LaeuftInEigenerSitzung(HaelpMiApp.AgentProzess), $"Der Agent läuft {wann} nicht mehr.");
+        }
+    }
+
+    // Jedes Mal neu öffnen: Eine Installation löscht den Schlüssel und legt ihn neu an, ein altes Handle wäre ungültig.
+    private static string? LiesDisplayVersion()
+    {
+        using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        using var schluessel = hklm.OpenSubKey(UninstallSchluessel);
+        return schluessel?.GetValue("DisplayVersion") as string;
+    }
+
+    private static void SetzeDisplayVersion(string version)
+    {
+        using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        using var schluessel = hklm.OpenSubKey(UninstallSchluessel, writable: true)
+            ?? throw new InvalidOperationException($"Uninstall-Schlüssel fehlt: HKLM\\{UninstallSchluessel}");
+        schluessel.SetValue("DisplayVersion", version);
+    }
+
     /// <summary>
     /// T32 (I11 bis I13): Deinstallation über das Startmenü. „Nein“ auf „Einstellungen entfernen?“ behält settings.json, eine
     /// Neuinstallation per Assistent überspringt die Raum-Seite und behält die Geräte-ID. „Ja“ entfernt alles, danach fragt
@@ -339,6 +419,73 @@ internal static class Installerwege
         }
 
         await HaelpMiApp.StarteAgentAsync();
+    }
+
+    /// <summary>
+    /// T38 (I17, I18): Rollenwechsel eines Geräts. User-Setup frisch, Admin-Setup darüber: der Haken „Dashboard öffnen“,
+    /// Tray, Startmenü und der Knopf im Einstellungsfenster öffnen das Dashboard, auch bei schon offenem Einstellungsfenster.
+    /// Danach User-Setup darüber: kein Dashboard mehr. Geräte-ID und Raum bleiben bei jedem Wechsel gleich.
+    /// </summary>
+    public static async Task RollenwechselAsync(string geraet)
+    {
+        if (!Altstand.Kundenweg("T38"))
+        {
+            return;
+        }
+
+        // Nur das Admin-Gerät hat beide Installer; der User-Installer liegt im Programmordner und fällt mit der Deinstallation weg.
+        var eingebettet = Path.Combine(E2EUmgebung.ProgrammOrdner, "HaelpMi-User-Setup.exe");
+        Assert.True(File.Exists(eingebettet), $"{eingebettet} fehlt - T38 braucht eine Admin-Installation.");
+        var userSetup = Path.Combine(Path.GetTempPath(), "HaelpMi-User-Setup-T38.exe");
+        File.Copy(eingebettet, userSetup, overwrite: true);
+        Directory.CreateDirectory(Artefakte.Ordner);
+        try
+        {
+            await DeinstalliereAsync(geraet, "t38", datenEntfernen: true);
+
+            await InstalliereRolleAsync(userSetup, Role.User, geraet, "1-user", erstinstallation: true);
+            if (E2EUmgebung.LizenzPfad is { } lizenz)
+            {
+                File.Copy(lizenz, AppPaths.LicenseFilePath, overwrite: true);
+            }
+
+            var vorher = LadeEinstellungen("T38");
+            await StarteAgentRechtelosAsync();
+
+            await InstalliereRolleAsync(E2EUmgebung.InstallerPfad, Role.Admin, geraet, "2-admin", erstinstallation: false);
+            PruefeUnveraendert(vorher, "nach dem Admin-Setup über dem User-Setup");
+            await StarteAgentRechtelosAsync();
+            await Bedienwege.TrayUndStartmenueAsync(Role.Admin);
+            await Bedienwege.RolleInEinstellungenAsync(Role.Admin);
+
+            await InstalliereRolleAsync(userSetup, Role.User, geraet, "3-user", erstinstallation: false);
+            PruefeUnveraendert(vorher, "nach dem User-Setup über dem Admin-Setup");
+            await StarteAgentRechtelosAsync();
+            await Bedienwege.TrayUndStartmenueAsync(Role.User);
+            await Bedienwege.RolleInEinstellungenAsync(Role.User);
+        }
+        finally
+        {
+            File.Delete(userSetup);
+        }
+    }
+
+    private static async Task InstalliereRolleAsync(string installer, Role rolle, string geraet, string schritt, bool erstinstallation)
+    {
+        var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t38-{schritt}.log");
+        var ergebnis = await InstallerAssistent.StarteUndFuehreDurchAsync(installer, $"/LOG=\"{log}\"", new AssistentOptionen
+        {
+            Raum = erstinstallation ? E2EUmgebung.Raum : null,
+            Raumnummer = erstinstallation ? E2EUmgebung.Raumnummer : null,
+            Dialoge = erstinstallation ? [] : [new Dialogregel(TextReparatur, Antwort.Ja)],
+            FertigHaken = FertigHaken(rolle),
+            MarkeLaufzeitfehler = "[T38A]",
+            Log = log,
+        });
+        Assert.True(ergebnis.ExitCode == 0, $"T38 {schritt}: Installer endete mit Exit-Code {ergebnis.ExitCode}, Log: {log}");
+        Assert.True(erstinstallation || ergebnis.Dialoge.Count == 1, $"T38 {schritt}: keine Rückfrage „{TextReparatur}“ (Log: {log}).");
+        Erstinstallation.PruefeSetupLog(log, "[T38A]", settingsNeu: erstinstallation);
+        await PruefeFensterNachFertigstellenAsync(rolle);
     }
 
     private static Task DeinstalliereAsync(string geraet, string fall, bool datenEntfernen)

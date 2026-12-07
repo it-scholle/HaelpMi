@@ -39,7 +39,8 @@ public static class CrashLogger
         try
         {
             BetriebsLog.Fehler(source, $"Ausnahme in {processName} (auch in crash.log).", ex);
-            var dir = ResolveLogDirectory();
+            var dir = AppPaths.RootFolder;
+            Directory.CreateDirectory(dir);
             var entry = $"{DateTimeOffset.UtcNow:O}\t{processName}\t{source}\t{ex}{Environment.NewLine}{new string('-', 40)}{Environment.NewLine}";
             File.AppendAllText(Path.Combine(dir, "crash.log"), entry);
         }
@@ -48,8 +49,4 @@ public static class CrashLogger
             // Logging the crash must never itself throw and mask the original exception.
         }
     }
-
-    // Siehe SharedLogPaths - Z:-Logik jetzt dort geteilt (11.08.2026), damit AuditLog
-    // denselben Mechanismus mitbenutzen kann statt ihn ein zweites Mal zu duplizieren.
-    private static string ResolveLogDirectory() => SharedLogPaths.ResolveDirectory(AppPaths.RootFolder);
 }
