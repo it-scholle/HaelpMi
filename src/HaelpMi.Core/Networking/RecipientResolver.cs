@@ -17,6 +17,15 @@ namespace HaelpMi.Core.Networking;
 /// </summary>
 public static class RecipientResolver
 {
+    /// <summary>
+    /// Geräte, die ein Alarm erreicht: weder gesperrt (manuell deaktiviert, über dem Lizenzkontingent, ohne Lizenz) noch
+    /// als deinstalliert markiert. Versand und Auswahl im Dashboard nutzen dieselbe Regel; Zuordnungen in gespeicherten
+    /// Profilen und Gruppen bleiben davon unberührt und gelten nach dem Aktivieren wieder.
+    /// </summary>
+    /// <param name="disabledDeviceIds">Siehe LicenseLimitGuard.GetDisabledDeviceIds.</param>
+    public static List<DeviceEntry> OnlyActive(IEnumerable<DeviceEntry> devices, IReadOnlySet<Guid> disabledDeviceIds) =>
+        devices.Where(d => !d.Removed && !disabledDeviceIds.Contains(d.DeviceId)).ToList();
+
     /// <param name="excludeSender">
     /// Beim tatsächlichen Alarmversand (<c>true</c>) darf der Sender nie zu seinen eigenen
     /// Empfängern zählen, auch wenn sein Gerät explizit oder über eine Gruppe/einen Raum im
@@ -72,7 +81,7 @@ public static class RecipientResolver
     /// 1 gezählt sondern als die Anzahl der hinterliegenden Empfänger, nicht doppelt
     /// gezählt, falls diese als Raum oder individuell auch angeklickt sind"). Nutzt
     /// dieselbe Auflösung wie beim tatsächlichen Alarmversand, daher deckungsgleich mit dem,
-    /// was am Ende wirklich benachrichtigt wird.
+    /// was am Ende wirklich benachrichtigt wird: Geräte, die in <paramref name="allDevices"/> fehlen, zählen nicht.
     /// </summary>
     public static int CountDistinctRecipientDevices(IReadOnlyList<EntityRef> recipients, IReadOnlyList<DeviceEntry> allDevices, IReadOnlyList<DeviceGroup> groups)
     {
@@ -84,7 +93,7 @@ public static class RecipientResolver
                 deviceIds.Add(deviceId);
             }
         }
-        return deviceIds.Count;
+        return allDevices.Count(d => deviceIds.Contains(d.DeviceId));
     }
 
     private static bool SenderMatches(EntityRef senderRef, Guid myDeviceId, string myRoomNumber, IReadOnlyList<DeviceGroup> groups)

@@ -53,7 +53,9 @@ public sealed class AlarmRelayClient : IAsyncDisposable
             await WriteReplyAsync(new AlarmRelayReply(Guid.Empty, false), _cts.Token);
         }
 
-        _readLoop = ReadLoopAsync(pipe, _cts.Token);
+        // Eigener Task: Der Agent verbindet sich auf dem UI-Thread, der Empfang darf dort nicht weiterlaufen.
+        var token = _cts.Token;
+        _readLoop = Task.Run(() => ReadLoopAsync(pipe, token), CancellationToken.None);
         return true;
     }
 

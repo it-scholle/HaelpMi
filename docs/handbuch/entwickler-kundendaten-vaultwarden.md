@@ -4,7 +4,7 @@ titel: Kundendaten in Vaultwarden
 kapitel: Entwicklung
 reihenfolge: 15
 zielgruppe: entwickler
-ab_version: 0.48.15
+ab_version: 0.48.22
 schlagworte: [install-creator, vaultwarden, bitwarden, kundendaten, import, schlüssel]
 siehe_auch: [entwickler-bauen-und-installieren]
 ---

@@ -1,17 +1,17 @@
 ---
 id: handtest-0-48-0
-titel: Handtest Release-Kandidat 0.48.0
+titel: Handtest Release-Kandidat 0.48.21
 kapitel: Entwicklung
 reihenfolge: 21
 zielgruppe: entwickler
-ab_version: 0.48.0
+ab_version: 0.48.21
 schlagworte: [test, release, manuell, handtest]
 siehe_auch: [entwickler-alpha-testplan, entwickler-bauen-und-installieren]
 ---
 
-# Handtest Release-Kandidat 0.48.0
+# Handtest Release-Kandidat 0.48.21
 
-Abnahme-Checkliste für den Release-Kandidaten 0.48.0, der nach Freigabe als 1.0.0 veröffentlicht
+Abnahme-Checkliste für den Release-Kandidaten 0.48.21, der nach Freigabe als 1.0.0 veröffentlicht
 wird. Sie ersetzt den Alpha-Testplan nicht, sondern zieht aus ihm heraus, was für 1.0 zählt, und
 ergänzt die Neuerungen seit 0.46.x. Was die E2E-Suite schon prüft, steht hier nur, wenn es auf
 echten Geräten anders aussehen kann (Ton, Vordergrund, Windows-Benachrichtigungen,
@@ -19,7 +19,7 @@ Firewall-Abfragen, Update-Weg).
 
 Rückmeldung je Punkt: ✅ geht / ❌ geht nicht + was passiert ist (Text der Meldung, Screenshot,
 `agent.log` und `audit.log` des betroffenen Geräts). Bei Abstürzen zusätzlich
-`C:\ProgramData\HaelpMi\crash.log` (bei verbundenem Laufwerk `Z:` siehe Abschnitt 7).
+`C:\ProgramData\HaelpMi\crash.log`.
 
 **HälpMi neu starten** (in mehreren Punkten gebraucht): `HaelpMi.Agent.exe` im Task-Manager beenden
 und danach entweder ab- und wieder anmelden oder `HaelpMi.Agent.exe` im Installationsordner
@@ -36,9 +36,9 @@ und danach entweder ab- und wieder anmelden oder `HaelpMi.Agent.exe` im Installa
 - Drei Windows-10/11-Geräte (64 Bit) im selben Netz, Uhrzeit synchron.
 - Lautsprecher bzw. Kopfhörer an B und C, Windows-Ton auf B einmal stummgeschaltet testen.
 - Installer aus dem Release-Kandidaten mit dem Install-Creator gebaut (Kunden-Installer mit echter
-  Kundengruppe, **nicht** Test-Installer), Lizenz für mindestens 3 Geräte.
-- Kein Laufwerk `Z:` verbunden, außer es wird bewusst getestet (Punkt 7). Sonst liegen die Protokolle
-  unter `C:\ProgramData\HaelpMi`.
+  Kundengruppe, **nicht** Test-Installer), Lizenz für mindestens 5 Geräte (ein
+  neu installiertes Gerät zählt zusätzlich, bis das alte im Dashboard gelöscht ist).
+- Die Protokolle liegen auf jedem Gerät unter `C:\ProgramData\HaelpMi`.
 - Profil „P1“: Sender A, Empfänger B und C, Schwelle 2. Profil „P2“: Sender A, Empfänger nur B,
   Schwelle 1. Profil „P3“: Sender A, keine Empfänger.
 
@@ -85,6 +85,8 @@ und danach entweder ab- und wieder anmelden oder `HaelpMi.Agent.exe` im Installa
       den nächsten 60 s (spätere Wellen desselben Alarms öffnen kein neues Fenster).
 - [ ] **Abbruch:** Neuen Alarm P1 auslösen, niemand klickt. Auf A „Abbrechen“ → Wiederholung stoppt
       sofort, auf B und C wird „Schließen“ **sofort** frei; Schließen klappt, kein Wiederöffnen.
+- [ ] **Abbruch bei nicht erreichbarem Empfänger:** C vom Netz trennen, P1 auslösen, auf A „Abbrechen“ →
+      das Sender-Fenster reagiert sofort, A hängt nicht. C danach wieder verbinden.
 - [ ] **Ablauf:** Neuen Alarm P1 auslösen, niemand reagiert, volle Laufzeit (5 Minuten) abwarten → Wiederholung
       endet von selbst, Fenster auf B und C lassen sich danach schließen bzw. schließen sich
       spätestens 1 Minute nach dem letzten Signal.
@@ -120,17 +122,22 @@ und danach entweder ab- und wieder anmelden oder `HaelpMi.Agent.exe` im Installa
 
 ## 4. Lizenz- und Sperrhinweise
 
-- [ ] Im Dashboard auf A Gerät C deaktivieren → **kein** Banner „Lizenzkontingent überschritten“.
-- [ ] Auf C das Tastenkürzel eines Profils drücken, in dem C Sender ist → eigenes Fenster im
+- [ ] Profil „P4“ anlegen: Sender C, Empfänger B, Schwelle 1. Dann im Dashboard auf A Gerät C deaktivieren → **kein** Banner „Lizenzkontingent überschritten“.
+- [ ] Solange C deaktiviert ist: C fehlt in der Sender-, Empfänger- und Gruppenauswahl des Dashboards
+      und unter „Meine Alarme“ auf A (als Empfänger von P1). Nach dem Aktivieren (übernächster Punkt) ist C mit denselben Zuordnungen wieder da.
+- [ ] Auf C das Tastenkürzel von P4 drücken → eigenes Fenster im
       Vordergrund „Alarm nicht gesendet“ mit Grund „Gerät deaktiviert“ und Lösungsweg, nicht verdeckt.
 - [ ] C wieder aktivieren → C sendet und empfängt wieder; im Reiter „Geräte / Lizenz“ zählt C normal
       gegen das Kontingent (kein Dauer-Override).
-- [ ] Kontingent überschreiten (Lizenz für 2 Geräte einspielen oder viertes Gerät installieren) →
+- [ ] Kontingent überschreiten (Lizenz für 2 Geräte einspielen) →
       überzähliges Gerät zeigt „Lizenz ausgeschöpft“ mit Lösungsweg, Alarme dort gesperrt.
-- [ ] Lizenzablauf im laufenden Betrieb: Systemuhr auf A, B und C auf kurz vor das Ablaufdatum der
+- [ ] Lizenzablauf im laufenden Betrieb: automatische Uhrzeit in Windows ausschalten, Systemuhr auf A, B und C auf kurz vor das Ablaufdatum der
       Lizenz stellen, HälpMi **nicht** neu starten. Nach dem Ablauf (ohne Neustart): A zeigt den
       Ablauf-Hinweis, B und C zeigen einen Hinweis, Alarme laufen weiter. Vorher „läuft bald ab“
       prüfen. Uhr danach zurückstellen.
+- [ ] Lizenzablauf im Standby: automatische Uhrzeit auf B ausschalten, Uhr kurz vor das Ablaufdatum stellen,
+      B in den Standby schicken, solange die Lizenz noch gilt, und erst nach dem Ablauf aufwecken → der Hinweis erscheint bald nach dem Aufwachen, nicht erst Stunden
+      später; `agent.log` nennt „Lizenz-Nachprüfung (Standby beendet)“. Uhr danach zurückstellen.
 - [ ] Gültige Lizenz bleibt: Auf C eine ältere, abgelaufene Lizenz einspielen (falls vorhanden),
       während A eine gültige hat → nach dem nächsten Abgleich gilt auf allen Geräten die gültige.
 
@@ -139,44 +146,63 @@ und danach entweder ab- und wieder anmelden oder `HaelpMi.Agent.exe` im Installa
 - [ ] Konfigurationsprogramm auf B → Selbsttest → Erfolg.
 - [ ] Auf einem Gerät ohne Alarm-Profil den Selbsttest starten → Meldung mit Grund und Lösungsweg,
       Admin-Gerät bietet das Dashboard an.
-- [ ] Profil auf A umbenennen bzw. Tastenkürzel ändern → wirkt auf A sofort ohne Neustart und
-      kommt auf B und C ohne Neustart an.
+- [ ] Profil auf A umbenennen bzw. Tastenkürzel ändern → wirkt auf A direkt nach der
+      Eingabe (ohne das Feld von Hand zu verlassen, ohne Neustart) und kommt auf B und C ohne Neustart an.
+- [ ] Im Tastenkürzel-Feld von P1 das schon eingetragene Kürzel noch einmal drücken → **kein** Alarm,
+      das Kürzel bleibt eingetragen.
+- [ ] Ein Kürzel mit `^` eintragen (z. B. Strg+Alt+^) → Dashboard und „Meine Alarme“ zeigen `^`, nicht
+      „VK 0x…“, und das Kürzel löst aus.
+- [ ] Neues Gerät ohne Admin: Auf A ein Profil „P5“ mit Sender „Alle“ und Empfänger B anlegen und danach
+      umbenennen; B zeigt unter „Meine Alarme“ den neuen Namen (B nicht neu starten). A ausschalten, C
+      deinstallieren („Einstellungen entfernen“ = Ja) und neu installieren → C zeigt P5 mit dem neuen Namen
+      unter „Meine Alarme“. Danach A einschalten, das alte C im Reiter „Geräte / Lizenz“ löschen, das neue C in
+      P1 (Empfänger) und P4 (Sender) eintragen, P5 löschen.
 
 ## 6. Update von 0.46.x
 
 Vorbereitung: C auf den Ausgangszustand bringen (deinstallieren mit „Einstellungen entfernen“), dann
-den 0.46.x-Installer derselben Kundengruppe installieren, Profil P2 so ändern, dass C Empfänger ist,
-einen Alarm empfangen und schließen. Auf A ein Profil „P4“ anlegen: Sender C, Empfänger B,
-Schwelle 1.
+den 0.46.x-Installer derselben Kundengruppe installieren. C ist danach ein neues Gerät: auf A das alte C
+löschen, das neue C in P1 als Empfänger und in P4 als Sender eintragen und P2 so ändern, dass **nur** C
+Empfänger ist. Einen Alarm empfangen und schließen.
 
-- [ ] Mischbetrieb vor dem Update: A (0.48.0) löst P2 aus → C (0.46.x) zeigt das Alarmfenster,
+- [ ] Mischbetrieb vor dem Update: A (0.48.21) löst P2 aus → C (0.46.x) zeigt das Alarmfenster,
       „Bin unterwegs“ auf C → A zeigt „Empfangen: 1 von 1“ und C unter „Auf dem Weg“, Schließen
-      auf C klappt. Rückrichtung: P4 auf C auslösen → B (0.48.0) zeigt das Alarmfenster, C zählt B
+      auf C klappt. Rückrichtung: P4 auf C auslösen → B (0.48.21) zeigt das Alarmfenster, C zählt B
       als empfangen, Schließen auf B klappt.
 
-- [ ] User-Installer 0.48.0 auf C ausführen (Update). Keine Raum-Abfrage, keine Firewall-Abfrage.
-- [ ] Nach dem Update: genau ein `HaelpMi.Agent.exe`, Dateiversion 0.48.0 (Task-Manager → Details →
+- [ ] User-Installer 0.48.21 auf C ausführen (Update). Keine Raum-Abfrage, keine Firewall-Abfrage.
+- [ ] Nach dem Update: genau ein `HaelpMi.Agent.exe`, Dateiversion 0.48.21 (Task-Manager → Details →
       Eigenschaften).
-- [ ] Raum, Raumnummer, Profile und Lizenz unverändert; C taucht im Dashboard mit Version 0.48.0 auf.
+- [ ] Raum, Raumnummer, Profile und Lizenz unverändert; C taucht im Dashboard mit Version 0.48.21 auf.
+- [ ] User-Installer 0.48.21 auf C noch einmal ausführen → Rückfrage „Erneut installieren (Reparatur)?“;
+      „Nein“ ändert nichts, HälpMi läuft weiter.
+- [ ] Installer 0.46.1 auf C starten → Meldung „Eine neuere Version von HälpMi …“, Abbruch, C bleibt
+      auf 0.48.21.
 - [ ] Alarm P1 von A → C empfängt, Schließen nach Schwelle klappt.
 - [ ] Gerät, das unter 0.46.x deaktiviert und wieder aktiviert wurde: nach dem Update im Reiter
       „Geräte / Lizenz“ einmal aus- und wieder einschalten (Hinweis aus den Versionshinweisen) →
       zählt danach normal gegen das Kontingent.
 - [ ] Mit zwei angemeldeten Windows-Benutzern auf C updaten: In der zweiten Sitzung läuft HälpMi
       danach nicht (bekannte Einschränkung); Ab- und wieder Anmelden in dieser Sitzung behebt es.
-- [ ] Admin-Gerät A ebenso von 0.46.x auf 0.48.0 aktualisieren (falls A noch auf 0.46.x steht):
+- [ ] Admin-Gerät A ebenso von 0.46.x auf 0.48.21 aktualisieren (falls A noch auf 0.46.x steht):
       Dashboard öffnet, alle Gruppen und Profile vorhanden.
+- [ ] Admin-Installer 0.48.21 auf B über die User-Installation ausführen, mit demselben Windows-Benutzer wie
+      bei der Erstinstallation; die Rückfrage „Reparatur?“ mit „Ja“ beantworten → „Dashboard öffnen“
+      (Fertig-Seite und Tray) öffnet das Dashboard. Danach den User-Installer darüber (wieder „Ja“) → kein
+      Dashboard mehr.
 
 ## 7. Betriebs-Log
 
 - [ ] `C:\ProgramData\HaelpMi\agent.log` und `config.log` vorhanden (Config einmal öffnen), Zeilen im
       JSON-Format mit Zeit, Stufe, Modul.
 - [ ] In den Logs stehen **keine** Alarmtexte (Profiltext eines ausgelösten Alarms suchen).
+- [ ] `agent.log` enthält nach dem Start eine Zeile „Lizenz-Nachprüfung (Start): …“ (Modul `Lizenz`)
+      mit Status und Restlaufzeit, aber ohne Lizenzschlüssel; nach einem Lizenz-Hinweis steht dort
+      „Lizenz-Hinweis angezeigt“.
 - [ ] `C:\ProgramData\HaelpMi\betriebslog.json` mit `{"Stufe": "DEBUG"}` anlegen, HälpMi neu starten
       → mehr Einträge (u. a. Zeitmessungen beim Alarmempfang); Datei wieder löschen, HälpMi neu
       starten → nur noch INFO und höher.
-- [ ] Optional, wenn ein Laufwerk `Z:` verbunden ist: Protokolle landen unter
-      `Z:\HaelpMi-Logs\<Rechnername>\`. Für den Kundeneinsatz klären, ob das so gewünscht ist.
+- [ ] Optional, wenn ein Laufwerk `Z:` verbunden ist: Dort entsteht kein Ordner `HaelpMi-Logs`.
 
 ## 8. Deinstallation
 

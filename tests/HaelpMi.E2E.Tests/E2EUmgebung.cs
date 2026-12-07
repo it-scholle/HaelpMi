@@ -44,13 +44,6 @@ internal static class E2EUmgebung
     public static string DatenOrdner => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), AppConstants.AppDataFolderName);
 
-    /// <summary>SharedLogPaths schreibt bevorzugt nach Z:\HaelpMi-Logs\&lt;Rechner&gt;, sonst nach <see cref="DatenOrdner"/>.</summary>
-    public static IEnumerable<string> LogOrdner()
-    {
-        yield return DatenOrdner;
-        yield return Path.Combine(@"Z:\", "HaelpMi-Logs", Environment.MachineName);
-    }
-
     private static string? Env(string name)
     {
         var wert = Environment.GetEnvironmentVariable(name);

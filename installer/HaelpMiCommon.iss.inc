@@ -21,6 +21,8 @@
 ; das Escape nicht; Registry-Pfade dort immer mit MyAppGuid bilden.
 #define MyAppGuid "{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}"
 #define MyAppId "{" + MyAppGuid
+; Ergibt in [Registry] den Namen mit doppelter Klammer ({{4B6C…}), siehe dort.
+#define AltstandAppId "{{" + MyAppId
 
 ; Programmregeln statt Portregeln: Windows zeigt beim ersten Lauschen einer .exe ohne eigene
 ; Programmregel den Firewall-Dialog, auch wenn Portregeln den Verkehr schon erlauben würden.
@@ -86,6 +88,12 @@ Source: "payload\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs creat
 ; Dashboard ist damit eine reine Kopieroperation ohne ISCC-Aufruf auf dem Kundenrechner.
 Source: "UserInstallerPayload\HaelpMi-User-Setup.exe"; DestDir: "{app}"; Flags: ignoreversion
 #endif
+
+[Registry]
+; Installer bis 0.46.1 suchen die installierte Version wegen eines Klammerfehlers unter „{{4B6C…}_is1“ statt unter dem
+; Schlüssel, den Inno anlegt. Steht sie auch dort, brechen sie selbst mit „neuere Version installiert“ ab, statt die
+; Installation zu überschreiben. Kein DisplayName: Windows zeigt den Eintrag so nicht unter „Installierte Apps“.
+Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AltstandAppId}_is1"; ValueType: string; ValueName: "DisplayVersion"; ValueData: "{#MyAppVersion}"; Flags: uninsdeletekey
 
 [Icons]
 ; FR-4: Start Menu shortcut for the Konfigurationsprogramm - the Agent has no shortcut

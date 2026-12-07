@@ -28,6 +28,13 @@ public enum IpcCommandType
     /// <c>DiscoveryService.AnnounceSelfLicenseOverrideAsync</c> sofort ans Netz weiter.
     /// </summary>
     OwnLicenseOverrideChanged,
+
+    /// <summary>
+    /// Das Tastenkürzel-Feld im Dashboard wartet auf eine Eingabe. Gilt, solange die Verbindung offen ist (siehe
+    /// <see cref="IpcClient.HoldAsync"/>): Der Agent meldet die Alarm-Kürzel ab, sonst löst eine schon vergebene
+    /// Kombination den Alarm aus und erreicht das Feld nie.
+    /// </summary>
+    HotkeyCapture,
 }
 
 public sealed record IpcRequest(IpcCommandType Command);

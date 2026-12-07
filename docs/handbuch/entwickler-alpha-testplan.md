@@ -117,8 +117,8 @@ Fehlermeldung kam.
       geleert) - alle angeklickten Geräte müssen am Ende grün markiert bleiben, keins darf
       wieder verschwinden
 - [ ] Tab "Alarm-Profile": neues Profil anlegen, Text/Tastenkürzel/Schwellwert setzen
-- [ ] Direkt danach, OHNE Neustart von Agent/Dashboard: das neue Tastenkürzel auf genau
-      diesem (Admin-)Gerät drücken - muss sofort senden (Regressionstest 26.08.2026:
+- [ ] Direkt danach, ohne das Feld von Hand zu verlassen und OHNE Neustart von
+      Agent/Dashboard, das neue Tastenkürzel auf genau diesem (Admin-)Gerät drücken - muss sofort senden (Regressionstest 26.08.2026:
       `HandleRebroadcastRequestAsync` registrierte Hotkeys beim eigenen Admin-Gerät bisher
       nicht neu, andere Geräte bekamen die Änderung sofort, das Admin-Gerät selbst erst
       nach einem Neustart des Agent-Prozesses)
@@ -258,7 +258,7 @@ als Test gekennzeichnet - nicht zu verwechseln mit dem bestehenden "Selbsttest"-
 - [ ] Negativfall: Toggle setzen, dann manuell wieder ausschalten (Häkchen entfernen) vor
       Ablauf → nächster Hotkey-Trigger kommt beim Empfänger als **normaler** (roter,
       nicht-Test) Alarm an
-- [ ] `audit.log` (siehe `Z:\HaelpMi-Logs\`) enthält auf Sender- wie Empfängerseite
+- [ ] `audit.log` (unter `%ProgramData%\HaelpMi\`) enthält auf Sender- wie Empfängerseite
       `isTest=true`-Einträge für den Testlauf, `isTest=false` für einen anschließenden
       echten Alarm
 

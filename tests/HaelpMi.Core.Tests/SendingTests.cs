@@ -239,6 +239,77 @@ public class SendingTests
         handler.Invoke(session, new object?[] { feedbackChannel, message });
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RepeatingAlarmSession_Stop_ReturnsWhileCancellationCallbackBlocks(bool byThreshold)
+    {
+        var (session, feedbackChannel, customerGroupId) = NewSession(responseThreshold: 1);
+        Action stop = byThreshold
+            ? () => InvokeOnMyWay(session, feedbackChannel, OnMyWay(customerGroupId, session, Guid.NewGuid()))
+            : session.Cancel;
+        var stopCts = (CancellationTokenSource)(typeof(RepeatingAlarmSession).GetField("_stopCts", BindingFlags.NonPublic | BindingFlags.Instance)
+            ?? throw new InvalidOperationException("_stopCts nicht gefunden - wurde das Feld umbenannt?")).GetValue(session)!;
+
+        // Steht für den Socket-Abbau zu einem Empfänger, der nicht antwortet.
+        using var release = new ManualResetEventSlim();
+        var callbackDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        stopCts.Token.Register(() =>
+        {
+            release.Wait();
+            callbackDone.TrySetResult();
+        });
+
+        try
+        {
+            await Task.Run(stop).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.True(stopCts.IsCancellationRequested);
+        }
+        finally
+        {
+            release.Set();
+            await callbackDone.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            session.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task AlarmSender_CompletesWithoutTheCallersSynchronizationContext()
+    {
+        var identity = new LiveIdentity(Guid.NewGuid(), Guid.NewGuid(), "Sender-PC", "Frau Meier", "Zimmer", "1", Role.User, false, "0.0.0", 0, DateTimeOffset.UtcNow);
+        using var silentReceiver = new TcpListener(IPAddress.Loopback, 0);
+        silentReceiver.Start();
+        var target = new DeviceEntry { DeviceId = Guid.NewGuid(), IpAddress = "127.0.0.1", TcpPort = ((IPEndPoint)silentReceiver.LocalEndpoint).Port };
+        using var cts = new CancellationTokenSource();
+
+        // Wie ein belegter UI-Thread: Was dorthin zurück will, läuft nie.
+        var sendTask = await Task.Run(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new BlockedSynchronizationContext());
+            try
+            {
+                return Task.FromResult(new AlarmSender().SendAsync(new AlarmProfile { Text = "Bitte kommen!" }, Guid.NewGuid(), identity, new[] { target }, ct: cts.Token));
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(null);
+            }
+        });
+
+        using var accepted = await silentReceiver.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        cts.Cancel();
+
+        var result = await sendTask.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(0, result.AckedCount);
+    }
+
+    private sealed class BlockedSynchronizationContext : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+        }
+    }
+
     [Fact]
     public async Task RepeatingAlarmSession_LateAckInLaterRound_KeepsEarlierReceipt()
     {
@@ -360,6 +431,54 @@ public class SendingTests
             serverCts.Cancel();
             tcp.Stop();
             await Task.WhenAny(serverTask, Task.Delay(TimeSpan.FromSeconds(2)));
+        }
+    }
+
+    [Fact]
+    public async Task RepeatingAlarmSession_ThresholdReachedDuringWave_StillCountsLaterAcks()
+    {
+        var customerGroupId = Guid.NewGuid();
+        var senderIdentity = new LiveIdentity(customerGroupId, Guid.NewGuid(), "Sender-PC", "Frau Meier", "Zimmer", "1", Role.User, false, "0.0.0", 0, DateTimeOffset.UtcNow);
+        var feedbackChannel = new AlarmFeedbackChannel(() => senderIdentity);
+        var fastResponder = UnreachableTarget();
+        using var slowReceiver = new TcpListener(IPAddress.Loopback, 0);
+        slowReceiver.Start();
+        var slowTarget = new DeviceEntry { DeviceId = Guid.NewGuid(), IpAddress = "127.0.0.1", TcpPort = ((IPEndPoint)slowReceiver.LocalEndpoint).Port };
+
+        var session = new RepeatingAlarmSession(
+            new AlarmProfile { Text = "Bitte kommen!", ResponseThreshold = 1 }, new[] { fastResponder, slowTarget },
+            senderIdentity, new AlarmSender(), feedbackChannel, DateTimeOffset.UtcNow);
+        try
+        {
+            var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            session.Finished += (_, _) => finished.TrySetResult();
+            var bothReceived = new TaskCompletionSource<AlarmSessionStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+            session.StatusChanged += (_, status) =>
+            {
+                if (status.AckedCount == 2)
+                {
+                    bothReceived.TrySetResult(status);
+                }
+            };
+            _ = session.RunAsync();
+
+            using var connection = await slowReceiver.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            await using var stream = connection.GetStream();
+            Assert.NotNull(await BoundedLineReader.ReadLineAsync(stream, CancellationToken.None));
+            InvokeOnMyWay(session, feedbackChannel, OnMyWay(customerGroupId, session, fastResponder.DeviceId));
+
+            // Das Ende der Sitzung wartet nicht auf die ausstehende Quittung, sie zählt aber noch.
+            await finished.Task.WaitAsync(AppConstants.AlarmAckTimeout - TimeSpan.FromSeconds(1));
+            Assert.False(bothReceived.Task.IsCompleted);
+            var ack = new AlarmAckMessage(customerGroupId, session.Profile.Id, session.AlarmSessionId, slowTarget.DeviceId, DateTimeOffset.UtcNow);
+            await stream.WriteAsync(NetworkSerializer.Encoding.GetBytes(NetworkSerializer.ToJsonLine(ack)));
+
+            var status = await bothReceived.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(status.StillSending);
+        }
+        finally
+        {
+            session.Dispose();
         }
     }
 
