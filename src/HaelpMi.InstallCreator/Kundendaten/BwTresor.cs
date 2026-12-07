@@ -70,7 +70,7 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
             throw new TresorException("Der Code darf nur aus Ziffern und Buchstaben bestehen.");
         }
 
-        // Reste eines abgestürzten Laufs; „nicht angemeldet“ ist hier der Normalfall.
+        // Bei bestehender Anmeldung lässt bw den Server nicht ändern; „nicht angemeldet“ ist hier der Normalfall.
         await AbmeldenAsync();
         await ServerFestlegenAsync(adresse);
 
@@ -98,7 +98,7 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
         }
     }
 
-    /// <summary>Verwirft die Sitzung und löscht die verschlüsselte Tresor-Kopie der CLI auf diesem Rechner.</summary>
+    /// <summary>Verwirft die Sitzung und die verschlüsselte Tresor-Kopie der CLI.</summary>
     public async Task AbmeldenAsync()
     {
         _sitzung = null;

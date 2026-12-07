@@ -44,10 +44,12 @@ internal static class CrashLogger
         }
     }
 
-    /// <summary>Meldungen zu Tresor und Altdaten können Kundennamen nennen; im Klartext-Log steht nur ihr Typ.</summary>
+    /// <summary>Meldungen zu Tresor, Altdaten und Dateipfaden können Kundennamen nennen; im Klartext-Log steht nur ihr Typ.</summary>
     internal static string Beschreiben(Exception ex)
     {
-        var meldung = ex is TresorException or AltdatenException ? "(Meldung nicht protokolliert)" : ex.Message;
+        var meldung = ex is TresorException or AltdatenException or IOException or UnauthorizedAccessException
+            ? $"(Meldung nicht protokolliert, 0x{ex.HResult:X8})"
+            : ex.Message;
         var innere = ex is AggregateException mehrere ? mehrere.InnerExceptions : (IEnumerable<Exception>)(ex.InnerException is { } i ? [i] : []);
         return string.Join(Environment.NewLine, new[]
         {

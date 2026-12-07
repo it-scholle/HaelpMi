@@ -26,7 +26,7 @@
         <Grid>
             <StackPanel x:Name="OrdnerPanel">
                 <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,12"
-                           Text="Der alte InstallCreator hat Kunden, Lizenzen und Schlüssel in einem Ordner auf seinem Rechner gespeichert. Wurde der Ordner von einem anderen Rechner kopiert, bitte die Kopie auswählen." />
+                           Text="Der alte InstallCreator hat Kunden, Lizenzen und Schlüssel in einem Ordner auf seinem Rechner gespeichert. Die Dateien werden dort nur gelesen und direkt in Vaultwarden gespeichert, ohne Kopie auf diesem Rechner." />
                 <TextBlock Text="Ordner mit den alten Dateien" FontWeight="SemiBold" FontSize="12" />
                 <TextBox x:Name="OrdnerBox" Margin="0,6,0,8" AutomationProperties.Name="Ordner mit den alten Dateien" />
                 <Button x:Name="OrdnerWaehlenButton" Content="Anderen Ordner wählen …" HorizontalAlignment="Left" Click="OrdnerWaehlenButton_Click" />

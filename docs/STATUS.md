@@ -63,8 +63,8 @@ Stand: 2026-12-04
 - #180 (Owner-Entscheidung 22d): Altbestände mit `ForceEnabled` werden nicht migriert; Hinweis in
   den Versionshinweisen 0.48.0 („Update von einer Vorversion“).
 - #248: Die Anbindung an Vaultwarden ist gegen eine Attrappe der Bitwarden-CLI und deren Quelltext
-  geprüft, noch nicht gegen einen echten Server (Test-Konto fehlt). Oberfläche nach Entwurf A des
-  Mockups, Entscheidung des Repo-Owners steht aus.
+  geprüft, noch nicht gegen einen echten Server (Test-Konto fehlt). Das gilt auch dafür, dass der Zustand
+  der CLI zwischen den Befehlen nur im Arbeitsspeicher liegt (`BwProzess`).
 - #248: Als Lizenz-ID in der Historie der gebauten Installer gilt die beim Bauen neueste Lizenz des
   Kundenkreises (`KundenDaten.BuildEintragen`); der Installer selbst enthält keine Lizenz.
 

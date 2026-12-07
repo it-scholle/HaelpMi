@@ -12,7 +12,8 @@ siehe_auch: [entwickler-bauen-und-installieren]
 # Kundendaten in Vaultwarden
 
 Der Install-Creator speichert Kunden, Lizenzen, Signaturschlüssel und die Liste der gebauten Installer
-verschlüsselt in deinem Vaultwarden. Auf dem Rechner bleibt davon nichts im Klartext.
+ausschließlich in deinem Vaultwarden. Vorhandene Schlüssel liest er von dort und verwendet sie weiter,
+neue hinterlegt er sofort dort. Auf dem Rechner bleibt davon nichts, auch keine verschlüsselte Kopie.
 
 ## Alte Daten übernehmen (einmalig)
 
@@ -40,11 +41,13 @@ Der Ordner heißt mit **Punkt**. `HaelpMi-InstallCreator` mit Bindestrich ist ei
 
 Nicht jede Datei muss da sein.
 
-### 3. Auf den Rechner mit dem neuen Install-Creator bringen
-- **Derselbe Rechner:** nichts zu tun.
-- **Anderer Rechner:** Kopiere den ganzen Ordner auf einen verschlüsselten USB-Stick (z. B. BitLocker
-  To Go) und von dort in einen eigenen Ordner auf dem neuen Rechner. Nicht per E-Mail, Chat oder
-  Cloud-Speicher: Die Dateien enthalten die privaten Schlüssel.
+### 3. Rechner für den Import wählen
+- **Am besten der alte Rechner:** Starte dort einmal den neuen Install-Creator. Er liest die Dateien an
+  ihrem Ort und schreibt direkt in Vaultwarden. Kopieren ist nicht nötig, und auf allen anderen Rechnern
+  genügt danach die Anmeldung.
+- **Geht das nicht:** Kopiere den Ordner auf einen verschlüsselten USB-Stick (z. B. BitLocker To Go) und
+  wähle im Assistenten direkt den Stick. Nicht auf den neuen Rechner kopieren und nicht per E-Mail, Chat
+  oder Cloud-Speicher schicken: Die Dateien enthalten die privaten Schlüssel.
 
 ### 4. Bitwarden-CLI installieren
 Öffne eine Eingabeaufforderung und führe aus:
@@ -61,15 +64,16 @@ Die Variante über `npm` wird nicht unterstützt.
 3. Verlangt dein Konto einen zweiten Faktor, erscheint ein Feld für den Code. Bei „E-Mail“ zuerst ohne
    Code auf „Anmelden“ klicken, dann kommt die Nachricht mit dem Code.
 
-Gemerkt wird nur die Adresse. Die Anmeldung dauert einige Sekunden.
+Gemerkt werden nur die Adresse und eine zufällige Gerätekennung, damit Vaultwarden den Rechner
+wiedererkennt. Die Anmeldung dauert einige Sekunden.
 
 ### 6. Importieren
 1. Öffne den Reiter „Kundendaten“ und wähle „Alte Daten übernehmen …“.
-2. Schritt 1: Der Standardordner ist eingetragen. Liegt die Kopie woanders, wähle „Anderen Ordner
-   wählen …“. Dann „Weiter“.
+2. Schritt 1: Der Standardordner ist eingetragen. Liegen die Dateien auf einem Stick, wähle
+   „Anderen Ordner wählen …“. Dann „Weiter“.
 3. Schritt 2: Vergleiche die Zahlen mit dem, was du erwartest, und lies die Hinweise. Bis hierher ist
    nichts gespeichert. Dann „Jetzt übernehmen“.
-4. Schritt 3: Das Programm speichert, lädt alles neu, vergleicht und prüft jeden Schlüssel mit einer Testsignatur.
+4. Schritt 3: Das Programm speichert direkt in Vaultwarden, lädt alles neu, vergleicht und prüft jeden Schlüssel mit einer Testsignatur.
 
 Häufige Hinweise:
 
@@ -89,8 +93,8 @@ noch einmal durchlaufen. Er legt nichts doppelt an und zeigt 0 neue Einträge.
 Wähle in Schritt 4 des Assistenten „Alte Dateien sicher löschen …“ und bestätige. Der Knopf erscheint nur, wenn die
 Prüfung fehlerfrei war. Gelöscht werden nur die Dateien im ausgewählten Ordner. Denke deshalb auch an:
 
-- die Originale auf dem alten Rechner
-- die Kopie auf dem USB-Stick (am besten neu formatieren)
+- die Originale auf dem alten Rechner, falls du von einem USB-Stick importiert hast
+- den USB-Stick (am besten neu formatieren)
 - ältere Sicherungen, die den Ordner enthalten
 
 Auf SSDs und USB-Sticks können trotz Überschreiben Reste bleiben. Sicher ist nur ein verschlüsseltes

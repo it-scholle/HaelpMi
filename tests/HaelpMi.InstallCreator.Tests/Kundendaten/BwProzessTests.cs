@@ -18,8 +18,12 @@ public sealed class BwProzessTests : IDisposable
             ? Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe")
             : "/bin/sh";
         string[] argumente = istWindows ? ["-NoProfile", "-NonInteractive", "-Command", windows] : ["-c", linux];
-        return new BwProzess(programm, _ordner, zeitlimit ?? TimeSpan.FromSeconds(60)).AusfuehrenAsync(argumente, geheim, eingabe);
+        _bw ??= new BwProzess(programm, _ordner, GeraeteId, zeitlimit ?? TimeSpan.FromSeconds(60));
+        return _bw.AusfuehrenAsync(argumente, geheim, eingabe);
     }
+
+    private static readonly Guid GeraeteId = Guid.NewGuid();
+    private BwProzess? _bw;
 
     [Fact]
     public async Task Eingabe_KommtUeberStdinAn()
@@ -42,7 +46,7 @@ public sealed class BwProzessTests : IDisposable
                 "echo \"$BW_SESSION|$NODE_TLS_REJECT_UNAUTHORIZED|$GEHEIM|$BW_NOINTERACTION|$BITWARDENCLI_APPDATA_DIR\"",
                 geheim: new Dictionary<string, string> { ["GEHEIM"] = "eigener Wert" });
 
-            Assert.Equal($"||eigener Wert|true|{_ordner}", ergebnis.Ausgabe.Trim());
+            Assert.StartsWith($"||eigener Wert|true|{Path.Combine(_ordner, BwProzess.OrdnerVorsilbe)}", ergebnis.Ausgabe.Trim());
             Assert.Null(Environment.GetEnvironmentVariable("GEHEIM"));
         }
         finally
@@ -59,12 +63,48 @@ public sealed class BwProzessTests : IDisposable
             Shell("Start-Sleep 60", "sleep 60", zeitlimit: TimeSpan.FromSeconds(1)));
 
         Assert.Contains("nicht geantwortet", ex.Message);
+        Assert.Empty(Directory.GetFileSystemEntries(_ordner));
+    }
+
+    [Fact]
+    public async Task Zustand_BleibtZwischenDenAufrufenErhalten_AberNichtAufDerPlatte()
+    {
+        const string lesenWindows = "[IO.File]::ReadAllText(\"$env:BITWARDENCLI_APPDATA_DIR\\data.json\")";
+        const string lesenLinux = "cat \"$BITWARDENCLI_APPDATA_DIR/data.json\"";
+
+        var start = await Shell(lesenWindows, lesenLinux);
+        Assert.Contains(GeraeteId.ToString(), start.Ausgabe);
+
+        // Auch ein fehlgeschlagener Befehl und zusätzliche Dateien hinterlassen nichts.
+        var schreiben = await Shell(
+            "[IO.File]::WriteAllText(\"$env:BITWARDENCLI_APPDATA_DIR\\data.json\", 'verschluesselt'); "
+            + "[IO.File]::WriteAllText(\"$env:BITWARDENCLI_APPDATA_DIR\\data.json.bak\", 'x'); exit 1",
+            "cd \"$BITWARDENCLI_APPDATA_DIR\"; printf verschluesselt > data.json; printf x > data.json.bak; exit 1");
+        Assert.False(schreiben.Ok);
+        Assert.Empty(Directory.GetFileSystemEntries(_ordner));
+
+        Assert.Equal("verschluesselt", (await Shell(lesenWindows, lesenLinux)).Ausgabe.Trim());
+        Assert.Empty(Directory.GetFileSystemEntries(_ordner));
+    }
+
+    [Fact]
+    public async Task Reste_EinesAbsturzes_WerdenGeloescht_AberKeineLaufendenUndFremdenOrdner()
+    {
+        var rest = Directory.CreateDirectory(Path.Combine(_ordner, BwProzess.OrdnerVorsilbe + "alt")).FullName;
+        File.WriteAllText(Path.Combine(rest, BwProzess.ZustandsDatei), "{}");
+        var fremd = Directory.CreateDirectory(Path.Combine(_ordner, "fremd")).FullName;
+
+        await BwProzess.ResteLoeschenAsync(_ordner, TimeSpan.FromHours(1));
+        Assert.True(Directory.Exists(rest));
+
+        Assert.Empty(await BwProzess.ResteLoeschenAsync(_ordner, TimeSpan.Zero));
+        Assert.Equal([fremd], Directory.GetFileSystemEntries(_ordner));
     }
 
     [Fact]
     public async Task FehlendesProgramm_NenntDenInstallationsbefehl()
     {
-        var bw = new BwProzess(Path.Combine(_ordner, "fehlt.exe"), _ordner, TimeSpan.FromSeconds(5));
+        var bw = new BwProzess(Path.Combine(_ordner, "fehlt.exe"), _ordner, GeraeteId, TimeSpan.FromSeconds(5));
 
         var ex = await Assert.ThrowsAsync<TresorException>(() => bw.AusfuehrenAsync(["status"]));
 

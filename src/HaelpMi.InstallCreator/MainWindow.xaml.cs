@@ -396,8 +396,6 @@ public partial class MainWindow : Window
     {
         Log($"Kunden-Gruppen-ID: {kreis.CustomerGroupId}");
         Log(kreis.SchluesselNeu ? "Neues Lizenz-Schlüsselpaar erzeugt und gesichert." : "Bestehendes Lizenz-Schlüsselpaar wird wiederverwendet.");
-        var userScriptPath = Path.Combine(installerDir, "HaelpMi.iss");
-        var adminScriptPath = Path.Combine(installerDir, "HaelpMi-Admin.iss");
 
         // Bugfix 11.08.2026 (Fehlerbericht "Fix war im Installer nicht drin, obwohl main
         // längst korrekt war"): installer/payload/ ist ein reiner Datei-Cache, den bisher
@@ -422,6 +420,25 @@ public partial class MainWindow : Window
             Directory.Delete(userPayloadDir, recursive: true);
         }
         Directory.CreateDirectory(userPayloadDir);
+        try
+        {
+            return await InstallerPaarKompilierenAsync(kreis, auftrag, password, isccPath, installerDir, userPayloadDir, zwischenordner);
+        }
+        finally
+        {
+            // Enthält Kundennummer und Kundengruppen-ID und steckt fertig im Admin-Installer.
+            if (!await KurzlebigerOrdner.LoeschenAsync(userPayloadDir))
+            {
+                Log($"Hinweis: Der Zwischenstand ließ sich nicht löschen. Bitte von Hand löschen: {userPayloadDir}");
+            }
+        }
+    }
+
+    private async Task<bool> InstallerPaarKompilierenAsync(
+        Kundenkreis kreis, InstallerAuftrag auftrag, string password, string isccPath, string installerDir, string userPayloadDir, string zwischenordner)
+    {
+        var userScriptPath = Path.Combine(installerDir, "HaelpMi.iss");
+        var adminScriptPath = Path.Combine(installerDir, "HaelpMi-Admin.iss");
         Log("Schritt 2/3: User-Installer wird kompiliert (für die Einbettung in den Admin-Installer)...");
         // Nutzerfrage 06.08.2026 ("braucht der User-Installer wirklich ein Passwort?"): nein -
         // das Passwort gilt bewusst nur für den Admin-Installer (siehe XAML-Kommentar beim

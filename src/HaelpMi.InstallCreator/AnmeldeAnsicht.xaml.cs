@@ -16,10 +16,13 @@ public partial class AnmeldeAnsicht : UserControl
     // Reihenfolge wie die Einträge in FaktorBox.
     private static readonly ZweiterFaktor[] Faktoren = [ZweiterFaktor.AuthenticatorApp, ZweiterFaktor.EMail, ZweiterFaktor.YubiKey];
 
+    private Einstellungen _einstellungen;
+
     public AnmeldeAnsicht()
     {
         InitializeComponent();
-        ServerBox.Text = Einstellungen.Laden(Einstellungen.StandardOrdner).ServerAdresse;
+        _einstellungen = Einstellungen.Laden(Einstellungen.StandardOrdner);
+        ServerBox.Text = _einstellungen.ServerAdresse;
         CliPruefen();
         Loaded += (_, _) => (ServerBox.Text.Length == 0 ? ServerBox : EmailBox).Focus();
     }
@@ -95,7 +98,7 @@ public partial class AnmeldeAnsicht : UserControl
 
     private async Task AnmeldenAsync(string programm)
     {
-        var tresor = new BwTresor(new BwProzess(programm, Path.Combine(Einstellungen.StandardOrdner, "bw"), BwZeitlimit));
+        var tresor = new BwTresor(new BwProzess(programm, Path.GetTempPath(), _einstellungen.GeraeteId, BwZeitlimit));
         Tresor = tresor;
         ZweiterFaktor? faktor = FaktorPanel.Visibility == Visibility.Visible ? Faktoren[FaktorBox.SelectedIndex] : null;
         await tresor.AnmeldenAsync(ServerBox.Text, EmailBox.Text, PasswortBox.Password, faktor, CodeBox.Text);
@@ -112,7 +115,8 @@ public partial class AnmeldeAnsicht : UserControl
     {
         try
         {
-            new Einstellungen(ServerAdresse).Speichern(Einstellungen.StandardOrdner);
+            _einstellungen = _einstellungen with { ServerAdresse = ServerAdresse };
+            _einstellungen.Speichern(Einstellungen.StandardOrdner);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

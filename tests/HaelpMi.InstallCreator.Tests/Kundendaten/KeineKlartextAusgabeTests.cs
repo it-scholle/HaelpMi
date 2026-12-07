@@ -12,15 +12,18 @@ public sealed class KeineKlartextAusgabeTests : IDisposable
     public void Dispose() => Directory.Delete(_ordner, recursive: true);
 
     [Fact]
-    public void Einstellungen_MerkenNurDieServerAdresse()
+    public void Einstellungen_MerkenNurServerAdresseUndGeraetekennung()
     {
-        Assert.Equal(string.Empty, Einstellungen.Laden(_ordner).ServerAdresse);
+        var neu = Einstellungen.Laden(_ordner);
+        Assert.Equal(string.Empty, neu.ServerAdresse);
+        Assert.NotEqual(Guid.Empty, neu.GeraeteId);
 
-        new Einstellungen(TresorServer.Adresse).Speichern(_ordner);
+        var gemerkt = neu with { ServerAdresse = TresorServer.Adresse };
+        gemerkt.Speichern(_ordner);
 
-        Assert.Equal(TresorServer.Adresse, Einstellungen.Laden(_ordner).ServerAdresse);
+        Assert.Equal(gemerkt, Einstellungen.Laden(_ordner));
         var gespeichert = JsonNode.Parse(File.ReadAllText(Assert.Single(Directory.GetFiles(_ordner))))!.AsObject();
-        Assert.Equal(["ServerAdresse"], gespeichert.Select(e => e.Key));
+        Assert.Equal(["ServerAdresse", "GeraeteId"], gespeichert.Select(e => e.Key));
     }
 
     [Fact]
@@ -28,7 +31,8 @@ public sealed class KeineKlartextAusgabeTests : IDisposable
     {
         var verschachtelt = new AggregateException(
             new InvalidOperationException("sichtbar", new TresorException("vergeben an Geheimkunde")),
-            new AltdatenException("Geheimkunde"));
+            new AltdatenException("Geheimkunde"),
+            new FileNotFoundException(@"C:\Output\HaelpMi-Setup-Admin-Test-Geheimkunde.exe"));
 
         var text = CrashLogger.Beschreiben(verschachtelt);
 

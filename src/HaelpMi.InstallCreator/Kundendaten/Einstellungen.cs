@@ -3,9 +3,12 @@ using System.Text.Json;
 
 namespace HaelpMi.InstallCreator.Kundendaten;
 
-/// <summary>Gemerkt wird nur die Server-Adresse; E-Mail, Passwort und Codes nie.</summary>
-internal sealed record Einstellungen(string ServerAdresse)
+/// <summary>Das Einzige, was der InstallCreator lokal speichert: nie E-Mail, Passwort, Codes oder Kundendaten.</summary>
+/// <param name="GeraeteId">Zufällige Kennung dieses Rechners für Vaultwarden.</param>
+internal sealed record Einstellungen(string ServerAdresse, Guid GeraeteId)
 {
+    private static Einstellungen Neu() => new(string.Empty, Guid.NewGuid());
+
     public static string StandardOrdner => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HaelpMi-InstallCreator");
 
@@ -15,14 +18,14 @@ internal sealed record Einstellungen(string ServerAdresse)
     {
         try
         {
-            return JsonSerializer.Deserialize<Einstellungen>(File.ReadAllText(Datei(ordner))) is { ServerAdresse: not null } gelesen
+            return JsonSerializer.Deserialize<Einstellungen>(File.ReadAllText(Datei(ordner))) is { ServerAdresse: not null } gelesen && gelesen.GeraeteId != Guid.Empty
                 ? gelesen
-                : new Einstellungen(string.Empty);
+                : Neu();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             // Fehlt beim ersten Start; sonst wird die Adresse einfach neu eingegeben.
-            return new Einstellungen(string.Empty);
+            return Neu();
         }
     }
 

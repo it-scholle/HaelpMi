@@ -1,7 +1,7 @@
 # 0011 – Kundendaten des Install-Creators in Vaultwarden
 
 - Datum: 2026-12-07
-- Status: vorgeschlagen (Speicherort Vaultwarden vom Repo-Owner entschieden, #248; Ablageform mit dem PR)
+- Status: angenommen (Vaultwarden als einziger Speicher und direkter Import vom Repo-Owner entschieden, #248; Ablageform mit dem PR)
 - Entschieden von: Repo-Owner
 
 ## Kontext
@@ -19,6 +19,10 @@ Möglichkeiten für die Ablage in einem Tresor-Eintrag:
 | Textfelder | Keine Datei nötig (Übergabe über stdin), ein Schreibvorgang für alles, der Server lehnt veraltete Stände ab. |
 
 ## Entscheidung
+- Vaultwarden ist der einzige Speicher für Kunden, Lizenzen, Schlüsselpaare und Zähler. Es gibt keine
+  lokale Datei, keinen Zwischenordner und keinen Cache, auch nicht verschlüsselt. Vorhandene Schlüssel
+  werden von dort gelesen und weiterverwendet, neue sofort dort hinterlegt.
+- Der Import liest die alten Dateien an ihrem Ort und schreibt direkt in den Tresor.
 - Ein Eintrag „HälpMi InstallCreator – Kundendaten“ (sichere Notiz). Das JSON mit Schema-`Version`
   liegt in Textfeldern zu je 3.000 Zeichen. Keine verborgenen Felder, weil `bw` deren alte Werte bei
   jeder Änderung in den Passwortverlauf kopiert.
@@ -27,9 +31,15 @@ Möglichkeiten für die Ablage in einem Tresor-Eintrag:
   verglichen, beim Schreiben prüft der Server das Änderungsdatum, danach wird zurückgelesen. Bei
   einem Konflikt lädt das Programm neu und wendet die Änderung erneut an (höchstens drei Versuche).
 - Beim Bauen: erst Kunde und Schlüssel sichern, dann kompilieren, dann den Build eintragen, dann den
-  Installer in den Ausgabeordner legen. Scheitert das Speichern, gibt es keinen Installer.
-- `bw` bekommt einen eigenen Datenordner; eine Anmeldung in der normalen CLI bleibt unberührt.
-  Master-Passwort und Sitzung gehen nur als Umgebungsvariable an den einzelnen `bw`-Prozess, Daten nur
+  Installer in den Ausgabeordner legen. Scheitert das Speichern, gibt es keinen Installer. Der
+  Zwischenstand `installer/UserInstallerPayload` wird nach dem Bauen gelöscht.
+- `bw` legt Anmeldung und verschlüsselte Tresor-Kopie immer in einer Datei (`data.json`) ab. Der
+  Install-Creator hält deren Inhalt im Arbeitsspeicher, legt die Datei nur für die Dauer eines Befehls in
+  einen eigenen Temp-Ordner und löscht ihn danach. Reste eines Absturzes löscht der nächste Start. Eine
+  Anmeldung in der normalen CLI bleibt unberührt.
+- Lokal gemerkt werden nur die Server-Adresse und eine zufällige Gerätekennung. Ohne sie hielte
+  Vaultwarden jeden Start für ein neues Gerät (Liste der Geräte, Benachrichtigung per E-Mail).
+- Master-Passwort und Sitzung gehen nur als Umgebungsvariable an den einzelnen `bw`-Prozess, Daten nur
   über stdin. Einzige Ausnahme: Den 2FA-Code nimmt `bw` nur als Argument an; er gilt einmalig.
 - Vor der Anmeldung wird geprüft, dass `bw` wirklich die eingetragene Adresse verwendet. Nur `https`
   (Ausnahme: der eigene Rechner).

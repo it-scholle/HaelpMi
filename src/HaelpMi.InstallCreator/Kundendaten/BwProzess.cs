@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 
 namespace HaelpMi.InstallCreator.Kundendaten;
 
@@ -20,11 +21,29 @@ internal interface IBwProzess
     Task<BwErgebnis> AusfuehrenAsync(IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim = null, string? eingabe = null);
 }
 
-/// <summary>Startet die offizielle Bitwarden-CLI.</summary>
-internal sealed class BwProzess(string programm, string datenOrdner, TimeSpan zeitlimit) : IBwProzess
+/// <summary>
+/// Startet die offizielle Bitwarden-CLI. bw legt seinen Zustand (Anmeldung und verschlüsselte Tresor-Kopie)
+/// immer in einer Datei ab. Damit nichts davon auf der Platte bleibt, liegt er zwischen den Aufrufen nur im
+/// Arbeitsspeicher; die Datei gibt es nur, solange ein bw-Befehl läuft.
+/// </summary>
+/// <param name="tempOrdner">Hier entsteht je Aufruf ein eigener Ordner, der danach gelöscht wird.</param>
+/// <param name="geraeteId">Ohne feste Kennung hielte Vaultwarden jeden Start für ein neues Gerät.</param>
+internal sealed class BwProzess(string programm, string tempOrdner, Guid geraeteId, TimeSpan zeitlimit) : IBwProzess
 {
+    internal const string OrdnerVorsilbe = "haelpmi-bw-";
+    internal const string ZustandsDatei = "data.json";
+
+    // Schlüssel der Gerätekennung in der Zustandsdatei von bw (APP_ID_KEY im Quelltext der Clients).
+    private const string GeraeteSchluessel = "global_applicationId_appId";
+
+    private readonly SemaphoreSlim _sperre = new(1, 1);
+    private readonly List<string> _nichtGeloescht = [];
+    private byte[] _zustand = JsonSerializer.SerializeToUtf8Bytes(
+        new Dictionary<string, string> { [GeraeteSchluessel] = geraeteId.ToString() });
+
     // Könnten Tresorinhalte in die Ausgabe schreiben, bw umleiten oder die Zertifikatsprüfung abschalten.
     private static readonly string[] EntfernteVariablen = ["NODE_OPTIONS", "NODE_DEBUG", "NODE_TLS_REJECT_UNAUTHORIZED"];
+    private static readonly TimeSpan BeendenZeitlimit = TimeSpan.FromSeconds(5);
     private static readonly string[] EntfernteVorsilben = ["BW_", "BITWARDENCLI_"];
 
     /// <summary>Nur bw.exe, nicht bw.cmd (npm): Batch-Dateien werten Sonderzeichen in Argumenten aus.</summary>
@@ -41,7 +60,57 @@ internal sealed class BwProzess(string programm, string datenOrdner, TimeSpan ze
             .FirstOrDefault(File.Exists);
     }
 
+    /// <summary>Entfernt, was nach einem Absturz oder Stromausfall mitten in einem bw-Befehl liegen blieb.</summary>
+    /// <param name="mindestalter">Länger als das Zeitlimit eines Befehls, sonst träfe es einen zweiten laufenden InstallCreator.</param>
+    /// <returns>Ordner, die sich nicht löschen ließen.</returns>
+    public static async Task<List<string>> ResteLoeschenAsync(string tempOrdner, TimeSpan mindestalter)
+    {
+        List<string> geblieben = [];
+        foreach (var ordner in Directory.GetDirectories(tempOrdner, OrdnerVorsilbe + "*"))
+        {
+            if (DateTime.UtcNow - Directory.GetCreationTimeUtc(ordner) >= mindestalter && !await KurzlebigerOrdner.LoeschenAsync(ordner))
+            {
+                geblieben.Add(ordner);
+            }
+        }
+        return geblieben;
+    }
+
     public async Task<BwErgebnis> AusfuehrenAsync(IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim = null, string? eingabe = null)
+    {
+        await _sperre.WaitAsync();
+        var ordner = Path.Combine(tempOrdner, OrdnerVorsilbe + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(ordner);
+            var datei = Path.Combine(ordner, ZustandsDatei);
+            await File.WriteAllBytesAsync(datei, _zustand);
+            var ergebnis = await StartenAsync(ordner, argumente, geheim, eingabe);
+            // Nach einem Abbruch (Ausnahme) gilt der alte Zustand weiter: Die Datei kann halb geschrieben sein.
+            _zustand = await File.ReadAllBytesAsync(datei);
+            return ergebnis;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new TresorException($"Die Bitwarden-CLI kann im Ordner für temporäre Dateien nicht arbeiten. Bitte freien Speicherplatz und Schreibrechte prüfen: {tempOrdner}");
+        }
+        finally
+        {
+            // Ein gesperrter Ordner kommt beim nächsten Aufruf wieder dran, spätestens beim nächsten Start.
+            _nichtGeloescht.Add(ordner);
+            foreach (var rest in _nichtGeloescht.ToList())
+            {
+                if (await KurzlebigerOrdner.LoeschenAsync(rest))
+                {
+                    _nichtGeloescht.Remove(rest);
+                }
+            }
+            _sperre.Release();
+        }
+    }
+
+    private async Task<BwErgebnis> StartenAsync(
+        string datenOrdner, IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim, string? eingabe)
     {
         var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
         var start = new ProcessStartInfo(programm)
@@ -59,7 +128,7 @@ internal sealed class BwProzess(string programm, string datenOrdner, TimeSpan ze
         {
             start.ArgumentList.Add(argument);
         }
-        UmgebungSetzen(start.Environment, geheim);
+        UmgebungSetzen(start.Environment, datenOrdner, geheim);
 
         using var prozess = new Process { StartInfo = start };
         try
@@ -82,13 +151,13 @@ internal sealed class BwProzess(string programm, string datenOrdner, TimeSpan ze
         }
         catch (OperationCanceledException)
         {
-            Beenden(prozess);
+            await BeendenAsync(prozess);
             throw new TresorException(
                 $"Vaultwarden hat nach {zeitlimit.TotalSeconds:0} Sekunden nicht geantwortet. Bitte Netzwerk bzw. VPN prüfen und noch einmal versuchen.");
         }
     }
 
-    private void UmgebungSetzen(IDictionary<string, string?> umgebung, IReadOnlyDictionary<string, string>? geheim)
+    private static void UmgebungSetzen(IDictionary<string, string?> umgebung, string datenOrdner, IReadOnlyDictionary<string, string>? geheim)
     {
         var entfernen = umgebung.Keys.Where(k =>
             EntfernteVariablen.Contains(k, StringComparer.OrdinalIgnoreCase) ||
@@ -123,11 +192,18 @@ internal sealed class BwProzess(string programm, string datenOrdner, TimeSpan ze
         }
     }
 
-    private static void Beenden(Process prozess)
+    private static async Task BeendenAsync(Process prozess)
     {
         try
         {
             prozess.Kill(entireProcessTree: true);
+            // Vorher ließe sich der Datenordner nicht löschen, oder bw legte ihn noch einmal an.
+            using var warten = new CancellationTokenSource(BeendenZeitlimit);
+            await prozess.WaitForExitAsync(warten.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Das Löschen des Datenordners versucht es trotzdem; den Rest übernimmt der nächste Start.
         }
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
         {

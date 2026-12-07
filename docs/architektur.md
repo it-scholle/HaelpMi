@@ -137,8 +137,9 @@ Install-Creator (nur Entwickler-Rechner): Kunden, Lizenzen, Schlüsselpaare und 
 gebauten Installer liegen ausschließlich in Vaultwarden (Eintrag „HälpMi InstallCreator –
 Kundendaten“), Zugriff nur über die Bitwarden-CLI. `KundenSpeicher` hält den geladenen Stand im
 Arbeitsspeicher, `BwTresor` liest und schreibt ihn mit Konfliktprüfung. Lokal unter
-`%LocalAppData%\HaelpMi-InstallCreator` liegen nur `einstellungen.json` (Server-Adresse), `bw\`
-(Datenordner der CLI, Tresor-Kopie nur verschlüsselt und nur während der Sitzung) und `crash.log`.
+`%LocalAppData%\HaelpMi-InstallCreator` liegen nur `einstellungen.json` (Server-Adresse, zufällige
+Gerätekennung) und `crash.log`. Den Zustand der CLI hält `BwProzess` im Arbeitsspeicher; auf der Platte
+gibt es ihn nur im Temp-Ordner, solange ein `bw`-Befehl läuft.
 Begründung: `docs/entscheidungen/0011-kundendaten-in-vaultwarden.md`.
 
 ## Kryptografie

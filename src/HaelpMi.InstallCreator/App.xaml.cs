@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -14,6 +15,9 @@ namespace HaelpMi.InstallCreator;
 public partial class App : System.Windows.Application
 {
     private static readonly TimeSpan AbmeldeZeitlimit = TimeSpan.FromSeconds(15);
+
+    // Deutlich länger als das Zeitlimit eines bw-Befehls.
+    private static readonly TimeSpan BwResteMindestalter = TimeSpan.FromMinutes(10);
 
     private BwTresor? _tresor;
 
@@ -32,6 +36,8 @@ public partial class App : System.Windows.Application
             // eingetragener Kundenname/Passwort im Fenster bleiben so erhalten.
             args.Handled = true;
         };
+
+        _ = Task.Run(BwResteLoeschenAsync);
 
         try
         {
@@ -63,13 +69,29 @@ public partial class App : System.Windows.Application
         }
     }
 
+    private static async Task BwResteLoeschenAsync()
+    {
+        try
+        {
+            var geblieben = await BwProzess.ResteLoeschenAsync(Path.GetTempPath(), BwResteMindestalter);
+            if (geblieben.Count > 0)
+            {
+                throw new InvalidOperationException($"Nicht gelöscht: {string.Join(", ", geblieben)}");
+            }
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.Log("Reste der Bitwarden-CLI löschen", ex);
+        }
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         if (_tresor is { } tresor)
         {
             try
             {
-                // Task.Run, weil der UI-Thread hier blockiert. Klappt das Abmelden nicht, holt es der nächste Start nach.
+                // Task.Run, weil der UI-Thread hier blockiert. Klappt das Abmelden nicht, endet die Anmeldung mit diesem Prozess.
                 Task.Run(tresor.AbmeldenAsync).Wait(AbmeldeZeitlimit);
             }
             catch (AggregateException ex)
