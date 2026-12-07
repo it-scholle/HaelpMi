@@ -31,6 +31,10 @@ public partial class GeraetATests
         }
     }
 
+    [Fact, TestPriority(166), Trait("Bereich", "Bedienung")]
+    public Task T39_Tastenkuerzelfeld_LoestKeinenAlarmAus() =>
+        Artefakte.SichereAsync(nameof(T39_Tastenkuerzelfeld_LoestKeinenAlarmAus), Dashboardwege.EigenesKuerzelErneutEingebenAsync);
+
     /// <summary>Nach T29, vor T27: C wird dabei deinstalliert und gelöscht.</summary>
     [Fact, TestPriority(167), Trait("Teil", DreiGeraete.Teil), Trait("Bereich", "Bedienung")]
     public Task T37_Geraet_MarkierenUndLoeschen() =>

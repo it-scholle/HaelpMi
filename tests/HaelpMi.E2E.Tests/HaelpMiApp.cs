@@ -387,36 +387,33 @@ internal sealed class HaelpMiApp : IDisposable
         return pid;
     }
 
-    /// <summary>Einträge aus audit.log (alle <see cref="E2EUmgebung.LogOrdner"/>) mit Zeitstempel ab <paramref name="seit"/>.</summary>
+    /// <summary>Einträge aus audit.log mit Zeitstempel ab <paramref name="seit"/>.</summary>
     public static List<string> AuditLogZeilen(DateTimeOffset seit)
     {
         var zeilen = new List<string>();
-        foreach (var ordner in E2EUmgebung.LogOrdner())
+        var datei = Path.Combine(E2EUmgebung.DatenOrdner, "audit.log");
+        if (!File.Exists(datei))
         {
-            var datei = Path.Combine(ordner, "audit.log");
-            if (!File.Exists(datei))
-            {
-                continue;
-            }
+            return zeilen;
+        }
 
-            try
+        try
+        {
+            using var stream = new FileStream(datei, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var leser = new StreamReader(stream);
+            while (leser.ReadLine() is { } zeile)
             {
-                using var stream = new FileStream(datei, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                using var leser = new StreamReader(stream);
-                while (leser.ReadLine() is { } zeile)
+                var tab = zeile.IndexOf('\t');
+                if (tab > 0
+                    && DateTimeOffset.TryParse(zeile[..tab], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var zeit)
+                    && zeit >= seit)
                 {
-                    var tab = zeile.IndexOf('\t');
-                    if (tab > 0
-                        && DateTimeOffset.TryParse(zeile[..tab], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var zeit)
-                        && zeit >= seit)
-                    {
-                        zeilen.Add(zeile);
-                    }
+                    zeilen.Add(zeile);
                 }
             }
-            catch (IOException)
-            {
-            }
+        }
+        catch (IOException)
+        {
         }
 
         return zeilen;
