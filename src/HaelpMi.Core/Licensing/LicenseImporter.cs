@@ -72,6 +72,11 @@ public static class LicenseImporter
         }
 
         var currentCheck = LicenseReader.Load(destinationFilePath, ownCustomerGroupId, publicKeyBytes);
+        if (currentCheck.ReadFailedSinceUtc is not null)
+        {
+            return new LicenseImportDiagnosis(LicenseImportOutcome.CurrentLicenseUnreadable, license);
+        }
+
         if (currentCheck.Status == LicenseStatus.Valid && LicensePackageComparer.IsDowngrade(license, currentCheck.License!))
         {
             JsonFileStore.Save(pendingFilePath, license);
@@ -107,6 +112,18 @@ public static class LicenseImporter
         if (checkResult.License is null)
         {
             return false; // nicht lesbar, Signatur ungültig, oder falsche Kundengruppe
+        }
+
+        if (currentLicense is null)
+        {
+            // Kein bekannter Stand heißt nicht, dass es keine Datei gibt: Sie kann beim Start nur gesperrt gewesen sein.
+            var onDisk = LicenseReader.Load(destinationFilePath, ownCustomerGroupId, publicKeyBytes);
+            if (onDisk.ReadFailedSinceUtc is not null)
+            {
+                return false;
+            }
+
+            currentLicense = onDisk.License;
         }
 
         if (currentLicense is not null && !IsBetterThan(checkResult.License, currentLicense, DateTime.UtcNow))
@@ -205,6 +222,9 @@ public enum LicenseImportOutcome
     /// siehe <see cref="LicenseImporter.ImportFromKeyText(string, Guid, byte[])"/>.
     /// </summary>
     PendingDowngrade,
+
+    /// <summary>Die aktive Lizenzdatei ist da, aber gerade nicht lesbar - NICHT übernommen, sonst könnte eine größere Lizenz verloren gehen.</summary>
+    CurrentLicenseUnreadable,
 }
 
 /// <summary>

@@ -226,6 +226,8 @@ public partial class App : System.Windows.Application
         ShowLicenseReminderToastIfNeeded(isPostInstallStart, "Start");
         _licenseRecheckTimer = new System.Threading.Timer(_ => Dispatcher.BeginInvoke(() => ReloadLicense("Timer")));
         ScheduleLicenseRecheck();
+        Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        Microsoft.Win32.SystemEvents.TimeChanged += OnSystemTimeChanged;
         // Issue #61-Nachtrag: bewusst unconditional (kein isPostInstallStart-Filter wie
         // oben) - eine frische Installation hat nie Removed=true (neue DeviceId, siehe
         // OwnSettings.DeviceId), ein reparierter/aktualisierter Bestand hat die Markierung
@@ -280,7 +282,7 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        var mayOpenDashboard = DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment.Role);
+        var mayOpenDashboard = DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment);
         var due = LicenseReminderTrigger.ShouldShow(previous, warning.Level, isUserDevice: !mayOpenDashboard, LicenseReminderStateStore.IsSnoozed(now));
         BetriebsLog.Info(LicenseCheckLog.Modul, LicenseCheckLog.Pruefung(anlass, _license, previous, warning.Level, due, null, nextCheck, now));
         if (!due)
@@ -334,7 +336,7 @@ public partial class App : System.Windows.Application
     {
         try
         {
-            _license = LicenseRuntime.LoadCurrent(_deployment.CustomerGroupId, Convert.FromHexString(_deployment.LicensePublicKeyHex));
+            _license = LicenseRuntime.LoadCurrent(_deployment.CustomerGroupId, Convert.FromHexString(_deployment.LicensePublicKeyHex), _license);
             RefreshLicenseLimitState();
             ShowLicenseReminderToastIfNeeded(isPostInstallStart: false, anlass);
         }
@@ -348,6 +350,18 @@ public partial class App : System.Windows.Application
             ScheduleLicenseRecheck();
         }
     }
+
+    // Der Timer zählt verstrichene Laufzeit, nicht die Uhrzeit: Nach Standby oder einer Uhrumstellung käme die Prüfung zu spät.
+    private void OnPowerModeChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == Microsoft.Win32.PowerModes.Resume)
+        {
+            Dispatcher.BeginInvoke(() => ReloadLicense("Standby beendet"));
+        }
+    }
+
+    private void OnSystemTimeChanged(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(() => ReloadLicense("Uhrzeit geändert"));
 
     private void ScheduleLicenseRecheck()
     {
@@ -366,7 +380,7 @@ public partial class App : System.Windows.Application
         // bis zum nächsten Programmneustart wirkungslos - "Aktivierung ... durch neue
         // Lizenz" (Issue #59) braucht den frischen Stand sofort, nicht erst danach.
         // Sofort lesen, damit der Announce unten schon die neue Lizenz trägt; Hinweis und Timer auf dem UI-Thread.
-        _license = LicenseRuntime.LoadCurrent(_deployment.CustomerGroupId, Convert.FromHexString(_deployment.LicensePublicKeyHex));
+        _license = LicenseRuntime.LoadCurrent(_deployment.CustomerGroupId, Convert.FromHexString(_deployment.LicensePublicKeyHex), _license);
         Dispatcher.BeginInvoke(() =>
         {
             _licenseReminderToast?.Close();
@@ -422,7 +436,7 @@ public partial class App : System.Windows.Application
         }
 
         // Lesen gleich hier für die Audit-Zeile; Hinweis und Timer auf dem UI-Thread (wir sind im Discovery-Empfang).
-        _license = LicenseRuntime.LoadCurrent(_deployment.CustomerGroupId, Convert.FromHexString(_deployment.LicensePublicKeyHex));
+        _license = LicenseRuntime.LoadCurrent(_deployment.CustomerGroupId, Convert.FromHexString(_deployment.LicensePublicKeyHex), _license);
         Dispatcher.BeginInvoke(() => ReloadLicense("Lizenz von Peer übernommen"));
         _auditLog.Append($"Lizenz von Peer deviceId={info.DeviceId} übernommen (IssuedAtUtc={_license.License?.IssuedAtUtc:O})");
 
@@ -441,8 +455,13 @@ public partial class App : System.Windows.Application
     private void OnPeerPendingLicenseObserved(object? sender, PeerPendingLicenseInfo info)
     {
         var publicKeyBytes = Convert.FromHexString(_deployment.LicensePublicKeyHex);
-        var ownPending = LicenseReader.LoadPending(_deployment.CustomerGroupId, publicKeyBytes).License;
-        var adopted = LicenseImporter.TryAdoptPendingFromPeer(info.PendingLicenseKeyText, _deployment.CustomerGroupId, publicKeyBytes, _license.License, ownPending);
+        var ownPending = LicenseReader.LoadPending(_deployment.CustomerGroupId, publicKeyBytes);
+        if (ownPending.ReadFailedSinceUtc is not null || _license is { License: null, ReadFailedSinceUtc: not null })
+        {
+            return; // Ohne lesbaren eigenen Stand fehlt der Vergleich; eine veraltete Vormerkung könnte sich sonst durchsetzen.
+        }
+
+        var adopted = LicenseImporter.TryAdoptPendingFromPeer(info.PendingLicenseKeyText, _deployment.CustomerGroupId, publicKeyBytes, _license.License, ownPending.License);
         if (!adopted)
         {
             return;
@@ -755,6 +774,7 @@ public partial class App : System.Windows.Application
         _ipcServer.On(IpcCommandType.SelfTest, HandleSelfTestRequestAsync);
         _ipcServer.On(IpcCommandType.LicenseRenewed, HandleLicenseRenewedRequestAsync);
         _ipcServer.On(IpcCommandType.OwnLicenseOverrideChanged, HandleOwnLicenseOverrideChangedRequestAsync);
+        _ipcServer.OnHold(IpcCommandType.HotkeyCapture, () => _hotkey!.Suspend());
         _ipcServer.Start();
 
         var executablePath = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
@@ -833,6 +853,7 @@ public partial class App : System.Windows.Application
         _discovery.OwnDeviceRemovedObserved += OnOwnDeviceRemoved;
 
         _configSync = new ConfigSyncService(BuildIdentity, _deviceStore.Load, _auditLog.Append);
+        _configSync.SettingsApplied += (_, settings) => _settings = settings;
         _configSync.ConfigApplied += (_, _) =>
         {
             RegisterHotkeysFromConfig();
@@ -874,6 +895,7 @@ public partial class App : System.Windows.Application
 
         _hotkey = new GlobalHotkey();
         _hotkey.ProfilePressed += OnProfileHotkeyPressed;
+        _hotkey.RegistrationFailed += (profileId, error) => _auditLog.Append($"hotkey registration failed for profile={profileId}: {error}");
         RegisterHotkeysFromConfig();
 
         InitializeTrayIcon();
@@ -922,7 +944,7 @@ public partial class App : System.Windows.Application
         // Nutzerwunsch 06.08.2026: "HälpMi öffnen" beschrieb nicht, was dahinter passiert -
         // für den User-Fall (eigene Hotkeys/Empfängerkreise) ist "konfigurieren" treffender.
         menu.Items.Add("HälpMi konfigurieren", null, (_, _) => OpenConfigOrDashboard());
-        if (DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment.Role))
+        if (DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment))
         {
             // Nutzerwunsch 06.08.2026: Admin soll das Dashboard direkt aus dem Tray
             // erreichen, ohne erst über die normale Konfiguration den dortigen Dashboard-
@@ -995,11 +1017,7 @@ public partial class App : System.Windows.Application
     private void RegisterHotkeysFromConfig()
     {
         var config = _sharedConfigStore.LoadOrCreate();
-        var errors = _hotkey!.ReplaceAll(config.AlarmProfiles.Select(p => (p.Id, p.Hotkey)));
-        foreach (var (profileId, error) in errors)
-        {
-            _auditLog.Append($"hotkey registration failed for profile={profileId}: {error}");
-        }
+        _hotkey!.ReplaceAll(config.AlarmProfiles.Select(p => (p.Id, p.Hotkey)));
     }
 
     private void OnProfileHotkeyPressed(Guid profileId)
@@ -1082,6 +1100,8 @@ public partial class App : System.Windows.Application
         }
 
         _hotkey?.Dispose();
+        Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        Microsoft.Win32.SystemEvents.TimeChanged -= OnSystemTimeChanged;
         _licenseRecheckTimer?.Dispose();
         _ = _listener?.DisposeAsync();
         _ = _feedbackChannel?.DisposeAsync();

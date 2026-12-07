@@ -76,6 +76,8 @@ public partial class AdminDashboardWindow : Window
     private DeviceGroup? _selectedGroup;
     private AlarmProfile? _selectedProfile;
     private HotkeyDefinition? _capturedProfileHotkey;
+    private Key _lastHotkeyInputKey;
+    private readonly HotkeyCaptureGuard _hotkeyCaptureGuard;
 
     // Welcher Sender (Gerät/Raum/Gruppe) gerade in der rechten Spalte bearbeitet wird -
     // unabhängig davon, ob er schon Empfänger hat oder gerade zum ersten Mal konfiguriert wird.
@@ -120,6 +122,7 @@ public partial class AdminDashboardWindow : Window
     {
         InitializeComponent();
         _context = context;
+        _hotkeyCaptureGuard = new HotkeyCaptureGuard(context.SuspendAlarmHotkeys);
 
         VersionText.Text = $"v{LiveIdentityFactory.CurrentProgramVersion}";
 
@@ -134,10 +137,15 @@ public partial class AdminDashboardWindow : Window
         _deviceFileWatcher.Changed += (_, _) => RefreshDeviceDerivedViews();
         Closed += (_, _) =>
         {
+            _hotkeyCaptureGuard.Stop();
             ReleaseAllLocks();
             _deviceFileWatcher.Dispose();
         };
     }
+
+    /// <summary>Auswahl in „Alarm-Profile“ und „Gruppen“: nur Geräte, die ein Alarm erreicht. Alle Geräte zeigt nur „Geräte / Lizenz“.</summary>
+    private List<DeviceEntry> LoadActiveDevices() =>
+        RecipientResolver.OnlyActive(_context.LoadDevices().Append(_context.LoadOwnDevice()), _context.GetDisabledDeviceIds());
 
     // Nur die Geräte-abgeleiteten Anzeigen auffrischen (Gruppen-Geräteliste inkl.
     // Zusammenfassung, Sender-/Empfänger-Spalten) - Gruppen-/Profil-AUSWAHL und deren Locks
@@ -400,8 +408,9 @@ public partial class AdminDashboardWindow : Window
             // frisch importierte, jetzt ausreichende Lizenz ließ das Lizenzlimit-Banner
             // unverändert bis zur nächsten Geräteliste-Änderung stehen, obwohl
             // GetDisabledDeviceIds() (rein aus der eigenen Lizenz + bekannten Peers
-            // berechnet) sofort ein anderes Ergebnis geliefert hätte.
-            RefreshLicenseLimitBanner();
+            // berechnet) sofort ein anderes Ergebnis geliefert hätte. Dasselbe gilt für die
+            // Sender-, Empfänger- und Gruppenlisten, die gesperrte Geräte ausblenden.
+            RefreshDeviceDerivedViews();
 
             // Nutzerwunsch 08.09.2026: dasselbe gilt für den x/y-Zähler und die Ein/Aus-
             // Schalter im Geräte-Tab - eine neue Lizenz ändert sofort, wie viele Geräte
@@ -567,7 +576,7 @@ public partial class AdminDashboardWindow : Window
         }
 
         // IsChecked spiegelt bereits den neuen (vom Nutzer gewünschten) Zustand wider, bevor
-        // Click feuert (Standardverhalten von ToggleButton) - RefreshDevicesTab() unten baut
+        // Click feuert (Standardverhalten von ToggleButton) - RefreshDeviceDerivedViews() unten baut
         // die Liste ohnehin komplett aus dem tatsächlich gespeicherten Stand neu auf.
         // Nie ForceEnabled, auch nicht für das eigene Admin-Gerät (Missbrauchsschutz, siehe
         // DiscoveryService.AnnounceSelfLicenseOverrideAsync).
@@ -581,7 +590,8 @@ public partial class AdminDashboardWindow : Window
             _context.SetDeviceLicenseOverride(deviceId, newOverride);
         }
 
-        RefreshDevicesTab();
+        // Das eigene Gerät steht nicht in devices.json, der Datei-Wächter meldet seine Änderung nicht.
+        RefreshDeviceDerivedViews();
     }
 
     private void DeleteDeviceButton_Click(object sender, RoutedEventArgs e)
@@ -797,7 +807,9 @@ public partial class AdminDashboardWindow : Window
         }
 
         var isBuiltInAll = _selectedGroup.IsBuiltInAllDevicesGroup;
+        var activeIds = LoadActiveDevices().Select(d => d.DeviceId).ToHashSet();
         GroupDevicesList.ItemsSource = _deviceChoices
+            .Where(d => activeIds.Contains(d.DeviceId))
             .Select(d => new GroupDeviceChoice(d.DeviceId, d.DisplayName, isBuiltInAll || _selectedGroup.DeviceIds.Contains(d.DeviceId)))
             .ToList();
     }
@@ -811,16 +823,16 @@ public partial class AdminDashboardWindow : Window
             return;
         }
 
-        var members = _selectedGroup.IsBuiltInAllDevicesGroup
-            ? _context.LoadDevices().Append(_context.LoadOwnDevice()).ToList()
-            : _context.LoadDevices().Where(d => _selectedGroup.DeviceIds.Contains(d.DeviceId)).ToList();
+        var members = LoadActiveDevices()
+            .Where(d => _selectedGroup.IsBuiltInAllDevicesGroup || _selectedGroup.DeviceIds.Contains(d.DeviceId))
+            .ToList();
         var rooms = members.Select(d => string.IsNullOrWhiteSpace(d.RoomName) ? "kein Raum" : d.RoomName)
             .Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(r => r, StringComparer.CurrentCultureIgnoreCase).ToList();
         var users = members.Select(d => d.User).Where(u => !string.IsNullOrWhiteSpace(u))
             .Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(u => u, StringComparer.CurrentCultureIgnoreCase).ToList();
 
-        GroupRoomsSummaryText.Text = rooms.Count > 0 ? string.Join(", ", rooms) : "(keine Geräte in dieser Gruppe)";
-        GroupUsersSummaryText.Text = users.Count > 0 ? string.Join(", ", users) : "(keine Geräte in dieser Gruppe)";
+        GroupRoomsSummaryText.Text = rooms.Count > 0 ? string.Join(", ", rooms) : "(keine aktiven Geräte in dieser Gruppe)";
+        GroupUsersSummaryText.Text = users.Count > 0 ? string.Join(", ", users) : "(keine aktiven Geräte in dieser Gruppe)";
     }
 
     private async void NewGroupButton_Click(object sender, RoutedEventArgs e)
@@ -1095,17 +1107,32 @@ public partial class AdminDashboardWindow : Window
         }
     }
 
+    // Der Tastaturfokus geht auch verloren, wenn ein anderes Fenster nach vorne kommt; der Alarm ist dann wieder scharf.
+    private void ProfileHotkeyBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => _hotkeyCaptureGuard.Start();
+
+    private void ProfileHotkeyBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => _hotkeyCaptureGuard.Stop();
+
     // Escape löste bisher "Tastenkürzel löschen" aus - das verhindert, Escape selbst als
     // Hotkey zu benutzen. Entf/Rücktaste übernehmen jetzt das Löschen, Escape ist ein
     // normal erfassbarer Key wie jeder andere (Nutzerwunsch 04.08.2026).
     private void ProfileHotkeyBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (HotkeyInputHelper.IsFocusNavigation(e.Key, Keyboard.Modifiers))
+        {
+            return;
+        }
+
         e.Handled = true;
+        if (e.IsRepeat)
+        {
+            return; // Wer Strg/Alt zuerst loslässt, bekäme sonst durch die Tastenwiederholung die Taste allein als Kürzel.
+        }
+
         if (e.Key is Key.Delete or Key.Back)
         {
             _capturedProfileHotkey = null;
             ProfileHotkeyBox.Text = "Kein Tastenkürzel";
-            SaveProfileHotkeyAsync();
+            AcceptHotkeyInput(e.Key);
             return;
         }
 
@@ -1117,7 +1144,29 @@ public partial class AdminDashboardWindow : Window
 
         _capturedProfileHotkey = hotkey;
         ProfileHotkeyBox.Text = hotkey.Format();
+        AcceptHotkeyInput(KeyInterop.KeyFromVirtualKey(hotkey.VirtualKeyCode));
+    }
+
+    private void AcceptHotkeyInput(Key key)
+    {
+        _lastHotkeyInputKey = key;
+        _hotkeyCaptureGuard.Accept();
         SaveProfileHotkeyAsync();
+    }
+
+    private void ProfileHotkeyBox_PreviewKeyUp(object sender, KeyEventArgs e)
+    {
+        // Key.None (noch keine Eingabe, oder Taste ohne WPF-Entsprechung) lehnt IsKeyDown mit einer Ausnahme ab.
+        var keysStillDown = Keyboard.Modifiers != ModifierKeys.None
+            || (_lastHotkeyInputKey != Key.None && Keyboard.IsKeyDown(_lastHotkeyInputKey));
+        if (_hotkeyCaptureGuard.ShouldLeave(keysStillDown))
+        {
+            // Nicht ins nächste Eingabefeld: Weitere Tasten (z. B. Entf zum Löschen) würden dort den Schwellwert ändern.
+            if (!ProfileHotkeyHint.Focus())
+            {
+                Keyboard.ClearFocus();
+            }
+        }
     }
 
     private async void NewProfileButton_Click(object sender, RoutedEventArgs e)
@@ -1217,13 +1266,13 @@ public partial class AdminDashboardWindow : Window
             return;
         }
 
-        var oldFormat = _selectedProfile.Hotkey?.Format() ?? "keins";
-        var newFormat = _capturedProfileHotkey?.Format() ?? "keins";
-        if (oldFormat == newFormat)
+        if (_selectedProfile.Hotkey == _capturedProfileHotkey)
         {
             return;
         }
 
+        var oldFormat = _selectedProfile.Hotkey?.Format() ?? "keins";
+        var newFormat = _capturedProfileHotkey?.Format() ?? "keins";
         var capturedHotkey = _capturedProfileHotkey;
         await SaveProfileFieldAsyncCore("Tastenkürzel", oldFormat, newFormat, cfg =>
         {
@@ -1322,9 +1371,27 @@ public partial class AdminDashboardWindow : Window
         }
 
         var ownDevice = _context.LoadOwnDevice();
-        var devices = _context.LoadDevices().Append(ownDevice).ToList();
+        var devices = LoadActiveDevices();
         var groups = _config.DeviceGroups;
         var assignments = _selectedProfile.RecipientAssignments;
+
+        // Ein ausgeblendeter Sender (inzwischen deaktiviert) darf nicht unsichtbar weiter bearbeitet werden.
+        bool IsListed(EntityRef entityRef) => entityRef.Kind switch
+        {
+            EntityKind.Device => devices.Any(d => d.DeviceId == entityRef.Id),
+            EntityKind.Room => devices.Any(d => EntityRef.RoomId(d.RoomNumber) == entityRef.Id),
+            _ => true,
+        };
+        if (_selectedSenderRef is { } selected && !IsListed(selected))
+        {
+            _selectedSenderRef = null;
+        }
+        _transferTargets.RemoveWhere(target => !IsListed(target));
+        if (_isTransferMode && _transferSourceSenderRef is { } source && !IsListed(source))
+        {
+            ExitTransferModeSilently();
+            ProfileStatusText.Text = "Übertragen abgebrochen: Der gewählte Sender ist nicht mehr aktiv.";
+        }
 
         SenderChoice Build(EntityRef entityRef, string displayName)
         {
@@ -1369,7 +1436,7 @@ public partial class AdminDashboardWindow : Window
 
         var assigned = _selectedProfile.RecipientAssignments.FirstOrDefault(a => a.Sender == senderRef)?.Recipients ?? new List<EntityRef>();
         var ownDevice = _context.LoadOwnDevice();
-        var devices = _context.LoadDevices().Append(ownDevice).ToList();
+        var devices = LoadActiveDevices();
         var groups = _config.DeviceGroups;
 
         RecipientUsersList.ItemsSource = devices

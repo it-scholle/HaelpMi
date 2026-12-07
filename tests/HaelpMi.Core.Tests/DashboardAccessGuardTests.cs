@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Runtime;
 using HaelpMi.Core.Storage;
@@ -45,6 +46,54 @@ public class DashboardAccessGuardTests
         // z. B. eine vor Issue #10 installierte Bestandsmaschine ohne installed-by.json -
         // fail-closed statt fail-open, siehe DashboardAccessGuard-Kommentar.
         Assert.False(DashboardAccessGuard.CurrentUserMayOpenDashboard(Role.Admin, installingUserName: null, currentUserName: "Fred"));
+    }
+
+    /// <summary>
+    /// Ein Installer der anderen Rolle schreibt nur deployment.json neu, settings.json behält die Rolle der
+    /// Erstinstallation. Dashboard-Freigabe und angezeigte Rolle müssen deployment.json folgen.
+    /// </summary>
+    [Theory]
+    [InlineData(Role.User, Role.Admin)]
+    [InlineData(Role.Admin, Role.User)]
+    public void Rollenwechsel_RolleKommtAusDeployment_NichtAusSettings(Role erstinstallation, Role darueberInstalliert)
+    {
+        var settings = new OwnSettings { DeviceId = Guid.NewGuid(), Role = erstinstallation };
+        var deployment = new DeploymentInfo
+        {
+            CustomerGroupId = Guid.NewGuid(),
+            CustomerNumber = 10001,
+            Role = darueberInstalliert,
+            LicensePublicKeyHex = string.Empty,
+        };
+
+        var identity = LiveIdentityFactory.Create(settings, deployment);
+
+        Assert.Equal(darueberInstalliert, identity.Role);
+        Assert.Equal(darueberInstalliert == Role.Admin, DashboardAccessGuard.CurrentUserMayOpenDashboard(identity.Role, "Fred", "Fred"));
+    }
+
+    [Fact]
+    public void Programme_LesenDieRolleNieAusSettings()
+    {
+        var src = Path.Combine(FindRepoRoot(), "src");
+        var treffer = new[] { "HaelpMi.Agent", "HaelpMi.Config", "HaelpMi.UI", "HaelpMi.Core" }
+            .SelectMany(projekt => Directory.GetFiles(Path.Combine(src, projekt), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(datei => File.ReadAllLines(datei).Select((zeile, index) => (datei, zeile, nummer: index + 1)))
+            .Where(z => Regex.IsMatch(z.zeile, @"settings(Store)?(\(\))?(\.Load\(\))?\.Role\b", RegexOptions.IgnoreCase))
+            .Select(z => $"{Path.GetFileName(z.datei)}:{z.nummer}: {z.zeile.Trim()}");
+
+        Assert.Empty(treffer);
+    }
+
+    private static string FindRepoRoot()
+    {
+        var ordner = new DirectoryInfo(AppContext.BaseDirectory);
+        while (ordner is not null && !File.Exists(Path.Combine(ordner.FullName, "HaelpMi.sln")))
+        {
+            ordner = ordner.Parent;
+        }
+
+        return ordner?.FullName ?? throw new InvalidOperationException("HaelpMi.sln nicht gefunden.");
     }
 
     [Fact]
