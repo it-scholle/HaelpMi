@@ -35,13 +35,22 @@ public class KundenSpeicherTests
         Assert.Equal(3, a.Speicher.Daten.Revision);
     }
 
-    [Fact]
-    public async Task Aendern_VerliertNichts_WennDerAndereRechnerZwischenLesenUndSchreibenSpeichert()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Aendern_VerliertNichts_WennDerAndereRechnerZwischenLesenUndSchreibenSpeichert(bool nachDemHochladen)
     {
         var a = await TestRechner.AnmeldenAsync(_server);
         await a.KundeAnlegenAsync(10001, "Musterwerk");
         var b = await TestRechner.AnmeldenAsync(_server);
-        a.Bw.VorSchreiben = () => b.KundeAnlegenAsync(10002, "Beispielamt");
+        if (nachDemHochladen)
+        {
+            a.Bw.VorAendern = () => b.KundeAnlegenAsync(10002, "Beispielamt");
+        }
+        else
+        {
+            a.Bw.VorSchreiben = () => b.KundeAnlegenAsync(10002, "Beispielamt");
+        }
 
         await a.KundeAnlegenAsync(10003, "Testhausen");
 

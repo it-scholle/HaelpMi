@@ -17,6 +17,9 @@ internal sealed class TresorServer
     public List<JsonObject> Eintraege { get; } = [];
     public List<JsonObject> Papierkorb { get; } = [];
     public List<JsonObject> Archiv { get; } = [];
+
+    /// <summary>Inhalt je Anhang-Kennung, wie ihn bw aus der Datei gelesen hat.</summary>
+    public Dictionary<string, string> Dateien { get; } = [];
     public bool Erreichbar { get; set; } = true;
     public bool ZweiterFaktorNoetig { get; set; }
     public string CodeFehler { get; set; } = "Two-step token is invalid. Try again.";
@@ -26,7 +29,8 @@ internal sealed class TresorServer
 
 /// <summary>
 /// Bildet die Teile der Bitwarden-CLI nach, auf die sich BwTresor verlässt: lokaler Stand bis zum
-/// nächsten sync, JSON über stdin, Ablehnung veralteter Stände durch den Server.
+/// nächsten sync, JSON über stdin, Ablehnung veralteter Stände durch den Server. Anhänge ändern wie bei
+/// Vaultwarden das Änderungsdatum des Eintrags nicht.
 /// </summary>
 internal sealed class BwAttrappe(TresorServer server) : IBwProzess
 {
@@ -45,6 +49,9 @@ internal sealed class BwAttrappe(TresorServer server) : IBwProzess
     /// <summary>Läuft vor jedem schreibenden Aufruf, z. B. um einen zweiten Rechner dazwischenfunken zu lassen.</summary>
     public Func<Task>? VorSchreiben { get; set; }
 
+    /// <summary>Wie <see cref="VorSchreiben"/>, aber erst nach dem Hochladen, unmittelbar vor der Änderung des Eintrags.</summary>
+    public Func<Task>? VorAendern { get; set; }
+
     /// <summary>Überschreibt die Antwort auf einen Befehl (erstes Argument).</summary>
     public Dictionary<string, BwErgebnis> FesteAntworten { get; } = [];
 
@@ -58,7 +65,8 @@ internal sealed class BwAttrappe(TresorServer server) : IBwProzess
         return Task.CompletedTask;
     }
 
-    public async Task<BwErgebnis> AusfuehrenAsync(IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim = null, string? eingabe = null)
+    public async Task<BwErgebnis> AusfuehrenAsync(
+        IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim = null, string? eingabe = null, BwAnhang? anhang = null)
     {
         Aufrufe.Add(argumente);
         if (!_adresseBestaetigt && geheim?.GetValueOrDefault("http_proxy") is null)
@@ -108,7 +116,18 @@ internal sealed class BwAttrappe(TresorServer server) : IBwProzess
                     VorSchreiben = null;
                     await stoerung();
                 }
-                return Schreiben(argumente, eingabe!);
+                if (argumente[0] == "edit" && VorAendern is { } spaeteStoerung)
+                {
+                    VorAendern = null;
+                    await spaeteStoerung();
+                }
+                return argumente[1] == "attachment" ? Hochladen(argumente, anhang!) : Schreiben(argumente, eingabe!);
+            case "get":
+                return server.Erreichbar && server.Dateien.TryGetValue(argumente[2], out var inhalt)
+                    ? Ok(inhalt)
+                    : Fehler("A 404 error occurred while downloading the attachment.");
+            case "delete":
+                return Loeschen(argumente[2], argumente[4]);
             default:
                 return Fehler($"Unbekannter Befehl {argumente[0]}");
         }
@@ -141,6 +160,40 @@ internal sealed class BwAttrappe(TresorServer server) : IBwProzess
         return Ok(Sitzung);
     }
 
+    private BwErgebnis Hochladen(IReadOnlyList<string> argumente, BwAnhang anhang)
+    {
+        if (!server.Erreichbar)
+        {
+            return Fehler("FetchError: request failed");
+        }
+        var id = Guid.NewGuid().ToString("N");
+        server.Dateien[id] = anhang.Inhalt;
+        Anhaenge(argumente[3]).Add((JsonNode)new JsonObject { ["id"] = id, ["fileName"] = anhang.Name });
+        return Ok("{}");
+    }
+
+    private BwErgebnis Loeschen(string id, string eintragId)
+    {
+        if (!server.Erreichbar)
+        {
+            return Fehler("FetchError: request failed");
+        }
+        var anhaenge = Anhaenge(eintragId);
+        anhaenge.Remove(anhaenge.Single(a => a!["id"]!.GetValue<string>() == id));
+        server.Dateien.Remove(id);
+        return Ok("{}");
+    }
+
+    private JsonArray Anhaenge(string eintragId)
+    {
+        var eintrag = server.Eintraege.Single(e => e["id"]!.GetValue<string>() == eintragId);
+        if (eintrag["attachments"] is not JsonArray anhaenge)
+        {
+            eintrag["attachments"] = anhaenge = [];
+        }
+        return anhaenge;
+    }
+
     private BwErgebnis Schreiben(IReadOnlyList<string> argumente, string eingabe)
     {
         if (!server.Erreichbar)
@@ -159,6 +212,8 @@ internal sealed class BwAttrappe(TresorServer server) : IBwProzess
             {
                 return Fehler("The client copy of this cipher is out of date. Resync the client and try again.");
             }
+            // Anhänge ändert nur „create/delete attachment“, nie die Änderung des Eintrags.
+            neu["attachments"] = alt["attachments"]?.DeepClone();
             server.Eintraege.Remove(alt);
         }
         neu["revisionDate"] = server.NaechsteRevision();

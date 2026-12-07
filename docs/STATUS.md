@@ -62,11 +62,11 @@ Stand: 2026-12-04
   Versionshinweisen 0.48.0 als bekannte Einschränkung geführt.
 - #180 (Owner-Entscheidung 22d): Altbestände mit `ForceEnabled` werden nicht migriert; Hinweis in
   den Versionshinweisen 0.48.0 („Update von einer Vorversion“).
-- #248: Die Anbindung an Vaultwarden ist gegen eine Attrappe der Bitwarden-CLI und deren Quelltext
-  geprüft, noch nicht gegen einen echten Server (Test-Konto fehlt). Das gilt auch dafür, dass der Zustand
-  der CLI zwischen den Befehlen nur im Arbeitsspeicher liegt (`BwProzess`).
-- #248: Es ist nicht bekannt, welche Datenbank hinter Vaultwarden steht. Mit MySQL oder MariaDB passen nur
-  etwa 45.000 Zeichen Kundendaten in den Eintrag (Entscheidung 0011); vor dem Import klären.
+- #248: Die Anbindung an Vaultwarden prüft die CI unter Linux mit der echten Bitwarden-CLI und einem
+  Wegwerf-Server. Unter Windows ist die echte CLI noch nicht geprüft (dort nur Prozessaufruf und Attrappe), ebenso
+  wenig der zweite Faktor.
+- #248: Die Sicherung des echten Vaultwarden muss den Ordner `attachments` enthalten; vor dem Import prüfen
+  (Entscheidung 0011).
 - #248: Als Lizenz-ID in der Historie der gebauten Installer gilt die beim Bauen neueste Lizenz des
   Kundenkreises (`KundenDaten.BuildEintragen`); der Installer selbst enthält keine Lizenz.
 

@@ -14,26 +14,28 @@ internal enum ZweiterFaktor
 }
 
 /// <summary>
-/// Kundendaten als ein Eintrag (sichere Notiz) in Vaultwarden, ausschließlich über die Bitwarden-CLI.
-/// Das JSON liegt in Textfeldern statt in der Notiz oder einem Anhang: Notizen sind auf 10.000 Zeichen
-/// begrenzt, und für Anhänge braucht bw eine Klartextdatei auf der Platte. Begründung:
-/// docs/entscheidungen/0011-kundendaten-in-vaultwarden.md.
+/// Kundendaten als Anhang eines Eintrags (sichere Notiz) in Vaultwarden, ausschließlich über die Bitwarden-CLI.
+/// Jeder Stand ist ein neuer Anhang. Der Eintrag nennt den gültigen Stand und dessen Schlüssel; erst seine
+/// Änderung macht den neuen Anhang gültig. Begründung: docs/entscheidungen/0011-kundendaten-in-vaultwarden.md.
 /// </summary>
 internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
 {
     public const string EintragName = "HälpMi InstallCreator – Kundendaten";
 
     private const string PasswortVariable = "HAELPMI_BW_PASSWORT";
-    private const string TeileFeld = "teile";
+    private const string StandFeld = "stand";
+    private const string SchluesselFeld = "schluessel";
     private const int TypSichereNotiz = 2;
 
     // Kein verborgenes Feld (1): bw übernimmt deren alte Werte bei jeder Änderung in den Passwortverlauf.
     private const int TypTextfeld = 0;
 
-    // Verschlüsselt und Base64-kodiert unter 5.000 Zeichen, der Grenze für Feldwerte bei Bitwarden.
-    private const int TeilLaenge = 3000;
+    // Ein Anhang braucht einen vorhandenen Eintrag. Bis der erste gespeichert ist, gilt der Bestand als leer.
+    private const string NochLeer = "leer";
+    private const string AnhangVorsilbe = "kundendaten-";
 
     private const string LesenFehlgeschlagen = "Die Kundendaten ließen sich nicht lesen";
+    private const string SpeichernFehlgeschlagen = "Die Kundendaten ließen sich nicht in Vaultwarden speichern";
 
     // Antworten von bw und Vaultwarden (App, E-Mail, YubiKey) auf einen falschen oder abgelaufenen Code.
     private static readonly string[] CodeFehlertexte =
@@ -147,23 +149,33 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
     public async Task<KundenDaten?> LadenAsync()
     {
         var eintrag = await EintragHolenAsync();
-        return eintrag is null ? null : Auspacken(eintrag);
+        return eintrag is null || Stand(eintrag) is not { } stand ? null : await InhaltHolenAsync(eintrag, stand);
     }
 
     public async Task SpeichernAsync(KundenDaten daten, Guid? erwarteteSchreibId)
     {
-        var eintrag = await EintragHolenAsync();
-        if (eintrag is null && erwarteteSchreibId is not null)
+        var vorher = await EintragHolenAsync();
+        if (vorher is null && erwarteteSchreibId is null)
         {
-            throw new TresorException(
-                "Der Eintrag mit den Kundendaten ist nicht mehr im Tresor. Bitte in Vaultwarden im Papierkorb nachsehen und ihn wiederherstellen.");
+            await EintragAnlegenAsync();
+            vorher = await EintragHolenAsync();
         }
-        if (eintrag is not null && Auspacken(eintrag).SchreibId != erwarteteSchreibId)
-        {
-            throw new TresorKonfliktException();
-        }
+        StandPruefen(vorher, erwarteteSchreibId);
 
-        await SchreibenAsync(eintrag, daten);
+        var (inhalt, schluessel) = AnhangVerschluesselung.Verschluesseln(daten.AlsJson());
+        await MitSitzungAsync(["create", "attachment", "--itemid", Id(vorher!)], SpeichernFehlgeschlagen,
+            anhang: new BwAnhang(AnhangName(daten.SchreibId), inhalt));
+
+        // Das Hochladen ändert das Änderungsdatum des Eintrags nicht und prüft es auch nicht. Deshalb hier noch
+        // einmal vergleichen; ab diesem Stand lehnt der Server eine zwischenzeitliche Änderung ab.
+        var aktuell = await EintragHolenAsync();
+        StandPruefen(aktuell, erwarteteSchreibId);
+        if (!Anhaenge(aktuell!).ContainsKey(AnhangName(daten.SchreibId)))
+        {
+            throw new TresorException($"{SpeichernFehlgeschlagen}. (Der Anhang fehlt.) Bitte noch einmal versuchen.");
+        }
+        aktuell!["fields"] = new JsonArray(Feld(StandFeld, daten.SchreibId.ToString()), Feld(SchluesselFeld, schluessel));
+        await MitSitzungAsync(["edit", "item", Id(aktuell)], SpeichernFehlgeschlagen, Kodiert(aktuell));
 
         var kontrolle = await LadenAsync();
         if (kontrolle is null || kontrolle.SchreibId != daten.SchreibId)
@@ -173,6 +185,46 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
         if (kontrolle.AlsJson() != daten.AlsJson())
         {
             throw new TresorException("Die gespeicherten Kundendaten stimmen nicht mit den gesendeten überein. Bitte „Neu laden“ und noch einmal versuchen.");
+        }
+        await AlteAnhaengeLoeschenAsync(vorher!, erwarteteSchreibId);
+    }
+
+    private static void StandPruefen(JsonObject? eintrag, Guid? erwartet)
+    {
+        if (eintrag is null)
+        {
+            throw new TresorException(
+                "Der Eintrag mit den Kundendaten ist nicht mehr im Tresor. Bitte in Vaultwarden im Papierkorb nachsehen und ihn wiederherstellen.");
+        }
+        if (Stand(eintrag) != erwartet)
+        {
+            throw new TresorKonfliktException();
+        }
+    }
+
+    /// <summary>
+    /// Der unmittelbare Vorgänger bleibt: Eine Sicherung der Datenbank kurz vor diesem Speichern verweist auf ihn.
+    /// Gelöscht wird nur, was schon vor dem Speichern da war. Lädt ein anderer Rechner gerade hoch, scheitert
+    /// dessen Änderung am Stand dieses Speicherns; sein Anhang wird nicht mehr gebraucht.
+    /// </summary>
+    private async Task AlteAnhaengeLoeschenAsync(JsonObject vorher, Guid? vorgaenger)
+    {
+        foreach (var (name, id) in Anhaenge(vorher))
+        {
+            var eigener = name.StartsWith(AnhangVorsilbe, StringComparison.Ordinal) && Guid.TryParseExact(name[AnhangVorsilbe.Length..], "N", out _);
+            if (!eigener || (vorgaenger is { } v && name == AnhangName(v)))
+            {
+                continue;
+            }
+            try
+            {
+                await MitSitzungAsync(["delete", "attachment", id, "--itemid", Id(vorher)], "Alter Anhang nicht gelöscht");
+            }
+            catch (TresorException)
+            {
+                // Die Daten sind gespeichert und geprüft; den alten Anhang löscht das nächste Speichern.
+                return;
+            }
         }
     }
 
@@ -249,76 +301,86 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or NullReferenceException)
         {
-            throw new TresorException("Die Antwort der Bitwarden-CLI ist nicht lesbar. Bitte aktualisieren: winget upgrade Bitwarden.CLI");
+            throw UnlesbareAntwort();
         }
     }
 
-    private async Task SchreibenAsync(JsonObject? vorhanden, KundenDaten daten)
+    private static TresorException UnlesbareAntwort() =>
+        new("Die Antwort der Bitwarden-CLI ist nicht lesbar. Bitte aktualisieren: winget upgrade Bitwarden.CLI");
+
+    private async Task EintragAnlegenAsync()
     {
-        // Beim Ändern den geladenen Eintrag weiterverwenden: Sein revisionDate geht an den Server, der
-        // damit einen inzwischen veralteten Stand ablehnt.
-        var eintrag = vorhanden ?? new JsonObject
+        var eintrag = new JsonObject
         {
             ["organizationId"] = null,
             ["folderId"] = null,
             ["type"] = TypSichereNotiz,
             ["name"] = EintragName,
-            ["notes"] = "Wird vom HälpMi InstallCreator verwaltet. Bitte nicht von Hand ändern oder umbenennen.",
+            ["notes"] = "Wird vom HälpMi InstallCreator verwaltet. Bitte weder den Eintrag noch seine Anhänge von Hand ändern.",
             ["favorite"] = false,
             ["secureNote"] = new JsonObject { ["type"] = 0 },
             ["reprompt"] = 0,
+            ["fields"] = new JsonArray(Feld(StandFeld, NochLeer)),
         };
-        eintrag["fields"] = Einpacken(daten);
-
-        List<string> argumente = vorhanden is null
-            ? ["create", "item"]
-            : ["edit", "item", vorhanden["id"]!.GetValue<string>()];
-        var kodiert = Convert.ToBase64String(Encoding.UTF8.GetBytes(eintrag.ToJsonString()));
-        await MitSitzungAsync(argumente, "Die Kundendaten ließen sich nicht in Vaultwarden speichern", kodiert);
+        await MitSitzungAsync(["create", "item"], SpeichernFehlgeschlagen, Kodiert(eintrag));
     }
 
-    private static JsonArray Einpacken(KundenDaten daten)
-    {
-        var teile = daten.AlsJson().Chunk(TeilLaenge).Select(t => new string(t)).ToList();
-        var felder = new JsonArray(Feld(TeileFeld, teile.Count.ToString()));
-        for (var i = 0; i < teile.Count; i++)
-        {
-            felder.Add(Feld(TeilName(i), teile[i]));
-        }
-        return felder;
-    }
+    private static string Kodiert(JsonObject eintrag) => Convert.ToBase64String(Encoding.UTF8.GetBytes(eintrag.ToJsonString()));
 
     private static JsonNode Feld(string name, string wert) =>
         new JsonObject { ["name"] = name, ["value"] = wert, ["type"] = TypTextfeld };
 
-    private static string TeilName(int index) => $"daten-{index + 1:D4}";
+    private static string? FeldWert(JsonObject eintrag, string name) =>
+        (eintrag["fields"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(f => Text(f, "name") == name) is { } feld ? Text(feld, "value") : null;
 
-    private static KundenDaten Auspacken(JsonObject eintrag)
+    private static string? Text(JsonObject objekt, string name) =>
+        objekt[name] is JsonValue wert && wert.TryGetValue<string>(out var text) ? text : null;
+
+    private static string Id(JsonObject eintrag) => Text(eintrag, "id") ?? throw UnlesbareAntwort();
+
+    private static string AnhangName(Guid schreibId) => $"{AnhangVorsilbe}{schreibId:N}";
+
+    /// <returns>Kennung je Dateiname.</returns>
+    private static Dictionary<string, string> Anhaenge(JsonObject eintrag)
     {
-        var json = new StringBuilder();
-        try
+        var anhaenge = new Dictionary<string, string>();
+        foreach (var anhang in (eintrag["attachments"] as JsonArray ?? []).OfType<JsonObject>())
         {
-            var felder = eintrag["fields"]!.AsArray().ToDictionary(
-                f => f!["name"]!.GetValue<string>(), f => f!["value"]?.GetValue<string>() ?? string.Empty);
-            var anzahl = int.Parse(felder[TeileFeld]);
-            for (var i = 0; i < anzahl; i++)
+            if (Text(anhang, "fileName") is { } name && Text(anhang, "id") is { } id)
             {
-                json.Append(felder[TeilName(i)]);
+                anhaenge[name] = id;
             }
         }
-        catch (Exception ex) when (ex is NullReferenceException or InvalidOperationException or ArgumentException
-                                       or KeyNotFoundException or FormatException or OverflowException)
-        {
-            json.Clear();
-        }
-        // Leerer Text ergibt in AusJson dieselbe Meldung wie ein beschädigter Inhalt.
-        return KundenDaten.AusJson(json.ToString());
+        return anhaenge;
     }
 
-    private async Task<BwErgebnis> MitSitzungAsync(IReadOnlyList<string> argumente, string fehlertext, string? eingabe = null)
+    /// <returns>null, solange noch nie Kundendaten gespeichert wurden.</returns>
+    private static Guid? Stand(JsonObject eintrag)
+    {
+        var wert = FeldWert(eintrag, StandFeld);
+        if (wert == NochLeer)
+        {
+            return null;
+        }
+        return Guid.TryParse(wert, out var stand) ? stand : throw KundenDaten.Beschaedigt();
+    }
+
+    private async Task<KundenDaten> InhaltHolenAsync(JsonObject eintrag, Guid stand)
+    {
+        if (!Anhaenge(eintrag).TryGetValue(AnhangName(stand), out var anhangId) || FeldWert(eintrag, SchluesselFeld) is not { } schluessel)
+        {
+            throw KundenDaten.Beschaedigt();
+        }
+        var antwort = await MitSitzungAsync(["get", "attachment", anhangId, "--itemid", Id(eintrag), "--raw"],
+            "Der Anhang mit den Kundendaten ließ sich nicht herunterladen. Bitte in Vaultwarden im Browser prüfen, ob das dort gelingt");
+        var daten = KundenDaten.AusJson(AnhangVerschluesselung.Entschluesseln(antwort.Ausgabe, schluessel) ?? throw KundenDaten.Beschaedigt());
+        return daten.SchreibId == stand ? daten : throw KundenDaten.Beschaedigt();
+    }
+
+    private async Task<BwErgebnis> MitSitzungAsync(IReadOnlyList<string> argumente, string fehlertext, string? eingabe = null, BwAnhang? anhang = null)
     {
         var sitzung = _sitzung ?? throw new TresorException("Nicht angemeldet. Bitte den InstallCreator neu starten und anmelden.");
-        var ergebnis = await bw.AusfuehrenAsync(argumente, new Dictionary<string, string> { ["BW_SESSION"] = sitzung }, eingabe);
+        var ergebnis = await bw.AusfuehrenAsync(argumente, new Dictionary<string, string> { ["BW_SESSION"] = sitzung }, eingabe, anhang);
         if (ergebnis.Ok)
         {
             return ergebnis;

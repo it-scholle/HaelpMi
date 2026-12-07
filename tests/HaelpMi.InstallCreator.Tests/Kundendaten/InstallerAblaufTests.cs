@@ -56,13 +56,14 @@ public sealed class InstallerAblaufTests : IDisposable
     [Fact]
     public async Task Erstellen_LoeschtDenZwischenstandEinesAbgestuerztenBuilds()
     {
-        var rest = Directory.CreateDirectory(Path.Combine(_ausgabe, "in-arbeit-alt")).FullName;
+        var rest = Directory.CreateDirectory(Path.Combine(_ausgabe, $"in-arbeit-{Guid.NewGuid():N}")).FullName;
         File.WriteAllText(Path.Combine(rest, Dateiname), "nie eingetragen");
+        var fremd = Directory.CreateDirectory(Path.Combine(_ausgabe, "in-arbeit-von-hand")).FullName;
         var rechner = await TestRechner.AnmeldenAsync(_server);
 
         await InstallerAblauf.ErstellenAsync(rechner.Speicher, Auftrag(), _ausgabe, (_, ordner) => Bauen(ordner));
 
-        Assert.Equal([Path.Combine(_ausgabe, Dateiname)], Directory.GetFileSystemEntries(_ausgabe));
+        Assert.Equal([Path.Combine(_ausgabe, Dateiname), fremd], Directory.GetFileSystemEntries(_ausgabe).Order(StringComparer.Ordinal));
     }
 
     [Fact]

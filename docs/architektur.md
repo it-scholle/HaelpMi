@@ -135,7 +135,7 @@ JSON via `System.Text.Json`, atomar geschrieben (Temp-Datei + `File.Replace` mit
 
 Install-Creator (nur Entwickler-Rechner): Kunden, Lizenzen, Schlüsselpaare und die Historie der
 gebauten Installer liegen ausschließlich in Vaultwarden (Eintrag „HälpMi InstallCreator –
-Kundendaten“), Zugriff nur über die Bitwarden-CLI. `KundenSpeicher` hält den geladenen Stand im
+Kundendaten“, die Daten als verschlüsselter Anhang), Zugriff nur über die Bitwarden-CLI. `KundenSpeicher` hält den geladenen Stand im
 Arbeitsspeicher, `BwTresor` liest und schreibt ihn mit Konfliktprüfung. Lokal unter
 `%LocalAppData%\HaelpMi-InstallCreator` liegen nur `einstellungen.json` (Server-Adresse, zufällige
 Gerätekennung) und `crash.log`. Den Zustand der CLI hält `BwProzess` im Arbeitsspeicher; auf der Platte

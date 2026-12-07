@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Ohne „-windows“: Vaultwarden gibt es nur als Linux-Container, und die Windows-Runner von GitHub starten
+       keine. Deshalb wird der UI-freie Teil des InstallCreators hier direkt mitkompiliert statt referenziert. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>HaelpMi.InstallCreator.Vaultwarden.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <!-- Gleiche Version wie im InstallCreator, dessen Lizenzsignatur hier mitkompiliert wird. -->
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.4.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\HaelpMi.InstallCreator\Kundendaten\*.cs" LinkBase="InstallCreator\Kundendaten" />
+    <Compile Include="..\..\src\HaelpMi.InstallCreator\Licensing\*.cs" LinkBase="InstallCreator\Licensing" />
+    <Compile Include="..\..\src\HaelpMi.InstallCreator\*Entry.cs" LinkBase="InstallCreator" />
+    <Compile Include="..\..\src\HaelpMi.InstallCreator\Controls\LicenseTier.cs" LinkBase="InstallCreator\Controls" />
+  </ItemGroup>
+
+</Project>

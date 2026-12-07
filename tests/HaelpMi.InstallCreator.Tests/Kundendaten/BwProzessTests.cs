@@ -11,7 +11,7 @@ public sealed class BwProzessTests : IDisposable
 
     public void Dispose() => Directory.Delete(_ordner, recursive: true);
 
-    private Task<BwErgebnis> Shell(string windows, string linux, TimeSpan? zeitlimit = null, string? eingabe = null, Dictionary<string, string>? geheim = null)
+    private Task<BwErgebnis> Shell(string windows, string linux, TimeSpan? zeitlimit = null, string? eingabe = null, Dictionary<string, string>? geheim = null, BwAnhang? anhang = null)
     {
         var istWindows = OperatingSystem.IsWindows();
         var programm = istWindows
@@ -19,7 +19,7 @@ public sealed class BwProzessTests : IDisposable
             : "/bin/sh";
         string[] argumente = istWindows ? ["-NoProfile", "-NonInteractive", "-Command", windows] : ["-c", linux];
         _bw ??= new BwProzess(programm, _ordner, GeraeteId, zeitlimit ?? TimeSpan.FromSeconds(60));
-        return _bw.AusfuehrenAsync(argumente, geheim, eingabe);
+        return _bw.AusfuehrenAsync(argumente, geheim, eingabe, anhang);
     }
 
     private static readonly Guid GeraeteId = Guid.NewGuid();
@@ -32,6 +32,18 @@ public sealed class BwProzessTests : IDisposable
 
         Assert.True(ergebnis.Ok, ergebnis.Fehler);
         Assert.Equal(200_000, ergebnis.Ausgabe.Trim().Length);
+    }
+
+    [Fact]
+    public async Task Anhang_GibtEsNurWaehrendDesBefehls_AlsDatei()
+    {
+        // Das Argument „--file“ hängt BwProzess an; PowerShell nähme es ohne „#“ als Teil des Befehls.
+        var ergebnis = await Shell(
+            "[IO.File]::ReadAllText(\"$env:BITWARDENCLI_APPDATA_DIR\\probe\") #", "echo \"$0\"; cat \"$1\"", anhang: new BwAnhang("probe", "verschluesselt"));
+
+        Assert.True(ergebnis.Ok, ergebnis.Fehler);
+        Assert.EndsWith("verschluesselt", ergebnis.Ausgabe.Trim());
+        Assert.Empty(Directory.GetFileSystemEntries(_ordner));
     }
 
     [Fact]
@@ -136,9 +148,9 @@ public sealed class BwProzessTests : IDisposable
     [Fact]
     public async Task Reste_EinesAbsturzes_WerdenGeloescht_AberKeineLaufendenUndFremdenOrdner()
     {
-        var rest = Directory.CreateDirectory(Path.Combine(_ordner, BwProzess.OrdnerVorsilbe + "alt")).FullName;
+        var rest = Directory.CreateDirectory(Path.Combine(_ordner, BwProzess.OrdnerVorsilbe + Guid.NewGuid().ToString("N"))).FullName;
         File.WriteAllText(Path.Combine(rest, BwProzess.ZustandsDatei), "{}");
-        var fremd = Directory.CreateDirectory(Path.Combine(_ordner, "fremd")).FullName;
+        var fremd = Directory.CreateDirectory(Path.Combine(_ordner, BwProzess.OrdnerVorsilbe + "fremd")).FullName;
 
         await BwProzess.ResteLoeschenAsync(_ordner, TimeSpan.FromHours(1));
         Assert.True(Directory.Exists(rest));

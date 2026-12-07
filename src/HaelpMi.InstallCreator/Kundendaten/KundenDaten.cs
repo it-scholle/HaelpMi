@@ -139,11 +139,13 @@ internal sealed class KundenDaten
         }
         if (daten is not { Version: AktuelleVersion, Produktiv: { } p, Test: { } t } || !Vollstaendig(p) || !Vollstaendig(t))
         {
-            throw new TresorException(
-                "Der Eintrag mit den Kundendaten ist unvollständig oder beschädigt. Es wurde nichts verändert. Bitte den Eintrag in Vaultwarden aus einer Sicherung wiederherstellen.");
+            throw Beschaedigt();
         }
         return daten;
     }
+
+    public static TresorException Beschaedigt() => new(
+        "Der Eintrag mit den Kundendaten oder sein Anhang ist unvollständig oder beschädigt. Es wurde nichts verändert. Bitte Vaultwarden (Datenbank und Anhänge) aus einer Sicherung wiederherstellen.");
 
     private static bool Vollstaendig(KundenBereich b) =>
         b is { Kunden: not null, Lizenzen: not null, Schluesselpaare: not null, Builds: not null };

@@ -21,9 +21,9 @@ internal static class InstallerAblauf
         var kreis = await speicher.AendernAsync(d => d.KundenkreisSichern(
             auftrag.IstTest, auftrag.Kundennummer, auftrag.Kundenname, auftrag.BekannterKreis, DateTime.Now));
 
-        var zwischenordner = Path.Combine(ausgabeOrdner, $"{Vorsilbe}{Guid.NewGuid():N}");
+        var zwischenordner = KurzlebigerOrdner.NeuerPfad(ausgabeOrdner, Vorsilbe);
         Directory.CreateDirectory(zwischenordner);
-        foreach (var rest in Directory.GetDirectories(ausgabeOrdner, Vorsilbe + "*").Where(o => o != zwischenordner))
+        foreach (var rest in KurzlebigerOrdner.Eigene(ausgabeOrdner, Vorsilbe).Where(o => o != zwischenordner))
         {
             // Nach einem Absturz liegt dort womöglich ein Installer, der nie eingetragen wurde.
             await KurzlebigerOrdner.LoeschenAsync(rest);

@@ -18,7 +18,9 @@ neue hinterlegt er sofort dort. Auf dem Rechner bleibt davon nichts, auch keine 
 ## Alte Daten übernehmen (einmalig)
 
 ### 1. Vorbereiten
-1. Prüfe, dass es von Vaultwarden eine aktuelle Sicherung gibt. Künftig liegen die Schlüssel nur dort.
+1. Prüfe, dass es von Vaultwarden eine aktuelle Sicherung gibt, und zwar von der Datenbank **und** vom Ordner
+   `attachments`. Die Kundendaten sind ein Anhang; eine Sicherung nur der Datenbank enthält sie nicht. Künftig
+   liegen die Schlüssel nur dort.
 2. Schließe den alten Install-Creator und verwende ihn ab jetzt nicht mehr. Was du dort noch anlegst,
    fehlt im Tresor.
 
@@ -109,7 +111,10 @@ Laufwerk (BitLocker).
 - Jede Änderung wird sofort gespeichert. Einen Speichern-Knopf gibt es nicht.
 - Arbeitest du an zwei Rechnern, holt „Neu laden“ im Reiter „Kundendaten“ den aktuellen Stand. Bei
   gleichzeitigen Änderungen führt das Programm beide zusammen.
-- Den Eintrag „HälpMi InstallCreator – Kundendaten“ in Vaultwarden nicht umbenennen oder bearbeiten.
+- Speichern dauert etwa 10 bis 20 Sekunden.
+- Den Eintrag „HälpMi InstallCreator – Kundendaten“ in Vaultwarden nicht umbenennen oder bearbeiten und seine
+  Anhänge nicht löschen. Zwei Anhänge sind normal: der aktuelle Stand und sein Vorgänger. Im Browser lassen sie sich
+  nicht lesen, weil sie zusätzlich verschlüsselt sind.
 
 ## Wenn Vaultwarden nicht erreichbar ist
 Ohne Vaultwarden lassen sich keine Installer und keine Lizenzen erstellen. Das ist Absicht: Sonst gäbe
@@ -126,5 +131,7 @@ es Installer, deren Schlüssel nirgends gesichert sind.
 | liegt im Papierkorb oder Archiv | In Vaultwarden wiederherstellen, dann erneut anmelden. |
 | speichert ihre Daten dauerhaft neben dem Programm | Den genannten Ordner `bw-data` umbenennen oder die CLI mit `winget` installieren. |
 | Im Tresor gibt es 2 Einträge | In Vaultwarden den falschen umbenennen. Im Zweifel den älteren behalten und nichts löschen. |
-| unvollständig oder beschädigt | Den Eintrag aus der Vaultwarden-Sicherung wiederherstellen. |
+| unvollständig oder beschädigt | Vaultwarden aus der Sicherung wiederherstellen, Datenbank und Ordner `attachments` vom selben Zeitpunkt. |
+| Der Anhang ließ sich nicht herunterladen | Den Anhang im Browser herunterladen. Geht das auch nicht, stimmt meist die Einstellung `DOMAIN` von Vaultwarden nicht mit der Adresse überein. |
+| ließen sich nicht speichern (413, „too large“ oder „limit exceeded“) | Vaultwarden oder der Proxy davor begrenzt die Größe von Anhängen. Die Grenze erhöhen (nginx: `client_max_body_size`). |
 | neuere Format | Den Install-Creator auf diesem Rechner aktualisieren. |

@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Json.Nodes;
 using HaelpMi.InstallCreator.Kundendaten;
 using Xunit;
 
@@ -119,7 +121,7 @@ public class BwTresorTests
     }
 
     [Fact]
-    public async Task Speichern_TeiltGrosseBestaendeAuf_UndLiestSieVollstaendigZurueck()
+    public async Task Speichern_LegtGrosseBestaendeAlsAnhangAb_UndHaeltDenEintragKlein()
     {
         var rechner = await TestRechner.AnmeldenAsync(_server);
         await rechner.Speicher.AendernAsync(d =>
@@ -131,28 +133,140 @@ public class BwTresorTests
             return true;
         });
 
-        var felder = Assert.Single(_server.Eintraege)["fields"]!.AsArray();
-        Assert.True(felder.Count > 10);
-        Assert.All(felder, f => Assert.True(f!["value"]!.GetValue<string>().Length <= 3000));
+        // MySQL und MariaDB fassen je Spalte nur 64 KiB; darüber liegt allein der Anhang.
+        Assert.True(Assert.Single(_server.Dateien.Values).Length > 65_535);
+        var eintrag = Assert.Single(_server.Eintraege);
+        Assert.True(eintrag.ToJsonString().Length < 2_000);
         // Verborgene Felder (Typ 1) würde bw in den Passwortverlauf kopieren.
-        Assert.All(felder, f => Assert.Equal(0, f!["type"]!.GetValue<int>()));
+        Assert.All(eintrag["fields"]!.AsArray(), f => Assert.Equal(0, f!["type"]!.GetValue<int>()));
 
         var andererRechner = await TestRechner.AnmeldenAsync(_server);
         Assert.Equal(rechner.Speicher.Daten.AlsJson(), andererRechner.Speicher.Daten.AlsJson());
     }
 
     [Fact]
-    public async Task Laden_BrichtAb_WennEinTeilFehlt()
+    public async Task Speichern_GibtDerCliNurVerschluesselteDateien_JedeMitEigenemSchluessel()
     {
         var rechner = await TestRechner.AnmeldenAsync(_server);
         await rechner.KundeAnlegenAsync(10001, "Musterwerk");
-        _server.Eintraege.Single()["fields"]!.AsArray().RemoveAt(1);
+        var ersterSchluessel = Schluessel();
+        await rechner.KundeAnlegenAsync(10002, "Beispielamt");
+
+        Assert.NotEqual(ersterSchluessel, Schluessel());
+        Assert.All(_server.Dateien.Values, inhalt =>
+        {
+            var bytes = Encoding.Latin1.GetString(Convert.FromBase64String(inhalt));
+            Assert.DoesNotContain("Musterwerk", bytes);
+            Assert.DoesNotContain("PrivateKeyBase64", bytes);
+        });
+
+        string Schluessel() => Feld("schluessel")["value"]!.GetValue<string>();
+    }
+
+    [Fact]
+    public async Task Speichern_BehaeltNurDenVorgaenger_UndRuehrtFremdeAnhaengeNichtAn()
+    {
+        var rechner = await TestRechner.AnmeldenAsync(_server);
+        await rechner.KundeAnlegenAsync(10001, "Musterwerk");
+        Anhaenge().Add((JsonNode)new JsonObject { ["id"] = "fremd", ["fileName"] = "kundendaten-notizen.txt" });
+        _server.Dateien["fremd"] = "von Hand angehängt";
+
+        for (var nummer = 10002; nummer <= 10005; nummer++)
+        {
+            await rechner.KundeAnlegenAsync(nummer, $"Kunde {nummer}");
+        }
+
+        Assert.Equal(3, Anhaenge().Count);
+        Assert.True(_server.Dateien.ContainsKey("fremd"));
+        Assert.Equal(5, (await TestRechner.AnmeldenAsync(_server)).Speicher.Daten.Produktiv.Kunden.Count);
+    }
+
+    [Fact]
+    public async Task Speichern_GiltAlsGelungen_WennNurDasLoeschenAlterAnhaengeScheitert()
+    {
+        var rechner = await TestRechner.AnmeldenAsync(_server);
+        await rechner.KundeAnlegenAsync(10001, "Musterwerk");
+        await rechner.KundeAnlegenAsync(10002, "Beispielamt");
+        rechner.Bw.FesteAntworten["delete"] = new BwErgebnis(1, string.Empty, "FetchError: request failed");
+
+        await rechner.KundeAnlegenAsync(10003, "Probeverein");
+        Assert.Equal(3, Anhaenge().Count);
+
+        rechner.Bw.FesteAntworten.Clear();
+        await rechner.KundeAnlegenAsync(10004, "Beispielhaus");
+        Assert.Equal(2, Anhaenge().Count);
+    }
+
+    [Fact]
+    public async Task Speichern_LaesstDenAltenStandGueltig_WennDieAenderungNachDemHochladenScheitert()
+    {
+        var rechner = await TestRechner.AnmeldenAsync(_server);
+        await rechner.KundeAnlegenAsync(10001, "Musterwerk");
+        rechner.Bw.FesteAntworten["edit"] = new BwErgebnis(1, string.Empty, "FetchError: request failed");
+
+        await Assert.ThrowsAsync<TresorException>(() => rechner.KundeAnlegenAsync(10002, "Beispielamt"));
+
+        Assert.Single((await TestRechner.AnmeldenAsync(_server)).Speicher.Daten.Produktiv.Kunden);
+    }
+
+    [Fact]
+    public async Task ErstesSpeichern_LaesstSichWiederholen_WennDasHochladenScheitert()
+    {
+        var rechner = await TestRechner.AnmeldenAsync(_server);
+        rechner.Bw.VorSchreiben = () =>
+        {
+            // Trifft erst das Hochladen: Der leere Eintrag entsteht noch.
+            rechner.Bw.VorSchreiben = () =>
+            {
+                _server.Erreichbar = false;
+                return Task.CompletedTask;
+            };
+            return Task.CompletedTask;
+        };
+        await Assert.ThrowsAsync<TresorException>(() => rechner.KundeAnlegenAsync(10001, "Musterwerk"));
+        _server.Erreichbar = true;
+
+        var neuerStart = await TestRechner.AnmeldenAsync(_server);
+        Assert.False(neuerStart.Speicher.EintragVorhanden);
+        await neuerStart.KundeAnlegenAsync(10001, "Musterwerk");
+
+        Assert.Single(_server.Eintraege);
+        Assert.Single((await TestRechner.AnmeldenAsync(_server)).Speicher.Daten.Produktiv.Kunden);
+    }
+
+    [Theory]
+    [InlineData("anhang")]
+    [InlineData("inhalt")]
+    [InlineData("schluessel")]
+    [InlineData("stand")]
+    public async Task Laden_BrichtAb_WennEtwasFehltOderBeschaedigtIst(string was)
+    {
+        var rechner = await TestRechner.AnmeldenAsync(_server);
+        await rechner.KundeAnlegenAsync(10001, "Musterwerk");
+        var (id, inhalt) = _server.Dateien.Single();
+        switch (was)
+        {
+            case "anhang":
+                Anhaenge().Clear();
+                break;
+            case "inhalt":
+                _server.Dateien[id] = inhalt[..(inhalt.Length / 8 * 4)];
+                break;
+            default:
+                Feld(was)["value"] = "AAAA";
+                break;
+        }
 
         var ex = await Assert.ThrowsAsync<TresorException>(() => rechner.Speicher.LadenAsync());
 
         Assert.Contains("beschädigt", ex.Message);
         Assert.Single(rechner.Speicher.Daten.Produktiv.Kunden);
     }
+
+    private JsonArray Anhaenge() => _server.Eintraege.Single()["attachments"]!.AsArray();
+
+    private JsonObject Feld(string name) =>
+        _server.Eintraege.Single()["fields"]!.AsArray().Single(f => f!["name"]!.GetValue<string>() == name)!.AsObject();
 
     [Fact]
     public async Task Laden_BrichtAb_WennEsZweiEintraegeGibt()

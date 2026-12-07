@@ -14,11 +14,17 @@ internal sealed class BwErgebnis(int exitCode, string ausgabe, string fehler)
     public string Fehler => fehler;
 }
 
+/// <param name="Name">Dateiname ohne Pfad; unter ihm erscheint der Anhang im Tresor.</param>
+/// <param name="Inhalt">Landet für die Dauer des Befehls auf der Platte, muss also schon verschlüsselt sein.</param>
+internal sealed record BwAnhang(string Name, string Inhalt);
+
 internal interface IBwProzess
 {
     /// <param name="geheim">Umgebungsvariablen nur für diesen einen Kindprozess.</param>
     /// <param name="eingabe">Wird über stdin übergeben, nie als Argument.</param>
-    Task<BwErgebnis> AusfuehrenAsync(IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim = null, string? eingabe = null);
+    /// <param name="anhang">Wird als Datei abgelegt, mit „--file“ übergeben und danach gelöscht.</param>
+    Task<BwErgebnis> AusfuehrenAsync(
+        IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim = null, string? eingabe = null, BwAnhang? anhang = null);
 
     /// <summary>Bricht einen gerade laufenden Befehl ab; der nächste Aufruf ist wieder möglich.</summary>
     void Abbrechen();
@@ -77,7 +83,7 @@ internal sealed class BwProzess(string programm, string tempOrdner, Guid geraete
     public static async Task<List<string>> ResteLoeschenAsync(string tempOrdner, TimeSpan mindestalter)
     {
         List<string> geblieben = [];
-        foreach (var ordner in Directory.GetDirectories(tempOrdner, OrdnerVorsilbe + "*"))
+        foreach (var ordner in KurzlebigerOrdner.Eigene(tempOrdner, OrdnerVorsilbe))
         {
             if (DateTime.UtcNow - Directory.GetCreationTimeUtc(ordner) >= mindestalter && !await KurzlebigerOrdner.LoeschenAsync(ordner))
             {
@@ -107,22 +113,30 @@ internal sealed class BwProzess(string programm, string tempOrdner, Guid geraete
     }
 
     // Task.Run: Beim Beenden wartet der UI-Thread. Liefe das Aufräumen dort weiter, blieben Sperre und Datenordner zurück.
-    public Task<BwErgebnis> AusfuehrenAsync(IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim = null, string? eingabe = null) =>
-        Task.Run(() => MitZustandAsync(argumente, geheim, eingabe));
+    public Task<BwErgebnis> AusfuehrenAsync(
+        IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim = null, string? eingabe = null, BwAnhang? anhang = null) =>
+        Task.Run(() => MitZustandAsync(argumente, geheim, eingabe, anhang));
 
-    private async Task<BwErgebnis> MitZustandAsync(IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim, string? eingabe)
+    private async Task<BwErgebnis> MitZustandAsync(
+        IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim, string? eingabe, BwAnhang? anhang)
     {
         await _sperre.WaitAsync();
         // Schon vor dem Prozessstart, sonst ginge ein Abbruch in dieser Phase verloren.
         using var abbruch = new CancellationTokenSource();
         _laufend = abbruch;
-        var ordner = Path.Combine(tempOrdner, OrdnerVorsilbe + Guid.NewGuid().ToString("N"));
+        var ordner = KurzlebigerOrdner.NeuerPfad(tempOrdner, OrdnerVorsilbe);
         try
         {
             PortableInstallationAblehnen();
             Directory.CreateDirectory(ordner);
             var datei = Path.Combine(ordner, ZustandsDatei);
             await File.WriteAllBytesAsync(datei, _zustand);
+            if (anhang is not null)
+            {
+                var anhangDatei = Path.Combine(ordner, anhang.Name);
+                await File.WriteAllTextAsync(anhangDatei, anhang.Inhalt);
+                argumente = [.. argumente, "--file", anhangDatei];
+            }
             var ergebnis = await StartenAsync(ordner, argumente, geheim, eingabe, abbruch.Token);
             // Nach einem Abbruch (Ausnahme) gilt der alte Zustand weiter: Die Datei kann halb geschrieben sein.
             _zustand = await File.ReadAllBytesAsync(datei);
