@@ -239,6 +239,77 @@ public class SendingTests
         handler.Invoke(session, new object?[] { feedbackChannel, message });
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RepeatingAlarmSession_Stop_ReturnsWhileCancellationCallbackBlocks(bool byThreshold)
+    {
+        var (session, feedbackChannel, customerGroupId) = NewSession(responseThreshold: 1);
+        Action stop = byThreshold
+            ? () => InvokeOnMyWay(session, feedbackChannel, OnMyWay(customerGroupId, session, Guid.NewGuid()))
+            : session.Cancel;
+        var stopCts = (CancellationTokenSource)(typeof(RepeatingAlarmSession).GetField("_stopCts", BindingFlags.NonPublic | BindingFlags.Instance)
+            ?? throw new InvalidOperationException("_stopCts nicht gefunden - wurde das Feld umbenannt?")).GetValue(session)!;
+
+        // Steht für den Socket-Abbau zu einem Empfänger, der nicht antwortet.
+        using var release = new ManualResetEventSlim();
+        var callbackDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        stopCts.Token.Register(() =>
+        {
+            release.Wait();
+            callbackDone.TrySetResult();
+        });
+
+        try
+        {
+            await Task.Run(stop).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.True(stopCts.IsCancellationRequested);
+        }
+        finally
+        {
+            release.Set();
+            await callbackDone.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            session.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task AlarmSender_CompletesWithoutTheCallersSynchronizationContext()
+    {
+        var identity = new LiveIdentity(Guid.NewGuid(), Guid.NewGuid(), "Sender-PC", "Frau Meier", "Zimmer", "1", Role.User, false, "0.0.0", 0, DateTimeOffset.UtcNow);
+        using var silentReceiver = new TcpListener(IPAddress.Loopback, 0);
+        silentReceiver.Start();
+        var target = new DeviceEntry { DeviceId = Guid.NewGuid(), IpAddress = "127.0.0.1", TcpPort = ((IPEndPoint)silentReceiver.LocalEndpoint).Port };
+        using var cts = new CancellationTokenSource();
+
+        // Wie ein belegter UI-Thread: Was dorthin zurück will, läuft nie.
+        var sendTask = await Task.Run(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new BlockedSynchronizationContext());
+            try
+            {
+                return Task.FromResult(new AlarmSender().SendAsync(new AlarmProfile { Text = "Bitte kommen!" }, Guid.NewGuid(), identity, new[] { target }, ct: cts.Token));
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(null);
+            }
+        });
+
+        using var accepted = await silentReceiver.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        cts.Cancel();
+
+        var result = await sendTask.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(0, result.AckedCount);
+    }
+
+    private sealed class BlockedSynchronizationContext : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+        }
+    }
+
     [Fact]
     public async Task RepeatingAlarmSession_LateAckInLaterRound_KeepsEarlierReceipt()
     {

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Networking;
 using HaelpMi.Core.Networking.Protocol;
@@ -170,7 +171,7 @@ public sealed class RepeatingAlarmSession : IDisposable
         // AppConstants.SenderStatusBannerAutoCloseAfterFinish sichtbar bleiben - dafür muss
         // sie wissen, WARUM gestoppt wurde, nicht nur DASS.
         // _cancelledByUser wird ausschließlich vom öffentlichen Cancel() gesetzt; ein
-        // Schwellwert-Stopp läuft intern direkt über _stopCts.Cancel() in OnMyWayReceived,
+        // Schwellwert-Stopp läuft intern direkt über StopSendingAsync() in OnMyWayReceived,
         // setzt das Flag also nicht - beide Fälle bleiben damit unterscheidbar.
         StopReason = _cancelledByUser
             ? AlarmStopReason.Cancelled
@@ -229,7 +230,21 @@ public sealed class RepeatingAlarmSession : IDisposable
         }
 
         _cancelledByUser = true;
-        _stopCts.Cancel();
+        _ = StopSendingAsync();
+    }
+
+    // CancelAsync statt Cancel: Cancel() führt den Socket-Abbau aller offenen Verbindungen auf dem aufrufenden
+    // Thread aus, meist dem UI-Thread; ein nicht antwortender Empfänger könnte die Oberfläche einfrieren.
+    private async Task StopSendingAsync()
+    {
+        try
+        {
+            await _stopCts.CancelAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            BetriebsLog.Fehler("Alarm", "Beenden eines Alarms: Offene Verbindungen ließen sich nicht sauber schließen.", ex, vorgangsId: AlarmSessionId.ToString());
+        }
     }
 
     private void OnMyWayReceived(object? sender, AlarmOnMyWayMessage message)
@@ -271,7 +286,7 @@ public sealed class RepeatingAlarmSession : IDisposable
         // Sender hatte nie wirklich aufgehört zu senden".
         if (_onTheWayResponderIds.Count >= Profile.ResponseThreshold)
         {
-            _stopCts.Cancel(); // FR-50: auto-stop once enough people are on their way
+            _ = StopSendingAsync(); // FR-50: auto-stop once enough people are on their way
         }
     }
 
