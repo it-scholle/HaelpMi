@@ -110,7 +110,7 @@ ungeprüft. „Empfangen: 1 von 1“ ist bis dahin kein Beweis.
 
 ### Signierter Umschlag
 
-Konfiguration, Freigabe und Vertrauensliste nutzen dasselbe Format: die **Original-Bytes**
+Konfiguration, Freigabe, Aktualitätsantwort, Update-Meldung und Vertrauensliste nutzen dasselbe Format: die **Original-Bytes**
 des Inhalts, Art, Formatversion, Ausweis des Unterzeichners und Signatur. Signiert werden Art,
 Formatversion, Kundengruppen-ID und Inhalt gemeinsam, jedes Feld mit Längenangabe. Regeln:
 
@@ -119,13 +119,16 @@ Formatversion, Kundengruppen-ID und Inhalt gemeinsam, jedes Feld mit Längenanga
 - Geprüft wird beim Empfang **und** beim Laden von der Platte, denn `%ProgramData%\HaelpMi` ist für
   normale Nutzer beschreibbar.
 - Unbekannte Formatversionen und unbekannte Pflichtangaben werden abgelehnt.
+- Deshalb bleiben Freigabe, Manifest und Vertrauensliste dauerhaft im Format von 1.0 lesbar. Ein neues
+  Konfigurationsformat wird erst geschrieben, wenn alle Geräte es verstehen. Sonst kämen ältere PCs nicht
+  mehr an das Update.
 
 ### Schutz im Einzelnen
 
 | Gefahr | Schutz |
 |---|---|
 | Alte Konfiguration erneut gesendet | signierter Zähler; nur ein höherer Stand gilt. Bei Gleichstand entscheiden signierter Zeitpunkt und Geräte-ID (löst #184) |
-| Alte Update-Freigabe erneut gesendet | Vergleich nach (Epoche, Nummer); der Dienst merkt sich den höchsten Stand an einer nur für SYSTEM beschreibbaren Stelle. Bei Gleichstand gewinnt „gestoppt“. Zusätzlich Aktualitätsprüfung beim Admin-Gerät (siehe C, Schritt 7), damit auch frisch installierte PCs keine alte Freigabe annehmen |
+| Alte Update-Freigabe erneut gesendet | Vergleich nach (Epoche, Nummer); der Dienst merkt sich den höchsten Stand an einer nur für SYSTEM beschreibbaren Stelle. Bei Gleichstand gewinnt „gestoppt“. Zusätzlich Aktualitätsprüfung beim Admin-Gerät, die auch frisch installierte PCs schützt (siehe C, Schritt 7, mit Restrisiko) |
 | Downgrade | Version steht im signierten Manifest und muss höher sein als die installierte |
 | Gefälschte Admin-Rolle | Rechte nur über den Admin-Ausweis, das Feld `Role` dient nur noch der Anzeige |
 | Fremder Ausweis für eine bekannte Geräte-ID | es gilt der Schlüssel im Geräteverzeichnis; ein Wechsel braucht die Bestätigung eines Admins |
@@ -258,15 +261,19 @@ und braucht die Zustimmung des Repo-Owners (Entscheidung 2).
 ### Schritte
 
 1. **Anbieter:** Der Install-Creator baut das Paket einmal pro Version und signiert das Manifest: Produkt,
-   Version, kleinste Ausgangsversion, Architektur, Test oder Produktiv, Dateigröße, SHA-256,
-   Schlüsselkennung. Ergebnis ist eine Datei.
+   Version, kleinste Ausgangsversion, Architektur, Test oder Produktiv, Dateigröße, SHA-256.
+   Dazu eine Liste von Signaturen, je mit Schlüsselkennung, über dieselben Manifest-Bytes. Ergebnis ist eine Datei.
 2. **Admin liest die Datei ein:** im Dashboard unter „Updates“. Der Update-Dienst prüft die
    Anbieter-Signatur, **bevor** irgendetwas daraus ausgeführt wird.
-3. **Admin-PC zuerst:** Er aktualisiert sich auf demselben Weg und prüft sich selbst.
-4. **Freigabe:** „Version X an alle Geräte verteilen“. Der Admin-Schlüssel signiert Kundengruppe, Version,
-   Hash des Manifests, Hash des Pakets, Epoche, laufende Nummer, Zustand (freigegeben oder gestoppt) und die
+3. **Admin-PC zuerst:** Der Admin signiert im Dashboard eine Freigabe mit Geltungsbereich „nur dieser PC“. Der
+   Dienst prüft sie wie jede andere, die Aktualität bestätigt der eigene Agent. Eine Ausnahme ohne Freigabe
+   gibt es nicht.
+4. **Freigabe:** Nach erfolgreichem Selbsttest „Version X an alle Geräte verteilen“, mit höherer Nummer. Der
+   Admin-Schlüssel signiert Kundengruppe, Geltungsbereich, eine **Liste** von Paketen (Version, Hash des
+   Manifests, Hash des Pakets), Epoche, laufende Nummer, Zustand (freigegeben oder gestoppt) und die
    Geräteschlüssel der Admin-PCs, die verteilen dürfen. Signiert wird nur im Dashboard nach ausdrücklicher
-   Bestätigung, nie automatisch.
+   Bestätigung, nie automatisch. Die Liste enthält normalerweise ein Paket, nach einem Schlüsselwechsel
+   zusätzlich die Brückenversion. Für den zweiten Schritt gilt dieselbe Nummer noch einmal, eine niedrigere nie.
 5. **Bekanntgabe:** sofort per Broadcast und im Boot-Call. Kein Polling. Ausgeschaltete PCs erfahren es beim
    nächsten Start.
 6. **Abruf:** Der Agent lädt das Paket **von einem Admin-Gerät** (Port 51506), höchstens drei PCs gleichzeitig,
@@ -275,15 +282,25 @@ und braucht die Zustimmung des Repo-Owners (Entscheidung 2).
    keinen Pfad. Der Dienst schreibt sie in einen nur für SYSTEM beschreibbaren Ordner unter „Programme“ und
    prüft **diese Kopie**:
    - Anbieter-Signatur, Produkt, Architektur, Test oder Produktiv, Größe, Hash
-   - Admin-Signatur, Admin-Ausweis nicht gesperrt, Kundengruppe, laufende Nummer, nicht gestoppt
+   - Admin-Signatur, Admin-Ausweis nicht gesperrt, Kundengruppe, Geltungsbereich, Paket in der Liste, laufende Nummer, nicht gestoppt
    - Aktualität: Der Dienst erzeugt eine Challenge, der Agent reicht sie an ein in der Freigabe genanntes
-     Admin-Gerät weiter. Dieses signiert Challenge und aktuellen Freigabestand mit seinem Geräteschlüssel.
-     Ohne passende Antwort wird nicht installiert
+     Admin-Gerät weiter. Dieses signiert mit seinem Geräteschlüssel Challenge, Kundengruppe,
+     Geräte-ID des Anfragenden sowie Hash, Epoche und Nummer der aktuellen Freigabe. Die Challenge gilt einmal
+     und kurz. Der Dienst prüft auch den Geräteausweis des Antwortenden. Ohne passende Antwort wird nicht
+     installiert
    - Version höher als die installierte, Ausgangsversion passend, Version hier nicht schon gescheitert
 8. **Installation:** siehe „Helfer und Rückweg“.
 9. **Meldung:** Das Gerät sendet einen Boot-Call mit neuer Version bzw. Fehlercode. Das Dashboard zeigt je Gerät
    „aktuell“, „ausstehend“ oder „fehlgeschlagen“ mit Lösungsweg. Diese Meldung signiert das Gerät schon in
    1.0 mit seinem Geräteschlüssel.
+
+**Mehrere Admin-PCs:** Sie gleichen ihren Freigabestand beim Start ab, bevor sie Aktualität bestätigen. Ein
+Ersatz-Admin-PC übernimmt die höchste bekannte Nummer von den anderen Geräten und gibt neu frei. Eine Sperre
+trifft immer beide Ausweise eines Admin-PCs. Nach jeder neuen Epoche muss der Admin die laufende Freigabe neu
+signieren; das Dashboard fordert dazu auf.
+
+**Restrisiko:** Ein Admin-PC, der einen Stopp oder eine Sperre noch nicht kennt, oder ein lokaler Nutzer an diesem
+PC kann eine alte Freigabe bestätigen. Installiert wird auch dann nur ein echtes Anbieter-Update.
 
 **Neue PCs:** Das Update-Paket ist kundenneutral und ersetzt den User-Installer auf dem Admin-PC nicht. Ein neuer
 PC startet deshalb mit dem Stand dieses Installers und aktualisiert sich danach selbst. Das Admin-Gerät hält
@@ -308,6 +325,8 @@ neuen Admin-Installer.
 - **Kein SYSTEM-Zugriff auf `%ProgramData%\HaelpMi`:** Normale Nutzer können diesen Ordner ersetzen, etwa durch
   eine Umleitung (Junction) auf Systemordner. Dienst und Helfer lesen, schreiben und löschen dort nie. Auch
   `HaelpMi-Update.iss` fasst den Ordner nicht an und setzt `RedirectionGuard=yes` ausdrücklich.
+  Das gilt auch für alle Programme, die mit SYSTEM-Rechten gestartet werden: `HaelpMi.Agent.exe` läuft nie als
+  SYSTEM. Den Autostart richtet beim Update der Helfer ein, nicht wie heute `--register-autostart`.
 - Windows-Programme wie `netsh.exe` werden nur mit vollem Pfad und festem Arbeitsordner gestartet.
 
 ### Helfer und Rückweg
@@ -316,7 +335,8 @@ Der Installer ersetzt auch den Dienst. Deshalb überwacht ihn ein **Helfer**: ei
 funktionierenden Dienst-Version samt .NET-Laufzeit im geschützten Ordner. Er lädt nichts aus dem Programmordner.
 
 1. Freien Speicherplatz prüfen; Programmordner und Registry-Eintrag sichern. JSON-Daten bleiben unberührt:
-   Neue Versionen schreiben sie so, dass die vorherige Version sie noch lesen kann.
+   Jede Version schreibt sie so, dass alle Versionen ab der „kleinsten Ausgangsversion“ ihres Manifests sie
+   lesen können, auch nach einem Sprung über mehrere Versionen.
 2. Zustand ins Journal schreiben und eine einmalige SYSTEM-Aufgabe „beim Hochfahren fortsetzen“ anlegen.
 3. Installer still starten. Er startet selbst keinen Agent.
 4. Dienst starten, Agent in **jeder** zuvor aktiven Benutzersitzung mit deren Rechten starten (löst #178).
@@ -499,6 +519,7 @@ die erneuten Dauerläufe zu #136 (T10, T18, T19).
 | Neuer PC mit User-Installer 1.0.0 kommt in eine Umgebung auf 1.0.1 | Update | aktualisiert sich selbst |
 | Schlüsselwechsel 1.0 → Brücke → neuer Schlüssel, C war bei der Brücke aus | Update | C geht beide Schritte selbst |
 | Absichtlich defektes, echt signiertes Paket | Update | Rückweg auf B, Meldung auf A, C bleibt unberührt |
+| Rückweg nach einem Sprung über mehrere Versionen; Konfigurationsänderung während der Verteilung | Update | alter Stand liest seine Daten; alle PCs übernehmen die Änderung |
 | Stromausfall (VM hart aus) während der Installation | Update | nach dem Start läuft alter oder neuer Stand vollständig |
 | Alarm während der Verteilung; zwei Sitzungen auf einem PC | Update | kein Update im laufenden Alarm; Agent läuft in beiden Sitzungen |
 | **Angriff: gefälschtes Update** (fremd signiert, verändert, ohne Freigabe) | Angriff | nicht installiert, protokolliert |
@@ -555,7 +576,7 @@ Suite, dazu ein Handtest mit echtem Update-Paket.
 ### Review
 
 Ein unabhängiger Agent hat den Entwurf am 2026-12-07 mit Sicherheitsblick gegen den Code geprüft: 5 schwere,
-13 mittlere, 6 kleine Funde. Alle sind eingearbeitet oder als Restrisiko genannt; der Aufwand stieg dadurch
+13 mittlere, 6 kleine Funde. Die Nachprüfung ergab keine schweren und 5 weitere mittlere. Alle sind eingearbeitet oder als Restrisiko genannt; der Aufwand stieg dadurch
 um 4 (mit AP 4: 5) Sessions. Unter Windows wurde nichts ausgeführt; die Annahmen dazu klärt AP 0.
 Zeiten und Aufwand sind Schätzungen.
 
