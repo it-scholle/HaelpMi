@@ -14,8 +14,12 @@ namespace HaelpMi.Core.Runtime;
 /// </summary>
 public static class DashboardAccessGuard
 {
-    public static bool CurrentUserMayOpenDashboard(Role role) =>
-        CurrentUserMayOpenDashboard(role, InstalledByInfoStore.TryLoad()?.InstallingUserName, Environment.UserName);
+    /// <param name="deployment">
+    /// Einzige verbindliche Quelle der Rolle. Die Kopie in settings.json bleibt stehen, wenn ein Admin-Setup über
+    /// ein User-Setup installiert wird (oder umgekehrt).
+    /// </param>
+    public static bool CurrentUserMayOpenDashboard(DeploymentInfo deployment) =>
+        CurrentUserMayOpenDashboard(deployment.Role, InstalledByInfoStore.TryLoad()?.InstallingUserName, Environment.UserName);
 
     /// <summary>Testbarer Kern ohne Dateizugriff/Environment-Abhängigkeit.</summary>
     public static bool CurrentUserMayOpenDashboard(Role role, string? installingUserName, string currentUserName)
