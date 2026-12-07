@@ -101,8 +101,10 @@ Aufbewahrungsfrist, Rotation und eine Hash-Kette für das Audit-Log gibt es im a
   (still mit Exit-Code 1). Eine stille Deinstallation löscht die Einstellungen immer.
 - Gerätezustand: `%ProgramData%\HaelpMi` sichern. Eine Neuinstallation übernimmt eine vorhandene
   Konfiguration.
-- Entwickler-Rechner: `%LocalAppData%\HaelpMi-InstallCreator\` (Kunden-, Lizenzregister,
-  Lizenz-Schlüsselpaare) sichern. Der private Update-Signaturschlüssel liegt in Vaultwarden.
+- Install-Creator: Kundendaten und Lizenz-Schlüsselpaare liegen nur in Vaultwarden; gesichert wird
+  deshalb Vaultwarden selbst, Datenbank **und** Ordner `attachments` (die Kundendaten sind ein Anhang). Ohne diese Sicherung sind die privaten Schlüssel bei einem Ausfall
+  verloren. Auf dem Entwickler-Rechner ist nichts zu sichern. Der private Update-Signaturschlüssel
+  liegt ebenfalls in Vaultwarden. Anleitung: `docs/handbuch/entwickler-kundendaten-vaultwarden.md`.
 
 ## Bekannte Störungen
 

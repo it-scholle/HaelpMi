@@ -1,4 +1,5 @@
 using System.IO;
+using HaelpMi.InstallCreator.Kundendaten;
 
 namespace HaelpMi.InstallCreator;
 
@@ -33,7 +34,7 @@ internal static class CrashLogger
         try
         {
             var dir = ResolveLogDirectory();
-            var entry = $"{DateTimeOffset.UtcNow:O}\t{source}\t{ex}{Environment.NewLine}{new string('-', 40)}{Environment.NewLine}";
+            var entry = $"{DateTimeOffset.UtcNow:O}\t{source}\t{Beschreiben(ex)}{Environment.NewLine}{new string('-', 40)}{Environment.NewLine}";
             File.AppendAllText(Path.Combine(dir, "crash.log"), entry);
         }
         catch (Exception)
@@ -41,6 +42,21 @@ internal static class CrashLogger
             // Das Loggen selbst darf nie eine weitere, die ursprüngliche Ausnahme
             // verdeckende Ausnahme werfen.
         }
+    }
+
+    /// <summary>Meldungen zu Tresor, Altdaten und Dateipfaden können Kundennamen nennen; im Klartext-Log steht nur ihr Typ.</summary>
+    internal static string Beschreiben(Exception ex)
+    {
+        var meldung = ex is TresorException or AltdatenException or IOException or UnauthorizedAccessException
+            ? $"(Meldung nicht protokolliert, 0x{ex.HResult:X8})"
+            : ex.Message;
+        var innere = ex is AggregateException mehrere ? mehrere.InnerExceptions : (IEnumerable<Exception>)(ex.InnerException is { } i ? [i] : []);
+        return string.Join(Environment.NewLine, new[]
+        {
+            // AggregateException.Message enthält die Meldungen aller inneren Ausnahmen.
+            ex is AggregateException ? ex.GetType().FullName! : $"{ex.GetType().FullName}: {meldung}",
+            ex.StackTrace ?? string.Empty,
+        }.Concat(innere.Select(e => "---> " + Beschreiben(e))));
     }
 
     private static string ResolveLogDirectory()

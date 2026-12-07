@@ -36,6 +36,7 @@ src/
 tests/
   HaelpMi.Core.Tests/          schnell, ohne Nebenwirkungen
   HaelpMi.InstallCreator.Tests/ schnell, ohne Nebenwirkungen
+  HaelpMi.InstallCreator.Vaultwarden.Tests/ echte Bitwarden-CLI gegen Wegwerf-Vaultwarden, braucht Docker und bw
   HaelpMi.Installer.Tests/     verändert das System, nur auf Wegwerf-VM
 installer/                 Inno-Setup-Skripte (User- und Admin-Installer)
 design/                    Design-System: Icons, Farben, Katalog

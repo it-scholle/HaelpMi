@@ -30,6 +30,37 @@ jobs:
       - run: dotnet test tests/HaelpMi.Core.Tests -c Release --no-build --logger "console;verbosity=normal"
       - run: dotnet test tests/HaelpMi.InstallCreator.Tests -c Release --no-build --logger "console;verbosity=normal"
 
+  # Echte Bitwarden-CLI gegen einen Wegwerf-Vaultwarden mit erfundenem Konto. Unter Linux, weil Windows-Runner keine
+  # Linux-Container starten; MariaDB zusätzlich, weil dort jede Spalte nur 64 KiB fasst.
+  vaultwarden:
+    name: Vaultwarden (${{ matrix.datenbank }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        datenbank: [sqlite, mariadb]
+    env:
+      DOTNET_NOLOGO: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      HAELPMI_VW_DATENBANK: ${{ matrix.datenbank }}
+      BW_VERSION: 2026.11.1
+      BW_SHA256: 4c074b8d7a4365075d6628a224f65f29e6797d806b0896850973997464346622
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Bitwarden-CLI installieren (Prüfsumme wird verifiziert)
+        run: |
+          datei="$RUNNER_TEMP/bw.zip"
+          curl -sSfL -o "$datei" "https://github.com/bitwarden/clients/releases/download/cli-v${BW_VERSION}/bw-bit-linux-${BW_VERSION}.zip"
+          echo "$BW_SHA256  $datei" | sha256sum -c -
+          unzip -q "$datei" bw -d "$RUNNER_TEMP/bw-cli"
+          chmod +x "$RUNNER_TEMP/bw-cli/bw"
+          echo "$RUNNER_TEMP/bw-cli" >> "$GITHUB_PATH"
+      - run: dotnet test tests/HaelpMi.InstallCreator.Vaultwarden.Tests -c Release --logger "console;verbosity=normal"
+
   # Prüft, dass ISPP (installer/HaelpMiVersion.iss.inc) dieselbe Version aus
   # Directory.Build.props liest wie MSBuild. Inno Setup wie in e2e.yml (gleiche Version und Prüfsumme).
   installer-version:

@@ -47,10 +47,13 @@ vorherigen aufbaut.
 
 Voraussetzung (falls noch nicht geschehen, siehe `docs/handbuch/entwickler-bauen-und-installieren.md`):
 Inno Setup installiert, kompletter Ordner nach `HälpMi\installer\inno-compiler\` kopiert,
-`dotnet publish` für alle drei Payload-Projekte ausgeführt.
+`dotnet publish` für alle drei Payload-Projekte ausgeführt. Dazu die Bitwarden-CLI und ein
+Vaultwarden-Konto, siehe `docs/handbuch/entwickler-kundendaten-vaultwarden.md`.
 
-- [ ] `HälpMi\tools\InstallCreator\HaelpMi.InstallCreator.exe` per Doppelklick gestartet
-      - startet ohne Fehler
+- [ ] `HälpMi\tools\InstallCreator\Start.cmd` per Doppelklick gestartet - das Anmeldefenster
+      erscheint ohne Fehler
+- [ ] An Vaultwarden angemeldet (beim allerersten Mal die Frage nach einem neuen Bestand mit „Ja“
+      beantwortet) - das Hauptfenster erscheint
 - [ ] Häkchen bei "Test-Installer" gesetzt (kein Kundenname/Passwort nötig)
 - [ ] "Admin-Installer erstellen" geklickt
 - [ ] Protokollfenster zeigt am Ende "Admin-Installer erfolgreich erstellt"

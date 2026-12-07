@@ -7,6 +7,10 @@ bestehenden Dateien, sondern verbindet sie:
 - `tests/HaelpMi.Core.Tests/` — coded, läuft bei jedem `dotnet test`, keine Systemänderung.
 - `tests/HaelpMi.Installer.Tests/` — coded, **verändert das ausführende System** (Program
   Files, ProgramData, Dienste, Registry, Firewall-Regeln). Siehe Warnhinweis dort.
+- `tests/HaelpMi.InstallCreator.Vaultwarden.Tests/` — coded, startet mit Docker einen eigenen
+  Wegwerf-Vaultwarden und spricht ihn mit der echten Bitwarden-CLI an; Konto und Kunden sind erfunden.
+  Läuft in der CI (Linux, je einmal mit SQLite und MariaDB). Lokal: Docker und `bw` im `PATH`, dann
+  `dotnet test tests/HaelpMi.InstallCreator.Vaultwarden.Tests`; MariaDB mit `HAELPMI_VW_DATENBANK=mariadb`.
 - `tests/HaelpMi.Audio.Tests/` — coded, **spielt hörbar den echten Alarmton auf jedem
   aktiven Wiedergabegerät ab** (seit 13.08.2026 aus `HaelpMi.Core.Tests` ausgelagert,
   siehe README dort). Läuft ebenfalls nicht automatisch bei jedem `dotnet test`.

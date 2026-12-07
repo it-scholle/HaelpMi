@@ -9,7 +9,7 @@ Stand: 2026-12-07
   #270, #275, die Kundenweg-Tests #259 und das 1.0-Paket mit #210, #269, #283, #285, #290, #295, #296,
   #302, #303, #304 und #305 hinzu). `CHANGELOG.md` Abschnitt „[0.48.21] –
   Release-Kandidat“, Versionshinweise `docs/release-notes/0.48.21.md`, Handtest
-  `docs/handbuch/handtest-0.48.21.md`, Version 0.48.21 in `Directory.Build.props`.
+  `docs/handbuch/handtest-0.48.21.md`.
 - Volle E2E-Suite (a,b,c) über das 1.0-Paket auf dem Sammel-Branch (PR #312): grün am
   2026-12-07, [47816454952](https://github.com/it-scholle/HaelpMi/actions/runs/47816454952), Produktstand wie
   v0.48.20 (v0.48.21 ändert nur Doku und Versionsnummer).
@@ -28,7 +28,7 @@ Stand: 2026-12-07
   - DoD 4: CI (Build, Unit-Tests, gitleaks) grün, zuletzt auf dem RC-Stand (develop v0.47.40 plus
     Doku und Version 0.48.0): [45956263306](https://github.com/it-scholle/HaelpMi/actions/runs/45956263306).
 - Entwicklung läuft auf `develop` (GitHub-Default) mit PATCH-Version und Tag pro Merge, Stand
-  v0.48.21 (Release-Kandidat). Milestone `v1.0` (geplant 08.01.2027). Alarmweg einschließlich
+  v0.48.22 (Release-Kandidat 0.48.21 plus InstallCreator mit Vaultwarden, #248). Milestone `v1.0` (geplant 08.01.2027). Alarmweg einschließlich
   Schließpfad (#136, #36), Empfangsbestätigung (#37, #182), Wiederholungstakt (#177), Erreichbarkeit
   beim Start (#73), Firewall (#150, #222), Erstinstallation (#229), Lizenz- und Sperrhinweise (#133,
   #179, #180, #181, #183), Betriebs-Log (#227, #214), „Kein Empfänger eingestellt!“ (#232) und
@@ -68,6 +68,13 @@ Stand: 2026-12-07
   Versionshinweisen 0.48.21 als bekannte Einschränkung geführt.
 - #180 (Owner-Entscheidung 22d): Altbestände mit `ForceEnabled` werden nicht migriert; Hinweis in
   den Versionshinweisen 0.48.21 („Update von einer Vorversion“).
+- #248: Die Anbindung an Vaultwarden prüft die CI unter Linux mit der echten Bitwarden-CLI und einem
+  Wegwerf-Server. Unter Windows ist die echte CLI noch nicht geprüft (dort nur Prozessaufruf und Attrappe), ebenso
+  wenig der zweite Faktor.
+- #248: Die Sicherung des echten Vaultwarden muss den Ordner `attachments` enthalten; vor dem Import prüfen
+  (Entscheidung 0011).
+- #248: Als Lizenz-ID in der Historie der gebauten Installer gilt die beim Bauen neueste Lizenz des
+  Kundenkreises (`KundenDaten.BuildEintragen`); der Installer selbst enthält keine Lizenz.
 
 ## Bekannte Abweichungen von `AGENTS.md` Teil A
 
@@ -115,7 +122,6 @@ Bei #151 aufgefallen, nicht Teil des Tickets, jeweils als eigenes Issue angelegt
   lineare Historie (Owner-Frage 21). Entscheidung des Repo-Owners vor dem Merge nach `main`.
 - Rulesets an das neue Modell anpassen (#160): Fast-Forward `develop` → `release-X.Y` kann ein
   GitHub-PR nicht; vor dem ersten Release klären.
-- Noch nicht gemergt: Kundendaten des InstallCreators in Vaultwarden (#248, PR #309).
 - E2E-Fall mit drei Geräten für #303: #313.
 - Offene E2E-Lücken aus #259 (Entscheidung des Repo-Owners): Installer mit Kundenpasswort (I14),
   Edit-Lock zweier Admins (D18), Kontingent-Hinweis „Gelesen“ (L8), Hinweis „Dashboard öffnen“ (L7),
