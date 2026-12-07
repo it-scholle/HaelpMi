@@ -42,6 +42,7 @@ Release-Kandidat für die erste freigegebene Version; wird nach Freigabe als 1.0
   - Hinweis für bestehende Installationen: Geräte, die vorher wieder aktiviert wurden, umgehen das Kontingent weiterhin. Es gibt keine automatische Umstellung; ein Admin schaltet solche Geräte im Reiter „Geräte / Lizenz“ einmal aus und wieder ein.
 - Das Alarmfenster ist auf dem Empfänger sofort bedienbar, auch beim ersten Alarm nach dem Hochfahren, und der Sender sieht „empfangen“ nach etwa einer Sekunde. Vorher konnte das Fenster bis zu 24 Sekunden lang nicht reagieren, und die Empfangsbestätigung kam so spät, weil sie auf den Start des Alarmtons wartete (#238)
 - Ist HälpMi beim Empfang eines Alarms gerade beschäftigt (z. B. direkt nach der Anmeldung), erscheint das Alarmfenster, sobald es möglich ist, statt erst mit der nächsten Wiederholung. Bricht die Tonausgabe mit einem Fehler ab, werden Stummschaltung und Lautstärke wieder zurückgestellt (#210)
+- HälpMi schreibt seine Protokolle nur noch lokal nach `%ProgramData%\HaelpMi`. Bisher nutzte es zuerst ein verbundenes Laufwerk `Z:`; war dieses Netzlaufwerk nicht erreichbar, konnte die Oberfläche einschließlich Alarmfenster hängen. Ein vorhandener Ordner `Z:\HaelpMi-Logs` bleibt liegen und kann gelöscht werden (#290)
 
 ## [0.47.3] – 2026-11-18
 - Einrichtungs-Skript für die E2E-Vorlagen-VM (#165)

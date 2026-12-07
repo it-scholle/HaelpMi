@@ -19,7 +19,7 @@ Firewall-Abfragen, Update-Weg).
 
 Rückmeldung je Punkt: ✅ geht / ❌ geht nicht + was passiert ist (Text der Meldung, Screenshot,
 `agent.log` und `audit.log` des betroffenen Geräts). Bei Abstürzen zusätzlich
-`C:\ProgramData\HaelpMi\crash.log` (bei verbundenem Laufwerk `Z:` siehe Abschnitt 7).
+`C:\ProgramData\HaelpMi\crash.log`.
 
 **HälpMi neu starten** (in mehreren Punkten gebraucht): `HaelpMi.Agent.exe` im Task-Manager beenden
 und danach entweder ab- und wieder anmelden oder `HaelpMi.Agent.exe` im Installationsordner
@@ -37,8 +37,7 @@ und danach entweder ab- und wieder anmelden oder `HaelpMi.Agent.exe` im Installa
 - Lautsprecher bzw. Kopfhörer an B und C, Windows-Ton auf B einmal stummgeschaltet testen.
 - Installer aus dem Release-Kandidaten mit dem Install-Creator gebaut (Kunden-Installer mit echter
   Kundengruppe, **nicht** Test-Installer), Lizenz für mindestens 3 Geräte.
-- Kein Laufwerk `Z:` verbunden, außer es wird bewusst getestet (Punkt 7). Sonst liegen die Protokolle
-  unter `C:\ProgramData\HaelpMi`.
+- Die Protokolle liegen auf jedem Gerät unter `C:\ProgramData\HaelpMi`.
 - Profil „P1“: Sender A, Empfänger B und C, Schwelle 2. Profil „P2“: Sender A, Empfänger nur B,
   Schwelle 1. Profil „P3“: Sender A, keine Empfänger.
 
@@ -175,8 +174,7 @@ Schwelle 1.
 - [ ] `C:\ProgramData\HaelpMi\betriebslog.json` mit `{"Stufe": "DEBUG"}` anlegen, HälpMi neu starten
       → mehr Einträge (u. a. Zeitmessungen beim Alarmempfang); Datei wieder löschen, HälpMi neu
       starten → nur noch INFO und höher.
-- [ ] Optional, wenn ein Laufwerk `Z:` verbunden ist: Protokolle landen unter
-      `Z:\HaelpMi-Logs\<Rechnername>\`. Für den Kundeneinsatz klären, ob das so gewünscht ist.
+- [ ] Optional, wenn ein Laufwerk `Z:` verbunden ist: Dort entsteht kein Ordner `HaelpMi-Logs`.
 
 ## 8. Deinstallation
 

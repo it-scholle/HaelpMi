@@ -71,8 +71,7 @@ Nicht als Ausnahme freigegeben, Umsetzung steht noch aus:
 - Betriebs-Log (`BetriebsLog.cs`, #227) bisher nur mit Start, Ende, Startfehlern, unbehandelten
   Ausnahmen, Alarmempfang und Vordergrund (#238) sowie verworfenen Nachrichten fremder
   Kundengruppen (#214); die übrigen Module schreiben noch nicht hinein.
-- Feste Werte im Code (z. B. Log-Laufwerk `Z:` in `SharedLogPaths.cs`, Ports in
-  `AppConstants.cs`, dort bewusst fest).
+- Feste Werte im Code (z. B. Ports in `AppConstants.cs`, dort bewusst fest).
 - Kein Linter/Formatierer konfiguriert.
 
 ## Offene Funde aus #151
