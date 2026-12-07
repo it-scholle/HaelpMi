@@ -1393,6 +1393,31 @@ public class NetworkingTests
     }
 
     [Fact]
+    public void ConfigSyncService_UebernimmtDenStand_DenEinAndererProzessSchonGespeichertHat()
+    {
+        using var scope = new TestAppDataScope();
+        var deployment = new DeploymentInfo { CustomerGroupId = Guid.NewGuid(), CustomerNumber = 1, LicensePublicKeyHex = "", Role = Role.User };
+        var store = new SettingsStore();
+        store.Save(new OwnSettings { DeviceId = Guid.NewGuid(), CustomerGroupId = deployment.CustomerGroupId, RoomName = "Zimmer", RoomNumber = "1" });
+        var settings = store.Load();
+        var configSync = new ConfigSyncService(() => LiveIdentityFactory.Create(settings, deployment), () => []);
+        configSync.SettingsApplied += (_, applied) => settings = applied;
+        var uebernommen = 0;
+        configSync.ConfigApplied += (_, _) => uebernommen++;
+
+        // Das Dashboard desselben Geräts war schneller.
+        var vomDashboard = store.Load();
+        vomDashboard.AppliedConfigVersion = 5;
+        store.Save(vomDashboard);
+
+        configSync.OnPeerConfigVersionObserved(null, new PeerConfigVersionInfo { DeviceId = Guid.NewGuid(), ConfigVersion = 5 });
+        configSync.OnPeerConfigVersionObserved(null, new PeerConfigVersionInfo { DeviceId = Guid.NewGuid(), ConfigVersion = 5 });
+
+        Assert.Equal(5, settings.AppliedConfigVersion);
+        Assert.Equal(1, uebernommen);
+    }
+
+    [Fact]
     public async Task ConfigSyncService_NeverPullsOrApplies_WhenOwnDeviceIsRemoved()
     {
         using var scope = new TestAppDataScope();
