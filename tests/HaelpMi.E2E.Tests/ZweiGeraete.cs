@@ -29,8 +29,8 @@ internal static class ZweiGeraete
     /// <summary>Strg+Alt+Umschalt+F11, kollidiert mit keinem Windows-Standardkürzel.</summary>
     public static readonly HotkeyDefinition AlarmHotkey = new(StrgAltUmschalt, 0x7A);
 
-    // Die Agents registrieren die Hotkeys aller Profile; eine registrierte Kombination erreicht das
-    // Tastenkürzel-Feld im Dashboard nicht mehr. Deshalb bekommt jedes Profil eine eigene, neue Kombination.
+    // Jedes Profil bekommt eine eigene, neue Kombination: Auf Ständen vor v0.48.10 erreicht eine schon
+    // registrierte das Tastenkürzel-Feld im Dashboard nicht.
     public static readonly HotkeyDefinition HotkeyP1 = new(StrgAltUmschalt, 0x78);
     public static readonly HotkeyDefinition HotkeyP2 = new(StrgAltUmschalt, 0x79);
     /// <summary>Mit der Taste ^ (deutsches Layout), damit T7 auch Erfassung und Anzeige einer Sondertaste prüft.</summary>
