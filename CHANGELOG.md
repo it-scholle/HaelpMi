@@ -4,7 +4,7 @@ Alle relevanten Änderungen, für Menschen lesbar. Versionen nach SemVer.
 Einträge vor v0.47.4 sind aus den Git-Tags dieser Versionslinie erzeugt (Titel des getaggten Commits);
 Details stehen in der Git-Historie. Ab 0.48.0 nennt jeder Abschnitt nur Änderungen, die Anwender und Administratoren betreffen. Der eingefrorene Stand `legacy/main-0.39.x` ist hier nicht aufgeführt.
 
-## [0.48.0] – Release-Kandidat
+## [0.48.21] – Release-Kandidat
 Release-Kandidat für die erste freigegebene Version; wird nach Freigabe als 1.0.0 veröffentlicht. Aufgeführt ist, was sich gegenüber den Vorversionen 0.46.x für Anwender und Administratoren ändert. Änderungen an Entwicklungswerkzeugen, automatischen Tests und Arbeitsabläufen stehen nur in der Git-Historie.
 ### Neu
 - Betriebsprotokoll zur Fehlersuche: `agent.log` (Hintergrundprogramm) und `config.log` (Einstellungen und Dashboard) unter `%ProgramData%\HaelpMi`, ohne Alarmtexte oder andere Inhalte. Eine Datei pro Tag, ältere werden komprimiert und nach 90 Tagen gelöscht, höchstens 200 MB je Programm. Ein ausführlicheres Protokoll lässt sich ohne Update über `betriebslog.json` einschalten (#227)
@@ -15,6 +15,7 @@ Release-Kandidat für die erste freigegebene Version; wird nach Freigabe als 1.0
 - HälpMi läuft auf .NET 10 (Langzeit-Support bis November 2028) statt .NET 8; die Laufzeit ist im Installer enthalten, eine eigene .NET-Installation ist nicht nötig (#154)
 - Einheitliche Linien-Symbole; Symbol-Schaltflächen haben eine Textalternative für Screenreader (#151)
 - Screenreader lesen in Dashboard, Einstellungen und Statusfenster die Einträge von Listen und Auswahlfeldern mit ihrem Namen vor (z. B. den Gruppennamen) statt eines internen Typnamens; die Listen selbst haben einen Namen (#270)
+- Das Betriebsprotokoll (`agent.log`) vermerkt jede Lizenz-Nachprüfung (Anlass, Status, Restlaufzeit, nächste Prüfung) und ob der Lizenz-Hinweis angezeigt wurde; ohne Lizenzschlüssel und Namen (#275)
 - Die Versionsnummer im Installer und im Programm stimmt immer überein (#168)
 - Ein Gerät, das in einem Alarm-Profil nicht als Sender eingetragen ist, reagiert auf dessen Tastenkürzel nicht mehr und zeigt keine Meldung (#232)
 ### Behoben
@@ -47,7 +48,7 @@ Release-Kandidat für die erste freigegebene Version; wird nach Freigabe als 1.0
 - Ist HälpMi beim Empfang eines Alarms gerade beschäftigt (z. B. direkt nach der Anmeldung), erscheint das Alarmfenster, sobald es möglich ist, statt erst mit der nächsten Wiederholung. Bricht die Tonausgabe mit einem Fehler ab, werden Stummschaltung und Lautstärke wieder zurückgestellt (#210)
 - HälpMi schreibt seine Protokolle nur noch lokal nach `%ProgramData%\HaelpMi`. Bisher nutzte es zuerst ein verbundenes Laufwerk `Z:`; war dieses Netzlaufwerk nicht erreichbar, konnte die Oberfläche einschließlich Alarmfenster hängen. Ein vorhandener Ordner `Z:\HaelpMi-Logs` bleibt liegen und kann gelöscht werden (#290)
 - „Abbrechen“ im Sender-Fenster kann die Oberfläche nicht mehr einfrieren, wenn ein Empfänger nicht antwortet (#304)
-- „Empfangen: x von y“ zählt auch Empfänger, deren Bestätigung erst eintrifft, nachdem schon genug Personen „Ich komme“ gemeldet haben (#305)
+- „Empfangen: x von y“ zählt auch Empfänger, deren Bestätigung erst eintrifft, nachdem schon genug Personen „Bin unterwegs“ gemeldet haben (#305)
 
 ## [0.47.3] – 2026-11-18
 - Einrichtungs-Skript für die E2E-Vorlagen-VM (#165)
