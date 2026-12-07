@@ -29,6 +29,10 @@ Damit geändert in `AGENTS.md` Teil B:
 - Beim Update ist ein PC geschätzt 10–40 s nicht alarmbereit. Deshalb nie alle Geräte gleichzeitig und nie
   während eines laufenden Alarms.
 - Einmalig muss 1.0 von Hand auf alle PCs; danach genügt das Admin-Gerät.
+- Bis AP 12 (1.1) kann niemand verlorene Admin-PCs oder bekannt gewordene Beitrittsschlüssel sperren. Die Geräte
+  verstehen Sperren aber schon ab 1.0.
+- Ergänzt 0011: Beitrittsschlüssel und Installer-Passwort liegen beim Bauen als kurzlebige Datei vor, nur für die
+  Dauer des Kompilierens. Sie werden danach gelöscht, auch bei Abbruch.
 - Gefälschte Alarme bleiben bis 1.1 möglich, Mitlesen bis 1.2.
 - 1.0 verschiebt sich auf geschätzt fünf bis sieben Wochen nach Freigabe.
 - Bis zur Umsetzung gilt der heutige Stand: Updates von Hand, Admin-Rolle als Selbstauskunft.

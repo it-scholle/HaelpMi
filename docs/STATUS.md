@@ -5,7 +5,7 @@ Stand: 2026-12-07
 ## Aktueller Stand
 
 - Release-Kandidat **0.48.21** (Owner-Entscheidung 32 in #204: zuerst 0.48.0, nach Handtest und
-  Freigabe des Repo-Owners Umstellung auf 1.0.0; seit 0.48.0 kamen die Änderungen #254, #263, #267,
+  Freigabe des Repo-Owners Umstellung auf 1.0.0, seit dem Beschluss vom 2026-12-07 erst nach #331; seit 0.48.0 kamen die Änderungen #254, #263, #267,
   #270, #275, die Kundenweg-Tests #259 und das 1.0-Paket mit #210, #269, #283, #285, #290, #295, #296,
   #302, #303, #304 und #305 hinzu). `CHANGELOG.md` Abschnitt „[0.48.21] –
   Release-Kandidat“, Versionshinweise `docs/release-notes/0.48.21.md`, Handtest
@@ -118,7 +118,8 @@ Bei #151 aufgefallen, nicht Teil des Tickets, jeweils als eigenes Issue angelegt
 - Handtest des Repo-Owners nach `docs/handbuch/handtest-0.48.21.md`.
 - Danach Release-PR `develop` → `main` (normaler Merge oder Fast-Forward, kein Squash) durch den
   Repo-Owner; Kundeninstaller baut der Repo-Owner.
-- Nach Freigabe: Umstellung auf 1.0.0 (eigener kleiner PR: Version, CHANGELOG, Versionshinweise,
+- Umstellung auf 1.0.0 erst nach Abschluss von #331 mit Generalprobe und Handtest. Ob 0.48.21 vorher als
+  Zwischenstand nach `main` geht, entscheidet der Repo-Owner. Dann: Umstellung auf 1.0.0 (eigener kleiner PR: Version, CHANGELOG, Versionshinweise,
   Datum), Tag `v1.0.0` durch den Repo-Owner. Der Handtest wurde für 0.48.21 bereits umbenannt
   (`handtest-0.48.21.md`); seine Handbuch-`id` bleibt `handtest-0-48-0`.
 - Release-Weg klären: `AGENTS.md` Teil B (Ausnahme „Release-Stabilisierung“) sieht

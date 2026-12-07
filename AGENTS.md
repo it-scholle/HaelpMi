@@ -239,7 +239,7 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
   - `HaelpMi.Agent`: einziger Prozess mit Sockets; läuft rechtelos im User-Kontext.
   - `HaelpMi.Config`: spricht nie ins Netz, nur per Named Pipe mit dem Agent.
   - `HaelpMi.InstallCreator`: Entwickler-Tool, bewusst ohne ProjectReference auf Core/UI; benötigte Kleinteile werden dort bewusst dupliziert.
-  - `HaelpMi.UpdateService` (Windows-Dienst): ausschließlich Prüfung, Installation, Selbsttest und Rückweg bei Auto-Updates, Kommunikation nur per Named Pipe (localhost), nie TCP übers Netz. Mit `HaelpMi.UpdateSigner` derzeit inaktiv.
+  - `HaelpMi.UpdateService` (Windows-Dienst): ausschließlich Prüfung (einschließlich Übernahme der Vertrauensliste), Installation, Selbsttest und Rückweg bei Auto-Updates, Kommunikation nur per Named Pipe (localhost), nie TCP übers Netz. Mit `HaelpMi.UpdateSigner` derzeit inaktiv.
 
 ### Architekturprinzipien – nicht verhandelbar
 - Kein zentraler Server-Prozess oder Broker. Netzwerkkommunikation ist P2P zwischen Geräten.
@@ -276,7 +276,7 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
   1. Kunden-Lizenzsignatur (Ed25519): Soft-Expiry, kein Hard-Lock.
   2. Update-Signatur (Ed25519, eigener Schlüssel): Nur signierte Programm-Updates werden angenommen und weiterverteilt.
   3. Installer-Passwort pro Kunde (kein Schlüsselpaar): für den Admin-Installer Pflicht.
-  4. Admin-Signatur (ECDSA P-256, pro Kunden-Gruppe, nie global): Jeder Admin-PC hat einen eigenen Admin-Schlüssel, nicht exportierbar im Windows-Schlüsselspeicher; er signiert Konfiguration, Gerätestatus und Update-Freigabe. Vertrauensanker ist die Kundenwurzel der Gruppe; ihr geheimer Teil liegt nur in Vaultwarden.
+  4. Admin-Signatur (ECDSA P-256, pro Kunden-Gruppe, nie global): Jeder Admin-PC hat einen eigenen Admin-Schlüssel, nicht exportierbar im Windows-Schlüsselspeicher; er signiert Konfiguration, Gerätestatus und Update-Freigabe. Vertrauensanker ist die Kundenwurzel der Gruppe (ECDSA P-256); sie signiert nur Beitrittsschlüssel und Vertrauensliste, ihr geheimer Teil liegt nur in Vaultwarden.
   5. Reserveschlüssel für Updates (Ed25519): nur für den Notfall, geheimer Teil offline und getrennt von Vaultwarden.
   6. Beitrittsschlüssel User und Admin (pro Kunden-Gruppe, von der Kundenwurzel zertifiziert): stellen bei der Installation die Geräteausweise der jeweiligen Rolle aus. Der geheime Teil liegt im User-Installer bzw. im passwortverschlüsselten Admin-Installer, nie im Repo.
   7. Geräteschlüssel (ECDSA P-256, pro PC): nicht exportierbar im Windows-Schlüsselspeicher; signiert Meldungen des Geräts, nie Konfiguration oder Freigaben.
