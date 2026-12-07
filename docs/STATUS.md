@@ -42,7 +42,8 @@ Stand: 2026-12-07
   (`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`, Plan `docs/plan/sicherheit-update-1.0.md`,
   Sammel-Ticket #331). Noch nichts umgesetzt: Update-Installer, Admin-Signatur, Reserve-, Beitritts- und
   Geräteschlüssel, Pflichtpasswort des Admin-Installers und die neuen Audit-Ereignisse aus `AGENTS.md`
-  Teil B fehlen im Code, ebenso Geräteausweise; bis dahin ist die Rolle eine Selbstauskunft des Geräts.
+  Teil B fehlen im Code, ebenso Geräteausweise (bis dahin ist die Rolle eine Selbstauskunft des Geräts)
+  und die Übergabe des Installer-Passworts als kurzlebige Datei (heute Kommandozeilen-Argument).
   Der Termin 08.01.2027 ist laut Plan damit nicht haltbar.
 - E2E deckt die Kundenaktionen über den Kundenweg ab (#259): Installation, Reparatur, Update vom
   Kundenstand 0.46.1, Downgrade, Deinstallation über das Startmenü, Tray, Einstellungen und die
@@ -117,10 +118,9 @@ Bei #151 aufgefallen, nicht Teil des Tickets, jeweils als eigenes Issue angelegt
 - Volle E2E-Suite (`a,b,c`, ohne Filter) grün auf dem Stand, der nach `main` geht
   (`AGENTS.md` Teil B „E2E-Tests“, Release nur mit grünem Lauf).
 - Handtest des Repo-Owners nach `docs/handbuch/handtest-0.48.21.md`.
-- Danach Release-PR `develop` → `main` (normaler Merge oder Fast-Forward, kein Squash) durch den
+- Falls der Repo-Owner 0.48.21 als Zwischenstand freigibt: Release-PR `develop` → `main` (normaler Merge oder Fast-Forward, kein Squash) durch den
   Repo-Owner; Kundeninstaller baut der Repo-Owner.
-- Umstellung auf 1.0.0 erst nach Abschluss von #331 mit Generalprobe und Handtest. Ob 0.48.21 vorher als
-  Zwischenstand nach `main` geht, entscheidet der Repo-Owner. Dann: Umstellung auf 1.0.0 (eigener kleiner PR: Version, CHANGELOG, Versionshinweise,
+- Nach Abschluss von #331 mit Generalprobe und Handtest: Umstellung auf 1.0.0 (eigener kleiner PR: Version, CHANGELOG, Versionshinweise,
   Datum), Tag `v1.0.0` durch den Repo-Owner. Der Handtest wurde für 0.48.21 bereits umbenannt
   (`handtest-0.48.21.md`); seine Handbuch-`id` bleibt `handtest-0-48-0`.
 - Release-Weg klären: `AGENTS.md` Teil B (Ausnahme „Release-Stabilisierung“) sieht

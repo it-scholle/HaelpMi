@@ -12,7 +12,7 @@ Einzelheiten: `0012-auto-update-und-vertrauensmodell.md`.
 - Statt Testping vor der Übernahme: stiller Update-Installer, Selbsttest danach, automatischer Rückweg. Die
   Peer-Bestätigung bleibt als erste Welle mit genau einem Gerät erhalten.
 - Der Admin gibt eine Version zuerst nur für den eigenen PC frei, nach dessen Selbsttest einmal für alle Geräte.
-  Nach einer Sperre (neue Epoche) signiert er die laufende Freigabe neu.
+  Nach einer Sperre (neue Epoche) signiert er die laufende Freigabe neu (direkte Folge des Plans, Festlegung der Projektleitung, siehe 0012).
 - Unverändert: keine manuellen Stufen bei der Verteilung, automatische Wellen, Jitter, Retry-Obergrenze, Fehlermeldung an
   den Admin, Not-Aus pro Kreis.
 

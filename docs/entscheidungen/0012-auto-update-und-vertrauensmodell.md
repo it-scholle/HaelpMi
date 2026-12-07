@@ -1,7 +1,7 @@
 # 0012 – Auto-Update und Vertrauensmodell für 1.0
 
 - Datum: 2026-12-07
-- Status: angenommen; ersetzt 0003 teilweise, ergänzt 0002 und 0006
+- Status: angenommen; ersetzt 0003 teilweise, ergänzt 0002, 0006 und 0011
 - Entschieden von: Repo-Owner. Regeländerung vom Repo-Owner am 07.12.2026 angenommen (Vorgang v-bf37c0348d0f, Wahl A).
 
 ## Kontext
@@ -29,8 +29,8 @@ Als direkte Folge des beschlossenen Plans zusätzlich angepasst (Festlegung der 
 Grundlage desselben Vorgangs):
 
 - Geheime Beitrittsschlüssel dürfen in den kundenspezifischen Installern liegen, nie im Repo und nie in
-  Programmdateien oder Update-Paketen für alle Kunden. Der Beitrittsschlüssel Admin liegt nur im
-  passwortverschlüsselten Admin-Installer.
+  Programmdateien oder Update-Paketen für alle Kunden. Der Beitrittsschlüssel Admin liegt außer in
+  Vaultwarden nur im passwortverschlüsselten Admin-Installer. Nach der Installation werden sie vom PC entfernt.
 - Die Rolle ergibt sich aus dem Geräteausweis statt aus Lizenz- oder Konfigurationsdatei. Der Admin-Schlüssel ist
   an das bestätigte Windows-Konto (SID) gebunden.
 - Freigabe: zuerst nur für den eigenen PC, nach dessen Selbsttest einmal für alle Geräte; nach einer Sperre
