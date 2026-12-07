@@ -150,7 +150,12 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
     public async Task<KundenDaten?> LadenAsync()
     {
         var eintrag = await EintragHolenAsync();
-        return eintrag is null || Stand(eintrag) is not { } stand ? null : await InhaltHolenAsync(eintrag, stand, FeldWert(eintrag, SchluesselFeld));
+        if (eintrag is null || Stand(eintrag) is not { } stand)
+        {
+            return null;
+        }
+        var daten = KundenDaten.AusJson(await InhaltHolenAsync(eintrag, stand, FeldWert(eintrag, SchluesselFeld)) ?? throw KundenDaten.Beschaedigt());
+        return daten.SchreibId == stand ? daten : throw KundenDaten.Beschaedigt();
     }
 
     public async Task SpeichernAsync(KundenDaten daten, Guid? erwarteteSchreibId)
@@ -163,7 +168,8 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
         }
         StandPruefen(vorher, erwarteteSchreibId);
 
-        var (inhalt, schluessel) = AnhangVerschluesselung.Verschluesseln(daten.AlsJson());
+        var json = daten.AlsJson();
+        var (inhalt, schluessel) = AnhangVerschluesselung.Verschluesseln(json);
         await MitSitzungAsync(["create", "attachment", "--itemid", Id(vorher!)], SpeichernFehlgeschlagen,
             anhang: new BwAnhang(AnhangName(daten.SchreibId), inhalt));
 
@@ -172,9 +178,9 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
         var aktuell = await EintragHolenAsync();
         StandPruefen(aktuell, erwarteteSchreibId);
         // Vor dem Umstellen prüfen: Danach wäre ein unlesbarer Anhang der gültige Stand.
-        if ((await InhaltHolenAsync(aktuell!, daten.SchreibId, schluessel)).AlsJson() != daten.AlsJson())
+        if (await InhaltHolenAsync(aktuell!, daten.SchreibId, schluessel) != json)
         {
-            throw new TresorException("Die gespeicherten Kundendaten stimmen nicht mit den gesendeten überein. Es gilt weiter der alte Stand. Bitte noch einmal versuchen.");
+            throw new TresorException("Die Kundendaten kamen beschädigt in Vaultwarden an. Es gilt weiter der alte Stand. Bitte freien Speicherplatz auf dem Server prüfen und noch einmal versuchen.");
         }
 
         aktuell!["fields"] = Felder(daten.SchreibId, schluessel, aktuell, erwarteteSchreibId);
@@ -372,16 +378,16 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
         return Guid.TryParse(wert, out var stand) ? stand : throw KundenDaten.Beschaedigt();
     }
 
-    private async Task<KundenDaten> InhaltHolenAsync(JsonObject eintrag, Guid stand, string? schluessel)
+    /// <returns>Das JSON oder null, wenn Anhang oder Schlüssel fehlen oder beschädigt sind.</returns>
+    private async Task<string?> InhaltHolenAsync(JsonObject eintrag, Guid stand, string? schluessel)
     {
         if (!Anhaenge(eintrag).TryGetValue(AnhangName(stand), out var anhangId) || schluessel is null)
         {
-            throw KundenDaten.Beschaedigt();
+            return null;
         }
         var antwort = await MitSitzungAsync(["get", "attachment", anhangId, "--itemid", Id(eintrag), "--raw"],
             "Der Anhang mit den Kundendaten ließ sich nicht herunterladen. Bitte in Vaultwarden im Browser prüfen, ob das dort gelingt");
-        var daten = KundenDaten.AusJson(AnhangVerschluesselung.Entschluesseln(antwort.Ausgabe, schluessel) ?? throw KundenDaten.Beschaedigt());
-        return daten.SchreibId == stand ? daten : throw KundenDaten.Beschaedigt();
+        return AnhangVerschluesselung.Entschluesseln(antwort.Ausgabe, schluessel);
     }
 
     private async Task<BwErgebnis> MitSitzungAsync(IReadOnlyList<string> argumente, string fehlertext, string? eingabe = null, BwAnhang? anhang = null)

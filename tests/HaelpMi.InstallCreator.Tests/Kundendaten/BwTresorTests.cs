@@ -216,8 +216,9 @@ public class BwTresorTests
         await rechner.KundeAnlegenAsync(10001, "Musterwerk");
         _server.SpeicherDefekt = true;
 
-        await Assert.ThrowsAsync<TresorException>(() => rechner.KundeAnlegenAsync(10002, "Beispielamt"));
+        var ex = await Assert.ThrowsAsync<TresorException>(() => rechner.KundeAnlegenAsync(10002, "Beispielamt"));
 
+        Assert.Contains("gilt weiter der alte Stand", ex.Message);
         Assert.Single((await TestRechner.AnmeldenAsync(_server)).Speicher.Daten.Produktiv.Kunden);
     }
 
