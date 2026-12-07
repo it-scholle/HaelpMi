@@ -1,0 +1,58 @@
+<UserControl x:Class="HaelpMi.InstallCreator.AnmeldeAnsicht"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Styles/ModernStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="Anmelden" FontSize="19" FontWeight="Bold" />
+        <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,16"
+                   Text="Die Kundendaten liegen verschlüsselt in deinem Vaultwarden. Gemerkt wird nur die Server-Adresse." />
+
+        <Border x:Name="CliFehltPanel" Visibility="Collapsed" Background="{StaticResource CardBackgroundBrush}"
+                BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="Die Bitwarden-CLI fehlt auf diesem Rechner" FontWeight="SemiBold" />
+                <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,4,0,8"
+                           Text="Bitte diesen Befehl in einer Eingabeaufforderung ausführen und danach „Erneut prüfen“ wählen:" />
+                <TextBox x:Name="CliBefehlBox" IsReadOnly="True" FontFamily="Consolas" Text="winget install Bitwarden.CLI"
+                         AutomationProperties.Name="Installationsbefehl" />
+                <Button x:Name="ErneutPruefenButton" Content="Erneut prüfen" HorizontalAlignment="Left" Margin="0,8,0,0" Click="ErneutPruefenButton_Click" />
+            </StackPanel>
+        </Border>
+
+        <StackPanel x:Name="EingabePanel">
+            <TextBlock Text="Server-Adresse" FontWeight="SemiBold" FontSize="12" />
+            <TextBox x:Name="ServerBox" Margin="0,6,0,12" AutomationProperties.Name="Server-Adresse" />
+            <TextBlock Text="E-Mail" FontWeight="SemiBold" FontSize="12" />
+            <TextBox x:Name="EmailBox" Margin="0,6,0,12" AutomationProperties.Name="E-Mail" />
+            <TextBlock Text="Master-Passwort" FontWeight="SemiBold" FontSize="12" />
+            <PasswordBox x:Name="PasswortBox" Margin="0,6,0,12" AutomationProperties.Name="Master-Passwort" />
+
+            <StackPanel x:Name="FaktorPanel" Visibility="Collapsed">
+                <TextBlock Text="Zweiter Faktor" FontWeight="SemiBold" FontSize="12" />
+                <ComboBox x:Name="FaktorBox" Margin="0,6,0,12" SelectedIndex="0" AutomationProperties.Name="Zweiter Faktor">
+                    <ComboBoxItem Content="Authenticator-App" />
+                    <ComboBoxItem Content="E-Mail (ohne Code anmelden, um einen zu erhalten)" />
+                    <ComboBoxItem Content="YubiKey" />
+                </ComboBox>
+                <TextBlock Text="Code" FontWeight="SemiBold" FontSize="12" />
+                <TextBox x:Name="CodeBox" Margin="0,6,0,12" AutomationProperties.Name="Code" />
+            </StackPanel>
+        </StackPanel>
+
+        <ProgressBar x:Name="Fortschritt" IsIndeterminate="True" Height="4" Margin="0,0,0,8" Visibility="Collapsed"
+                     AutomationProperties.Name="Anmeldung läuft" />
+        <TextBlock x:Name="StatusText" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,12" AutomationProperties.LiveSetting="Assertive" />
+
+        <StackPanel Orientation="Horizontal">
+            <Button x:Name="AnmeldenButton" Content="Anmelden" IsDefault="True" Style="{StaticResource AccentButtonStyle}"
+                    Padding="18,9" Click="AnmeldenButton_Click" />
+            <Button x:Name="BeendenButton" Content="Beenden" IsCancel="True" Padding="18,9" Margin="8,0,0,0" Click="BeendenButton_Click" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

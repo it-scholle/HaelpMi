@@ -133,8 +133,13 @@ JSON via `System.Text.Json`, atomar geschrieben (Temp-Datei + `File.Replace` mit
 | `{app}\deployment.json`, `installed-by.json` | Installer-fixe Werte (CustomerGroupId, Role, IsTestInstaller) |
 | `audit.log`, `crash.log` | Logs, siehe `docs/betrieb.md` |
 
-Install-Creator (nur Entwickler-Rechner, `%LocalAppData%`): `kundenregister.json`,
-`lizenzregister.json`, `lizenzschluesselpaare.json`.
+Install-Creator (nur Entwickler-Rechner): Kunden, Lizenzen, Schlüsselpaare und die Historie der
+gebauten Installer liegen ausschließlich in Vaultwarden (Eintrag „HälpMi InstallCreator –
+Kundendaten“), Zugriff nur über die Bitwarden-CLI. `KundenSpeicher` hält den geladenen Stand im
+Arbeitsspeicher, `BwTresor` liest und schreibt ihn mit Konfliktprüfung. Lokal unter
+`%LocalAppData%\HaelpMi-InstallCreator` liegen nur `einstellungen.json` (Server-Adresse), `bw\`
+(Datenordner der CLI, Tresor-Kopie nur verschlüsselt und nur während der Sitzung) und `crash.log`.
+Begründung: `docs/entscheidungen/0011-kundendaten-in-vaultwarden.md`.
 
 ## Kryptografie
 

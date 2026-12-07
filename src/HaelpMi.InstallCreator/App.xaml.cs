@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using HaelpMi.InstallCreator.Kundendaten;
 
 namespace HaelpMi.InstallCreator;
 
@@ -11,10 +13,16 @@ namespace HaelpMi.InstallCreator;
 /// </summary>
 public partial class App : System.Windows.Application
 {
+    private static readonly TimeSpan AbmeldeZeitlimit = TimeSpan.FromSeconds(15);
+
+    private BwTresor? _tresor;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
+        // Absturzberichte ohne Heap: Dort lägen Master-Passwort, Sitzung und private Schlüssel.
+        WerSetFlags(WerFaultReportingFlagNoHeap);
         CrashLogger.InstallProcessWideHooks();
         DispatcherUnhandledException += (_, args) =>
         {
@@ -27,16 +35,23 @@ public partial class App : System.Windows.Application
 
         try
         {
-            var window = new MainWindow();
-            MainWindow = window;
-            window.Show();
-            // Issue #99: immer ein manueller Doppelklick-Start (nie beim Kunden) - einmalig
-            // in den Vordergrund, damit es nicht z. B. hinter dem Explorer aufgeht.
-            var hwnd = new WindowInteropHelper(window).Handle;
-            if (hwnd != IntPtr.Zero)
+            // Das Schließen des Anmeldefensters darf das Programm nicht beenden, bevor das Hauptfenster steht.
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var anmeldung = new AnmeldeFenster();
+            InDenVordergrund(anmeldung);
+            var angemeldet = anmeldung.ShowDialog() == true;
+            _tresor = anmeldung.Ansicht.Tresor;
+            if (!angemeldet || anmeldung.Ansicht.Speicher is not { } speicher)
             {
-                ForegroundHelper.ForceForeground(hwnd);
+                Shutdown();
+                return;
             }
+
+            var window = new MainWindow(speicher, anmeldung.Ansicht.ServerAdresse);
+            MainWindow = window;
+            ShutdownMode = ShutdownMode.OnMainWindowClose;
+            InDenVordergrund(window);
+            window.Show();
         }
         catch (Exception ex)
         {
@@ -47,4 +62,30 @@ public partial class App : System.Windows.Application
             Shutdown();
         }
     }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (_tresor is { } tresor)
+        {
+            try
+            {
+                // Task.Run, weil der UI-Thread hier blockiert. Klappt das Abmelden nicht, holt es der nächste Start nach.
+                Task.Run(tresor.AbmeldenAsync).Wait(AbmeldeZeitlimit);
+            }
+            catch (AggregateException ex)
+            {
+                CrashLogger.Log("Abmelden beim Beenden", ex);
+            }
+        }
+        base.OnExit(e);
+    }
+
+    // Immer ein manueller Start per Doppelklick: einmalig nach vorn, sonst geht das Fenster hinter dem Explorer auf .
+    private static void InDenVordergrund(Window fenster) =>
+        fenster.ContentRendered += (_, _) => ForegroundHelper.ForceForeground(new WindowInteropHelper(fenster).Handle);
+
+    private const uint WerFaultReportingFlagNoHeap = 1;
+
+    [DllImport("kernel32.dll")]
+    private static extern int WerSetFlags(uint flags);
 }

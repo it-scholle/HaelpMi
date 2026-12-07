@@ -6,7 +6,7 @@ reihenfolge: 10
 zielgruppe: entwickler
 ab_version: 0.16.0
 schlagworte: [build, installer, install-creator, signieren]
-siehe_auch: [entwickler-alpha-testplan]
+siehe_auch: [entwickler-alpha-testplan, entwickler-kundendaten-vaultwarden]
 ---
 
 # HälpMi – Bauen und Installieren
@@ -43,6 +43,9 @@ nicht nur Code gelesen) - was unten steht, ist tatsächlich geprüft, nicht nur 
 4. Dieser Ordner ist in `HälpMi\.gitignore` eingetragen (Drittanbieter-Binärdateien,
    nicht Teil des Repos) - muss aber lokal existieren, bevor du einen Admin-Installer
    bauen kannst.
+5. Bitwarden-CLI installieren (`winget install Bitwarden.CLI`). Der Install-Creator speichert die
+   Kundendaten in Vaultwarden und fragt beim Start nach der Anmeldung, siehe
+   `docs/handbuch/entwickler-kundendaten-vaultwarden.md`.
 
 Das war's - kein weiterer manueller Schritt. Alles Folgende automatisiert Install-Creator.
 

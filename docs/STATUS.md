@@ -62,6 +62,11 @@ Stand: 2026-12-04
   Versionshinweisen 0.48.0 als bekannte Einschränkung geführt.
 - #180 (Owner-Entscheidung 22d): Altbestände mit `ForceEnabled` werden nicht migriert; Hinweis in
   den Versionshinweisen 0.48.0 („Update von einer Vorversion“).
+- #248: Die Anbindung an Vaultwarden ist gegen eine Attrappe der Bitwarden-CLI und deren Quelltext
+  geprüft, noch nicht gegen einen echten Server (Test-Konto fehlt). Oberfläche nach Entwurf A des
+  Mockups, Entscheidung des Repo-Owners steht aus.
+- #248: Als Lizenz-ID in der Historie der gebauten Installer gilt die beim Bauen neueste Lizenz des
+  Kundenkreises (`KundenDaten.BuildEintragen`); der Installer selbst enthält keine Lizenz.
 
 ## Bekannte Abweichungen von `AGENTS.md` Teil A
 

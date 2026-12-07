@@ -175,10 +175,6 @@
                     <TextBlock Text="Ablaufdatum" FontWeight="SemiBold" FontSize="12" />
                     <DatePicker x:Name="LicenseExpiryDatePicker" Margin="0,6,0,16" />
 
-                    <!-- Issue #56: kein manuelles Laden mehr - jede Kundengruppe bekommt ihr
-                         eigenes Signaturschlüsselpaar automatisch bei der Installer-Erstellung
-                         (statt eines global geteilten Schlüssels), CreateLicenseButton_Click
-                         findet den passenden privaten Schlüssel selbst über LicenseKeyPairStore. -->
                     <TextBlock Text="Signaturschlüssel: automatisch pro Kunde, bei Installer-Erstellung erzeugt."
                                Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap" />
                 </StackPanel>
@@ -234,9 +230,38 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+
+            <TextBlock Text="Gebaute Installer" FontWeight="SemiBold" Margin="0,0,0,6" />
+            <ListBox x:Name="BuildHistoryListBox" Height="100" Margin="0,0,0,16" FontSize="11" AutomationProperties.Name="Gebaute Installer" />
         </StackPanel>
         </ScrollViewer>
     </Grid>
+    </TabItem>
+
+    <TabItem Header="Kundendaten">
+    <StackPanel Margin="24" MaxWidth="640" HorizontalAlignment="Left">
+        <TextBlock Text="Kundendaten in Vaultwarden" FontSize="16" FontWeight="Bold" Margin="0,0,0,4" />
+        <TextBlock x:Name="TresorServerText" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,0,0,16" />
+        <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource HairlineBrush}"
+                BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock x:Name="TresorStandText" TextWrapping="Wrap" />
+                <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,12"
+                           Text="Jede Änderung wird sofort gespeichert. „Neu laden“ holt Änderungen von einem anderen Rechner." />
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="NeuLadenButton" Content="Neu laden" Click="NeuLadenButton_Click" />
+                    <Button x:Name="ImportButton" Content="Alte Daten übernehmen …" Margin="8,0,0,0" Click="ImportButton_Click" />
+                </StackPanel>
+                <TextBlock x:Name="TresorStatusText" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </Border>
+        <StackPanel x:Name="AltdatenHinweisPanel" Orientation="Horizontal">
+            <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.TriangleAlert}"
+                            Foreground="{StaticResource WarningBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
+            <TextBlock TextWrapping="Wrap" MaxWidth="600"
+                       Text="Auf diesem Rechner liegen noch alte Dateien mit Kundendaten und privaten Schlüsseln im Klartext. Bitte übernehmen und danach löschen." />
+        </StackPanel>
+    </StackPanel>
     </TabItem>
     </TabControl>
 </Window>
