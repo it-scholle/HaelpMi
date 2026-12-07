@@ -149,7 +149,7 @@ public class LicenseReadFailureTests
 
         // Die Sperre endet, während ein Schreibversuch noch wiederholt würde; erst dann ginge die Lizenz verloren.
         using (var sperre = Sperre(AppPaths.LicenseFilePath))
-        using (new Timer(_ => sperre.Dispose(), null, TimeSpan.FromSeconds(1), Timeout.InfiniteTimeSpan))
+        using (new Timer(_ => sperre.Dispose(), null, TimeSpan.FromSeconds(2), Timeout.InfiniteTimeSpan))
         {
             Assert.Equal(LicenseImportOutcome.CurrentLicenseUnreadable, LicenseImporter.ImportFromKeyText(kleinere, _customerGroupId, PublicKey).Outcome);
             Assert.False(LicenseImporter.TryAdoptFromPeer(kleinere, _customerGroupId, PublicKey, currentLicense: null));

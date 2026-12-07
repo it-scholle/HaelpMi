@@ -456,9 +456,9 @@ public partial class App : System.Windows.Application
     {
         var publicKeyBytes = Convert.FromHexString(_deployment.LicensePublicKeyHex);
         var ownPending = LicenseReader.LoadPending(_deployment.CustomerGroupId, publicKeyBytes);
-        if (ownPending.ReadFailedSinceUtc is not null)
+        if (ownPending.ReadFailedSinceUtc is not null || _license is { License: null, ReadFailedSinceUtc: not null })
         {
-            return; // sonst könnte eine ältere Vormerkung die eigene, gerade gesperrte ersetzen
+            return; // Ohne lesbaren eigenen Stand fehlt der Vergleich; eine veraltete Vormerkung könnte sich sonst durchsetzen.
         }
 
         var adopted = LicenseImporter.TryAdoptPendingFromPeer(info.PendingLicenseKeyText, _deployment.CustomerGroupId, publicKeyBytes, _license.License, ownPending.License);
