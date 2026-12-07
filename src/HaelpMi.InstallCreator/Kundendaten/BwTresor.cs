@@ -34,6 +34,10 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
     private const int TeilLaenge = 3000;
 
     private const string LesenFehlgeschlagen = "Die Kundendaten ließen sich nicht lesen";
+
+    // Antworten von bw und Vaultwarden (App, E-Mail, YubiKey) auf einen falschen oder abgelaufenen Code.
+    private static readonly string[] CodeFehlertexte =
+        ["two-step", "two factor", "totp", "login failed", "token is invalid", "token has expired", "no token available", "yubikey"];
     private static readonly string[] ListeBefehl = ["list", "items", "--search", "InstallCreator"];
 
     /// <summary>
@@ -129,6 +133,9 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
             await bw.ZustandVerwerfenAsync();
         }
     }
+
+    /// <summary>Bricht den laufenden Befehl ab; der wartende Aufruf endet mit einer <see cref="TresorException"/>.</summary>
+    public void Abbrechen() => bw.Abbrechen();
 
     /// <summary>Beim Beenden: wartet nicht auf einen laufenden Befehl, sondern bricht ihn ab.</summary>
     public Task SofortAbmeldenAsync()
@@ -335,7 +342,7 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
         {
             return new TresorException("E-Mail oder Master-Passwort stimmt nicht.");
         }
-        if (!string.IsNullOrEmpty(code) && (Enthaelt("two-step") || Enthaelt("two factor") || Enthaelt("totp") || Enthaelt("login failed")))
+        if (!string.IsNullOrEmpty(code) && CodeFehlertexte.Any(Enthaelt))
         {
             return new TresorException("Der Code stimmt nicht oder ist abgelaufen. Bitte einen neuen Code eingeben.");
         }

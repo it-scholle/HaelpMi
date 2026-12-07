@@ -50,7 +50,19 @@ public partial class AnmeldeAnsicht : UserControl
     private void ErneutPruefenButton_Click(object sender, RoutedEventArgs e) =>
         StatusText.Text = CliPruefen() is null ? "Die Bitwarden-CLI wurde noch nicht gefunden." : "Bitwarden-CLI gefunden.";
 
-    private void BeendenButton_Click(object sender, RoutedEventArgs e) => Abgebrochen?.Invoke(this, EventArgs.Empty);
+    private void BeendenButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (Beschaeftigt)
+        {
+            AnmeldungAbbrechen();
+        }
+        else
+        {
+            Abgebrochen?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    internal void AnmeldungAbbrechen() => Tresor?.Abbrechen();
 
     private async void AnmeldenButton_Click(object sender, RoutedEventArgs e)
     {
@@ -125,7 +137,7 @@ public partial class AnmeldeAnsicht : UserControl
 
     private bool NeuanlageBestaetigen() => System.Windows.MessageBox.Show(Window.GetWindow(this)!,
         $"In diesem Konto liegen noch keine Kundendaten ({EmailBox.Text.Trim()}, {ServerAdresse}).{Environment.NewLine}{Environment.NewLine}"
-        + "Beim allerersten Start ist das richtig. Hast du hier schon mit dem Install-Creator gearbeitet, wähle „Nein“ und prüfe in Vaultwarden, "
+        + "Beim allerersten Start ist das richtig. Übernimm dann zuerst die alten Daten (Reiter „Kundendaten“), bevor du Installer für Bestandskunden erstellst. Hast du hier schon mit dem Install-Creator gearbeitet, wähle „Nein“ und prüfe in Vaultwarden, "
         + $"ob der Eintrag „{BwTresor.EintragName}“ umbenannt wurde. Sonst bekämen deine Kunden neue Schlüssel, und ihre Lizenzen würden ungültig."
         + $"{Environment.NewLine}{Environment.NewLine}Neu beginnen?",
         "Keine Kundendaten gefunden", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
@@ -149,7 +161,7 @@ public partial class AnmeldeAnsicht : UserControl
         Beschaeftigt = beschaeftigt;
         EingabePanel.IsEnabled = !beschaeftigt;
         AnmeldenButton.IsEnabled = !beschaeftigt;
-        BeendenButton.IsEnabled = !beschaeftigt;
+        BeendenButton.Content = beschaeftigt ? "Abbrechen" : "Beenden";
         Fortschritt.Visibility = beschaeftigt ? Visibility.Visible : Visibility.Collapsed;
         StatusText.Text = status;
     }

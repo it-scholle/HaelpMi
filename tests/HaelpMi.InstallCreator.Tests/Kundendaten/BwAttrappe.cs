@@ -19,6 +19,7 @@ internal sealed class TresorServer
     public List<JsonObject> Archiv { get; } = [];
     public bool Erreichbar { get; set; } = true;
     public bool ZweiterFaktorNoetig { get; set; }
+    public string CodeFehler { get; set; } = "Two-step token is invalid. Try again.";
 
     public string NaechsteRevision() => DateTime.UnixEpoch.AddMinutes(++_uhr).ToString("O");
 }
@@ -133,7 +134,7 @@ internal sealed class BwAttrappe(TresorServer server) : IBwProzess
             }
             if (argumente[stelle + 1] != TresorServer.Code)
             {
-                return Fehler("Two-step token is invalid. Try again.");
+                return Fehler(server.CodeFehler);
             }
         }
         _angemeldet = true;

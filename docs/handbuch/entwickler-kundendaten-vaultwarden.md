@@ -64,11 +64,12 @@ Die Variante über `npm` wird nicht unterstützt.
 3. Verlangt dein Konto einen zweiten Faktor, erscheint ein Feld für den Code. Bei „E-Mail“ zuerst ohne
    Code auf „Anmelden“ klicken, dann kommt die Nachricht mit dem Code.
    Möglich sind Authenticator-App, E-Mail und YubiKey (OTP), nicht Passkey/FIDO2 und Duo.
-4. Beim allerersten Mal fragt das Programm, ob es mit einem leeren Bestand beginnen soll: „Ja“. Kommt die
+4. Beim allerersten Mal fragt das Programm, ob es mit einem leeren Bestand beginnen soll: „Ja“. Erstelle
+   Installer für Bestandskunden erst nach dem Import, sonst bekommen sie neue Schlüssel. Kommt die
    Frage später noch einmal, wähle „Nein“ und prüfe Konto und Eintrag in Vaultwarden.
 
 Gemerkt werden nur die Adresse und eine zufällige Gerätekennung, damit Vaultwarden den Rechner
-wiedererkennt. Die Anmeldung dauert einige Sekunden.
+wiedererkennt. Die Anmeldung dauert einige Sekunden und lässt sich abbrechen.
 
 ### 6. Importieren
 1. Öffne den Reiter „Kundendaten“ und wähle „Alte Daten übernehmen …“.

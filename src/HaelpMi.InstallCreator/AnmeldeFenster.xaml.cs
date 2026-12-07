@@ -11,6 +11,13 @@ public partial class AnmeldeFenster : Window
         Ansicht.Angemeldet += (_, _) => DialogResult = true;
         Ansicht.Abgebrochen += (_, _) => DialogResult = false;
         // Während bw läuft, entstünde sonst nach dem Abmelden noch eine offene Sitzung.
-        Closing += (_, e) => e.Cancel = Ansicht.Beschaeftigt;
+        Closing += (_, e) =>
+        {
+            if (Ansicht.Beschaeftigt)
+            {
+                e.Cancel = true;
+                Ansicht.AnmeldungAbbrechen();
+            }
+        };
     }
 }

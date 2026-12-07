@@ -45,6 +45,24 @@ public class BwTresorTests
         Assert.Null(await tresor.LadenAsync());
     }
 
+    /// <summary>Antworttexte von Vaultwarden.</summary>
+    [Theory]
+    [InlineData("Invalid TOTP code! Server time: 2026-01-02 03:04:05 UTC IP: 192.0.2.1")]
+    [InlineData("Token is invalid! IP: 192.0.2.1")]
+    [InlineData("Token has expired")]
+    [InlineData("No token available")]
+    [InlineData("Invalid Yubikey OTP")]
+    public async Task Anmelden_FalscherCode_VerweistAufDenCode_NichtAufDasNetzwerk(string antwort)
+    {
+        _server.ZweiterFaktorNoetig = true;
+        _server.CodeFehler = antwort;
+
+        var ex = await Assert.ThrowsAsync<TresorException>(() => new BwTresor(new BwAttrappe(_server)).AnmeldenAsync(
+            TresorServer.Adresse, TresorServer.Email, TresorServer.Passwort, ZweiterFaktor.EMail, "999999"));
+
+        Assert.Contains("Code stimmt nicht", ex.Message);
+    }
+
     [Theory]
     [InlineData("""{"serverUrl":"https://vault.bitwarden.com"}""")]
     [InlineData("""{"serverUrl":null}""")]

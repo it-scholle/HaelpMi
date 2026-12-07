@@ -98,7 +98,6 @@ public sealed class BwProzessTests : IDisposable
             SynchronizationContext.SetSynchronizationContext(new BlockierterKontext());
             laufend = Shell("Start-Sleep 60", "sleep 60");
             SpinWait.SpinUntil(() => Directory.GetFiles(_ordner, BwProzess.ZustandsDatei, SearchOption.AllDirectories).Length > 0, TimeSpan.FromSeconds(20));
-            Thread.Sleep(1000);
             abgemeldet = Task.Run(async () =>
             {
                 _bw!.Abbrechen();
@@ -110,7 +109,7 @@ public sealed class BwProzessTests : IDisposable
 
         Assert.True(abgemeldet);
         Assert.True(laufend!.IsFaulted);
-        Assert.IsType<TresorException>(laufend.Exception!.InnerException);
+        Assert.Contains("abgebrochen", Assert.IsType<TresorException>(laufend.Exception!.InnerException).Message);
         Assert.Empty(Directory.GetFileSystemEntries(_ordner));
     }
 

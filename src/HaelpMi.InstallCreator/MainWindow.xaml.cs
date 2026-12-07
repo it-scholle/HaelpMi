@@ -70,6 +70,13 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (_schliessenNachAbbruch && _installerWirdGebaut)
+        {
+            // Schon bestätigt; das Fenster schließt sich nach dem Aufräumen selbst.
+            e.Cancel = true;
+            return;
+        }
+
         if (_installerWirdGebaut && System.Windows.MessageBox.Show(
                 "Es wird gerade ein Installer erstellt. Beim Schließen wird das abgebrochen. Trotzdem schließen?",
                 "HälpMi Install-Creator", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
@@ -304,6 +311,8 @@ public partial class MainWindow : Window
             SetBusy(false);
             if (_schliessenNachAbbruch)
             {
+                // Läuft noch ein Abgleich mit Vaultwarden, bleibt das Fenster offen und der nächste Build muss wieder gehen.
+                _schliessenNachAbbruch = false;
                 Close();
             }
         }
@@ -324,6 +333,12 @@ public partial class MainWindow : Window
             frage = $"Die Kundennummer {nummer} gehört zu {vorhandene.Count} Kundenkreisen. Verwendet wird: "
                 + $"„{kunde!.Kundenname}“, erstellt am {kunde.ErstelltAm:d}, Kundengruppen-ID {kunde.CustomerGroupId}. "
                 + "Für einen anderen Kundenkreis bitte abbrechen und ihn zuerst im Reiter „Lizenzen“ auswählen.";
+        }
+        else if (vorhandene.Count == 0 && !isTestInstaller && Altdaten.Vorhanden(Altdaten.StandardOrdner))
+        {
+            frage = $"Die Kundennummer {nummer} gibt es in Vaultwarden noch nicht, auf diesem Rechner liegen aber alte Kundendaten. "
+                + "Bei einem Bestandskunden bitte abbrechen und im Reiter „Kundendaten“ zuerst „Alte Daten übernehmen …“ wählen, "
+                + "sonst bekommt er einen neuen Schlüssel und seine Lizenzen passen nicht mehr. Bei einem neuen Kunden ist alles richtig.";
         }
         else if (vorhandene.Count == 1 && !isTestInstaller && vorhandene[0].Kundenname != name)
         {

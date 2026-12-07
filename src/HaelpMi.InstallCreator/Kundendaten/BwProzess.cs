@@ -39,6 +39,8 @@ internal sealed class BwProzess(string programm, string tempOrdner, Guid geraete
     internal const string OrdnerVorsilbe = "haelpmi-bw-";
     internal const string ZustandsDatei = "data.json";
 
+    private const string Abgebrochen = "Der Vorgang wurde abgebrochen.";
+
     // Schlüssel der Gerätekennung in der Zustandsdatei von bw (APP_ID_KEY im Quelltext der Clients).
     private const string GeraeteSchluessel = "global_applicationId_appId";
 
@@ -111,6 +113,9 @@ internal sealed class BwProzess(string programm, string tempOrdner, Guid geraete
     private async Task<BwErgebnis> MitZustandAsync(IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim, string? eingabe)
     {
         await _sperre.WaitAsync();
+        // Schon vor dem Prozessstart, sonst ginge ein Abbruch in dieser Phase verloren.
+        using var abbruch = new CancellationTokenSource();
+        _laufend = abbruch;
         var ordner = Path.Combine(tempOrdner, OrdnerVorsilbe + Guid.NewGuid().ToString("N"));
         try
         {
@@ -118,7 +123,7 @@ internal sealed class BwProzess(string programm, string tempOrdner, Guid geraete
             Directory.CreateDirectory(ordner);
             var datei = Path.Combine(ordner, ZustandsDatei);
             await File.WriteAllBytesAsync(datei, _zustand);
-            var ergebnis = await StartenAsync(ordner, argumente, geheim, eingabe);
+            var ergebnis = await StartenAsync(ordner, argumente, geheim, eingabe, abbruch.Token);
             // Nach einem Abbruch (Ausnahme) gilt der alte Zustand weiter: Die Datei kann halb geschrieben sein.
             _zustand = await File.ReadAllBytesAsync(datei);
             return ergebnis;
@@ -129,6 +134,7 @@ internal sealed class BwProzess(string programm, string tempOrdner, Guid geraete
         }
         finally
         {
+            _laufend = null;
             // Ein gesperrter Ordner kommt beim nächsten Aufruf wieder dran, spätestens beim nächsten Start.
             _nichtGeloescht.Add(ordner);
             foreach (var rest in _nichtGeloescht.ToList())
@@ -156,7 +162,7 @@ internal sealed class BwProzess(string programm, string tempOrdner, Guid geraete
     }
 
     private async Task<BwErgebnis> StartenAsync(
-        string datenOrdner, IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim, string? eingabe)
+        string datenOrdner, IReadOnlyList<string> argumente, IReadOnlyDictionary<string, string>? geheim, string? eingabe, CancellationToken abbrechen)
     {
         var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
         var start = new ProcessStartInfo(programm)
@@ -176,6 +182,10 @@ internal sealed class BwProzess(string programm, string tempOrdner, Guid geraete
         }
         UmgebungSetzen(start.Environment, datenOrdner, geheim);
 
+        if (abbrechen.IsCancellationRequested)
+        {
+            throw new TresorException(Abgebrochen);
+        }
         using var prozess = new Process { StartInfo = start };
         try
         {
@@ -186,25 +196,22 @@ internal sealed class BwProzess(string programm, string tempOrdner, Guid geraete
             throw new TresorException($"Die Bitwarden-CLI ({programm}) ließ sich nicht starten. Bitte neu installieren: winget install Bitwarden.CLI");
         }
 
-        using var abbruch = new CancellationTokenSource(zeitlimit);
-        _laufend = abbruch;
+        using var ende = CancellationTokenSource.CreateLinkedTokenSource(abbrechen);
+        ende.CancelAfter(zeitlimit);
         try
         {
-            var ausgabe = prozess.StandardOutput.ReadToEndAsync(abbruch.Token);
-            var fehler = prozess.StandardError.ReadToEndAsync(abbruch.Token);
-            await EingabeSendenAsync(prozess, eingabe, abbruch.Token);
-            await prozess.WaitForExitAsync(abbruch.Token);
+            var ausgabe = prozess.StandardOutput.ReadToEndAsync(ende.Token);
+            var fehler = prozess.StandardError.ReadToEndAsync(ende.Token);
+            await EingabeSendenAsync(prozess, eingabe, ende.Token);
+            await prozess.WaitForExitAsync(ende.Token);
             return new BwErgebnis(prozess.ExitCode, await ausgabe, await fehler);
         }
         catch (OperationCanceledException)
         {
             await BeendenAsync(prozess);
-            throw new TresorException(
-                $"Vaultwarden hat nach {zeitlimit.TotalSeconds:0} Sekunden nicht geantwortet. Bitte Netzwerk bzw. VPN prüfen und noch einmal versuchen.");
-        }
-        finally
-        {
-            _laufend = null;
+            throw new TresorException(abbrechen.IsCancellationRequested
+                ? Abgebrochen
+                : $"Vaultwarden hat nach {zeitlimit.TotalSeconds:0} Sekunden nicht geantwortet. Bitte Netzwerk bzw. VPN prüfen und noch einmal versuchen.");
         }
     }
 
