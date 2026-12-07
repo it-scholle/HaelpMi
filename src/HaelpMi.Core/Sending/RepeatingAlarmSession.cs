@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Networking;
 using HaelpMi.Core.Networking.Protocol;
@@ -229,7 +230,21 @@ public sealed class RepeatingAlarmSession : IDisposable
         }
 
         _cancelledByUser = true;
-        _stopCts.Cancel();
+        _ = StopSendingAsync();
+    }
+
+    // CancelAsync statt Cancel: Cancel() führt den Socket-Abbau aller offenen Verbindungen auf dem aufrufenden
+    // Thread aus, hier dem UI-Thread; ein nicht antwortender Empfänger könnte die Oberfläche einfrieren.
+    private async Task StopSendingAsync()
+    {
+        try
+        {
+            await _stopCts.CancelAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            BetriebsLog.Fehler("Alarm", "Abbrechen eines Alarms: Offene Verbindungen ließen sich nicht sauber schließen.", ex, vorgangsId: AlarmSessionId.ToString());
+        }
     }
 
     private void OnMyWayReceived(object? sender, AlarmOnMyWayMessage message)

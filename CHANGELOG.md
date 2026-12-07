@@ -37,6 +37,7 @@ Release-Kandidat für die erste freigegebene Version; wird nach Freigabe als 1.0
 - Wieder-Aktivieren eines Geräts im Reiter „Geräte / Lizenz“ hebt nur die Deaktivierung auf; das Gerät umgeht das Lizenzkontingent nicht mehr dauerhaft (#180)
   - Hinweis für bestehende Installationen: Geräte, die vorher wieder aktiviert wurden, umgehen das Kontingent weiterhin. Es gibt keine automatische Umstellung; ein Admin schaltet solche Geräte im Reiter „Geräte / Lizenz“ einmal aus und wieder ein.
 - Das Alarmfenster ist auf dem Empfänger sofort bedienbar, auch beim ersten Alarm nach dem Hochfahren, und der Sender sieht „empfangen“ nach etwa einer Sekunde. Vorher konnte das Fenster bis zu 24 Sekunden lang nicht reagieren, und die Empfangsbestätigung kam so spät, weil sie auf den Start des Alarmtons wartete (#238)
+- „Abbrechen“ im Sender-Fenster kann die Oberfläche nicht mehr einfrieren, wenn ein Empfänger nicht antwortet (#304)
 
 ## [0.47.3] – 2026-11-18
 - Einrichtungs-Skript für die E2E-Vorlagen-VM (#165)
