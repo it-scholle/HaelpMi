@@ -1,0 +1,58 @@
+using HaelpMi.Core.Licensing;
+using HaelpMi.Core.Storage;
+using Org.BouncyCastle.Crypto.Parameters;
+using Org.BouncyCastle.Crypto.Signers;
+using Org.BouncyCastle.Security;
+using Xunit;
+
+namespace HaelpMi.Core.Tests;
+
+/// <summary>Eine Lizenzdatei, die gerade ein anderes Programm (z. B. der Virenscanner) gesperrt hält, ist keine fehlende Lizenz.</summary>
+public class LicenseReadFailureTests
+{
+    private readonly Guid _customerGroupId = Guid.NewGuid();
+    private readonly Ed25519PrivateKeyParameters _privateKey = new(new SecureRandom());
+
+    private byte[] PublicKey => _privateKey.GeneratePublicKey().GetEncoded();
+
+    [Fact]
+    public void KurzGesperrteLizenzdatei_BeimStart_GiltNichtAlsFehlend()
+    {
+        using var scope = new TestAppDataScope();
+        JsonFileStore.Save(AppPaths.LicenseFilePath, Sign(DateTime.UtcNow.AddYears(1)));
+        var sperre = Sperre(AppPaths.LicenseFilePath);
+        using var freigabe = new Timer(_ => sperre.Dispose(), null, TimeSpan.FromMilliseconds(300), Timeout.InfiniteTimeSpan);
+
+        var ergebnis = LicenseRuntime.LoadCurrent(_customerGroupId, PublicKey);
+
+        Assert.Equal(LicenseStatus.Valid, ergebnis.Status);
+    }
+
+    [Fact]
+    public void GesperrteAktiveLizenz_AktiviertDieVorgemerkteNichtVorzeitig()
+    {
+        using var scope = new TestAppDataScope();
+        JsonFileStore.Save(AppPaths.LicenseFilePath, Sign(DateTime.UtcNow.AddYears(1), userLimit: 50));
+        JsonFileStore.Save(AppPaths.PendingLicenseFilePath, Sign(DateTime.UtcNow.AddYears(2), userLimit: 5));
+
+        using (Sperre(AppPaths.LicenseFilePath))
+        {
+            Assert.False(PendingLicenseSwitch.ApplyIfDue(_customerGroupId, PublicKey));
+        }
+
+        Assert.True(File.Exists(AppPaths.PendingLicenseFilePath));
+        Assert.Equal(50, LicenseReader.Load(_customerGroupId, PublicKey).License?.UserLimit);
+    }
+
+    private static FileStream Sperre(string pfad) => new(pfad, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+    private License Sign(DateTime expiryUtc, int userLimit = 25)
+    {
+        var license = new License(_customerGroupId, LicenseTier.S, userLimit, DateTime.UtcNow.AddDays(-1), expiryUtc, SignatureBase64: string.Empty);
+        var payload = license.GetSigningPayload();
+        var signer = new Ed25519Signer();
+        signer.Init(true, _privateKey);
+        signer.BlockUpdate(payload, 0, payload.Length);
+        return license with { SignatureBase64 = Convert.ToBase64String(signer.GenerateSignature()) };
+    }
+}
