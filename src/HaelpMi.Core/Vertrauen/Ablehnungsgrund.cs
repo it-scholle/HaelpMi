@@ -14,7 +14,7 @@ public enum Ablehnungsgrund
     AusweisGesperrt,
     AusstellerGesperrt,
 
-    /// <summary>Das gültige Geräteverzeichnis nennt für diese Geräte-ID einen anderen Schlüssel.</summary>
+    /// <summary>Das Geräteverzeichnis nennt für diese Geräte-ID einen anderen Schlüssel.</summary>
     AndererSchluesselImVerzeichnis,
 
     InhaltUngueltig,

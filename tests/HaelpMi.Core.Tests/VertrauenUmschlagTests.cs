@@ -42,12 +42,18 @@ public class VertrauenUmschlagTests
         var liste = _kunde.Liste();
         Assert.Null(Grund(gueltig, liste: liste));
 
+        List<int> angenommen = [];
         for (var i = 0; i < gueltig.Length; i++)
         {
             var veraendert = (byte[])gueltig.Clone();
             veraendert[i] ^= 0x01;
-            Assert.True(Grund(veraendert, liste: liste) is not null, $"Byte {i} verändert und trotzdem angenommen.");
+            if (Grund(veraendert, liste: liste) is null)
+            {
+                angenommen.Add(i);
+            }
         }
+
+        Assert.Empty(angenommen);
     }
 
     [Theory]

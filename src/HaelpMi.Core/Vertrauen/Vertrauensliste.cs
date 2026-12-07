@@ -54,7 +54,7 @@ public sealed class Vertrauensliste
     /// <returns>Die geltende Liste; bei erneutem Empfang derselben Liste <paramref name="bekannt"/> selbst.</returns>
     public static Pruefergebnis<Vertrauensliste> Pruefe(ReadOnlyMemory<byte> bytes, Vertrauensanker anker, Vertrauensliste? bekannt)
     {
-        if (bekannt is not null && !ReferenceEquals(bekannt.Anker, anker))
+        if (bekannt is not null && !bekannt.Anker.IstGleich(anker))
         {
             throw new ArgumentException("Die bekannte Liste gehört zu einem anderen Vertrauensanker.", nameof(bekannt));
         }
@@ -82,6 +82,11 @@ public sealed class Vertrauensliste
     /// <returns><c>null</c>, wenn der Ausweis gilt.</returns>
     internal Ablehnungsgrund? PruefeSperre(GepruefterAusweis ausweis, Geraeteverzeichnis? verzeichnis)
     {
+        if (!ausweis.Anker.IstGleich(Anker))
+        {
+            throw new ArgumentException("Ausweis und Liste gehören zu verschiedenen Vertrauensankern.", nameof(ausweis));
+        }
+
         if (_gesperrteAusweise.Contains(ausweis.Fingerabdruck))
         {
             return Ablehnungsgrund.AusweisGesperrt;
@@ -96,17 +101,19 @@ public sealed class Vertrauensliste
                 : null;
         }
 
-        var bestaetigt = verzeichnis?.Suche(ausweis.GeraeteId, this);
-        if (bestaetigt is null)
+        if (verzeichnis?.Suche(ausweis.GeraeteId) is { } bekannt && bekannt != ausweis.Fingerabdruck)
         {
-            return ausstellerGesperrt ? Ablehnungsgrund.AusstellerGesperrt : null;
+            return Ablehnungsgrund.AndererSchluesselImVerzeichnis;
         }
 
-        return bestaetigt == ausweis.Fingerabdruck ? null : Ablehnungsgrund.AndererSchluesselImVerzeichnis;
+        return ausstellerGesperrt && !IstBestaetigt(ausweis, verzeichnis) ? Ablehnungsgrund.AusstellerGesperrt : null;
     }
 
     internal bool IstBestaetigt(GepruefterAusweis ausweis, Geraeteverzeichnis? verzeichnis) =>
-        ausweis.Rolle == Role.User && verzeichnis?.Suche(ausweis.GeraeteId, this) == ausweis.Fingerabdruck;
+        ausweis.Rolle == Role.User
+        && verzeichnis is not null
+        && verzeichnis.Suche(ausweis.GeraeteId) == ausweis.Fingerabdruck
+        && verzeichnis.DarfBestaetigen(this);
 
     private static Pruefergebnis<Vertrauensliste> Vergleiche(Vertrauensliste neu, Vertrauensliste bekannt)
     {

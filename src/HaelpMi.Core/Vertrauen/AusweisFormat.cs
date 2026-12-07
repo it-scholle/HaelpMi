@@ -1,3 +1,5 @@
+using System.Formats.Asn1;
+using System.Security.Cryptography.X509Certificates;
 using HaelpMi.Core.Models;
 
 namespace HaelpMi.Core.Vertrauen;
@@ -17,6 +19,7 @@ public static class AusweisFormat
     internal const string KeyUsageOid = "2.5.29.15";
     internal const string EcdsaSha256Oid = "1.2.840.10045.4.3.2";
 
+    private const string CommonNameOid = "2.5.4.3";
     private const string NamensAnfang = "CN=";
 
     /// <summary>Wert der Rollen-Erweiterung: DER-UTF8String „Admin“ oder „User“.</summary>
@@ -27,13 +30,26 @@ public static class AusweisFormat
         _ => throw new ArgumentOutOfRangeException(nameof(rolle), rolle, "Unbekannte Rolle."),
     };
 
-    internal static string GeraeteName(Guid geraeteId) => NamensAnfang + geraeteId.ToString("D");
+    /// <summary>Name des Geräteausweises in der einzigen zugelassenen Kodierung: ein CN als PrintableString.</summary>
+    internal static X500DistinguishedName GeraeteName(Guid geraeteId)
+    {
+        var name = new AsnWriter(AsnEncodingRules.DER);
+        using (name.PushSequence())
+        using (name.PushSetOf())
+        using (name.PushSequence())
+        {
+            name.WriteObjectIdentifier(CommonNameOid);
+            name.WriteCharacterString(UniversalTagNumber.PrintableString, geraeteId.ToString("D"));
+        }
 
-    internal static Guid? LeseGeraeteId(string name) =>
-        name.StartsWith(NamensAnfang, StringComparison.Ordinal)
-        && Guid.TryParseExact(name[NamensAnfang.Length..], "D", out var id)
+        return new X500DistinguishedName(name.Encode());
+    }
+
+    internal static Guid? LeseGeraeteId(X500DistinguishedName name) =>
+        name.Name.StartsWith(NamensAnfang, StringComparison.Ordinal)
+        && Guid.TryParseExact(name.Name[NamensAnfang.Length..], "D", out var id)
         && id != Guid.Empty
-        && GeraeteName(id) == name
+        && GeraeteName(id).RawData.AsSpan().SequenceEqual(name.RawData)
             ? id
             : null;
 }

@@ -2,7 +2,8 @@ namespace HaelpMi.Core.Vertrauen;
 
 /// <summary>
 /// Von einem Admin bestätigte Zuordnung Geräte-ID → Schlüssel. Hängt an der signierten Konfiguration, aus der sie
-/// stammt: Ist deren Unterzeichner nach der geltenden Vertrauensliste kein gültiger Admin mehr, zählt sie nicht.
+/// stammt: Ist deren Unterzeichner nach der geltenden Vertrauensliste kein gültiger Admin mehr, bestätigt sie nichts mehr.
+/// Ein abweichender Schlüssel führt trotzdem weiter zur Ablehnung, sonst gälten nach einer Sperre mehr Ausweise als vorher.
 /// </summary>
 public sealed class Geraeteverzeichnis
 {
@@ -21,9 +22,8 @@ public sealed class Geraeteverzeichnis
         _geraete = new Dictionary<Guid, Fingerabdruck>(geraete);
     }
 
-    /// <returns>Bestätigter Schlüssel, oder <c>null</c>, wenn das Gerät fehlt oder das Verzeichnis nicht mehr zählt.</returns>
-    internal Fingerabdruck? Suche(Guid geraeteId, Vertrauensliste liste) =>
-        _geraete.TryGetValue(geraeteId, out var schluessel) && liste.PruefeSperre(_unterzeichner, verzeichnis: null) is null
-            ? schluessel
-            : null;
+    internal Fingerabdruck? Suche(Guid geraeteId) => _geraete.TryGetValue(geraeteId, out var schluessel) ? schluessel : null;
+
+    /// <summary>Ob der Unterzeichner nach dieser Liste noch Admin ist; nur dann bestätigt das Verzeichnis Geräte.</summary>
+    internal bool DarfBestaetigen(Vertrauensliste liste) => liste.PruefeSperre(_unterzeichner, verzeichnis: null) is null;
 }

@@ -29,12 +29,18 @@ public sealed class Vertrauensanker
         }
 
         using var zertifikat = Zertifikate.Lade(wurzelDer);
-        if (!Zertifikate.IstStelle(zertifikat, out _)
-            || !zertifikat.SubjectName.RawData.AsSpan().SequenceEqual(zertifikat.IssuerName.RawData))
+        var schluessel = Zertifikate.Schluessel(zertifikat);
+        var (signierterTeil, signatur) = Zertifikate.ZerlegeStreng(wurzelDer);
+        if (!Zertifikate.IstStelle(zertifikat, out var pfadlaenge) || pfadlaenge == 0
+            || !zertifikat.SubjectName.RawData.AsSpan().SequenceEqual(zertifikat.IssuerName.RawData)
+            || !schluessel.Prueft(signierterTeil.Span, signatur, DSASignatureFormat.Rfc3279DerSequence))
         {
             throw new CryptographicException("Das Zertifikat ist keine Kundenwurzel.");
         }
 
-        return new Vertrauensanker(kundengruppe, (byte[])wurzelDer.Clone(), Zertifikate.Schluessel(zertifikat));
+        return new Vertrauensanker(kundengruppe, (byte[])wurzelDer.Clone(), schluessel);
     }
+
+    internal bool IstGleich(Vertrauensanker anderer) =>
+        Kundengruppe == anderer.Kundengruppe && Wurzel.AsSpan().SequenceEqual(anderer.Wurzel);
 }

@@ -165,6 +165,30 @@ public class VertrauenslisteTests
     }
 
     [Fact]
+    public void SperreDesAdmins_MachtNachgemachtenAusweisNichtGueltig()
+    {
+        var admin = _kunde.Geraet(Role.Admin);
+        var echt = _kunde.Geraet(Role.User);
+        var nachgemacht = _kunde.Geraet(Role.User, echt.Id);
+        var verzeichnis = Verzeichnis(admin, _kunde.Liste(), echt);
+
+        var nachher = _kunde.Liste(nummer: 2, epoche: 2, ausweise: [admin.Fingerabdruck]);
+
+        Assert.Equal(Ablehnungsgrund.AndererSchluesselImVerzeichnis, Meldung(nachgemacht, nachher, verzeichnis).Grund);
+        Assert.False(Meldung(echt, nachher, verzeichnis).Wert!.Bestaetigt);
+    }
+
+    [Fact]
+    public void VerzeichnisEinerAnderenKundengruppe_IstEinProgrammfehler()
+    {
+        var andere = new VertrauenslisteTests();
+        var user = _kunde.Geraet(Role.User);
+        var verzeichnis = andere.Verzeichnis(andere._kunde.Geraet(Role.Admin), andere._kunde.Liste(), user);
+
+        Assert.Throws<ArgumentException>(() => Meldung(user, _kunde.Liste(), verzeichnis));
+    }
+
+    [Fact]
     public void Verzeichnis_NurAusEinerKonfiguration()
     {
         var liste = _kunde.Liste();

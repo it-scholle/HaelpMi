@@ -12,8 +12,9 @@ public sealed record Ausweis(ReadOnlyMemory<byte> Geraet, ReadOnlyMemory<byte> Z
 /// <summary>Ausweis mit gültiger Kette zur Kundenwurzel. Sagt nichts über Sperren, siehe <see cref="Vertrauensliste"/>.</summary>
 public sealed record GepruefterAusweis
 {
-    internal GepruefterAusweis(Guid geraeteId, Role rolle, OeffentlicherSchluessel schluessel, Fingerabdruck aussteller)
+    internal GepruefterAusweis(Vertrauensanker anker, Guid geraeteId, Role rolle, OeffentlicherSchluessel schluessel, Fingerabdruck aussteller)
     {
+        Anker = anker;
         GeraeteId = geraeteId;
         Rolle = rolle;
         Schluessel = schluessel;
@@ -28,6 +29,8 @@ public sealed record GepruefterAusweis
     public Fingerabdruck Fingerabdruck => Schluessel.Fingerabdruck;
 
     public Fingerabdruck Aussteller { get; }
+
+    internal Vertrauensanker Anker { get; }
 
     internal OeffentlicherSchluessel Schluessel { get; }
 }

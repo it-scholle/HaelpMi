@@ -21,7 +21,7 @@ internal sealed class OeffentlicherSchluessel
 
     public Fingerabdruck Fingerabdruck { get; }
 
-    /// <exception cref="CryptographicException">Kein P-256-Schlüssel in der zugelassenen Kodierung.</exception>
+    /// <exception cref="CryptographicException">Kein gültiger P-256-Schlüssel in der zugelassenen Kodierung.</exception>
     public static OeffentlicherSchluessel Aus(byte[] spki)
     {
         if (spki.Length != SpkiLaenge || !spki.AsSpan().StartsWith(SpkiAnfang))
@@ -29,13 +29,18 @@ internal sealed class OeffentlicherSchluessel
             throw new CryptographicException("Kein ECDSA-P-256-Schlüssel mit benannter Kurve und unkomprimiertem Punkt.");
         }
 
+        // Schon hier importieren: Ein Punkt neben der Kurve soll das Lesen scheitern lassen, nicht erst die Signaturprüfung.
+        using var probe = ECDsa.Create();
+        probe.ImportSubjectPublicKeyInfo(spki, out _);
         return new OeffentlicherSchluessel(spki);
     }
 
-    public bool Prueft(ReadOnlySpan<byte> daten, ReadOnlySpan<byte> signatur)
+    public bool Prueft(
+        ReadOnlySpan<byte> daten, ReadOnlySpan<byte> signatur,
+        DSASignatureFormat format = DSASignatureFormat.IeeeP1363FixedFieldConcatenation)
     {
         using var ecdsa = ECDsa.Create();
         ecdsa.ImportSubjectPublicKeyInfo(Spki.Span, out _);
-        return ecdsa.VerifyData(daten, signatur, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+        return ecdsa.VerifyData(daten, signatur, HashAlgorithmName.SHA256, format);
     }
 }

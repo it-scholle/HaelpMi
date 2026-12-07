@@ -1,4 +1,6 @@
 using System.Formats.Asn1;
+using System.Net;
+using System.Net.Sockets;
 using System.Numerics;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -163,6 +165,85 @@ public class VertrauenAusweisTests
     }
 
     [Fact]
+    public void Anker_VerlangtEchteSelbstsignaturUndPlatzFuerEineZwischenstelle()
+    {
+        var fremd = Stelle.Erzeuge("CN=Testwurzel", null);
+
+        Assert.Throws<CryptographicException>(() => Vertrauensanker.Lade(
+            Guid.NewGuid(), Stelle.Erzeuge("CN=Testwurzel", fremd, pfad: -1).Der));
+        Assert.Throws<CryptographicException>(() => Vertrauensanker.Lade(Guid.NewGuid(), Stelle.Erzeuge("CN=Testwurzel", null, pfad: 0).Der));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SchluesselpunktNebenDerKurve_WirdOhneAusnahmeAbgelehnt(bool nullpunkt)
+    {
+        var gut = _kunde.Geraet(Role.User);
+        var punkt = gut.Schluessel.ExportSubjectPublicKeyInfo()[^64..];
+        var falsch = nullpunkt ? new byte[64] : [.. punkt[..^1], (byte)(punkt[^1] ^ 1)];
+        var der = AendereUndSigniere(gut.Ausweis.Geraet, _kunde.BeitrittUser.Schluessel, tbs => Ersetze(tbs, punkt, falsch));
+        var ausweis = new Ausweis(der, gut.Ausweis.Zwischenstelle);
+
+        Assert.Equal(
+            Ablehnungsgrund.AusweisUngueltig,
+            UmschlagPruefer.Pruefe(
+                _kunde.SigniereRoh(UmschlagArt.Updatemeldung, gut.Schluessel, ausweis), UmschlagArt.Updatemeldung, _kunde.Liste(), null).Grund);
+    }
+
+    [Fact]
+    public void AndereKodierungDerGeraeteId_WirdAbgelehnt()
+    {
+        var gut = _kunde.Geraet(Role.User);
+        var id = Encoding.ASCII.GetBytes(gut.Id.ToString("D"));
+        byte[] MitTyp(byte typ) => AendereUndSigniere(
+            gut.Ausweis.Geraet, _kunde.BeitrittUser.Schluessel, tbs => Ersetze(tbs, [0x13, 36, .. id], [typ, 36, .. id]));
+
+        Assert.NotNull(AusweisPruefer.Pruefe(new Ausweis(MitTyp(0x13), gut.Ausweis.Zwischenstelle), _kunde.Anker));
+        Assert.Null(AusweisPruefer.Pruefe(new Ausweis(MitTyp(0x0C), gut.Ausweis.Zwischenstelle), _kunde.Anker));
+    }
+
+    [Theory]
+    [InlineData(AusweisFormat.RollenOid)]
+    [InlineData(AusweisFormat.BasicConstraintsOid)]
+    [InlineData(AusweisFormat.KeyUsageOid)]
+    public void DoppelteErweiterungDerZwischenstelle_WirdAbgelehnt(string oid)
+    {
+        // CertificateRequest verweigert doppelte Erweiterungen; deshalb zuerst mit gleich langer Platzhalter-OID bauen.
+        var platzhalter = oid[..^1] + (oid[^1] == '1' ? '2' : '1');
+        using var vorlage = X509CertificateLoader.LoadCertificate(_kunde.BeitrittUser.Der);
+        var original = vorlage.Extensions.Single(e => e.Oid!.Value == oid);
+        var stelle = Stelle.Erzeuge(
+            "CN=doppelt", _kunde.Wurzel, rolle: Role.User, zusatz: new X509Extension(platzhalter, original.RawData, critical: false));
+        var doppelt = stelle with
+        {
+            Der = AendereUndSigniere(stelle.Der, _kunde.Wurzel.Schluessel, tbs => Ersetze(tbs, OidBytes(platzhalter), OidBytes(oid))),
+        };
+
+        Assert.NotNull(Pruefe(Blatt(stelle), stelle));
+        Assert.Null(Pruefe(Blatt(doppelt), doppelt));
+    }
+
+    [Fact]
+    public async Task PruefungRuftNichtsAusDemNetzAb()
+    {
+        using var lauscher = new TcpListener(IPAddress.Loopback, 0);
+        lauscher.Start();
+        var verbindung = lauscher.AcceptTcpClientAsync();
+        var adresse = $"http://127.0.0.1:{((IPEndPoint)lauscher.LocalEndpoint).Port}/{Guid.NewGuid():N}.cer";
+        var aia = new X509AuthorityInformationAccessExtension(null, [adresse]);
+        var fremdeWurzel = Stelle.Erzeuge("CN=Fremde Wurzel " + Guid.NewGuid(), null);
+        var fremd = Stelle.Erzeuge("CN=Fremd", fremdeWurzel, rolle: Role.User, zusatz: aia);
+        var eigene = Stelle.Erzeuge("CN=Eigene", _kunde.Wurzel, rolle: Role.User, zusatz: aia);
+
+        Assert.Null(Pruefe(Stelle.Erzeuge(Name(), fremd, ca: false, zusatz: aia), fremd));
+        Assert.NotNull(Pruefe(Stelle.Erzeuge(Name(), eigene, ca: false, zusatz: aia), eigene));
+
+        await Task.WhenAny(verbindung, Task.Delay(500));
+        Assert.False(verbindung.IsCompleted, "Die Prüfung hat eine Netzadresse aus dem Zertifikat abgerufen.");
+    }
+
+    [Fact]
     public void Aussteller_VerweigertUnpassendenBeitrittsschluessel()
     {
         using var geraet = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -171,6 +252,44 @@ public class VertrauenAusweisTests
             _kunde.Anker, _kunde.BeitrittAdmin.Der, _kunde.BeitrittUser.Schluessel, geraet, Guid.NewGuid()));
         Assert.Throws<ArgumentException>(() => AusweisAussteller.StelleAus(
             _kunde.Anker, _kunde.BeitrittUser.Der, _kunde.BeitrittUser.Schluessel, geraet, Guid.Empty));
+    }
+
+    private static byte[] OidBytes(string oid)
+    {
+        var ziel = new AsnWriter(AsnEncodingRules.DER);
+        ziel.WriteObjectIdentifier(oid);
+        return ziel.Encode();
+    }
+
+    private static byte[] Ersetze(byte[] daten, byte[] alt, byte[] neu)
+    {
+        Assert.Equal(alt.Length, neu.Length);
+        var stelle = daten.AsSpan().IndexOf(alt);
+        Assert.True(stelle >= 0);
+        neu.CopyTo(daten, stelle);
+        return daten;
+    }
+
+    /// <summary>Verändert den signierten Teil und signiert ihn neu, wie es der Inhaber des Ausstellerschlüssels könnte.</summary>
+    private static byte[] AendereUndSigniere(ReadOnlyMemory<byte> zertifikat, ECDsa aussteller, Func<byte[], byte[]> aendere)
+    {
+        var teile = new AsnReader(zertifikat, AsnEncodingRules.DER).ReadSequence();
+        var inhalt = aendere(teile.ReadEncodedValue().ToArray());
+        var verfahren = teile.ReadEncodedValue();
+        return Huelle(inhalt, verfahren.Span, aussteller.SignData(inhalt, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence));
+    }
+
+    private static byte[] Huelle(ReadOnlySpan<byte> inhalt, ReadOnlySpan<byte> verfahren, ReadOnlySpan<byte> signatur)
+    {
+        var ziel = new AsnWriter(AsnEncodingRules.DER);
+        using (ziel.PushSequence())
+        {
+            ziel.WriteEncodedValue(inhalt);
+            ziel.WriteEncodedValue(verfahren);
+            ziel.WriteBitString(signatur);
+        }
+
+        return ziel.Encode();
     }
 
     private static byte[] SpiegleSignatur(ReadOnlyMemory<byte> zertifikat)
@@ -190,14 +309,6 @@ public class VertrauenAusweisTests
             signatur.WriteInteger(ordnungP256 - s);
         }
 
-        var ziel = new AsnWriter(AsnEncodingRules.DER);
-        using (ziel.PushSequence())
-        {
-            ziel.WriteEncodedValue(inhalt.Span);
-            ziel.WriteEncodedValue(verfahren.Span);
-            ziel.WriteBitString(signatur.Encode());
-        }
-
-        return ziel.Encode();
+        return Huelle(inhalt.Span, verfahren.Span, signatur.Encode());
     }
 }

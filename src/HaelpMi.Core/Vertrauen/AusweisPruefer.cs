@@ -21,13 +21,13 @@ internal static class AusweisPruefer
         try
         {
             using var wurzel = Zertifikate.Lade(anker.Wurzel);
-            using var zwischenstelle = Zertifikate.Lade(ausweis.Zwischenstelle.Span);
-            using var geraet = Zertifikate.Lade(ausweis.Geraet.Span);
+            using var zwischenstelle = Zertifikate.Lade(ausweis.Zwischenstelle);
+            using var geraet = Zertifikate.Lade(ausweis.Geraet);
 
             if (!Zertifikate.IstStelle(zwischenstelle, out var pfadlaenge) || pfadlaenge != 0
                 || !Zertifikate.IstGeraet(geraet)
                 || LeseRolle(zwischenstelle) is not { } rolle
-                || AusweisFormat.LeseGeraeteId(geraet.SubjectName.Name) is not { } geraeteId)
+                || AusweisFormat.LeseGeraeteId(geraet.SubjectName) is not { } geraeteId)
             {
                 return null;
             }
@@ -35,7 +35,7 @@ internal static class AusweisPruefer
             var aussteller = Zertifikate.Schluessel(zwischenstelle).Fingerabdruck;
             var schluessel = Zertifikate.Schluessel(geraet);
             return KetteGilt(geraet, zwischenstelle, wurzel)
-                ? new GepruefterAusweis(geraeteId, rolle, schluessel, aussteller)
+                ? new GepruefterAusweis(anker, geraeteId, rolle, schluessel, aussteller)
                 : null;
         }
         catch (CryptographicException)

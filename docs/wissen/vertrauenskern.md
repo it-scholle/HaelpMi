@@ -21,7 +21,7 @@ Acht Felder in fester Reihenfolge, jedes als Länge (4 Byte, Big Endian) und Inh
 
 Signiert sind die Bytes der Felder 1 bis 5 samt Längen. Höchster Inhalt: Konfiguration 1 MiB, Vertrauensliste 256 KiB,
 Freigabe 64 KiB, sonst 8 KiB. Weil ECDSA-Signaturen umformbar sind, wird ein Umschlag nie über seinen Gesamt-Hash
-wiedererkannt, sondern über den Inhalt.
+wiedererkannt, sondern über den Inhalt (Feld 5). Das gilt auch für den „Hash der Freigabe“ in der Aktualitätsantwort.
 
 | Art | Unterschreibt |
 |---|---|
@@ -35,9 +35,9 @@ Kette aus genau drei Zertifikaten, alle ECDSA P-256 mit SHA-256:
 
 | Glied | Vorgaben |
 |---|---|
-| Kundenwurzel | selbst signiert, `CA=true`, `KeyCertSign` |
+| Kundenwurzel | selbst signiert, `CA=true`, keine Pfadlänge 0, `KeyCertSign` |
 | Zwischenstelle (Beitrittsschlüssel) | `CA=true`, `pathLen=0`, `KeyCertSign`, genau eine nicht kritische Rollen-Erweiterung (`AusweisFormat.RollenOid`) mit dem DER-UTF8String `Admin` oder `User` |
-| Geräteausweis | `CA=false`, `DigitalSignature`, Name genau `CN=<Geräte-ID>` (Kleinbuchstaben, mit Bindestrichen) |
+| Geräteausweis | `CA=false`, `DigitalSignature`, Name genau `CN=<Geräte-ID>` (Kleinbuchstaben, mit Bindestrichen, als PrintableString) |
 
 `BasicConstraints` und `KeyUsage` sind kritisch, andere kritische Erweiterungen führen zur Ablehnung. Zeiten im
 Zertifikat zählen nicht. Die Rollen-Erweiterung darf nicht kritisch sein, sonst lehnt `X509Chain` die Kette ab.
@@ -66,6 +66,12 @@ Inhalt als JSON:
 - `pflicht` nennt spätere Angaben, ohne die die Liste falsch verstanden würde. Geräte, die eine davon nicht kennen,
   lehnen die Liste ab. Andere unbekannte Angaben ignorieren sie.
 
+## Geräteverzeichnis
+
+Wird der Admin gesperrt, der das Verzeichnis signiert hat, bestätigt es keine Geräte mehr. Nennt es für eine Geräte-ID
+einen anderen Schlüssel, wird dieser Ausweis trotzdem weiter abgelehnt, bis ein gültiger Admin neu signiert. Sonst
+würde ausgerechnet eine Sperre nachgemachte Ausweise gültig machen.
+
 ## Pflichten der Aufrufer
 
 - Die Kundenwurzel nur aus einer für normale Nutzer nicht beschreibbaren Datei laden.
@@ -75,3 +81,7 @@ Inhalt als JSON:
   erkennen, ob diese Datei vor der Sperre angenommen oder später von einem lokalen Nutzer hingelegt wurde.
 - Vor der Übernahme `KonfigurationsStand` bzw. `FreigabeStand` prüfen. Die Geräte-ID stammt dabei aus dem Ausweis.
 - Nennt der Inhalt selbst eine Geräte-ID, muss sie mit der im Ausweis übereinstimmen.
+- Zwei Freigaben mit gleicher Epoche und Nummer, aber anderem Inhalt erkennt `FreigabeStand` nicht (z. B. wenn zwei
+  Admins gleichzeitig freigeben). Wie damit umzugehen ist, legt der Einbau der Freigabe (AP 7) fest.
+
+`VertrauenFormatTests` prüft fest eingecheckte Daten, damit die Formate nicht versehentlich brechen.
