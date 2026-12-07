@@ -30,7 +30,8 @@ Grundlage desselben Vorgangs):
 
 - Geheime Beitrittsschlüssel dürfen in den kundenspezifischen Installern liegen, nie im Repo und nie in
   Programmdateien oder Update-Paketen für alle Kunden. Der Beitrittsschlüssel Admin liegt außer in
-  Vaultwarden nur im passwortverschlüsselten Admin-Installer. Nach der Installation werden sie vom PC entfernt.
+  Vaultwarden nur im passwortverschlüsselten Admin-Installer. Der bei der Installation
+  entpackte Schlüssel wird danach vom PC entfernt; der User-Installer auf dem Admin-PC behält seinen.
 - Die Rolle ergibt sich aus dem Geräteausweis statt aus Lizenz- oder Konfigurationsdatei. Der Admin-Schlüssel ist
   an das bestätigte Windows-Konto (SID) gebunden.
 - Freigabe: zuerst nur für den eigenen PC, nach dessen Selbsttest einmal für alle Geräte; nach einer Sperre
