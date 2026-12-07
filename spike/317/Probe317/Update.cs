@@ -46,18 +46,22 @@ internal static class Update
             var setup = uhr.ElapsedMilliseconds;
             StarteAgents(sitzungen);
             if (!WartePort(true, TimeSpan.FromMinutes(2))) throw new TimeoutException("Alarm-Port nach Update nicht offen");
-            var ms = luecke.Ende();
+            var (ms, auf) = luecke.Ende();
             luecken.Add(ms);
             var agents = AgentsWarten(sitzungen);
 
             using var rueck = new Luecke();
+            uhr.Restart();
             BeendeAgents();
+            var beendet = uhr.ElapsedMilliseconds;
             Kopiere(sicherung, Programm);
+            var kopiert = uhr.ElapsedMilliseconds;
             StarteAgents(sitzungen);
             if (!WartePort(true, TimeSpan.FromMinutes(2))) throw new TimeoutException("Alarm-Port nach Rückweg nicht offen");
-            rueckwege.Add(rueck.Ende());
+            var (rueckMs, rueckAuf) = rueck.Ende();
+            rueckwege.Add(rueckMs);
             AgentsWarten(sitzungen);
-            zeilen.Add(FormattableString.Invariant($"Zyklus {i}: Sichern {sichern} ms, Installer {setup} ms, Unterbrechung {ms:0} ms, Rückweg-Unterbrechung {rueckwege[^1]:0} ms, Agent in Sitzung {agents}"));
+            zeilen.Add(FormattableString.Invariant($"Zyklus {i}: Sichern {sichern} ms, Installer {setup} ms, Unterbrechung {ms:0} ms (Port {auf}× geöffnet), Rückweg-Unterbrechung {rueckMs:0} ms (beendet nach {beendet} ms, kopiert nach {kopiert} ms, Port {rueckAuf}× geöffnet), Agent in Sitzung {agents}"));
         }
         zeilen.Add($"Unterbrechung Update: {Statistik.Ms(luecken)}");
         zeilen.Add($"Unterbrechung Rückweg: {Statistik.Ms(rueckwege)}");
@@ -100,22 +104,29 @@ internal static class Update
         private readonly CancellationTokenSource _ende = new();
         private readonly Task _t;
         private double _zu = -1, _auf = -1;
+        private int _oeffnungen;
 
+        // Bis zum letzten Öffnen messen: Wird ein Agent beendet, kann der Agent einer anderen Sitzung den Port kurz übernehmen.
         public Luecke() => _t = Task.Run(() =>
         {
+            var vorher = true;
             while (!_ende.IsCancellationRequested)
             {
                 var offen = PortOffen();
                 if (!offen && _zu < 0) _zu = _uhr.Elapsed.TotalMilliseconds;
-                if (offen && _zu >= 0) { _auf = _uhr.Elapsed.TotalMilliseconds; return; }
+                if (offen && !vorher) { _auf = _uhr.Elapsed.TotalMilliseconds; _oeffnungen++; }
+                vorher = offen;
                 Thread.Sleep(25);
             }
         });
 
-        public double Ende()
+        public (double Ms, int Oeffnungen) Ende()
         {
-            if (!_t.Wait(TimeSpan.FromSeconds(5)) || _zu < 0 || _auf < 0) throw new InvalidOperationException("Port-Lücke nicht erfasst");
-            return _auf - _zu;
+            Thread.Sleep(500);
+            _ende.Cancel();
+            _t.Wait();
+            if (_zu < 0 || _auf < 0) throw new InvalidOperationException("Port-Lücke nicht erfasst");
+            return (_auf - _zu, _oeffnungen);
         }
 
         public void Dispose() { _ende.Cancel(); _t.Wait(); }
