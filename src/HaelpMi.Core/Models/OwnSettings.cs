@@ -96,6 +96,12 @@ public sealed class OwnSettings
     public DateTimeOffset? RemovedSetAtUtc { get; set; }
 
     /// <summary>
+    /// Ein Admin hat dieses Gerät gesperrt; aus der signierten Konfiguration übernommen. Solange <c>true</c>, sendet und empfängt das Gerät
+    /// keine Alarme. Anders als <see cref="Removed"/> hebt ein Wieder-Zulassen die Sperre auf, ohne dass neu installiert werden muss.
+    /// </summary>
+    public bool Blocked { get; set; }
+
+    /// <summary>
     /// Issue #61-Nachtrag (Nutzerwunsch 08.09.2026 "wird das Gerät neu installiert, wird
     /// der Delete-Tag einfach entfernt"): Zeitpunkt des letzten <c>--post-install</c>-Starts
     /// (HaelpMi.Agent/App.xaml.cs) - läuft bei JEDEM abgeschlossenen Installer-Lauf, auch

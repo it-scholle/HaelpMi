@@ -714,6 +714,88 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
         Assert.Contains(meldungenOhne, m => m.Contains("Protokoll von Zulassen und Sperren", StringComparison.Ordinal) && m.Contains("auffällig", StringComparison.Ordinal));
     }
 
+    // --- Wirkung der Sperre (#321) ---
+
+    [Fact]
+    public async Task GesperrtesGeraet_BekommtKeineEinstellungen_EinNichtGesperrtesSchon()
+    {
+        var ich = _admin.Id;
+        new SettingsStore().Save(new OwnSettings { DeviceId = ich, CustomerGroupId = _kundengruppe });
+        var audit = new List<string>();
+        await using var dienst = new ConfigSyncService(() => Identitaet(_kundengruppe, ich), () => [], audit.Add);
+        await dienst.PublishDeviceApprovalAsync(Zulassung(DeviceApprovalAction.Approve, _geraetB));
+        var port = FreierTcpPort();
+        dienst.Start(port);
+
+        // Gegenprobe zuerst: Solange B nur zugelassen ist, bekommt es den Umschlag.
+        var vorher = await FrageAn(port, new ConfigSyncPullRequestMessage(_kundengruppe, _geraetB.Id, Signiert: true));
+        Assert.False(string.IsNullOrEmpty(vorher.SignierteKonfiguration));
+
+        await dienst.PublishDeviceApprovalAsync(Zulassung(DeviceApprovalAction.Block, _geraetB));
+
+        var gesperrt = await FrageAn(port, new ConfigSyncPullRequestMessage(_kundengruppe, _geraetB.Id, Signiert: true));
+        Assert.Null(gesperrt.SignierteKonfiguration);
+        Assert.Null(gesperrt.Config);
+        var gesperrtAlt = await FrageAn(port, new ConfigSyncPullRequestMessage(_kundengruppe, _geraetB.Id));
+        Assert.Null(gesperrtAlt.Config);
+        Assert.Contains(audit, m => m.Contains("gesperrten Geräts abgewiesen", StringComparison.Ordinal));
+
+        // Ein anderes, nicht gesperrtes Gerät bekommt weiter die Konfiguration, und das gesperrte Gerät kann seinen Ausweis zeigen (Wieder-Zulassen).
+        var anderes = await FrageAn(port, new ConfigSyncPullRequestMessage(_kundengruppe, Guid.NewGuid(), Signiert: true));
+        Assert.False(string.IsNullOrEmpty(anderes.SignierteKonfiguration));
+        var ausweis = await FrageAn(port, new ConfigSyncPullRequestMessage(_kundengruppe, _geraetB.Id, Signiert: true, NurAusweis: true));
+        Assert.False(string.IsNullOrEmpty(ausweis.Geraeteausweis));
+
+        // Nach dem Wieder-Zulassen bekommt B wieder die Konfiguration.
+        await dienst.PublishDeviceApprovalAsync(Zulassung(DeviceApprovalAction.Unblock, _geraetB));
+        var danach = await FrageAn(port, new ConfigSyncPullRequestMessage(_kundengruppe, _geraetB.Id, Signiert: true));
+        Assert.False(string.IsNullOrEmpty(danach.SignierteKonfiguration));
+    }
+
+    [Fact]
+    public async Task EigeneSperre_WirdAusDerSigniertenKonfigurationUebernommen_UndMitDemWiederZulassenAufgehoben()
+    {
+        var ich = _geraetB.Id;
+        new SettingsStore().Save(new OwnSettings { DeviceId = ich, CustomerGroupId = _kundengruppe });
+
+        var (gesperrt, _) = await RufeAb(AdminKonfiguration(3, c =>
+        {
+            GeraeteZulassung.Anwenden(c, Zulassung(DeviceApprovalAction.Approve, _geraetB), T0);
+            GeraeteZulassung.Anwenden(c, Zulassung(DeviceApprovalAction.Block, _geraetB), T0.AddMinutes(1));
+        }), 3, ich);
+        Assert.Single(gesperrt);
+        Assert.True(new SettingsStore().Load().Blocked);
+
+        var (frei, _) = await RufeAb(AdminKonfiguration(4, c =>
+        {
+            GeraeteZulassung.Anwenden(c, Zulassung(DeviceApprovalAction.Approve, _geraetB), T0);
+            GeraeteZulassung.Anwenden(c, Zulassung(DeviceApprovalAction.Block, _geraetB), T0.AddMinutes(1));
+            GeraeteZulassung.Anwenden(c, Zulassung(DeviceApprovalAction.Unblock, _geraetB), T0.AddMinutes(2));
+        }), 4, ich);
+        Assert.Single(frei);
+        Assert.False(new SettingsStore().Load().Blocked);
+    }
+
+    [Fact]
+    public async Task GesperrterPeer_WirdInDerGeraeteListeVermerkt_AusGesperrtenWirdAnderesNicht()
+    {
+        var ich = Guid.NewGuid();
+        new SettingsStore().Save(new OwnSettings { DeviceId = ich, CustomerGroupId = _kundengruppe });
+        var devices = new DeviceStore();
+        devices.Save([new DeviceEntry { DeviceId = _geraetB.Id, IpAddress = "10.0.0.2" }, new DeviceEntry { DeviceId = Guid.NewGuid(), IpAddress = "10.0.0.3" }]);
+
+        await RufeAb(AdminKonfiguration(3, c =>
+        {
+            GeraeteZulassung.Anwenden(c, Zulassung(DeviceApprovalAction.Approve, _geraetB), T0);
+            GeraeteZulassung.Anwenden(c, Zulassung(DeviceApprovalAction.Block, _geraetB), T0.AddMinutes(1));
+        }), 3, ich);
+
+        var liste = devices.Load();
+        Assert.True(liste.Single(d => d.DeviceId == _geraetB.Id).Blocked);
+        Assert.Single(liste, d => d.Blocked);
+        Assert.Single(RecipientResolver.OnlyActive(liste, new HashSet<Guid>()));
+    }
+
     private sealed class Ablage(TestGeraet admin, TestGeraet geraet) : ISchluesselablage
     {
         public System.Security.Cryptography.ECDsa Oeffne(Schluesselzweck zweck) => (zweck == Schluesselzweck.Admin ? admin : geraet).Oeffne(zweck);

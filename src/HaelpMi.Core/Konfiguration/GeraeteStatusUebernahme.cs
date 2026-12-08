@@ -55,6 +55,7 @@ public static class GeraeteStatusUebernahme
             {
                 geaendert |= UebernehmeOverride(gerat, eintrag);
                 geaendert |= UebernehmeRemoved(gerat, eintrag);
+                geaendert |= UebernehmeBlocked(gerat, eintrag);
             }
         }
 
@@ -75,6 +76,19 @@ public static class GeraeteStatusUebernahme
 
         gerat.LicenseOverride = eintrag.LicenseOverride;
         gerat.LicenseOverrideSetAtUtc = zeit;
+        return true;
+    }
+
+    /// <summary>Die Sperre gilt nach dem Stand der signierten Konfiguration; ein älterer Stand überschreibt keinen neueren.</summary>
+    private static bool UebernehmeBlocked(DeviceEntry gerat, DeviceStatus eintrag)
+    {
+        if (eintrag.BlockedSetAtUtc is not { } zeit || !(gerat.BlockedSetAtUtc is null || zeit > gerat.BlockedSetAtUtc))
+        {
+            return false;
+        }
+
+        gerat.Blocked = eintrag.Blocked;
+        gerat.BlockedSetAtUtc = zeit;
         return true;
     }
 

@@ -686,7 +686,7 @@ public sealed class DiscoveryService : IAsyncDisposable
                 var info = new DeviceUpsertInfo(
                     message.ComputerName, message.User, message.RoomName, message.RoomNumber,
                     message.Role, message.IsRemoteSession, remoteIp, message.TcpPort, message.FirstSeenUtc,
-                    LastInstalledAtUtc: message.LastInstalledAtUtc);
+                    LastInstalledAtUtc: message.LastInstalledAtUtc, ProgramVersion: message.ProgramVersion);
                 DeviceStore.Upsert(devices, message.DeviceId, info, DateTimeOffset.UtcNow);
                 updated = devices.First(d => d.DeviceId == message.DeviceId);
             }

@@ -303,6 +303,12 @@ public sealed class ConfigSyncService : IAsyncDisposable
         settings.AppliedConfigVersion = config.ConfigVersion;
         settings.AppliedConfigEpoche = epoche;
 
+        // Nur mit Kundenwurzel gibt es eine signierte Sperre; ohne sie bleibt sie wirkungslos wie vor 1.0.
+        if (KonfigurationsVertrauen.Aktuell is not null)
+        {
+            settings.Blocked = config.DeviceStatus.TryGetValue(settings.DeviceId, out var eigenerStatus) && eigenerStatus.Blocked;
+        }
+
         if (config.DeviceAssignments.TryGetValue(settings.DeviceId, out var assignment))
         {
             settings.RoomName = assignment.RoomName;
@@ -667,7 +673,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
 
             var response = request.NurAusweis
                 ? BaueAusweisAntwort(identity.CustomerGroupId)
-                : BaueAntwort(identity.CustomerGroupId, request.Signiert);
+                : BaueAntwort(identity.CustomerGroupId, request.Signiert, request.RequesterDeviceId);
             var responseBytes = NetworkSerializer.Encoding.GetBytes(NetworkSerializer.ToJsonLine(response));
             await stream.WriteAsync(responseBytes, ct);
             await stream.FlushAsync(ct);
@@ -683,8 +689,16 @@ public sealed class ConfigSyncService : IAsyncDisposable
     /// alte Form. Nie beides, weil Altgeräte längere Nachrichten ohne Meldung verwerfen. Eine Konfiguration eines inzwischen
     /// gesperrten Admins wird nicht weitergegeben.
     /// </summary>
-    private ConfigSyncPullResponseMessage BaueAntwort(Guid customerGroupId, bool anfragerSigniert)
+    private ConfigSyncPullResponseMessage BaueAntwort(Guid customerGroupId, bool anfragerSigniert, Guid anfragerId)
     {
+        // Ein gesperrtes Gerät bekommt keine Einstellungen mehr. Die Geräte-ID in der Anfrage ist Selbstauskunft des Anfragers
+        // (Alarme und Abrufe sind erst mit AP 10/11 signiert); die Sperre hält ehrliche Geräte und vergisst nichts, ersetzt aber keine Signatur.
+        if (KonfigurationsVertrauen.Aktuell is not null && IstGesperrt(anfragerId))
+        {
+            _audit?.Invoke($"configsync: Abruf eines gesperrten Geräts abgewiesen deviceId={anfragerId}");
+            return new ConfigSyncPullResponseMessage(customerGroupId);
+        }
+
         if (KonfigurationsVertrauen.Aktuell is not null && anfragerSigniert)
         {
             return _configStore.LadeSigniert() is { UnterzeichnerGesperrt: false } signiert
@@ -694,6 +708,9 @@ public sealed class ConfigSyncService : IAsyncDisposable
 
         return new ConfigSyncPullResponseMessage(customerGroupId, _configStore.LoadOrCreate().ToLegacyForm());
     }
+
+    private bool IstGesperrt(Guid geraeteId) =>
+        _configStore.LoadOrCreate().DeviceStatus.TryGetValue(geraeteId, out var status) && status.Blocked;
 
     private static ConfigSyncPullResponseMessage BaueAusweisAntwort(Guid customerGroupId) =>
         KonfigurationsVertrauen.Aktuell?.EigenerAusweis() is { } ausweis

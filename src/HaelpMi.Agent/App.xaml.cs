@@ -822,7 +822,7 @@ public partial class App : System.Windows.Application
         // Aufrufer hier kein Unterschied, AlarmReceived feuert in beiden Rollen gleich.
         // Vor dem Boot-Call gestartet: Wer dieses Gerät per Boot-Call kennenlernt, soll es
         // sofort per Alarm erreichen können.
-        _listener = new AlarmChannel(BuildIdentity, _auditLog.Append, () => _coordinator!.IsOwnDeviceLicenseDisabled() || _coordinator!.IsOwnDeviceRemoved());
+        _listener = new AlarmChannel(BuildIdentity, _auditLog.Append, () => _coordinator!.IsOwnDeviceLicenseDisabled() || _coordinator!.IsOwnDeviceRemoved() || _coordinator!.IsOwnDeviceBlocked());
         _listener.AlarmReceived += (_, args) => _coordinator.HandleIncomingAlarmRequest(args);
         _listener.Start();
 
@@ -1163,6 +1163,11 @@ public partial class App : System.Windows.Application
         if (_coordinator!.IsOwnDeviceRemoved())
         {
             return new IpcResponse(false, SelfTestFeedback.DeviceRemoved);
+        }
+
+        if (_coordinator!.IsOwnDeviceBlocked())
+        {
+            return new IpcResponse(false, SelfTestFeedback.DeviceBlocked);
         }
 
         var blockReason = _coordinator!.GetOwnLicenseBlockReason();
