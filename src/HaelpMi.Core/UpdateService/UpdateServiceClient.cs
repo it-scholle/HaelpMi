@@ -1,0 +1,111 @@
+using System.IO.Pipes;
+using System.Text.Json;
+using HaelpMi.Core.Models;
+using HaelpMi.Core.UpdateService.Windows;
+
+namespace HaelpMi.Core.UpdateService;
+
+/// <summary>Antwort des Dienstes auf einen Befehl: <c>Rejection</c> nur bei einer Ablehnung, <c>Payload</c> nur bei Status und Challenge.</summary>
+public sealed record ServiceReply(bool Ok, RejectionKind? Rejection, byte[] Payload);
+
+/// <summary>
+/// Gegenstelle des Dienstes im Agent (und im Helfer). Prüft vor jeder Nachricht, dass am anderen Ende SYSTEM läuft; sonst
+/// könnte ein anderer Prozess den Pipe-Namen belegen und Pakete, Freigaben und Einmalwerte abfangen.
+/// </summary>
+public sealed class UpdateServiceClient(string? pipeName = null, bool requireSystem = true)
+{
+    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
+    private readonly string _pipeName = pipeName ?? AppConstants.UpdateServiceIpcPipeName;
+
+    public async Task<ServiceStatus?> GetStatusAsync(CancellationToken ct = default)
+    {
+        await using var connection = await ConnectAsync(ct);
+        await Protocol.WriteAsync(connection, FrameType.Status, ReadOnlyMemory<byte>.Empty, ct);
+        return await Protocol.ReadAsync(connection, Protocol.MaxFrame, ct) is { Type: FrameType.StatusReply } reply
+            ? JsonSerializer.Deserialize<ServiceStatus>(reply.Payload)
+            : null;
+    }
+
+    public async Task<ServiceReply> SubmitTrustListAsync(ReadOnlyMemory<byte> trustList, CancellationToken ct = default)
+    {
+        await using var connection = await ConnectAsync(ct);
+        await Protocol.WriteAsync(connection, FrameType.TrustList, trustList, ct);
+        return await ReadReplyAsync(connection, ct);
+    }
+
+    public async Task<ServiceReply> ReportReadyAsync(string token, AgentSelfTestReport report, CancellationToken ct = default)
+    {
+        await using var connection = await ConnectAsync(ct);
+        var payload = Protocol.Join(System.Text.Encoding.ASCII.GetBytes(token), JsonSerializer.SerializeToUtf8Bytes(report, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        await Protocol.WriteAsync(connection, FrameType.AgentReady, payload, ct);
+        return await ReadReplyAsync(connection, ct);
+    }
+
+    /// <summary>
+    /// Übergibt Manifest, Freigabe und Paket als Daten, nie als Pfad. Der Dienst prüft alles selbst.
+    /// </summary>
+    /// <param name="requestFreshness">
+    /// Holt die Aktualitätsantwort eines in der Freigabe genannten Admin-PCs zur Challenge des Dienstes (Netzwerkweg im Agent).
+    /// </param>
+    public async Task<ServiceReply> InstallAsync(
+        ReadOnlyMemory<byte> manifest, ReadOnlyMemory<byte> approval, Stream package,
+        Func<byte[], CancellationToken, Task<byte[]>> requestFreshness, CancellationToken ct = default)
+    {
+        await using var connection = await ConnectAsync(ct);
+        await Protocol.WriteAsync(connection, FrameType.Install, Protocol.Join(manifest, approval), ct);
+        if (await ReadReplyAsync(connection, ct) is { Ok: false } refused)
+        {
+            return refused;
+        }
+
+        var buffer = new byte[Protocol.ChunkSize];
+        int read;
+        while ((read = await package.ReadAsync(buffer, ct)) > 0)
+        {
+            await Protocol.WriteAsync(connection, FrameType.PackageChunk, buffer.AsMemory(0, read), ct);
+        }
+
+        await Protocol.WriteAsync(connection, FrameType.PackageEnd, ReadOnlyMemory<byte>.Empty, ct);
+
+        var challenge = await ReadReplyAsync(connection, ct);
+        if (!challenge.Ok || challenge.Payload.Length == 0)
+        {
+            return challenge with { Ok = false };
+        }
+
+        var answer = await requestFreshness(challenge.Payload, ct);
+        await Protocol.WriteAsync(connection, FrameType.FreshnessResponse, answer, ct);
+        return await ReadReplyAsync(connection, ct);
+    }
+
+    private static async Task<ServiceReply> ReadReplyAsync(Stream stream, CancellationToken ct)
+    {
+        var frame = await Protocol.ReadAsync(stream, Protocol.MaxFrame, ct);
+        return frame switch
+        {
+            { Type: FrameType.Ok or FrameType.Challenge or FrameType.StatusReply } f => new ServiceReply(true, null, f.Payload),
+            { Type: FrameType.Rejected, Payload.Length: 1 } f => new ServiceReply(false, (RejectionKind)f.Payload[0], []),
+            _ => new ServiceReply(false, RejectionKind.Failed, []),
+        };
+    }
+
+    private async Task<NamedPipeClientStream> ConnectAsync(CancellationToken ct)
+    {
+        var client = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        try
+        {
+            await client.ConnectAsync(ConnectTimeout, ct);
+            if (requireSystem && !PipePeer.ServerRunsAsSystem(client))
+            {
+                throw new IOException("Die Gegenstelle der Pipe läuft nicht als SYSTEM.");
+            }
+
+            return client;
+        }
+        catch
+        {
+            await client.DisposeAsync();
+            throw;
+        }
+    }
+}

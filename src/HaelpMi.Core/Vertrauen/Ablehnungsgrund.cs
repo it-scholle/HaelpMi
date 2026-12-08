@@ -29,4 +29,16 @@ public enum Ablehnungsgrund
     EpocheZuHoch,
     EpocheVeraltet,
     Gestoppt,
+
+    /// <summary>Die Freigabe gilt nur für ein anderes Gerät.</summary>
+    GeltungsbereichFremd,
+
+    /// <summary>Das Paket steht nicht in der Liste der Freigabe, oder Version oder Hash weichen ab.</summary>
+    PaketNichtFreigegeben,
+
+    /// <summary>Keine oder eine unpassende Aktualitätsantwort (falsche oder verbrauchte Challenge, anderer Stand).</summary>
+    AktualitaetFehlt,
+
+    /// <summary>Die Aktualitätsantwort stammt von einem Gerät, das die Freigabe nicht als Verteiler nennt.</summary>
+    KeinVerteiler,
 }

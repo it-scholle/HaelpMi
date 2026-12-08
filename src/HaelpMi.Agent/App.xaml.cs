@@ -14,6 +14,7 @@ using HaelpMi.Core.Networking;
 using HaelpMi.Core.Runtime;
 using HaelpMi.Core.Sending;
 using HaelpMi.Core.Storage;
+using HaelpMi.Core.UpdateService;
 using HaelpMi.Core.Vertrauen;
 using HaelpMi.UI.Windows;
 
@@ -921,6 +922,46 @@ public partial class App : System.Windows.Application
         }
 
         _ = Task.Run(PruefeAusweise);
+        _ = Task.Run(MeldeUpdateBereitAsync);
+    }
+
+    // Nur nach einem Update: Der Helfer des Update-Dienstes hat diesen Agent gestartet und wartet auf „Bereit“. Ohne seinen
+    // Einmalwert (normaler Start) tut das nichts. Scheitert der Selbsttest, meldet der Agent nicht; der Helfer spielt dann den alten Stand zurück.
+    private async Task MeldeUpdateBereitAsync()
+    {
+        try
+        {
+            var gemeldet = await UpdateReadyReporter.RunAsync(UpdateSelbsttest, new UpdateServiceClient());
+            if (gemeldet is not null)
+            {
+                BetriebsLog.Info("Update", gemeldet.Value ? "Dem Update-Dienst als bereit gemeldet." : "Meldung an den Update-Dienst nicht angenommen.");
+            }
+        }
+        catch (Exception ex)
+        {
+            BetriebsLog.Fehler("Update", "Meldung an den Update-Dienst abgebrochen.", ex);
+        }
+    }
+
+    private AgentSelfTestReport UpdateSelbsttest()
+    {
+        var konfigurationLesbar = false;
+        try
+        {
+            _sharedConfigStore.LoadOrCreate();
+            konfigurationLesbar = true;
+        }
+        catch (Exception ex)
+        {
+            BetriebsLog.Fehler("Update", "Selbsttest: Konfiguration nicht lesbar.", ex);
+        }
+
+        var signierenGeht = !string.IsNullOrEmpty(_deployment.KundenwurzelHex)
+            && new Eigenpruefung(new WindowsSchluesselverwaltung(), new Ausweisablage(AppContext.BaseDirectory))
+                .Pruefe(Schluesselzweck.Geraet, _deployment, _settings.DeviceId) is null;
+        var portGebunden = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties()
+            .GetActiveTcpListeners().Any(l => l.Port == AppConstants.AlarmTcpPort);
+        return new AgentSelfTestReport(LiveIdentityFactory.CurrentProgramVersion, konfigurationLesbar, signierenGeht, portGebunden);
     }
 
     /// <summary>
