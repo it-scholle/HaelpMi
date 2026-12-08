@@ -34,7 +34,9 @@ function Starte([string] $Schritt, [string] $Exe, [string[]] $Argumente, [int] $
     if (-not $p.WaitForExit(300000)) { $p.Kill($true); throw "$Schritt`: nach 5 min nicht fertig" }
     if ($p.ExitCode -ne $Erwartet) { Get-Content -LiteralPath $log -Tail 60; throw "$Schritt`: Exit-Code $($p.ExitCode), erwartet $Erwartet" }
     $text = Get-Content -LiteralPath $log -Raw
-    if ($text.Contains($passwort)) { throw "$Schritt`: Das Setup-Log enthält das Passwort." }
+    # Die Kommandozeile samt /PASSWORD schreibt Inno Setup selbst ins Log (docs/betrieb.md).
+    $eigene = ($text -split "`n" | Where-Object { $_ -notmatch 'Setup command line: ' }) -join "`n"
+    if ($eigene.Contains($passwort)) { throw "$Schritt`: Das Setup-Log enthält das Passwort." }
     Write-Host "OK: $Schritt (Exit-Code $Erwartet)"
     $text
 }
@@ -54,7 +56,7 @@ function KeineBeitrittsschluessel {
 $kennwort = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(18)) + 'aA1!'
 $sicher = [Security.SecureString]::new()
 $kennwort.ToCharArray() | ForEach-Object { $sicher.AppendChar($_) }
-foreach ($name in 'hm-dashboard', 'hm-andere') {
+foreach ($name in 'hm-dashboard', 'hm-größe') {
     New-LocalUser -Name $name -Password $sicher | Out-Null
     Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $name
 }
@@ -94,7 +96,7 @@ Pruefe ($null -eq (Ausweise).Admin) 'kein Admin-Ausweis auf einem User-PC'
 Pruefe ((Get-Content "$app\deployment.json" -Raw | ConvertFrom-Json).KundenwurzelHex -match '^30[0-9A-Fa-f]+$') 'Kundenwurzel in deployment.json'
 Pruefe ((Get-Content "$daten\settings.json" -Raw | ConvertFrom-Json).DeviceId -eq $geraeteId) 'Geräte-ID unverändert'
 KeineBeitrittsschluessel
-foreach ($nutzer in 'hm-dashboard', 'hm-andere') { Pruefe ((AlsNutzer $nutzer $geraeteName) -eq 0) "$nutzer kann mit dem Geräteschlüssel signieren, ihn aber nicht exportieren" }
+foreach ($nutzer in 'hm-dashboard', 'hm-größe') { Pruefe ((AlsNutzer $nutzer $geraeteName) -eq 0) "$nutzer kann mit dem Geräteschlüssel signieren, ihn aber nicht exportieren" }
 
 # --- Admin-Installation darüber, mit bestätigtem Konto ---
 $konto = "/KONTO=$env:COMPUTERNAME\hm-dashboard"
@@ -104,7 +106,7 @@ Pruefe ($null -ne $admin) 'Admin-Schlüssel angelegt'
 Pruefe ((Schluessel $geraeteName) -eq $geraet) 'Geräteschlüssel bleibt beim Wechsel User → Admin'
 Pruefe ((Get-Content "$app\installed-by.json" -Raw | ConvertFrom-Json).InstallingUserSid -eq $kontoSid) 'Dashboard an die SID des bestätigten Kontos gebunden'
 Pruefe ((AlsNutzer 'hm-dashboard' $adminName) -eq 0) 'das bestätigte Konto kann mit dem Admin-Schlüssel signieren, ihn aber nicht exportieren'
-Pruefe ((AlsNutzer 'hm-andere' $adminName) -eq 3) 'ein anderer Standardnutzer kann den Admin-Schlüssel nicht nutzen'
+Pruefe ((AlsNutzer 'hm-größe' $adminName) -eq 3) 'ein anderer Standardnutzer kann den Admin-Schlüssel nicht nutzen'
 KeineBeitrittsschluessel
 
 # --- Reparatur: ohne Kontoangabe bleibt das bestätigte Konto ---
@@ -115,8 +117,8 @@ Pruefe ((Get-Content "$app\ausweise.json" -Raw) -eq $vorher) 'Reparatur behält 
 Pruefe ((Get-Content "$app\installed-by.json" -Raw | ConvertFrom-Json).InstallingUserSid -eq $kontoSid) 'Reparatur behält das Konto'
 
 # --- Kontowechsel ---
-$null = Starte '04-kontowechsel' $AdminInstaller @("/PASSWORD=$passwort", "/KONTO=$env:COMPUTERNAME\hm-andere") 0
-Pruefe ((AlsNutzer 'hm-andere' $adminName) -eq 0 -and (AlsNutzer 'hm-dashboard' $adminName) -eq 3) 'nach dem Kontowechsel zählt nur das neue Konto'
+$null = Starte '04-kontowechsel' $AdminInstaller @("/PASSWORD=$passwort", "/KONTO=$env:COMPUTERNAME\hm-größe") 0
+Pruefe ((AlsNutzer 'hm-größe' $adminName) -eq 0 -and (AlsNutzer 'hm-dashboard' $adminName) -eq 3) 'nach dem Kontowechsel zählt nur das neue Konto'
 
 # --- Abbrüche mit Lösungsweg ---
 $text = Starte '05-falscher-ordner' $AdminInstaller @("/PASSWORD=$passwort", '/DIR="C:\HaelpMi"') 1
@@ -137,6 +139,19 @@ Pruefe ($text.Contains('nicht ausreichend geschützt')) 'ein für Nutzer beschre
 KeineBeitrittsschluessel
 & icacls.exe $app /remove:g '*S-1-5-32-545' | Out-Null
 & icacls.exe $app /reset | Out-Null
+
+# --- Migration: Admin-Installation im Format von 0.46.1 (nur der Name, keine Ausweise), still ohne Kontoangabe ---
+Remove-Item "$app\ausweise.json", "$app\vertrauensliste.bin"
+foreach ($name in $geraeteName, $adminName) { [Security.Cryptography.CngKey]::Open($name, $anbieter, $maschine).Delete() }
+$alteAngaben = Get-Content "$app\deployment.json" -Raw | ConvertFrom-Json
+Set-Content "$app\deployment.json" -Encoding utf8NoBOM -Value ($alteAngaben | Select-Object CustomerGroupId, CustomerNumber, Role, IsTestInstaller, LicensePublicKeyHex | ConvertTo-Json)
+Set-Content "$app\installed-by.json" -Encoding utf8NoBOM -Value "{`r`n  `"InstallingUserName`": `"hm-größe`"`r`n}"
+$bestand = (Get-FileHash "$daten\bestand.txt").Hash
+$null = Starte '08b-migration' $AdminInstaller @("/PASSWORD=$passwort") 0
+$geraet = Schluessel $geraeteName
+Pruefe ($null -ne $geraet -and $null -ne (Schluessel $adminName) -and $null -ne (Ausweise).Admin) 'Migration legt Schlüssel und Ausweise an'
+Pruefe ((Get-Content "$app\installed-by.json" -Raw | ConvertFrom-Json).InstallingUserSid -eq (Get-LocalUser 'hm-größe').SID.Value) 'Migration behält die bisherige Person, jetzt mit SID'
+Pruefe ((Get-Content "$daten\settings.json" -Raw | ConvertFrom-Json).DeviceId -eq $geraeteId -and (Get-FileHash "$daten\bestand.txt").Hash -eq $bestand) 'Migration behält Geräte-ID und Daten'
 
 # --- Wechsel Admin → User entfernt den Admin-Schlüssel ---
 $null = Starte '09-admin-zu-user' $UserInstaller @() 0
