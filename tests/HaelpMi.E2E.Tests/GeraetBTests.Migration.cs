@@ -45,5 +45,8 @@ public partial class GeraetBTests
         var popup = app.WarteAufAlarmfenster(PopupTimeout);
         Element(popup, "OnMyWayButton").AsButton().Invoke();
         Rendezvous.Signal($"t42-b-quittiert-{stand}");
+
+        // Ein sofortiger Neustart würde die noch unterwegs befindliche Antwort an A verlieren.
+        await Rendezvous.WaitForAsync($"t42-a-gesehen-{stand}", ZweiGeraete.SchrittTimeout);
     }
 }

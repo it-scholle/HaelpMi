@@ -100,3 +100,7 @@ appsettings.*.local.json
 
 # Python-Bytecode (ci/e2e/tests)
 __pycache__/
+
+# Schluesseldateien aus docs/wissen/anbieter-schluessel.md
+*-privat.txt
+*privat*.txt

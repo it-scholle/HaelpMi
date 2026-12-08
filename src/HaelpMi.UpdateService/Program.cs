@@ -2,21 +2,18 @@ using HaelpMi.Core.Diagnostics;
 using HaelpMi.UpdateService;
 using Microsoft.Extensions.Hosting;
 
-// DEPRECATED für release-1.0-MVP: wird vom Install-Creator nicht mehr gepublisht/
-// eingebettet und läuft auf keiner Kundenmaschine dieses Release (siehe
-// HaelpMi.Agent/App.xaml.cs, Kommentar bei _hotkey = new GlobalHotkey(); sowie
-// MainWindow.xaml.cs PayloadProjects). Quelle bewusst nicht gelöscht, siehe dort.
-//
-// Läuft als SYSTEM/LocalService - ein unbehandelter Fehler hier wuerde die gesamte
-// Update-Pipeline für alle Geräte lahmlegen, ohne dass irgendwo eine Spur bleibt (Event
-// Log wird nur von den ILogger-Aufrufen in UpdateServiceWorker gefüllt, nicht von einer
-// Ausnahme ausserhalb davon). Gleiches Muster wie Agent/Config (CrashLogger).
+// Läuft als SYSTEM: Ein unbehandelter Fehler legt sonst die Update-Prüfung lahm, ohne dass eine Spur bleibt.
 CrashLogger.InstallProcessWideHooks(nameof(HaelpMi.UpdateService));
 
+if (args.Contains("--helper"))
+{
+    return HelperRunner.Run(afterRestart: args.Contains("--resume"));
+}
+
 var builder = Host.CreateApplicationBuilder(args);
-// Name muss zum [Run]-Eintrag im Installer passen ("sc create HaelpMiUpdateService...").
-builder.Services.AddWindowsService(options => options.ServiceName = "HaelpMiUpdateService");
+// Der Name muss zu UpdateServicePaths.ServiceName und zum Installer passen.
+builder.Services.AddWindowsService(options => options.ServiceName = HaelpMi.Core.UpdateService.UpdateServicePaths.ServiceName);
 builder.Services.AddHostedService<UpdateServiceWorker>();
 
-var host = builder.Build();
-host.Run();
+builder.Build().Run();
+return 0;

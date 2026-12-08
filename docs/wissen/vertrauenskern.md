@@ -2,7 +2,7 @@
 
 Prüft Signaturen, Ausweise und Rollen für signierte Konfiguration, Update-Freigabe und Vertrauensliste. Grundlage ist
 der Plan „Auto-Update und Absicherung für 1.0“ (Abschnitt A). Die Installation nutzt ihn für die Ausweise
-(`installer-schluessel.md`), Konfiguration, Gerätestatus und Abmeldung seit AP 4 (`signierte-konfiguration.md`); Updates sind noch nicht signiert.
+(`installer-schluessel.md`), Konfiguration, Gerätestatus und Abmeldung seit AP 4 (`signierte-konfiguration.md`); die Anbieter-Signatur der Update-Pakete prüft der Update-Dienst (`update-dienst.md`).
 
 ## Umschlag
 

@@ -349,7 +349,7 @@ public partial class MainWindow : Window
         var outputDir = Path.Combine(installerDir, "Output");
         var auftrag = new InstallerAuftrag(isTestInstaller, customerNumber, customerNameOrTestLabel, bekannterKreis, ProgrammVersionLesen(installerDir));
         var fertig = await InstallerAblauf.ErstellenAsync(_speicher, auftrag, outputDir, Path.GetTempPath(),
-            kreis => VorbereitenAsync(kreis, installerDir),
+            kreis => VorbereitenAsync(kreis, installerDir, auftrag.IstTest),
             (kreis, bau, zwischenordner) => KompilierenAsync(kreis, auftrag, bau, isccPath, installerDir, zwischenordner));
         KundendatenAnzeigen();
         if (fertig is null)
@@ -368,7 +368,7 @@ public partial class MainWindow : Window
     private static string ProgrammVersionLesen(string installerDir) =>
         XDocument.Load(Path.Combine(installerDir, "..", "Directory.Build.props")).Descendants("Version").First().Value.Trim();
 
-    private async Task<bool> VorbereitenAsync(Kundenkreis kreis, string installerDir)
+    private async Task<bool> VorbereitenAsync(Kundenkreis kreis, string installerDir, bool istTest)
     {
         KundendatenAnzeigen(kreis.CustomerGroupId);
         Log($"Kunden-Gruppen-ID: {kreis.CustomerGroupId}");
@@ -382,7 +382,7 @@ public partial class MainWindow : Window
         // keinen C#-Code, es kopiert nur, was im Ordner liegt). Jetzt läuft der Publish
         // IMMER zuerst mit, garantiert aktuellen Code statt sich auf "vorher dran gedacht"
         // zu verlassen.
-        if (!await RefreshPayloadAsync(installerDir))
+        if (!await RefreshPayloadAsync(installerDir, istTest))
         {
             Log("Payload-Aktualisierung fehlgeschlagen - Installer wird nicht gebaut.");
             return false;
@@ -447,7 +447,8 @@ public partial class MainWindow : Window
         Path.Combine("src", "HaelpMi.Notify", "HaelpMi.Notify.csproj"),
     };
 
-    private async Task<bool> RefreshPayloadAsync(string installerDir)
+    /// <param name="istTest">Nur Kunden-Installer verlangen echte Anbieterschlüssel im Programm (Release-Gate, Ticket #123).</param>
+    private async Task<bool> RefreshPayloadAsync(string installerDir, bool istTest)
     {
         var repoRoot = Directory.GetParent(installerDir)?.FullName;
         if (repoRoot is null)
@@ -490,6 +491,10 @@ public partial class MainWindow : Window
                 args.Add("--self-contained");
                 args.Add("true");
                 args.Add("-p:PublishReadyToRun=true");
+                if (!istTest)
+                {
+                    args.Add("-p:HaelpMiRelease=true");
+                }
                 args.Add("-o");
                 args.Add(payloadDir);
             }, "[dotnet publish] ");

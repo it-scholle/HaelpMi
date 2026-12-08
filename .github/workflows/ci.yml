@@ -197,6 +197,12 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & $env:ISCC /Q "/DCustomerGroupId=$gruppe" "/DBaudaten=$bau\admin" "/O$bau" /FHaelpMi-Admin-Setup installer\HaelpMi-Admin.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Der Update-Installer ist kundenneutral; mit TestVersion gilt er als neuer als die installierte Version.
+          & $env:ISCC /Q "/DTestVersion=99.0.0" "/O$bau" /FHaelpMi-Update-Test installer\HaelpMi-Update.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Dasselbe Skript ohne Testversion muss ebenfalls kompilieren (so entsteht das echte Paket).
+          & $env:ISCC /Q "/O$env:RUNNER_TEMP\update-echt" installer\HaelpMi-Update.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Move-Item "$bau\admin\HaelpMi-User-Setup.exe" $bau
           Move-Item "$bau\admin\passwort.txt" $bau
           # Sonst fände die Suche nach liegen gebliebenen Beitrittsschlüsseln diese Vorlagen.
@@ -204,13 +210,46 @@ jobs:
       - name: Installieren, reparieren, deinstallieren
         run: |
           $bau = Join-Path $env:RUNNER_TEMP 'bau'
-          ci/installer-lebenszyklus.ps1 -UserInstaller "$bau\HaelpMi-User-Setup.exe" -AdminInstaller "$bau\HaelpMi-Admin-Setup.exe" -PasswortDatei "$bau\passwort.txt" -Protokolle "$env:RUNNER_TEMP\setup-logs"
+          ci/installer-lebenszyklus.ps1 -UserInstaller "$bau\HaelpMi-User-Setup.exe" -AdminInstaller "$bau\HaelpMi-Admin-Setup.exe" -UpdateInstaller "$bau\HaelpMi-Update-Test.exe" -PasswortDatei "$bau\passwort.txt" -Protokolle "$env:RUNNER_TEMP\setup-logs"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: installer-lebenszyklus-logs
           path: ${{ runner.temp }}/setup-logs
           retention-days: 7
+
+  # Release-Gate (#123): Ein Build mit Platzhalter-Anbieterschlüsseln muss abbrechen, einer mit echten Schlüsseln nicht.
+  # Beides wird hier bewiesen, damit das Gate nicht unbemerkt wirkungslos wird.
+  release-gate:
+    name: Release-Gate (Platzhalterschlüssel)
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_NOLOGO: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build mit Platzhalterschlüsseln bricht ab
+        run: |
+          if dotnet build src/HaelpMi.Core -p:EnableWindowsTargeting=true -p:HaelpMiRelease=true >"$RUNNER_TEMP/gate.txt" 2>&1; then
+            cat "$RUNNER_TEMP/gate.txt"
+            echo "Der Release-Build mit Platzhalterschlüsseln wurde nicht abgebrochen."
+            exit 1
+          fi
+          grep -q "Platzhalter-Anbieterschluesseln" "$RUNNER_TEMP/gate.txt" || { cat "$RUNNER_TEMP/gate.txt"; echo "Der Build brach aus einem anderen Grund ab."; exit 1; }
+      - name: Build mit eingetragenen Schlüsseln läuft durch
+        run: |
+          # Nur das Umschalten des Flags genügt nicht: Die Platzhalterwerte müssen ersetzt sein.
+          sed -i 's/public const bool IstPlatzhalter = true;/public const bool IstPlatzhalter = false;/' src/HaelpMi.Core/Updates/EingebauteAnbieterSchluessel.cs
+          if dotnet build src/HaelpMi.Core -p:EnableWindowsTargeting=true -p:HaelpMiRelease=true >"$RUNNER_TEMP/gate2.txt" 2>&1; then
+            echo "Das Gate ließ Platzhalterwerte bei umgeschaltetem Flag durch."
+            exit 1
+          fi
+          sed -i 's|Eo0g8n1C4kQY1K0d4FCn3oQR1+0VOLLsoyhIhs9xdnY=|AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=|; s|xkirybVtkiaAbfjWr19AMDz0m69I2oxF+u76pY6MidI=|ISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0A=|' src/HaelpMi.Core/Updates/EingebauteAnbieterSchluessel.cs
+          git diff --stat
+          dotnet build src/HaelpMi.Core -p:EnableWindowsTargeting=true -p:HaelpMiRelease=true
 
   exec-bits:
     name: Ausführbar-Bit (Hooks, Skripte)

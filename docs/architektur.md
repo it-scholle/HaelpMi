@@ -44,7 +44,7 @@ mit Windows-Rechten zu tun haben; ein Windows-Standardnutzer kann App-Admin sein
 | `HaelpMi.Notify` | WinExe (WinForms, ohne ProjectReference) | Zeigt den neutralen Wartungshinweis (Titel und Text als Argumente) und beendet sich |
 | `HaelpMi.InstallCreator` | WinExe (WPF, Entwickler-Tool) | Baut pro Kunde den Admin-Installer (ruft `ISCC.exe`), erzeugt Kunden-/Gruppen-ID, Kundenwurzel, Beitrittsschlüssel, Vertrauensliste, Installer-Passwort und Lizenzdateien. Bewusst ohne Referenz auf Core/UI |
 | `HaelpMi.UpdateService` | Windows-Dienst (Worker, LocalSystem) | Install/Test/Swap/Deinstall bei Auto-Updates, nur per lokaler Named Pipe |
-| `HaelpMi.UpdateSigner` | CLI-Tool | Erzeugt das Update-Schlüsselpaar, signiert Update-Pakete; läuft nie beim Kunden |
+| `HaelpMi.UpdateSigner` | CLI-Tool | Erzeugt Schlüsselpaare, signiert und prüft Manifeste v2 (Fallback und Notfall mit dem Reserveschlüssel); läuft nie beim Kunden. Format und Prüfer: `HaelpMi.Core/Updates`, siehe `docs/wissen/update-paket.md` |
 
 Gemeinsame Oberflächen-Bausteine (Icons, Farben) liegen im Design-System-Verzeichnis `design/`
 (siehe `design/KATALOG.md`).
@@ -159,7 +159,7 @@ Getrennte Schlüssel, nie verwechseln oder zusammenlegen (Regeln: `AGENTS.md` Te
 | # | Zweck | Stand |
 |---|---|---|
 | 1 | Kunden-Lizenzsignatur (Ed25519) | im Install-Creator erzeugt und signiert |
-| 2 | Update-Signatur (Ed25519, eigener Schlüssel) | implementiert, auf `release-1.0-MVP` inaktiv; eingebetteten Public Key vor Reaktivierung prüfen |
+| 2 | Update-Signatur (Ed25519, eigener Schlüssel) und Reserveschlüssel | Manifest v2 mit Signaturliste, Prüfer und Signieren fertig (`docs/wissen/update-paket.md`), eingebaut sind Platzhalter bis der Repo-Owner die echten Schlüssel einträgt (`docs/wissen/anbieter-schluessel.md`); die alte Pipeline bleibt inaktiv |
 | 3 | Passwort des Admin-Installers | kein Schlüsselpaar; Pflicht, je Build zufällig erzeugt und nirgends gespeichert; verschlüsselt die Dateien im Installer |
 | 4 | Kundenwurzel, Beitritts-, Geräte- und Admin-Schlüssel (ECDSA P-256) | Kundenwurzel und Beitrittsschlüssel erzeugt der Install-Creator (geheime Wurzel nur im Tresor, Beitrittsschlüssel im Installer: `docs/wissen/installer-schluessel.md`). Prüfkern in `HaelpMi.Core/Vertrauen`; genutzt für Konfiguration, Gerätestatus und Abmeldung (`docs/wissen/signierte-konfiguration.md`), noch nicht für Alarme und Updates; Formate: `docs/wissen/vertrauenskern.md` |
 

@@ -106,9 +106,11 @@ public class InstallerSkriptTests
         var code = InnoCode();
         Assert.DoesNotContain("BlockRegelnEntfernen", code);
 
-        var ensure = Prozedur(code, "EnsureFirewallRules");
+        var ensure = Prozedur(code, "ErneuereAgentRegel");
+        Assert.StartsWith("procedure ErneuereAgentRegel();\nbegin\n  EntferneBlockRegeln();", ensure);
+        Assert.Contains("  ErneuereAgentRegel();", Prozedur(code, "EnsureFirewallRules"));
         var entfernen = ensure.IndexOf("EntferneBlockRegeln();", StringComparison.Ordinal);
-        Assert.True(entfernen >= 0, "EnsureFirewallRules ruft EntferneBlockRegeln nicht auf.");
+        Assert.True(entfernen >= 0, "ErneuereAgentRegel ruft EntferneBlockRegeln nicht auf.");
         var ersteRegel = ensure.IndexOf("add rule", StringComparison.Ordinal);
         Assert.True(ersteRegel < 0 || entfernen < ersteRegel, "Block-Regeln werden erst nach dem Anlegen der Allow-Regeln entfernt.");
         Assert.True(!ensure[..entfernen].Contains("#if", StringComparison.Ordinal),
@@ -184,6 +186,7 @@ public class InstallerSkriptTests
     [Theory]
     [InlineData("HaelpMi.iss")]
     [InlineData("HaelpMi-Admin.iss")]
+    [InlineData("HaelpMi-Update.iss")]
     public void SetupLog_WirdAuchOhneLogSchalterGeschrieben(string skript)
     {
         var zeilen = File.ReadAllLines(Path.Combine(InstallerOrdner, skript)).Select(z => OhneKommentar(z).Trim()).ToList();
@@ -253,6 +256,7 @@ public class InstallerSkriptTests
     [Theory]
     [InlineData("HaelpMi.iss")]
     [InlineData("HaelpMi-Admin.iss")]
+    [InlineData("HaelpMi-Update.iss")]
     public void GetInstalledVersion_LiestDenUninstallSchluesselDenInnoAnlegt(string skript)
     {
         var defines = IsppDefines();
@@ -268,6 +272,7 @@ public class InstallerSkriptTests
     [Theory]
     [InlineData("HaelpMi.iss")]
     [InlineData("HaelpMi-Admin.iss")]
+    [InlineData("HaelpMi-Update.iss")]
     public void AppId_BleibtUnveraendert(string skript)
     {
         Assert.Equal("{{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}", Expandiere(AppIdVon(skript), IsppDefines()));
@@ -322,7 +327,8 @@ public class InstallerSkriptTests
     private static Dictionary<string, string> IsppDefines()
     {
         var defines = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var zeile in File.ReadAllLines(Path.Combine(InstallerOrdner, "HaelpMiCommon.iss.inc")))
+        foreach (var zeile in File.ReadAllLines(Path.Combine(InstallerOrdner, "HaelpMiKonstanten.iss.inc"))
+            .Concat(File.ReadAllLines(Path.Combine(InstallerOrdner, "HaelpMiCommon.iss.inc"))))
         {
             var define = Regex.Match(zeile, @"^\s*#define\s+(\w+)\s+(.+?)\s*$");
             if (!define.Success)
@@ -426,7 +432,8 @@ public class InstallerSkriptTests
         return ausgabe.Trim();
     }
 
-    private static string InnoCode() => Skript("HaelpMiCommon.iss.inc");
+    /// <summary>Der [Code]-Teil der Installer: Common plus die gemeinsamen Bausteine aus HaelpMiGemeinsam.iss.inc.</summary>
+    private static string InnoCode() => Skript("HaelpMiCommon.iss.inc") + "\n" + Skript("HaelpMiGemeinsam.iss.inc");
 
     private static string Skript(string name) => File.ReadAllText(Path.Combine(InstallerOrdner, name)).ReplaceLineEndings("\n");
 
