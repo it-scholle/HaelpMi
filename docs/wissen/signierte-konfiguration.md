@@ -42,12 +42,14 @@ Installationen ohne Kundenwurzel (Test-Installer, die direkt mit ISCC gebaut wur
   meldet ihn für das eigene Gerät über dieselben Ereignisse wie bisher (`OwnLicenseOverrideObserved`, `OwnDeviceRemovedObserved`).
 - Für 0.46.1-Geräte sendet das Dashboard die Deaktivierung zusätzlich auf dem alten Weg.
 - Die signierte Selbstabmeldung bei der Deinstallation ist ein Umschlag der neuen Art 6 (`Abmeldung`), signiert mit dem
-  Geräteschlüssel. Sie wirkt nur, wenn das Gerät im Geräteverzeichnis bestätigt ist; sonst kann jeder mit dem User-Installer
+  Geräteschlüssel. Sie hängt als Feld `SignierteAbmeldung` (höchstens 6000 Zeichen) am Boot-Call und passt damit in die 8 KiB
+  der Altgeräte. Sie wirkt nur, wenn das Gerät im Geräteverzeichnis bestätigt ist; sonst kann jeder mit dem User-Installer
   eine fremde Geräte-ID abmelden.
 
 ## Geräteverzeichnis und Bestätigung
 
-- Ein neues Gerät steht in der Liste als „nicht bestätigt“. Das Dashboard holt dessen Ausweis per TCP beim Gerät, prüft ihn und
+- Ein neues Gerät steht in der Liste als „nicht bestätigt“. Das Dashboard holt dessen Ausweis per TCP beim Gerät
+  (Abruf mit `NurAusweis: true`, Antwort mit `Geraeteausweis` und `Zwischenstelle`), prüft ihn und
   zeigt Name, Raum und Fingerabdruck. Mit der Bestätigung trägt der Admin Geräte-ID und Fingerabdruck in `geraete` ein und
   signiert neu.
 - Das Verzeichnis bestätigt nur Geräte der Rolle User. Ein Admin kann sich nicht selbst bestätigen.
@@ -61,6 +63,16 @@ Installationen ohne Kundenwurzel (Test-Installer, die direkt mit ISCC gebaut wur
 | Abruf 0.46.1 → 1.0 | Anfrage ohne Kennzeichen: Antwort enthält nur die alte Form (`config`, ohne `geraete` und `status`) |
 | Konfiguration 0.46.1 → 1.0 | wird ignoriert (Admin-PCs zuerst aktualisieren) |
 | größere Konfiguration | Der Umschlag darf bis etwa 1,4 MiB groß sein (Antwortzeile des Abrufs bis 2 MiB); Altgeräte lesen höchstens 8 KiB und verwerfen mehr ohne Meldung. Passt die alte Form nicht, warnt das Dashboard |
+
+- Gelöschte Geräte stehen als Grabstein (`DeletedAtUtc`) im signierten Status; der Zeitstempel verhindert, dass ein älterer
+  Eintrag das Gerät wieder einführt. Die Statusübernahme ist idempotent und nimmt den neuesten Zeitstempel.
+
+## Entscheidungen von AP 4 (ohne Vorgabe im Plan)
+
+- Auf Installationen mit Kundenwurzel gibt es kein Zurückfallen auf unsignierte Konfiguration und keinen Gossip-Status.
+- Die Anzeigekopie `shared-config.json` bleibt, damit Werkzeuge sie lesen können; maßgeblich ist sie nie.
+- Gerätedaten (Override, Deinstallation, Löschen) veröffentlicht der Admin ohne Eintrag in der Änderungshistorie.
+- Die Oberfläche (Erste Signatur, Bestätigen) ist als Mockup beschrieben und wird nach Abnahme gebaut.
 
 ## Konfliktregel (#184)
 
