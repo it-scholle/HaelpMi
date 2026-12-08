@@ -61,7 +61,7 @@ public sealed class UpdateDistributionServer(DistributionServerOptions options) 
 
     public void Start(int port)
     {
-        if (_listener is not null)
+        if (_listener is not null || !options.IsAdminDevice())
         {
             return;
         }
@@ -110,7 +110,7 @@ public sealed class UpdateDistributionServer(DistributionServerOptions options) 
                 await ServeAsync(stream, ct);
             }
         }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or OperationCanceledException or SocketException or ObjectDisposedException)
+        catch (Exception ex) when (ex is InvalidDataException or IOException or OperationCanceledException or SocketException or ObjectDisposedException or ArgumentException)
         {
             // Die Gegenstelle hat abgebrochen oder Unsinn gesendet; ein Abruf lässt sich jederzeit wiederholen.
         }
@@ -154,6 +154,12 @@ public sealed class UpdateDistributionServer(DistributionServerOptions options) 
             return;
         }
 
+        if (frame.Type is PeerFrame.GetManifest or PeerFrame.GetPackage or PeerFrame.Freshness)
+        {
+            // Auch Meldungen, die auf anderem Weg ankamen, können das Anhalten auslösen.
+            WaveHaltEvaluator.Evaluate(options.Approvals, options.Reports, options.Halt);
+        }
+
         switch (frame.Type)
         {
             case PeerFrame.GetApproval:
@@ -163,7 +169,7 @@ public sealed class UpdateDistributionServer(DistributionServerOptions options) 
                 await ReplyAsync(stream, options.TrustList(), ct);
                 break;
             case PeerFrame.GetReports:
-                await ReplyAsync(stream, PeerWire.PackList(options.Reports.Envelopes(options.MaxReportsPerAnswer)), ct);
+                await ReplyAsync(stream, PeerWire.PackList(FitToFrame(options.Reports.Envelopes(options.MaxReportsPerAnswer))), ct);
                 break;
             case PeerFrame.PostReport:
                 await HandleReportAsync(stream, request.Args[0], ct);
@@ -178,6 +184,24 @@ public sealed class UpdateDistributionServer(DistributionServerOptions options) 
                 await HandleFreshnessAsync(stream, request.Requester, request.Args[0], request.Args[1], ct);
                 break;
         }
+    }
+
+    private static List<byte[]> FitToFrame(IReadOnlyList<byte[]> envelopes)
+    {
+        var fit = new List<byte[]>();
+        var size = 64;
+        foreach (var envelope in envelopes)
+        {
+            size += envelope.Length + 8;
+            if (size > PeerWire.MaxFrame)
+            {
+                break;
+            }
+
+            fit.Add(envelope);
+        }
+
+        return fit;
     }
 
     private async Task HandleReportAsync(Stream stream, byte[] envelope, CancellationToken ct)

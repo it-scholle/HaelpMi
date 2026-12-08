@@ -112,7 +112,7 @@ public sealed class DistributionClient(Func<(Guid Group, Guid Device)> identity,
                 await target.WriteAsync(chunk.Payload, ct);
             }
         }
-        catch (Exception ex) when (ex is IOException or SocketException or InvalidDataException or OperationCanceledException && !ct.IsCancellationRequested)
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is IOException or SocketException or InvalidDataException or OperationCanceledException)
         {
             await target.FlushAsync(CancellationToken.None);
             return new DownloadResult(DownloadOutcome.Interrupted);
@@ -137,7 +137,7 @@ public sealed class DistributionClient(Func<(Guid Group, Guid Device)> identity,
                 _ => PeerReply.NetworkFailure,
             };
         }
-        catch (Exception ex) when (ex is IOException or SocketException or InvalidDataException or OperationCanceledException && !ct.IsCancellationRequested)
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is IOException or SocketException or InvalidDataException or OperationCanceledException)
         {
             return PeerReply.NetworkFailure;
         }

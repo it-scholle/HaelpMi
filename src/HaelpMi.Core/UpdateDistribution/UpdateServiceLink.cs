@@ -23,7 +23,7 @@ public sealed class UpdateServiceLink(UpdateServiceClient client) : IUpdateServi
         {
             return await client.GetStatusAsync(ct);
         }
-        catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException && !ct.IsCancellationRequested)
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is IOException or TimeoutException or OperationCanceledException)
         {
             return null;
         }
@@ -40,7 +40,7 @@ public sealed class UpdateServiceLink(UpdateServiceClient client) : IUpdateServi
         {
             return (await client.SubmitTrustListAsync(list, ct)).Ok;
         }
-        catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException && !ct.IsCancellationRequested)
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is IOException or TimeoutException or OperationCanceledException)
         {
             return false;
         }

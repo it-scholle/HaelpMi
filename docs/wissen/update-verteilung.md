@@ -26,3 +26,10 @@ Port **51506/TCP eingehend** muss auf PCs mit Admin-Rolle geöffnet sein. Die Re
 - Verdrahtung im Agent (`App.xaml.cs`: Boot-Call-Provider, Event `PeerUpdateAnnouncementObserved`, Server-Start auf Admin-PCs, `UpdateCoordinator`) fehlt noch; sie wird mit der Oberfläche nach Abnahme des Mockups umgesetzt.
 - `IConfirmedDevices` ↔ Geräteverzeichnis aus #321: bis dahin gelten alle Geräte als bestätigt. Wer zuletzt merged, baut es ein.
 - Ein Gerät, das mitten im Update ausfällt, blockiert die Welle bis zur Meldung oder Neufreigabe.
+
+## Bekannte Grenzen (aus dem Review, bewusst offen)
+- Ein langsamer oder nicht lesender Client kann Paket-Slots (3) und Verbindungen (32) belegen; betroffen ist nur die Verfügbarkeit des Updates, nie der Alarm. Mögliche Härtung: Gesamtfrist je Verbindung, Slot je Gegenstellen-IP, nur bestätigte Geräte bedienen (nach #321).
+- Boot-Calls mit Update-Feld lösen bei wartenden PCs je einen Durchlauf aus, ohne Mindestabstand; Drosselung ist nach der Verdrahtung im Agent zu messen.
+- Ein Gerät, das sich meldet und danach ausfällt, kann die Welle bis zur Meldung oder Neufreigabe aufhalten; eine Frist je Gerät ist eine Entscheidung des Auftraggebers.
+- Meldungs-Sequenz beginnt nach Datenverlust wieder bei 1; das Gerät zählt dann erst nach mehreren Läufen.
+- Die Gegenstelle ist im Abgleich nicht authentifiziert („kein Freigabestand“ gilt als erreicht), Restrisiko laut Plan.

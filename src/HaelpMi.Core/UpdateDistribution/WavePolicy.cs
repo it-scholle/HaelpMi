@@ -38,11 +38,12 @@ public static class WavePolicy
     /// <param name="selfConfirmed">Dieser PC steht im Geräteverzeichnis.</param>
     /// <param name="activeConfirmed">Bestätigte PCs, die sich seit der Freigabe gemeldet haben (ohne diesen PC).</param>
     /// <param name="reports">Alle bekannten Meldungen; ausgewertet werden die zur Zielversion.</param>
+    /// <param name="approvalEpoch">Epoche und Nummer der geltenden Freigabe.</param>
     /// <param name="approvalSha256">Inhalts-Hash der Freigabe; mischt die Reihenfolge je Freigabe neu.</param>
     public static WaveDecision Decide(
-        Guid self, bool selfConfirmed, IReadOnlyCollection<Guid> activeConfirmed, IReadOnlyList<CountedReport> reports, string version, string approvalSha256)
+        Guid self, bool selfConfirmed, IReadOnlyCollection<Guid> activeConfirmed, IReadOnlyList<CountedReport> reports, string version, string approvalSha256, long approvalEpoch = 0, long approvalNumber = 0)
     {
-        var forVersion = reports.Where(r => r.Confirmed && r.Report.Version == version).ToList();
+        var forVersion = reports.Where(r => r.Confirmed && r.Report.Version == version && CountsFor(r.Report, approvalEpoch, approvalNumber)).ToList();
         var failed = forVersion.Where(r => !r.Report.Success).Select(r => r.Report.DeviceId).ToHashSet();
         if (failed.Count >= MaxFailedDevices)
         {
@@ -73,6 +74,10 @@ public static class WavePolicy
         var width = Math.Max(1, succeeded.Count);
         return position < width ? WaveDecision.Go : WaveDecision.Wait;
     }
+
+    /// <summary>Fehlschläge unter einer älteren Freigabe zählen nicht für eine neuere; sonst hielte jede Neufreigabe sofort wieder an.</summary>
+    internal static bool CountsFor(UpdateReport report, long approvalEpoch, long approvalNumber) =>
+        report.Success || (report.ApprovalEpoch, report.ApprovalNumber).CompareTo((approvalEpoch, approvalNumber)) >= 0;
 
     private static string Rank(string approvalSha256, Guid device) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes($"{approvalSha256}:{device:D}")));

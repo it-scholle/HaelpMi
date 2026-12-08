@@ -22,7 +22,8 @@ public static class WaveHaltEvaluator
             return false;
         }
 
-        var failed = reports.Reports().Count(r => r.Confirmed && !r.Report.Success && r.Report.Version == newest);
+        var failed = reports.Reports().Count(r => r.Confirmed && !r.Report.Success && r.Report.Version == newest
+            && WavePolicy.CountsFor(r.Report, current.Approval.Epoch, current.Approval.Number));
         if (failed < WavePolicy.MaxFailedDevices)
         {
             return false;

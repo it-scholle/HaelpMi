@@ -32,6 +32,7 @@ public sealed class ApprovalReconciler(DistributionClient client, ApprovalStore 
             }
             else if (reply.Rejection == PeerRejection.NotFound)
             {
+                // Ein Admin-PC ohne Freigabe ist ein gültiger Stand; er ist nicht authentifiziert (bekanntes Restrisiko, siehe Plan).
                 reached++;
             }
         }

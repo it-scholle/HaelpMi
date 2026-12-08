@@ -165,4 +165,58 @@ public sealed class WellenTests : IDisposable
             Assert.Equal(i == 2, WaveHaltEvaluator.Evaluate(admin.Approvals, admin.Reports, admin.Halt));
         }
     }
+
+    [Fact]
+    public void FehlschlaegeUnterAlterFreigabe_HaltenEineNeueFreigabeDerselbenVersionNichtAn()
+    {
+        var failures = Devices(3).Select(id => new CountedReport(new UpdateReport(id, Version, false, "SelbsttestFehlgeschlagen", 1, 1, 1), true)).ToList();
+        var self = Guid.NewGuid();
+
+        Assert.Equal(WaveDecision.Halted, WavePolicy.Decide(self, true, [], failures, Version, Hash, 1, 1));
+        Assert.Equal(WaveDecision.Go, WavePolicy.Decide(self, true, [], failures, Version, Hash, 1, 2));
+        Assert.Equal(WaveDecision.Go, WavePolicy.Decide(self, true, [], failures, Version, Hash, 2, 1));
+    }
+
+    [Fact]
+    public async Task AdminPc_HaeltAuchAn_WennDieMeldungenNichtPerPostReportKamen_UndNeueFreigabeHebtDasAufWennErSauberIst()
+    {
+        var admin = _kit.AdminNode();
+        var files = _kit.PackageFiles(Version);
+        admin.Packages.Import(files.ManifestFile, files.PackageFile);
+        admin.InstalledVersion = Version;
+        admin.Sync.MarkSynced();
+        admin.Issuer!.Issue(admin.AllRequest(files.Approved));
+        admin.StartServer();
+        var user = _kit.UserNode();
+        foreach (var node in Enumerable.Range(0, 3).Select(_ => _kit.UserNode()))
+        {
+            admin.Reports.Accept(node.ReportSigner.Sign(new UpdateReport(node.Id, Version, false, "SelbsttestFehlgeschlagen", 1, 1, 1))!);
+        }
+
+        var reply = await user.Client.GetManifestAsync(admin.Endpoint, Version, CancellationToken.None);
+
+        Assert.Equal(PeerRejection.NotServing, reply.Rejection);
+
+        // Neue Freigabe, alte Fehlschläge zählen nicht mehr.
+        admin.Issuer!.Issue(admin.AllRequest(files.Approved));
+        Assert.True((await user.Client.GetManifestAsync(admin.Endpoint, Version, CancellationToken.None)).Ok);
+    }
+
+    [Fact]
+    public async Task ViereMeldungen_PassenInEineAntwort_AuchMitGrossenUmschlaegen()
+    {
+        var admin = _kit.AdminNode();
+        admin.StartServer();
+        var user = _kit.UserNode();
+        for (var i = 0; i < 60; i++)
+        {
+            var node = _kit.UserNode();
+            admin.Reports.Accept(node.ReportSigner.Sign(new UpdateReport(node.Id, Version, true, "OK", 1, 1, 1))!);
+        }
+
+        var envelopes = await user.Client.GetReportsAsync(admin.Endpoint, CancellationToken.None);
+
+        Assert.NotNull(envelopes);
+        Assert.Equal(60, envelopes!.Count);
+    }
 }
