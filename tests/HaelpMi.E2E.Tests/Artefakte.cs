@@ -1,3 +1,4 @@
+using System.Management;
 using FlaUI.Core.Capturing;
 
 namespace HaelpMi.E2E.Tests;
@@ -61,6 +62,46 @@ internal static class Artefakte
 
         Versuche(ziel, () => KopiereDateien(E2EUmgebung.DatenOrdner, "*.json", Path.Combine(ziel, "daten")));
         return ziel;
+    }
+
+    private static readonly TimeSpan CpuMessdauer = TimeSpan.FromSeconds(3);
+    private const int CpuProzesse = 15;
+
+    /// <summary>
+    /// Schreibt prozesse.txt nach <paramref name="ziel"/>: CPU-Zeit je Prozess seit dessen Start und, wenn auch die zweite
+    /// Abfrage gelingt, während <see cref="CpuMessdauer"/>. Auf einer ausgelasteten VM kann das dauern, deshalb erst nach
+    /// der Rendezvous-Marke aufrufen, auf die die Gegenseite wartet.
+    /// </summary>
+    public static void SammleProzesse(string ziel) => Versuche(ziel, () =>
+    {
+        var datei = Path.Combine(ziel, "prozesse.txt");
+        var uhr = System.Diagnostics.Stopwatch.StartNew();
+        var vorher = CpuZeiten();
+        File.WriteAllText(datei, $"{DateTime.Now:O} {Environment.ProcessorCount} Kerne, Abfrage {uhr.Elapsed.TotalSeconds:F1} s{Environment.NewLine}"
+            + CpuTabelle("seit Prozessstart", vorher));
+
+        uhr.Restart();
+        Thread.Sleep(CpuMessdauer);
+        var nachher = CpuZeiten().ToDictionary(
+            p => p.Key,
+            p => (p.Value.Name, p.Value.Cpu - (vorher.TryGetValue(p.Key, out var v) ? v.Cpu : TimeSpan.Zero)));
+        File.AppendAllText(datei, CpuTabelle($"während der Messung ({uhr.Elapsed.TotalSeconds:F1} s)", nachher));
+    });
+
+    private static string CpuTabelle(string titel, Dictionary<uint, (string Name, TimeSpan Cpu)> zeiten) =>
+        $"--- CPU-Zeit {titel} ---{Environment.NewLine}"
+        + string.Concat(zeiten.OrderByDescending(p => p.Value.Cpu).Take(CpuProzesse)
+            .Select(p => $"{p.Value.Cpu.TotalSeconds,9:F2} s  PID {p.Key,6}  {p.Value.Name}{Environment.NewLine}"));
+
+    // WMI statt Process.TotalProcessorTime: liefert auch Systemprozesse (z. B. Defender, Wartung) ohne Adminrechte.
+    private static Dictionary<uint, (string Name, TimeSpan Cpu)> CpuZeiten()
+    {
+        using var suche = new ManagementObjectSearcher("SELECT ProcessId, Name, KernelModeTime, UserModeTime FROM Win32_Process WHERE ProcessId <> 0");
+        suche.Options.Timeout = TimeSpan.FromSeconds(15);
+        using var treffer = suche.Get();
+        return treffer.Cast<ManagementObject>().ToDictionary(
+            p => (uint)p["ProcessId"],
+            p => ((string)p["Name"], TimeSpan.FromTicks((long)((ulong)(p["KernelModeTime"] ?? 0UL) + (ulong)(p["UserModeTime"] ?? 0UL)))));
     }
 
     private const int LogEndeZeilen = 200;

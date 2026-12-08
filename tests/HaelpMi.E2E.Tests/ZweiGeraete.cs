@@ -21,6 +21,9 @@ internal static class ZweiGeraete
     /// <summary>Für Marken innerhalb eines Tests; kurz genug, dass ein Fehlschlag auf der Gegenseite nicht den ganzen Lauf aufhält.</summary>
     public static readonly TimeSpan SchrittTimeout = TimeSpan.FromMinutes(3);
 
+    /// <summary>T17: Zuschlag beim Warten auf die Fertig-Marke, weil die Gegenseite davor noch <see cref="Artefakte.SammleSofort"/> ausführen kann; ohne ihn bliebe die abgelaufene Lizenz für die Folgetests liegen.</summary>
+    public static readonly TimeSpan DiagnoseReserve = TimeSpan.FromMinutes(2);
+
     // A und B schreiben dieselbe shared-config.json, deshalb feste Werte statt Zufall.
     public static readonly Guid ProfilId =new("e2e00000-0000-4000-8000-000000000005");
 
