@@ -67,6 +67,9 @@ public enum MessageKind
 ///
 /// <see cref="SignierteAbmeldung"/> (AP 4, #321): Umschlag der Art Abmeldung (Base64), mit dem Geräteschlüssel signiert,
 /// nur bei der Deinstallation. Geräte mit Kundenwurzel nehmen die Deinstallations-Meldung nur noch so an.
+///
+/// <see cref="ConfigEpoche"/> (AP 4, #321): Epoche der übernommenen signierten Konfiguration. Der Stand ist (Epoche, <see cref="ConfigVersion"/>);
+/// fehlt das Feld (0.46.1) oder ist es 0, gilt die Konfiguration als unsigniert und verliert gegen jede signierte.
 /// </summary>
 public sealed record BootCallMessage(
     MessageKind Kind,
@@ -88,4 +91,5 @@ public sealed record BootCallMessage(
     DateTimeOffset LastInstalledAtUtc = default,
     IReadOnlyList<PermanentlyRemovedDeviceSummary>? PermanentlyRemovedDevices = null,
     string? PendingLicenseKeyText = null,
-    string? SignierteAbmeldung = null);
+    string? SignierteAbmeldung = null,
+    long ConfigEpoche = 0);

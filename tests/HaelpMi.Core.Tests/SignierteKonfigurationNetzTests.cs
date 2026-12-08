@@ -76,7 +76,7 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
     // --- Konfiguration abrufen (Empfang) ---
 
     private async Task<(List<SharedConfig> Angewendet, List<string> Meldungen)> RufeAb(
-        byte[] umschlagDesPeers, int angekuendigteVersion, Guid ownDeviceId, Action<ConfigSyncService>? verdrahten = null)
+        byte[] umschlagDesPeers, int angekuendigteVersion, Guid ownDeviceId, Action<ConfigSyncService>? verdrahten = null, long angekuendigteEpoche = 0)
     {
         var settings = new SettingsStore();
         if (!File.Exists(AppPaths.SettingsFilePath))
@@ -120,7 +120,7 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
         configSync.ConfigApplied += (_, konfiguration) => angewendet.Add(konfiguration);
         verdrahten?.Invoke(configSync);
 
-        configSync.OnPeerConfigVersionObserved(null, new PeerConfigVersionInfo { DeviceId = peerId, ConfigVersion = angekuendigteVersion });
+        configSync.OnPeerConfigVersionObserved(null, new PeerConfigVersionInfo { DeviceId = peerId, ConfigVersion = angekuendigteVersion, ConfigEpoche = angekuendigteEpoche });
         try
         {
             await fertig.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -219,6 +219,60 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
         Assert.Single(angewendet);
         Assert.Equal(LicenseOverride.ForceDisabled, eigener!.Override);
         Assert.Equal(LicenseOverride.ForceDisabled, new DeviceStore().Load().Single(d => d.DeviceId == anderes).LicenseOverride);
+    }
+
+    [Fact]
+    public async Task HoehereEpoche_MitKleinemZaehler_WirdAbgerufenUndUebernommen()
+    {
+        var ich = Guid.NewGuid();
+        JsonFileStore.Save(AppPaths.SharedConfigFilePath, new SharedConfig { ConfigVersion = 57 });
+        new SettingsStore().Save(new OwnSettings { DeviceId = ich, CustomerGroupId = _kundengruppe, AppliedConfigVersion = 57 });
+
+        // Der Zähler 5 ist kleiner als 57, die Epoche 1 aber höher als die der unsignierten Konfiguration (0).
+        var (angewendet, _) = await RufeAb(AdminKonfiguration(5), 5, ich, angekuendigteEpoche: 1);
+
+        Assert.Equal(5, Assert.Single(angewendet).ConfigVersion);
+        var settings = new SettingsStore().Load();
+        Assert.Equal(5, settings.AppliedConfigVersion);
+        Assert.Equal(1, settings.AppliedConfigEpoche);
+    }
+
+    [Fact]
+    public async Task AltgeraetMitRiesigerUnsignierterVersion_BlockiertDenAdminNicht()
+    {
+        var ich = Guid.NewGuid();
+        var (erste, _) = await RufeAb(AdminKonfiguration(9), 9, ich);
+        Assert.Single(erste);
+
+        // 0.46.1 kennt keine Epoche: Version riesig, Epoche 0. Das darf weder einen Abruf auslösen noch den Admin ausbremsen.
+        using var peer = new TcpListener(IPAddress.Loopback, AppConstants.ConfigSyncTcpPort);
+        peer.Start();
+        var altgeraet = Guid.NewGuid();
+        await using var configSync = new ConfigSyncService(
+            () => Identitaet(_kundengruppe, ich),
+            () => [new DeviceEntry { DeviceId = altgeraet, IpAddress = "127.0.0.1" }]);
+        configSync.OnPeerConfigVersionObserved(null, new PeerConfigVersionInfo { DeviceId = altgeraet, ConfigVersion = int.MaxValue - 5 });
+        await Task.Delay(750);
+        Assert.False(peer.Pending(), "Eine unsignierte Version darf keinen Abruf auslösen.");
+
+        var veroeffentlicht = await configSync.PublishDeviceDataAsync(c => c);
+
+        Assert.Equal(10, veroeffentlicht.ConfigVersion);
+        var settings = new SettingsStore().Load();
+        Assert.Equal(10, settings.AppliedConfigVersion);
+        Assert.Equal(1, settings.AppliedConfigEpoche);
+    }
+
+    [Fact]
+    public void AnkuendigungOhneEpoche_AusEinemAltgeraet_GiltAlsUnsigniert()
+    {
+        var json = $$"""{"customerGroupId":"{{_kundengruppe}}","originDeviceId":"{{Guid.NewGuid()}}","configVersion":2000000000,"sentAtUtc":"2026-12-01T08:00:00+00:00"}""";
+
+        var ankuendigung = JsonSerializer.Deserialize<ConfigSyncAnnounceMessage>(json, Draht)!;
+
+        Assert.Equal(0, ankuendigung.Epoche);
+        Assert.True(ConfigStand.Vergleiche(ankuendigung.Epoche, ankuendigung.ConfigVersion, 1, 3) < 0);
+        Assert.True(ConfigStand.Vergleiche(2, 1, 1, 900) > 0);
     }
 
     // --- Abruf bedienen (gemischter Betrieb) ---

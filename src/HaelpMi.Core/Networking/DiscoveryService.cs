@@ -22,6 +22,7 @@ public sealed class PeerConfigVersionInfo
 {
     public required Guid DeviceId { get; init; }
     public required int ConfigVersion { get; init; }
+    public long ConfigEpoche { get; init; }
 }
 
 /// <summary>Siehe <see cref="DiscoveryService.PeerLicenseObserved"/>.</summary>
@@ -574,7 +575,8 @@ public sealed class DiscoveryService : IAsyncDisposable
             _ownLicenseKeyTextProvider?.Invoke(),
             identity.LastInstalledAtUtc,
             permanentlyRemovedDevices,
-            _ownPendingLicenseKeyTextProvider?.Invoke());
+            _ownPendingLicenseKeyTextProvider?.Invoke(),
+            ConfigEpoche: identity.ConfigEpoche);
     }
 
     private async Task ReceiveLoopAsync(UdpClient socket, CancellationToken ct)
@@ -880,12 +882,13 @@ public sealed class DiscoveryService : IAsyncDisposable
             }), nameof(PeerPendingLicenseObserved));
         }
 
-        if (message.ConfigVersion > ownIdentity.ConfigVersion)
+        if (ConfigStand.Vergleiche(message.ConfigEpoche, message.ConfigVersion, ownIdentity.ConfigEpoche, ownIdentity.ConfigVersion) > 0)
         {
             RaiseObserver(() => PeerConfigVersionObserved?.Invoke(this, new PeerConfigVersionInfo
             {
                 DeviceId = message.DeviceId,
                 ConfigVersion = message.ConfigVersion,
+                ConfigEpoche = message.ConfigEpoche,
             }), nameof(PeerConfigVersionObserved));
         }
 

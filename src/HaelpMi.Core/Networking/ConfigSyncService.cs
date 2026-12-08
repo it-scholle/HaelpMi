@@ -115,7 +115,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
         string? newValueDisplay,
         CancellationToken ct = default)
     {
-        var updated = Speichere(mutate, out var previousSnapshotJson);
+        var updated = Speichere(mutate, out var previousSnapshotJson, out var epoche);
 
         var identity = _identityProvider();
         var history = _historyStore.Load();
@@ -134,8 +134,8 @@ public sealed class ConfigSyncService : IAsyncDisposable
         });
         _historyStore.Save(history);
 
-        ApplyToSelf(updated);
-        await AnnounceAsync(updated.ConfigVersion, ct);
+        ApplyToSelf(updated, epoche);
+        await AnnounceAsync(updated.ConfigVersion, epoche, ct);
 
         return updated;
     }
@@ -149,9 +149,9 @@ public sealed class ConfigSyncService : IAsyncDisposable
     /// </exception>
     public async Task<SharedConfig> PublishDeviceDataAsync(Func<SharedConfig, SharedConfig> mutate, CancellationToken ct = default)
     {
-        var updated = Speichere(mutate, out _);
-        ApplyToSelf(updated);
-        await AnnounceAsync(updated.ConfigVersion, ct);
+        var updated = Speichere(mutate, out _, out var epoche);
+        ApplyToSelf(updated, epoche);
+        await AnnounceAsync(updated.ConfigVersion, epoche, ct);
         return updated;
     }
 
@@ -190,7 +190,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
             : $"{gruppen} Gruppen, {alt.AlarmProfiles.Count} Alarm-Profile, {alt.DeviceAssignments.Count} Zuordnungen";
     }
 
-    private SharedConfig Speichere(Func<SharedConfig, SharedConfig> mutate, out string previousSnapshotJson)
+    private SharedConfig Speichere(Func<SharedConfig, SharedConfig> mutate, out string previousSnapshotJson, out long epoche)
     {
         var vertrauen = KonfigurationsVertrauen.Aktuell;
         if (vertrauen is not null && ErsteSignaturZusammenfassung() is { } unbestaetigt)
@@ -200,6 +200,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
                 "Im Dashboard die Zusammenfassung prüfen und bestätigen; sie stammt eventuell von einem Altgerät.");
         }
 
+        epoche = 0;
         var bekannt = vertrauen is null ? null : _configStore.LadeSigniert();
         var current = _configStore.LoadOrCreate();
         previousSnapshotJson = System.Text.Json.JsonSerializer.Serialize(current);
@@ -208,7 +209,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
         var hoechster = Math.Max(current.ConfigVersion, bekannt?.Stand.Zaehler ?? 0);
         if (hoechster >= int.MaxValue - 1)
         {
-            throw new CryptographicException("Der Konfigurationszähler ist ausgeschöpft. Die Epoche der Vertrauensliste erhöhen (Install-Creator), dann zählt die Konfiguration neu.");
+            throw new CryptographicException("Der Konfigurationszähler ist ausgeschöpft. Bitte den Support kontaktieren.");
         }
 
         updated.ConfigVersion = (int)hoechster + 1;
@@ -218,7 +219,9 @@ public sealed class ConfigSyncService : IAsyncDisposable
         }
         else
         {
-            _configStore.Speichere(vertrauen.Signiere(updated, DateTimeOffset.UtcNow, bekannt));
+            var signiert = vertrauen.Signiere(updated, DateTimeOffset.UtcNow, bekannt);
+            _configStore.Speichere(signiert);
+            epoche = signiert.Stand.Epoche;
         }
 
         return updated;
@@ -253,7 +256,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
         return true;
     }
 
-    private async Task AnnounceAsync(int configVersion, CancellationToken ct)
+    private async Task AnnounceAsync(int configVersion, long epoche, CancellationToken ct)
     {
         if (_udpSocket is null)
         {
@@ -261,16 +264,17 @@ public sealed class ConfigSyncService : IAsyncDisposable
         }
 
         var identity = _identityProvider();
-        var announce = new ConfigSyncAnnounceMessage(identity.CustomerGroupId, identity.DeviceId, configVersion, DateTimeOffset.UtcNow);
+        var announce = new ConfigSyncAnnounceMessage(identity.CustomerGroupId, identity.DeviceId, configVersion, DateTimeOffset.UtcNow, epoche);
         var payload = NetworkSerializer.ToUtf8Json(announce);
         var broadcastEndpoint = new IPEndPoint(IPAddress.Broadcast, AppConstants.ConfigSyncUdpPort);
         await _udpSocket.SendAsync(payload, payload.Length, broadcastEndpoint).WaitAsync(ct);
     }
 
-    private void ApplyToSelf(SharedConfig config)
+    private void ApplyToSelf(SharedConfig config, long epoche)
     {
         var settings = _settingsStore.Load();
         settings.AppliedConfigVersion = config.ConfigVersion;
+        settings.AppliedConfigEpoche = epoche;
 
         if (config.DeviceAssignments.TryGetValue(settings.DeviceId, out var assignment))
         {
@@ -376,12 +380,12 @@ public sealed class ConfigSyncService : IAsyncDisposable
             return; // our own broadcast looping back
         }
 
-        await EvaluateAndPullAsync(announce.OriginDeviceId, announce.ConfigVersion, ct, ausAnkuendigung: true);
+        await EvaluateAndPullAsync(announce.OriginDeviceId, announce.Epoche, announce.ConfigVersion, ct, ausAnkuendigung: true);
     }
 
     /// <summary>An <see cref="DiscoveryService.PeerConfigVersionObserved"/> hängen (Agent-Verdrahtung).</summary>
     public void OnPeerConfigVersionObserved(object? sender, PeerConfigVersionInfo info) =>
-        _ = EvaluateAndPullAsync(info.DeviceId, info.ConfigVersion, CancellationToken.None);
+        _ = EvaluateAndPullAsync(info.DeviceId, info.ConfigEpoche, info.ConfigVersion, CancellationToken.None);
 
     /// <summary>
     /// Gemeinsamer Kern für zwei Auslöser: den dedizierten Config-Sync-Broadcast
@@ -392,7 +396,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
     /// damalige Announce nie gehört hat; Fehlerbericht 11.08.2026: drei frisch installierte
     /// Geräte blieben leer, bis der Admin eine weitere Änderung vorgenommen hat).
     /// </summary>
-    private async Task EvaluateAndPullAsync(Guid originDeviceId, int remoteConfigVersion, CancellationToken ct, bool ausAnkuendigung = false)
+    private async Task EvaluateAndPullAsync(Guid originDeviceId, long remoteEpoche, int remoteConfigVersion, CancellationToken ct, bool ausAnkuendigung = false)
     {
         var settings = _settingsStore.Load();
 
@@ -408,13 +412,13 @@ public sealed class ConfigSyncService : IAsyncDisposable
         var signiert = KonfigurationsVertrauen.Aktuell;
 
         // Eine beschädigte oder gefälschte signierte Datei zählt als „nichts angewendet“, damit der nächste Abgleich sie ersetzt.
-        var angewendet = signiert is not null && SharedConfigStore.HatSignierte && _configStore.LadeSigniert() is null
-            ? 0
-            : settings.AppliedConfigVersion;
+        var signierteBeschaedigt = signiert is not null && SharedConfigStore.HatSignierte && _configStore.LadeSigniert() is null;
+        var angewendet = signierteBeschaedigt ? 0 : settings.AppliedConfigVersion;
+        var angewendeteEpoche = signierteBeschaedigt ? 0 : settings.AppliedConfigEpoche;
 
         // Gleicher Stand: nur eine Ankündigung auslösen lassen (zwei Admins mit gleichem Zähler, Konfliktregel #184).
         // Der Boot-Call-Austausch soll bei gleichem Stand nie einen Abruf auslösen.
-        if (remoteConfigVersion < angewendet || (remoteConfigVersion == angewendet && !(signiert is not null && ausAnkuendigung)))
+        if (IstNichtNeuer(remoteEpoche, remoteConfigVersion, angewendeteEpoche, angewendet, signiert is not null && ausAnkuendigung))
         {
             CatchUpWithOtherProcess(settings);
             return; // already current or stale - nothing to pull
@@ -432,7 +436,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
         {
             // Re-check under the lock in case a concurrent pull already applied this or a newer version.
             settings = _settingsStore.Load();
-            if (remoteConfigVersion < angewendet || (remoteConfigVersion == angewendet && !(signiert is not null && ausAnkuendigung)))
+            if (IstNichtNeuer(remoteEpoche, remoteConfigVersion, angewendeteEpoche, angewendet, signiert is not null && ausAnkuendigung))
             {
                 CatchUpWithOtherProcess(settings);
                 return;
@@ -446,7 +450,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
             else if (pulled?.Legacy is { } legacy && legacy.ConfigVersion > settings.AppliedConfigVersion)
             {
                 _configStore.Save(legacy);
-                ApplyToSelf(legacy);
+                ApplyToSelf(legacy, 0);
                 _audit?.Invoke($"configsync applied version={legacy.ConfigVersion} from device={originDeviceId}");
             }
         }
@@ -456,13 +460,21 @@ public sealed class ConfigSyncService : IAsyncDisposable
         }
     }
 
+    /// <summary>Ob der angebotene Stand nichts zu holen bringt: älter, oder gleich und nicht von einem signierenden Gerät angekündigt.</summary>
+    private static bool IstNichtNeuer(long remoteEpoche, int remoteVersion, long eigeneEpoche, int eigeneVersion, bool gleichenStandHolen)
+    {
+        var vergleich = ConfigStand.Vergleiche(remoteEpoche, remoteVersion, eigeneEpoche, eigeneVersion);
+        return vergleich < 0 || (vergleich == 0 && !gleichenStandHolen);
+    }
+
     /// <summary>
     /// Dashboard und Agents weiterer Windows-Sitzungen teilen sich settings.json. Hat einer von ihnen die Config zuerst
     /// übernommen, gibt es hier nichts zu holen, dieser Prozess kennt den neuen Stand aber noch nicht.
     /// </summary>
     private void CatchUpWithOtherProcess(OwnSettings settings)
     {
-        if (settings.AppliedConfigVersion > _identityProvider().ConfigVersion)
+        var identity = _identityProvider();
+        if (ConfigStand.Vergleiche(settings.AppliedConfigEpoche, settings.AppliedConfigVersion, identity.ConfigEpoche, identity.ConfigVersion) > 0)
         {
             SettingsApplied?.Invoke(this, settings);
             ConfigApplied?.Invoke(this, _configStore.LoadOrCreate());
@@ -496,14 +508,14 @@ public sealed class ConfigSyncService : IAsyncDisposable
         }
 
         // Ohne signierte Konfiguration gilt noch die unsignierte; eine ältere signierte darf sie nicht zurückdrehen.
-        if (bekannt is null && !SharedConfigStore.HatSignierte && ergebnis.Wert.Stand.Zaehler <= settings.AppliedConfigVersion)
+        if (bekannt is null && !SharedConfigStore.HatSignierte && ConfigStand.Vergleiche(ergebnis.Wert.Stand.Epoche, ergebnis.Wert.Stand.Zaehler, settings.AppliedConfigEpoche, settings.AppliedConfigVersion) <= 0)
         {
             _audit?.Invoke($"configsync: signierte Konfiguration von device={originDeviceId} ist nicht neuer als die vorhandene");
             return;
         }
 
         _configStore.Speichere(ergebnis.Wert);
-        ApplyToSelf(ergebnis.Wert.Konfiguration);
+        ApplyToSelf(ergebnis.Wert.Konfiguration, ergebnis.Wert.Stand.Epoche);
         _audit?.Invoke($"configsync applied version={ergebnis.Wert.Stand.Zaehler} epoche={ergebnis.Wert.Stand.Epoche} from device={originDeviceId}");
     }
 

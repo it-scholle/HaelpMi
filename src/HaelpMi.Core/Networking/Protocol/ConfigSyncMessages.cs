@@ -7,12 +7,15 @@ namespace HaelpMi.Core.Networking.Protocol;
 /// lower connects directly back to <see cref="OriginDeviceId"/> to pull the full
 /// <see cref="Models.SharedConfig"/> over TCP (<see cref="ConfigSyncPullRequestMessage"/>),
 /// keeping the broadcast itself small regardless of how large the shared config grows.
+/// <paramref name="Epoche"/> ist die Epoche der Vertrauensliste, mit der die Konfiguration signiert wurde; der Stand ist
+/// (Epoche, Version). Fehlt das Feld (0.46.1) oder ist es 0, gilt die Konfiguration als unsigniert.
 /// </summary>
 public sealed record ConfigSyncAnnounceMessage(
     Guid CustomerGroupId,
     Guid OriginDeviceId,
     int ConfigVersion,
-    DateTimeOffset SentAtUtc);
+    DateTimeOffset SentAtUtc,
+    long Epoche = 0);
 
 /// <summary>
 /// TCP pull request sent to <see cref="ConfigSyncAnnounceMessage.OriginDeviceId"/> after seeing a newer announce.
