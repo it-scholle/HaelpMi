@@ -14,8 +14,23 @@ public sealed record ConfigSyncAnnounceMessage(
     int ConfigVersion,
     DateTimeOffset SentAtUtc);
 
-/// <summary>TCP pull request sent to <see cref="ConfigSyncAnnounceMessage.OriginDeviceId"/> after seeing a newer announce.</summary>
-public sealed record ConfigSyncPullRequestMessage(Guid CustomerGroupId, Guid RequesterDeviceId);
+/// <summary>
+/// TCP pull request sent to <see cref="ConfigSyncAnnounceMessage.OriginDeviceId"/> after seeing a newer announce.
+/// <paramref name="Signiert"/> kennzeichnet Geräte, die nur eine signierte Konfiguration annehmen; sie bekommen nie die alte
+/// Form. 0.46.1 kennt das Feld nicht und bekommt deshalb ausschließlich die alte Form (Plan, Abschnitt D).
+/// </summary>
+public sealed record ConfigSyncPullRequestMessage(Guid CustomerGroupId, Guid RequesterDeviceId, bool Signiert = false, bool NurAusweis = false);
 
-/// <summary>Response to a pull request: the full current <see cref="Models.SharedConfig"/>, serialized inline.</summary>
-public sealed record ConfigSyncPullResponseMessage(Guid CustomerGroupId, Models.SharedConfig Config);
+/// <summary>
+/// Response to a pull request. Eine Antwort enthält entweder die alte Form (<paramref name="Config"/>, ohne Verzeichnis und
+/// Status, für 0.46.1) oder den signierten Umschlag (<paramref name="SignierteKonfiguration"/>, Base64), nie beides: Altgeräte
+/// lesen höchstens 8 KiB je Nachricht. Beide leer heißt: nichts zu liefern.
+/// Auf eine Anfrage mit <c>NurAusweis</c> antwortet das Gerät nur mit seinem Geräteausweis (Base64), damit ein Admin ihn
+/// prüfen und das Gerät bestätigen kann.
+/// </summary>
+public sealed record ConfigSyncPullResponseMessage(
+    Guid CustomerGroupId,
+    Models.SharedConfig? Config = null,
+    string? SignierteKonfiguration = null,
+    string? Geraeteausweis = null,
+    string? Zwischenstelle = null);

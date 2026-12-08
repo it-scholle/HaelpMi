@@ -12,7 +12,7 @@ internal static class Unterzeichnerregeln
     public static Role? Rolle(UmschlagArt art) => art switch
     {
         UmschlagArt.Konfiguration or UmschlagArt.Freigabe => Role.Admin,
-        UmschlagArt.Aktualitaetsantwort or UmschlagArt.Updatemeldung => Role.User,
+        UmschlagArt.Aktualitaetsantwort or UmschlagArt.Updatemeldung or UmschlagArt.Abmeldung => Role.User,
         UmschlagArt.Vertrauensliste => null,
         _ => throw new ArgumentOutOfRangeException(nameof(art), art, "Unbekannte Umschlagart."),
     };

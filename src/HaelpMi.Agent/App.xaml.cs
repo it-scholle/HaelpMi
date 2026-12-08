@@ -862,6 +862,11 @@ public partial class App : System.Windows.Application
 
         _configSync = new ConfigSyncService(BuildIdentity, _deviceStore.Load, _auditLog.Append);
         _configSync.SettingsApplied += (_, settings) => _settings = settings;
+
+        // AP 4 (#321): Auf Geräten mit Kundenwurzel kommen Deaktivierung und „deinstalliert“ nur noch aus der signierten
+        // Konfiguration, über dieselben Wege wie bisher der Gossip.
+        _configSync.OwnLicenseOverrideObserved += OnOwnLicenseOverrideObserved;
+        _configSync.OwnDeviceRemovedObserved += OnOwnDeviceRemoved;
         _configSync.ConfigApplied += (_, _) =>
         {
             RegisterHotkeysFromConfig();

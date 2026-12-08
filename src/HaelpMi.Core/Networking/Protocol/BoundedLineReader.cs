@@ -10,12 +10,17 @@ internal static class BoundedLineReader
 {
     public const int MaxLineBytes = 8 * 1024; // generous for our small JSON messages
 
-    public static async Task<string?> ReadLineAsync(Stream stream, CancellationToken ct)
+    /// <summary>Höchste Antwortzeile eines signierten Konfigurationsabrufs: Umschlag bis etwa 1,06 MiB, als Base64 etwa 1,4 MiB.</summary>
+    public const int MaxSignierteKonfigurationsZeile = 2 * 1024 * 1024;
+
+    public static Task<string?> ReadLineAsync(Stream stream, CancellationToken ct) => ReadLineAsync(stream, MaxLineBytes, ct);
+
+    public static async Task<string?> ReadLineAsync(Stream stream, int maxLineBytes, CancellationToken ct)
     {
         using var buffer = new MemoryStream();
         var oneByte = new byte[1];
 
-        while (buffer.Length < MaxLineBytes)
+        while (buffer.Length < maxLineBytes)
         {
             var read = await stream.ReadAsync(oneByte, ct);
             if (read == 0)

@@ -24,6 +24,46 @@ public sealed class SharedConfig
 
     /// <summary>Admin-gesteuerte Freigabe/Staffelung für Programm-Updates (Abschnitt 11).</summary>
     public UpdateRolloutState UpdateRollout { get; set; } = new();
+
+    /// <summary>
+    /// Geräteverzeichnis: Geräte-ID → Fingerabdruck des Gerätezertifikats (64 Hex-Zeichen), nur für Geräte, die ein Admin
+    /// bestätigt hat. Teil der signierten Konfiguration; 0.46.1 kennt das Feld nicht.
+    /// </summary>
+    public Dictionary<Guid, string> DeviceDirectory { get; set; } = new();
+
+    /// <summary>Gerätestatus (Deaktivierung, „deinstalliert“) je Geräte-ID, von einem Admin signiert.</summary>
+    public Dictionary<Guid, DeviceStatus> DeviceStatus { get; set; } = new();
+
+    /// <summary>
+    /// Die Form, die 0.46.1 lesen kann: ohne Verzeichnis und Status. Altgeräte lesen höchstens 8 KiB je Nachricht
+    /// und verwerfen längere ohne Meldung.
+    /// </summary>
+    public SharedConfig ToLegacyForm() => new()
+    {
+        ConfigVersion = ConfigVersion,
+        DeviceGroups = DeviceGroups,
+        AlarmProfiles = AlarmProfiles,
+        DeviceAssignments = DeviceAssignments,
+        UpdateRollout = UpdateRollout,
+    };
+}
+
+/// <summary>
+/// Von einem Admin signierter Status eines Geräts. Es gilt der Stand der jeweils neuesten signierten Konfiguration; die
+/// Zeitpunkte dienen dem Abgleich mit der lokalen Geräteliste, damit ein Neustart eine Änderung nicht zurückdreht.
+/// </summary>
+public sealed class DeviceStatus
+{
+    public LicenseOverride LicenseOverride { get; set; }
+
+    public DateTimeOffset? LicenseOverrideSetAtUtc { get; set; }
+
+    public bool Removed { get; set; }
+
+    public DateTimeOffset? RemovedSetAtUtc { get; set; }
+
+    /// <summary>Zeitpunkt von „Endgültig löschen“ im Geräte-Tab; <c>null</c>, solange das Gerät nicht gelöscht wurde.</summary>
+    public DateTimeOffset? DeletedAtUtc { get; set; }
 }
 
 /// <summary>

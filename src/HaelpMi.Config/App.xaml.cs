@@ -6,6 +6,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.Interop;
+using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Ipc;
 using HaelpMi.Core.Licensing;
 using HaelpMi.Core.Models;
@@ -446,6 +447,31 @@ public partial class App : System.Windows.Application
         // einen zusätzlichen Netzwerk-Roundtrip wartet.
         void NotifyLocalAgentOfConfigChange() => _ = ipcClient.SendAsync(IpcCommandType.Rebroadcast, TimeSpan.FromSeconds(10));
 
+        // AP 4 (#321): Auf Installationen mit Kundenwurzel gelten Deaktivierung und „deinstalliert“ nur in der signierten
+        // Konfiguration. Der bisherige Weg (Geräteliste und Gossip) läuft für 0.46.1 zusätzlich weiter.
+        void VeroeffentlicheGeraetedaten(Func<SharedConfig, SharedConfig> aendere) => _ = VeroeffentlicheGeraetedatenAsync(aendere);
+
+        async Task VeroeffentlicheGeraetedatenAsync(Func<SharedConfig, SharedConfig> aendere)
+        {
+            if (KonfigurationsVertrauen.Aktuell is null)
+            {
+                return;
+            }
+
+            try
+            {
+                await _configSync!.PublishDeviceDataAsync(aendere);
+                NotifyLocalAgentOfConfigChange();
+            }
+            catch (System.Security.Cryptography.CryptographicException ex)
+            {
+                BetriebsLog.Warnung("Konfiguration", "Gerätestatus ließ sich nicht signieren.", ex);
+                _ = Dispatcher.InvokeAsync(() => MessageBox.Show(
+                    "Die Änderung gilt nur auf diesem PC, weil sie nicht signiert werden konnte: " + ex.Message,
+                    "HälpMi - Signatur nicht möglich", MessageBoxButton.OK, MessageBoxImage.Warning));
+            }
+        }
+
         LicenseCheckResult LoadLicense() => _license = LicenseRuntime.LoadCurrent(deployment.CustomerGroupId, Convert.FromHexString(deployment.LicensePublicKeyHex), _license);
         var licenseLimitGuard = new LicenseLimitGuard(IdentityProvider, LoadLicense, deviceStore.Load);
 
@@ -474,10 +500,22 @@ public partial class App : System.Windows.Application
             },
             Publish = async (mutate, scopeKind, scopeId, field, oldValue, newValue) =>
             {
-                var updated = await _configSync.PublishAsync(mutate, scopeKind, scopeId, field, oldValue, newValue);
-                _editLock.TouchActivity(scopeKind, scopeId); // Abschnitt 5: Auto-Freigabe erst nach 10 Min. OHNE Edit-Aktivität
-                NotifyLocalAgentOfConfigChange();
-                return updated;
+                try
+                {
+                    var updated = await _configSync.PublishAsync(mutate, scopeKind, scopeId, field, oldValue, newValue);
+                    _editLock.TouchActivity(scopeKind, scopeId); // Abschnitt 5: Auto-Freigabe erst nach 10 Min. OHNE Edit-Aktivität
+                    NotifyLocalAgentOfConfigChange();
+                    return updated;
+                }
+                catch (System.Security.Cryptography.CryptographicException ex)
+                {
+                    // Ohne Admin-Schlüssel gibt es keine gültige Konfiguration; die Änderung wird nicht gespeichert.
+                    BetriebsLog.Warnung("Konfiguration", "Die Änderung ließ sich nicht signieren.", ex);
+                    MessageBox.Show(
+                        "Die Änderung wurde nicht gespeichert, weil sie nicht signiert werden konnte: " + ex.Message,
+                        "HälpMi - Signatur nicht möglich", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return sharedConfigStore.LoadOrCreate();
+                }
             },
             Undo = async (scopeKind, scopeId) =>
             {
@@ -520,8 +558,10 @@ public partial class App : System.Windows.Application
             SetDeviceLicenseOverride = (deviceId, value) =>
             {
                 var devices = deviceStore.Load();
-                DeviceStore.SetLicenseOverride(devices, deviceId, value, DateTimeOffset.UtcNow);
+                var jetzt = DateTimeOffset.UtcNow;
+                DeviceStore.SetLicenseOverride(devices, deviceId, value, jetzt);
                 deviceStore.Save(devices);
+                VeroeffentlicheGeraetedaten(c => GeraeteDaten.SetzeOverride(c, deviceId, value, jetzt));
                 _ = ipcClient.SendAsync(IpcCommandType.SearchAgain, TimeSpan.FromSeconds(10));
             },
             // Issue #113 ("Admin kann sich selbst im Geräte-Tab deaktivieren"): anders als
@@ -536,9 +576,11 @@ public partial class App : System.Windows.Application
             SetOwnLicenseOverride = value =>
             {
                 var settings = settingsStore.Load();
+                var jetzt = DateTimeOffset.UtcNow;
                 settings.LicenseOverride = value;
-                settings.LicenseOverrideSetAtUtc = DateTimeOffset.UtcNow;
+                settings.LicenseOverrideSetAtUtc = jetzt;
                 settingsStore.Save(settings);
+                VeroeffentlicheGeraetedaten(c => GeraeteDaten.SetzeOverride(c, settings.DeviceId, value, jetzt));
                 _ = ipcClient.SendAsync(IpcCommandType.OwnLicenseOverrideChanged, TimeSpan.FromSeconds(10));
             },
             // Issue #61-Nachtrag ("der Admin sollte im besten Fall auch gar nicht händisch
@@ -551,8 +593,10 @@ public partial class App : System.Windows.Application
             SetDeviceRemoved = (deviceId, removed) =>
             {
                 var devices = deviceStore.Load();
-                DeviceStore.SetRemoved(devices, deviceId, removed, DateTimeOffset.UtcNow);
+                var jetzt = DateTimeOffset.UtcNow;
+                DeviceStore.SetRemoved(devices, deviceId, removed, jetzt);
                 deviceStore.Save(devices);
+                VeroeffentlicheGeraetedaten(c => GeraeteDaten.SetzeDeinstalliert(c, deviceId, removed, jetzt));
                 _ = ipcClient.SendAsync(IpcCommandType.SearchAgain, TimeSpan.FromSeconds(10));
             },
             // "Endgültig löschen" (Issue #61-Nachtrag 08.09.2026 - vor der "Deinstalliert"-
@@ -575,8 +619,10 @@ public partial class App : System.Windows.Application
 
                 var removedDeviceStore = new RemovedDeviceStore();
                 var removedDevices = removedDeviceStore.Load();
-                RemovedDeviceStore.Add(removedDevices, deviceId, DateTimeOffset.UtcNow, lastKnownIp);
+                var geloeschtAm = DateTimeOffset.UtcNow;
+                RemovedDeviceStore.Add(removedDevices, deviceId, geloeschtAm, lastKnownIp);
                 removedDeviceStore.Save(removedDevices);
+                VeroeffentlicheGeraetedaten(c => GeraeteDaten.Loesche(c, deviceId, geloeschtAm));
 
                 _ = ipcClient.SendAsync(IpcCommandType.SearchAgain, TimeSpan.FromSeconds(10));
             },

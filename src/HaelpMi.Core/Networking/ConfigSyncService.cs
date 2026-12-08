@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
+using HaelpMi.Core.Diagnostics;
+using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Networking.Protocol;
 using HaelpMi.Core.Storage;
@@ -23,6 +25,8 @@ public sealed class ConfigSyncService : IAsyncDisposable
     private readonly SharedConfigStore _configStore = new();
     private readonly ConfigHistoryStore _historyStore = new();
     private readonly SettingsStore _settingsStore = new();
+    private readonly DeviceStore _deviceStore = new();
+    private readonly RemovedDeviceStore _removedDeviceStore = new();
     private readonly Action<string>? _audit;
     private readonly SemaphoreSlim _applyLock = new(1, 1);
 
@@ -41,6 +45,12 @@ public sealed class ConfigSyncService : IAsyncDisposable
     /// und ein neues Gerät holt sich die Config nicht von ihm.
     /// </summary>
     public event EventHandler<OwnSettings>? SettingsApplied;
+
+    /// <summary>Der signierte Gerätestatus nennt eine Deaktivierung für dieses Gerät, direkt nach <see cref="SettingsApplied"/>.</summary>
+    public event EventHandler<OwnLicenseOverrideInfo>? OwnLicenseOverrideObserved;
+
+    /// <summary>Der signierte Gerätestatus nennt „deinstalliert“ oder „gelöscht“ für dieses Gerät.</summary>
+    public event EventHandler<OwnDeviceRemovedInfo>? OwnDeviceRemovedObserved;
 
     public ConfigSyncService(Func<LiveIdentity> identityProvider, Func<List<DeviceEntry>> deviceListProvider, Action<string>? audit = null)
     {
@@ -104,12 +114,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
         string? newValueDisplay,
         CancellationToken ct = default)
     {
-        var current = _configStore.LoadOrCreate();
-        var previousSnapshotJson = System.Text.Json.JsonSerializer.Serialize(current);
-
-        var updated = mutate(current);
-        updated.ConfigVersion = current.ConfigVersion + 1;
-        _configStore.Save(updated);
+        var updated = Speichere(mutate, out var previousSnapshotJson);
 
         var identity = _identityProvider();
         var history = _historyStore.Load();
@@ -134,6 +139,48 @@ public sealed class ConfigSyncService : IAsyncDisposable
         return updated;
     }
 
+    /// <summary>
+    /// Wie <see cref="PublishAsync"/>, aber ohne Eintrag in der Änderungshistorie: für Gerätestatus und Geräteverzeichnis, die
+    /// keiner Gruppe und keinem Alarm-Profil gehören.
+    /// </summary>
+    /// <exception cref="System.Security.Cryptography.CryptographicException">
+    /// Dieser PC darf nicht signieren; der Text nennt den Lösungsweg.
+    /// </exception>
+    public async Task<SharedConfig> PublishDeviceDataAsync(Func<SharedConfig, SharedConfig> mutate, CancellationToken ct = default)
+    {
+        var updated = Speichere(mutate, out _);
+        ApplyToSelf(updated);
+        await AnnounceAsync(updated.ConfigVersion, ct);
+        return updated;
+    }
+
+    /// <summary>
+    /// Ob die nächste Veröffentlichung eine bisher unsignierte Konfiguration zum ersten Mal signiert. Das Dashboard zeigt vorher
+    /// eine Zusammenfassung zur Bestätigung, damit ein Admin nichts unwissentlich beglaubigt, was ein Altgerät eingeschleust hat.
+    /// </summary>
+    public static bool ErsteSignaturAusstehend => KonfigurationsVertrauen.Aktuell is not null && !SharedConfigStore.HatSignierte;
+
+    private SharedConfig Speichere(Func<SharedConfig, SharedConfig> mutate, out string previousSnapshotJson)
+    {
+        var vertrauen = KonfigurationsVertrauen.Aktuell;
+        var bekannt = vertrauen is null ? null : _configStore.LadeSigniert();
+        var current = _configStore.LoadOrCreate();
+        previousSnapshotJson = System.Text.Json.JsonSerializer.Serialize(current);
+
+        var updated = mutate(current);
+        updated.ConfigVersion = (int)Math.Max(current.ConfigVersion, bekannt?.Stand.Zaehler ?? 0) + 1;
+        if (vertrauen is null)
+        {
+            _configStore.Save(updated);
+        }
+        else
+        {
+            _configStore.Speichere(vertrauen.Signiere(updated, DateTimeOffset.UtcNow, bekannt));
+        }
+
+        return updated;
+    }
+
     /// <summary>Reverts the most recent change for a Gruppe/Alarm-Profil by re-publishing its pre-change snapshot (Teil 2, Abschnitt 10: Undo).</summary>
     public async Task<bool> UndoLastChangeAsync(EditScopeKind scopeKind, Guid scopeId, CancellationToken ct = default)
     {
@@ -150,7 +197,13 @@ public sealed class ConfigSyncService : IAsyncDisposable
             return false;
         }
 
-        await PublishAsync(_ => restored, scopeKind, scopeId, $"Undo: {lastForScope.FieldPath}", lastForScope.NewValue, lastForScope.OldValue, ct);
+        // Rückgängig macht nur Gruppen- und Profiländerungen; Geräteverzeichnis und Gerätestatus bleiben, wie sie sind.
+        await PublishAsync(aktuell =>
+        {
+            restored.DeviceDirectory = aktuell.DeviceDirectory;
+            restored.DeviceStatus = aktuell.DeviceStatus;
+            return restored;
+        }, scopeKind, scopeId, $"Undo: {lastForScope.FieldPath}", lastForScope.NewValue, lastForScope.OldValue, ct);
 
         history.RemoveAll(e => e.Id == lastForScope.Id);
         _historyStore.Save(history);
@@ -187,8 +240,38 @@ public sealed class ConfigSyncService : IAsyncDisposable
         }
 
         _settingsStore.Save(settings);
+        var (eigenerOverride, eigenesRemoved) = ApplyStatus(config, settings.DeviceId);
         SettingsApplied?.Invoke(this, settings);
+        if (eigenerOverride is not null)
+        {
+            OwnLicenseOverrideObserved?.Invoke(this, eigenerOverride);
+        }
+
+        if (eigenesRemoved is not null)
+        {
+            OwnDeviceRemovedObserved?.Invoke(this, eigenesRemoved);
+        }
+
         ConfigApplied?.Invoke(this, config);
+    }
+
+    /// <summary>Trägt den signierten Gerätestatus in die Geräteliste ein. Ohne Kundenwurzel gilt weiter der Gossip.</summary>
+    private (OwnLicenseOverrideInfo? Override, OwnDeviceRemovedInfo? Removed) ApplyStatus(SharedConfig config, Guid ownDeviceId)
+    {
+        if (KonfigurationsVertrauen.Aktuell is null)
+        {
+            return (null, null);
+        }
+
+        var devices = _deviceStore.Load();
+        var removed = _removedDeviceStore.Load();
+        if (GeraeteStatusUebernahme.Anwenden(config.DeviceStatus, devices, removed, ownDeviceId, out var ownOverride, out var ownRemoved))
+        {
+            _deviceStore.Save(devices);
+            _removedDeviceStore.Save(removed);
+        }
+
+        return (ownOverride, ownRemoved);
     }
 
     private const int MaxDatagramBytes = 4 * 1024;
@@ -250,7 +333,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
             return; // our own broadcast looping back
         }
 
-        await EvaluateAndPullAsync(announce.OriginDeviceId, announce.ConfigVersion, ct);
+        await EvaluateAndPullAsync(announce.OriginDeviceId, announce.ConfigVersion, ct, ausAnkuendigung: true);
     }
 
     /// <summary>An <see cref="DiscoveryService.PeerConfigVersionObserved"/> hängen (Agent-Verdrahtung).</summary>
@@ -266,7 +349,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
     /// damalige Announce nie gehört hat; Fehlerbericht 11.08.2026: drei frisch installierte
     /// Geräte blieben leer, bis der Admin eine weitere Änderung vorgenommen hat).
     /// </summary>
-    private async Task EvaluateAndPullAsync(Guid originDeviceId, int remoteConfigVersion, CancellationToken ct)
+    private async Task EvaluateAndPullAsync(Guid originDeviceId, int remoteConfigVersion, CancellationToken ct, bool ausAnkuendigung = false)
     {
         var settings = _settingsStore.Load();
 
@@ -279,7 +362,16 @@ public sealed class ConfigSyncService : IAsyncDisposable
             return;
         }
 
-        if (remoteConfigVersion <= settings.AppliedConfigVersion)
+        var signiert = KonfigurationsVertrauen.Aktuell;
+
+        // Eine beschädigte oder gefälschte signierte Datei zählt als „nichts angewendet“, damit der nächste Abgleich sie ersetzt.
+        var angewendet = signiert is not null && SharedConfigStore.HatSignierte && _configStore.LadeSigniert() is null
+            ? 0
+            : settings.AppliedConfigVersion;
+
+        // Gleicher Stand: nur eine Ankündigung auslösen lassen (zwei Admins mit gleichem Zähler, Konfliktregel #184).
+        // Der Boot-Call-Austausch soll bei gleichem Stand nie einen Abruf auslösen.
+        if (remoteConfigVersion < angewendet || (remoteConfigVersion == angewendet && !(signiert is not null && ausAnkuendigung)))
         {
             CatchUpWithOtherProcess(settings);
             return; // already current or stale - nothing to pull
@@ -297,18 +389,22 @@ public sealed class ConfigSyncService : IAsyncDisposable
         {
             // Re-check under the lock in case a concurrent pull already applied this or a newer version.
             settings = _settingsStore.Load();
-            if (remoteConfigVersion <= settings.AppliedConfigVersion)
+            if (remoteConfigVersion < angewendet || (remoteConfigVersion == angewendet && !(signiert is not null && ausAnkuendigung)))
             {
                 CatchUpWithOtherProcess(settings);
                 return;
             }
 
-            var pulled = await PullFromAsync(originDevice, _identityProvider(), ct);
-            if (pulled is not null && pulled.ConfigVersion > settings.AppliedConfigVersion)
+            var pulled = await PullFromAsync(originDevice, _identityProvider(), signiert is not null, ct);
+            if (signiert is not null)
             {
-                _configStore.Save(pulled);
-                ApplyToSelf(pulled);
-                _audit?.Invoke($"configsync applied version={pulled.ConfigVersion} from device={originDeviceId}");
+                UebernehmeSignierte(signiert, pulled?.Umschlag, settings, originDeviceId);
+            }
+            else if (pulled?.Legacy is { } legacy && legacy.ConfigVersion > settings.AppliedConfigVersion)
+            {
+                _configStore.Save(legacy);
+                ApplyToSelf(legacy);
+                _audit?.Invoke($"configsync applied version={legacy.ConfigVersion} from device={originDeviceId}");
             }
         }
         finally
@@ -330,7 +426,47 @@ public sealed class ConfigSyncService : IAsyncDisposable
         }
     }
 
-    private static async Task<SharedConfig?> PullFromAsync(DeviceEntry originDevice, LiveIdentity identity, CancellationToken ct)
+    /// <summary>
+    /// Prüft die abgerufene Konfiguration und übernimmt sie. Eine abgelehnte Konfiguration ändert nichts; der Grund steht im
+    /// Betriebs-Log, dem Absender wird er nie mitgeteilt.
+    /// </summary>
+    private void UebernehmeSignierte(KonfigurationsVertrauen vertrauen, byte[]? umschlag, OwnSettings settings, Guid originDeviceId)
+    {
+        if (umschlag is null)
+        {
+            _audit?.Invoke($"configsync: device={originDeviceId} lieferte keine signierte Konfiguration");
+            return;
+        }
+
+        var bekannt = _configStore.LadeSigniert();
+        var ergebnis = vertrauen.PruefeEmpfangene(umschlag, bekannt);
+        if (!ergebnis.Gueltig)
+        {
+            // Veraltet ist der Normalfall bei einem Gerät, das einen alten Stand anbietet; alles andere ist ein Hinweis wert.
+            if (ergebnis.Grund != Vertrauen.Ablehnungsgrund.Veraltet)
+            {
+                BetriebsLog.Warnung("Konfiguration", $"Konfiguration abgelehnt ({ergebnis.Grund}).", objektId: originDeviceId.ToString());
+            }
+
+            _audit?.Invoke($"configsync: Konfiguration von device={originDeviceId} abgelehnt ({ergebnis.Grund})");
+            return;
+        }
+
+        // Ohne signierte Konfiguration gilt noch die unsignierte; eine ältere signierte darf sie nicht zurückdrehen.
+        if (bekannt is null && !SharedConfigStore.HatSignierte && ergebnis.Wert.Stand.Zaehler <= settings.AppliedConfigVersion)
+        {
+            _audit?.Invoke($"configsync: signierte Konfiguration von device={originDeviceId} ist nicht neuer als die vorhandene");
+            return;
+        }
+
+        _configStore.Speichere(ergebnis.Wert);
+        ApplyToSelf(ergebnis.Wert.Konfiguration);
+        _audit?.Invoke($"configsync applied version={ergebnis.Wert.Stand.Zaehler} epoche={ergebnis.Wert.Stand.Epoche} from device={originDeviceId}");
+    }
+
+    private sealed record Abruf(SharedConfig? Legacy, byte[]? Umschlag);
+
+    private static async Task<Abruf?> PullFromAsync(DeviceEntry originDevice, LiveIdentity identity, bool signiert, CancellationToken ct)
     {
         try
         {
@@ -346,19 +482,22 @@ public sealed class ConfigSyncService : IAsyncDisposable
             await client.ConnectAsync(address, AppConstants.ConfigSyncTcpPort, timeoutCts.Token);
             await using var stream = client.GetStream();
 
-            var request = new ConfigSyncPullRequestMessage(identity.CustomerGroupId, identity.DeviceId);
+            var request = new ConfigSyncPullRequestMessage(identity.CustomerGroupId, identity.DeviceId, signiert);
             var payload = NetworkSerializer.Encoding.GetBytes(NetworkSerializer.ToJsonLine(request));
             await stream.WriteAsync(payload, timeoutCts.Token);
             await stream.FlushAsync(timeoutCts.Token);
 
-            var line = await BoundedLineReader.ReadLineAsync(stream, timeoutCts.Token);
+            var line = await BoundedLineReader.ReadLineAsync(
+                stream, signiert ? BoundedLineReader.MaxSignierteKonfigurationsZeile : BoundedLineReader.MaxLineBytes, timeoutCts.Token);
             if (line is null)
             {
                 return null;
             }
 
             var response = NetworkSerializer.FromJsonLine<ConfigSyncPullResponseMessage>(line);
-            return response?.Config;
+            return signiert
+                ? new Abruf(null, response?.SignierteKonfiguration is { } text ? Convert.FromBase64String(text) : null)
+                : new Abruf(response?.Config, null);
         }
         catch (Exception)
         {
@@ -412,8 +551,9 @@ public sealed class ConfigSyncService : IAsyncDisposable
                 return;
             }
 
-            var config = _configStore.LoadOrCreate();
-            var response = new ConfigSyncPullResponseMessage(identity.CustomerGroupId, config);
+            var response = request.NurAusweis
+                ? BaueAusweisAntwort(identity.CustomerGroupId)
+                : BaueAntwort(identity.CustomerGroupId, request.Signiert);
             var responseBytes = NetworkSerializer.Encoding.GetBytes(NetworkSerializer.ToJsonLine(response));
             await stream.WriteAsync(responseBytes, ct);
             await stream.FlushAsync(ct);
@@ -421,6 +561,75 @@ public sealed class ConfigSyncService : IAsyncDisposable
         catch (Exception)
         {
             // best-effort - the requester just times out and retries on the next announce
+        }
+    }
+
+    /// <summary>
+    /// Gemischter Betrieb (Plan, Abschnitt D): Wer sich als signierend meldet, bekommt nur den Umschlag, jeder andere nur die
+    /// alte Form. Nie beides, weil Altgeräte längere Nachrichten ohne Meldung verwerfen. Eine Konfiguration eines inzwischen
+    /// gesperrten Admins wird nicht weitergegeben.
+    /// </summary>
+    private ConfigSyncPullResponseMessage BaueAntwort(Guid customerGroupId, bool anfragerSigniert)
+    {
+        if (KonfigurationsVertrauen.Aktuell is not null && anfragerSigniert)
+        {
+            return _configStore.LadeSigniert() is { UnterzeichnerGesperrt: false } signiert
+                ? new ConfigSyncPullResponseMessage(customerGroupId, SignierteKonfiguration: Convert.ToBase64String(signiert.Umschlag))
+                : new ConfigSyncPullResponseMessage(customerGroupId);
+        }
+
+        return new ConfigSyncPullResponseMessage(customerGroupId, _configStore.LoadOrCreate().ToLegacyForm());
+    }
+
+    private static ConfigSyncPullResponseMessage BaueAusweisAntwort(Guid customerGroupId) =>
+        KonfigurationsVertrauen.Aktuell?.EigenerAusweis() is { } ausweis
+            ? new ConfigSyncPullResponseMessage(
+                customerGroupId,
+                Geraeteausweis: Convert.ToBase64String(ausweis.Geraet.Span),
+                Zwischenstelle: Convert.ToBase64String(ausweis.Zwischenstelle.Span))
+            : new ConfigSyncPullResponseMessage(customerGroupId);
+
+    /// <summary>
+    /// Holt den Geräteausweis eines anderen PCs und prüft ihn gegen die Kundenwurzel. Das Ergebnis sagt nur, dass der Ausweis
+    /// echt ist und zur Geräte-ID gehört; bestätigt ist das Gerät erst, wenn ein Admin es mit <see cref="GeraeteDaten.Bestaetige"/>
+    /// in das Geräteverzeichnis einträgt.
+    /// </summary>
+    /// <returns><c>null</c>, wenn das Gerät nicht antwortet oder der Ausweis nicht gilt.</returns>
+    public async Task<Vertrauen.Fingerabdruck?> HoleGeraeteschluesselAsync(DeviceEntry geraet, CancellationToken ct = default)
+    {
+        if (KonfigurationsVertrauen.Aktuell is not { } vertrauen || !IPAddress.TryParse(geraet.IpAddress, out var adresse))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var client = new TcpClient();
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(10));
+            await client.ConnectAsync(adresse, AppConstants.ConfigSyncTcpPort, timeoutCts.Token);
+            await using var stream = client.GetStream();
+
+            var identity = _identityProvider();
+            var anfrage = new ConfigSyncPullRequestMessage(identity.CustomerGroupId, identity.DeviceId, Signiert: true, NurAusweis: true);
+            await stream.WriteAsync(NetworkSerializer.Encoding.GetBytes(NetworkSerializer.ToJsonLine(anfrage)), timeoutCts.Token);
+            await stream.FlushAsync(timeoutCts.Token);
+
+            var zeile = await BoundedLineReader.ReadLineAsync(stream, timeoutCts.Token);
+            var antwort = zeile is null ? null : NetworkSerializer.FromJsonLine<ConfigSyncPullResponseMessage>(zeile);
+            if (antwort?.Geraeteausweis is not { } geraetText || antwort.Zwischenstelle is not { } zwischenText)
+            {
+                return null;
+            }
+
+            var ausweis = new Vertrauen.Ausweis(Convert.FromBase64String(geraetText), Convert.FromBase64String(zwischenText));
+            return vertrauen.PruefeFremdenAusweis(ausweis) is { } geprueft && geprueft.GeraeteId == geraet.DeviceId
+                ? geprueft.Fingerabdruck
+                : null;
+        }
+        catch (Exception ex) when (ex is SocketException or IOException or OperationCanceledException or FormatException or System.Text.Json.JsonException)
+        {
+            return null;
         }
     }
 
