@@ -47,7 +47,7 @@ Schlüssel stehen nie auf der Kommandozeile. Die Prüfungen in `installer/HaelpM
 
 Ablauf in `installer/HaelpMiAusweise.iss.inc`, nach dem Kopieren und vor dem ersten Start eines HälpMi-Programms:
 
-1. Vor dem Kopieren prüft `[Code]` einen vorhandenen Programmordner. Können normale Nutzer dort schreiben, bricht die Installation ab:
+1. Vor dem Kopieren prüft `[Code]` einen vorhandenen Programmordner. Können normale Nutzer dort schreiben oder scheitert die Prüfung, bricht die Installation ab:
    Dort könnten fremde DLLs liegen. Nach dem Kopieren setzt `icacls` Besitzer und Rechte auf den Standard.
 2. `[Code]` packt Vertrauensliste und Beitrittsschlüssel nach `{tmp}` und startet
    `HaelpMi.Agent.exe --ausweise-einrichten="{tmp}" [--konto=<SID>]` mit den Rechten des Installers.

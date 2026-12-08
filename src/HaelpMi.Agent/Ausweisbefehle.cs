@@ -75,7 +75,7 @@ internal static class Ausweisbefehle
 
         throw new EinrichtungsException(
             $"{AppPaths.SettingsFilePath} fehlt oder ist beschädigt. Bitte diese Datei löschen und den Installer per Doppelklick noch einmal ausführen. " +
-            "Raum und Raumnummer fragt er dann neu ab, Lizenz und Konfiguration bleiben.");
+            "Raum und Raumnummer fragt er dann neu ab. Der PC gilt danach als neues Gerät: Bitte im Dashboard wieder seinen Gruppen und Alarm-Profilen zuordnen.");
     }
 
     private static int EntferneSchluessel()

@@ -150,13 +150,20 @@ Pruefe ($text.Contains('wurde nicht gefunden')) 'ein unbekanntes Konto wird abge
 $text = Starte '08-offener-ordner' $UserInstaller @() 7
 Pruefe ($text.Contains('prüfen -> Rückgabecode 3')) 'ein für Nutzer beschreibbarer Programmordner wird erkannt'
 KeineBeitrittsschluessel
-& icacls.exe $app /remove:g '*S-1-5-32-545' | Out-Null
+
+# Ein gesperrter Unterordner lässt die Prüfung scheitern; auch dann darf nichts installiert werden.
+$gesperrt = (New-Item -ItemType Directory "$app\gesperrt").FullName
 & icacls.exe $app /reset | Out-Null
+& icacls.exe $gesperrt /deny '*S-1-1-0:(RD)' | Out-Null
+$text = Starte '08-gesperrter-unterordner' $UserInstaller @() 7
+Pruefe ($text -match 'prüfen -> Rückgabecode [^0]') 'eine gescheiterte Ordnerprüfung bricht ab'
+& icacls.exe $gesperrt /reset | Out-Null
+Remove-Item $gesperrt
 
 # --- Gehört der Ordner dem installierenden Administrator persönlich, stellt der Installer den Standard her ---
 & icacls.exe $app /setowner "$env:USERDOMAIN\$env:USERNAME" /T /Q | Out-Null
 $null = Starte '08a-besitzer' $AdminInstaller @("/PASSWORD=$passwort", $konto) 0
-Pruefe ((Get-Acl "$app\HaelpMi.Agent.exe").GetOwner([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-32-544') 'Besitzer ist wieder die Gruppe Administratoren'
+Pruefe (@('HaelpMi.Agent.exe', 'ausweise.json', 'unins000.dat' | Where-Object { (Get-Acl "$app\$_").GetOwner([Security.Principal.SecurityIdentifier]).Value -ne 'S-1-5-32-544' }).Count -eq 0) 'Besitzer ist wieder die Gruppe Administratoren'
 
 # --- Migration: Admin-Installation im Format von 0.46.1 (nur der Name, keine Ausweise), still ohne Kontoangabe ---
 Remove-Item "$app\ausweise.json", "$app\vertrauensliste.bin"

@@ -620,8 +620,8 @@ begin
 end;
 
 // Vor dem Kopieren: In einem für normale Nutzer beschreibbaren Ordner können fremde DLLs liegen, die HaelpMi.Agent.exe
-// erhöht laden würde. Das installierende Konto ist selbst Administrator und darf deshalb Rechte haben. Läuft PowerShell
-// nicht, prüft HaelpMi.Agent.exe den Ordner nach dem Kopieren (Ordnerrechte.cs, dieselben Regeln).
+// erhöht laden würde. Das installierende Konto ist selbst Administrator und darf deshalb Rechte haben. Auch ein
+// Fehler der Prüfung bricht ab: SetzeOrdnerrechte überschreibt die Rechte später, danach wäre nichts mehr zu erkennen.
 function PruefeVorhandenenOrdner(): String;
 var
   Skript: String;
@@ -643,8 +643,8 @@ begin
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
     ResultCode := -1;
   Log(Format('Rechte des vorhandenen Programmordners prüfen -> Rückgabecode %d', [ResultCode]));
-  if ResultCode = 3 then
-    Result := 'Normale Nutzer können den Ordner ' + FesterOrdner() + ' ändern, er ist nicht ausreichend geschützt.' + #13#10#13#10 +
+  if ResultCode <> 0 then
+    Result := 'Der Ordner ' + FesterOrdner() + ' ist nicht ausreichend geschützt oder lässt sich nicht prüfen.' + #13#10#13#10 +
       'So geht es weiter:' + #13#10 +
       '1. HälpMi unter „Installierte Apps“ deinstallieren. Die Frage, ob auch Einstellungen und Geräteliste entfernt werden sollen, mit „Nein“ beantworten.' + #13#10 +
       '2. Den Ordner ' + FesterOrdner() + ' löschen, falls es ihn noch gibt.' + #13#10 +
@@ -815,6 +815,10 @@ begin
     SetzeOrdnerrechte();
     RichteAusweiseEin();
   end;
+
+  // Noch einmal für die Dateien, die seit dem ersten Mal entstanden sind (Ausweise, Deinstallationsprogramm).
+  if CurStep = ssPostInstall then
+    SetzeOrdnerrechte();
 end;
 
 #include "HaelpMiDeinstallation.iss.inc"

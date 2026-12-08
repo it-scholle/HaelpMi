@@ -35,9 +35,10 @@
   von vor 1.0 ist nur der Name ohne Domäne bekannt: dann `/KONTO` immer angeben, sonst zählt bei gleichem Namen das lokale Konto. Inno Setup schreibt
   die Kommandozeile samt Passwort ins Setup-Log (`/LOG=…`, sonst `%TEMP%\Setup Log ….txt`): das Log danach löschen und vor dem
   Weitergeben prüfen. Beim Lauf mit Assistent steht das Passwort nicht im Log.
-- Exit-Code 7: Abbruch vor dem Kopieren, z. B. weil normale Nutzer den Programmordner ändern können („Rückgabecode 3“ im Setup-Log).
+- Exit-Code 7: Abbruch vor dem Kopieren, z. B. weil der Programmordner nicht ausreichend geschützt ist (im Setup-Log „Rückgabecode 3“) oder
+  sich nicht prüfen lässt (anderer Code ungleich 0).
   Deinstallieren und dabei die Einstellungen behalten, den Ordner löschen, neu installieren.
-- Exit-Code 20: HälpMi ist installiert und alarmiert, aber Schlüssel oder Ausweise fehlen. Der Grund mit Lösungsweg steht im Setup-Log
+- Exit-Code 20: HälpMi ist installiert, aber Schlüssel oder Ausweise fehlen. Der Grund mit Lösungsweg steht im Setup-Log
   („Ausweise nicht eingerichtet: …“). Meist hilft ein erneuter Lauf desselben Installers.
 - Meldung „Reparatur nötig“ am HälpMi-Symbol: Beim Start passte der Schlüssel oder Ausweis nicht. Denselben Installer erneut
   ausführen, Geräte-ID und Einstellungen bleiben. Der Grund steht im Betriebs-Log.

@@ -334,7 +334,7 @@ begin
   else
   begin
     Log('Ausweise nicht eingerichtet: ' + AusweisFehler);
-    SuppressibleMsgBox('HälpMi ist installiert und kann alarmieren, die Einrichtung ist aber unvollständig.' + #13#10#13#10 + AusweisFehler, mbError, MB_OK, IDOK);
+    SuppressibleMsgBox('HälpMi ist installiert, die Einrichtung ist aber unvollständig.' + #13#10#13#10 + AusweisFehler, mbError, MB_OK, IDOK);
   end;
 #else
   Log('Installer ohne Schlüssel (Test), keine Ausweise eingerichtet.');
