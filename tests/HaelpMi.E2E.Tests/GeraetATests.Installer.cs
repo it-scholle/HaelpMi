@@ -13,7 +13,7 @@ public partial class GeraetATests
         Artefakte.SichereAsync(nameof(T29_Reparatur_UeberAssistent),
             () => Ausweise.ReparaturBehaeltSchluesselAsync(Role.Admin, "A"));
 
-    /// <summary>Als letzter Test auf A, nach T27: A bekommt eine neue Geräte-ID und ist danach ein User-Gerät.</summary>
+    /// <summary>Vor T42, nach T27: A bekommt eine neue Geräte-ID und ist danach ein User-Gerät.</summary>
     [Fact, TestPriority(180), Trait("Bereich", "Installer")]
     public Task T38_Rollenwechsel_AdminSetupUeberUserSetup() =>
         Artefakte.SichereAsync(nameof(T38_Rollenwechsel_AdminSetupUeberUserSetup),
