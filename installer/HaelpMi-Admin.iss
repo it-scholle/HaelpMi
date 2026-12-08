@@ -26,6 +26,10 @@ AppName={#MyAppName} (Admin-Installation)
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\HaelpMi
+; Fester Ordner: Außerhalb von „Programme“ könnten normale Nutzer oft Programme und Kundenwurzel austauschen. /DIR und
+; Bestand an anderem Ort behandelt PruefeInstallationsordner.
+DisableDirPage=yes
+UsePreviousAppDir=no
 DefaultGroupName=HälpMi
 DisableProgramGroupPage=yes
 OutputBaseFilename=HaelpMi-Setup-Admin-{#MyAppVersion}

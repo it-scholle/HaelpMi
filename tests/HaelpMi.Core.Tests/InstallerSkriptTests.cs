@@ -73,7 +73,7 @@ public class InstallerSkriptTests
     }
 
     [Fact]
-    public void Installationsdateien_SettingsUndInstalledByNurEinmal_DeploymentBeiJedemLauf()
+    public void Installationsdateien_SettingsNurEinmal_KontoImAdminInstallerUndDeploymentBeiJedemLauf()
     {
         var code = InnoCode();
         var schreiben = AufgerufeneProzeduren(Prozedur(code, BeforeInstallVon(RunEintraege().First(e =>
@@ -82,7 +82,8 @@ public class InstallerSkriptTests
             .Single(p => p.Contains("WriteDeploymentJson()", StringComparison.Ordinal));
 
         Assert.Matches(@"if not FileExists\(ExpandConstant\('\{commonappdata\}\\HaelpMi\\settings\.json'\)\) then\s+begin\s+WriteSettingsJson\(\);", schreiben);
-        Assert.Matches(@"if not FileExists\(ExpandConstant\('\{app\}\\installed-by\.json'\)\) then\s+begin\s+WriteInstalledByJson\(\);", schreiben);
+        Assert.Matches(@"#ifdef HaelpMiAdminInstall\s+EntferneAlteVerknuepfung\(\);\s+WriteInstalledByJson\(\);", schreiben);
+        Assert.Matches(@"#else\s+if not FileExists\(ExpandConstant\('\{app\}\\installed-by\.json'\)\) then\s+begin\s+WriteInstalledByJson\(\);", schreiben);
         Assert.DoesNotMatch(@"if [^\n]*\n\s*(begin\s+)?WriteDeploymentJson\(\);", schreiben);
     }
 
@@ -203,6 +204,45 @@ public class InstallerSkriptTests
         Assert.True(start >= 0, "#ifdef AdminPasswort fehlt in HaelpMiBaudaten.iss.inc.");
 
         Assert.Equal(["[Setup]", "Password={#AdminPasswort}", "Encryption=yes", "#endif"], zeilen.Skip(start + 1).Take(4));
+    }
+
+    [Theory]
+    [InlineData("HaelpMi.iss")]
+    [InlineData("HaelpMi-Admin.iss")]
+    public void Installationsordner_IstFestUndBindetDenGemeinsamenDeinstallationsCodeEin(string skript)
+    {
+        var zeilen = Skript(skript).Split('\n').Select(z => z.Trim()).ToList();
+        Assert.Contains(@"DefaultDirName={autopf}\HaelpMi", zeilen);
+        Assert.Contains("DisableDirPage=yes", zeilen);
+        Assert.Contains("UsePreviousAppDir=no", zeilen);
+        Assert.Contains("Result := PruefeInstallationsordner();", Prozedur(InnoCode(), "InitializeSetup", "function"));
+
+        Assert.Contains("#include \"HaelpMiCommon.iss.inc\"", zeilen);
+        Assert.Contains("#include \"HaelpMiDeinstallation.iss.inc\"", InnoCode());
+        Assert.DoesNotContain("procedure CurUninstallStepChanged", InnoCode());
+    }
+
+    [Fact]
+    public void Deinstallation_EntferntSchluesselNurMitDenDaten_VorDenProgrammdateien()
+    {
+        var schritt = Prozedur(Skript("HaelpMiDeinstallation.iss.inc"), "CurUninstallStepChanged");
+        var entfernen = Regex.Match(schritt, @"if RemoveUserDataOnUninstall then\s+EntferneSchluessel\(\);");
+        Assert.True(entfernen.Success);
+        Assert.Single(Regex.Matches(schritt, @"EntferneSchluessel\(\)"));
+        Assert.True(entfernen.Index < schritt.IndexOf("usPostUninstall", StringComparison.Ordinal));
+    }
+
+    /// <summary>Jeder ausgepackte geheime Schlüssel muss auch dann gelöscht werden, wenn HaelpMi.Agent.exe nicht startet.</summary>
+    [Fact]
+    public void Beitrittsschluessel_WerdenNachDemAuspackenGeloescht()
+    {
+        var einrichten = Prozedur(Skript("HaelpMiAusweise.iss.inc"), "RichteAusweiseEin");
+        var ausgepackt = Regex.Matches(einrichten, @"ExtractTemporaryFile\('([^']+\.p8)'\)");
+        Assert.Equal(2, ausgepackt.Count);
+        var nachDemVersuch = einrichten[einrichten.LastIndexOf("\n  end;\n\n", StringComparison.Ordinal)..];
+        Assert.All(ausgepackt, m => Assert.Contains($@"DeleteFile(ExpandConstant('{{tmp}}\{m.Groups[1].Value}'));", nachDemVersuch));
+        Assert.Equal(2, Directory.EnumerateFiles(InstallerOrdner).Where(IstInnoSkript)
+            .Sum(d => File.ReadAllLines(d).Count(z => Regex.IsMatch(OhneKommentar(z), @"ExtractTemporaryFile\('[^']+\.p8'\)"))));
     }
 
     /// <summary>
@@ -385,7 +425,9 @@ public class InstallerSkriptTests
         return ausgabe.Trim();
     }
 
-    private static string InnoCode() => File.ReadAllText(Path.Combine(InstallerOrdner, "HaelpMiCommon.iss.inc"));
+    private static string InnoCode() => Skript("HaelpMiCommon.iss.inc");
+
+    private static string Skript(string name) => File.ReadAllText(Path.Combine(InstallerOrdner, name)).ReplaceLineEndings("\n");
 
     private static string Prozedur(string code, string name, string art = "procedure")
     {

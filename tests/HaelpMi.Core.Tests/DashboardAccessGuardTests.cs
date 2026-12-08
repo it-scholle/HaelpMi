@@ -14,16 +14,29 @@ namespace HaelpMi.Core.Tests;
 /// </summary>
 public class DashboardAccessGuardTests
 {
+    private static InstalledByInfo NurName(string name) => new() { InstallingUserName = name };
+
+    /// <summary>Gleicher Name in Domäne und auf dem PC sind zwei Konten; ein umbenanntes Konto bleibt dasselbe.</summary>
+    [Theory]
+    [InlineData("Fred", "S-1-5-21-2", false)]
+    [InlineData("Umbenannt", "S-1-5-21-1", true)]
+    [InlineData("Fred", null, false)]
+    public void MitSid_ZaehltNurDieSid(string name, string? sid, bool erlaubt)
+    {
+        var bestaetigt = new InstalledByInfo { InstallingUserName = "Fred", InstallingAccount = @"PC\Fred", InstallingUserSid = "S-1-5-21-1" };
+        Assert.Equal(erlaubt, DashboardAccessGuard.CurrentUserMayOpenDashboard(Role.Admin, bestaetigt, name, sid));
+    }
+
     [Fact]
     public void CurrentUserMayOpenDashboard_ReturnsFalse_ForUserRole_EvenWithMatchingName()
     {
-        Assert.False(DashboardAccessGuard.CurrentUserMayOpenDashboard(Role.User, "Fred", "Fred"));
+        Assert.False(DashboardAccessGuard.CurrentUserMayOpenDashboard(Role.User, NurName("Fred"), "Fred", "S-1-5-21-1"));
     }
 
     [Fact]
     public void CurrentUserMayOpenDashboard_ReturnsTrue_ForAdminRole_WhenNamesMatch()
     {
-        Assert.True(DashboardAccessGuard.CurrentUserMayOpenDashboard(Role.Admin, "Fred", "Fred"));
+        Assert.True(DashboardAccessGuard.CurrentUserMayOpenDashboard(Role.Admin, NurName("Fred"), "Fred", "S-1-5-21-1"));
     }
 
     [Fact]
@@ -31,13 +44,13 @@ public class DashboardAccessGuardTests
     {
         // Der Admin (Fred) hat installiert, ein anderer Windows-Nutzer (Wilma) ist per Fast
         // User Switching an dieselbe Maschine angemeldet.
-        Assert.False(DashboardAccessGuard.CurrentUserMayOpenDashboard(Role.Admin, "Fred", "Wilma"));
+        Assert.False(DashboardAccessGuard.CurrentUserMayOpenDashboard(Role.Admin, NurName("Fred"), "Wilma", "S-1-5-21-1"));
     }
 
     [Fact]
     public void CurrentUserMayOpenDashboard_IsCaseInsensitive_LikeWindowsAccountNames()
     {
-        Assert.True(DashboardAccessGuard.CurrentUserMayOpenDashboard(Role.Admin, "Fred", "FRED"));
+        Assert.True(DashboardAccessGuard.CurrentUserMayOpenDashboard(Role.Admin, NurName("Fred"), "FRED", "S-1-5-21-1"));
     }
 
     [Fact]
@@ -45,7 +58,7 @@ public class DashboardAccessGuardTests
     {
         // z. B. eine vor Issue #10 installierte Bestandsmaschine ohne installed-by.json -
         // fail-closed statt fail-open, siehe DashboardAccessGuard-Kommentar.
-        Assert.False(DashboardAccessGuard.CurrentUserMayOpenDashboard(Role.Admin, installingUserName: null, currentUserName: "Fred"));
+        Assert.False(DashboardAccessGuard.CurrentUserMayOpenDashboard(Role.Admin, installedBy: null, "Fred", "S-1-5-21-1"));
     }
 
     /// <summary>
@@ -69,7 +82,7 @@ public class DashboardAccessGuardTests
         var identity = LiveIdentityFactory.Create(settings, deployment);
 
         Assert.Equal(darueberInstalliert, identity.Role);
-        Assert.Equal(darueberInstalliert == Role.Admin, DashboardAccessGuard.CurrentUserMayOpenDashboard(identity.Role, "Fred", "Fred"));
+        Assert.Equal(darueberInstalliert == Role.Admin, DashboardAccessGuard.CurrentUserMayOpenDashboard(identity.Role, NurName("Fred"), "Fred", "S-1-5-21-1"));
     }
 
     [Fact]
