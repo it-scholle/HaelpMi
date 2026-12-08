@@ -54,6 +54,14 @@ public static class GeraeteProtokoll
     /// <summary>Ob die Kette in sich stimmt: Nummern lückenlos, Vorgänger passen, jeder Hash gehört zu seinen Feldern.</summary>
     public static bool IstUnversehrt(DeviceApprovalLog protokoll)
     {
+        // Gekürzt wird nur auf genau MaxEintraege; ein Anker ohne Kürzung oder eine Kürzung ohne Anker ist keine gültige Kette.
+        if (protokoll.Entries.Count > MaxEintraege
+            || (protokoll.Entries.Count > 0 && protokoll.Entries[0].Sequence > 1 && (protokoll.Entries.Count != MaxEintraege || protokoll.AnchorHash.Length == 0))
+            || (protokoll.Entries.Count > 0 && protokoll.Entries[0].Sequence <= 1 && protokoll.AnchorHash.Length != 0))
+        {
+            return false;
+        }
+
         var vorher = protokoll.AnchorHash;
         long? nummer = null;
         foreach (var e in protokoll.Entries)

@@ -275,6 +275,8 @@ public sealed class GeraeteProtokollTests
             GeraeteProtokoll.Haenge(umgeschrieben, new DeviceApprovalEntry
             {
                 AtUtc = e.AtUtc, Action = e.Action, DeviceId = e.DeviceId, DeviceName = e.Sequence == 2 ? "PC-9999" : e.DeviceName, Fingerprint = e.Fingerprint,
+                PreviousFingerprint = e.PreviousFingerprint, NewDeviceConfirmed = e.NewDeviceConfirmed, ActorDeviceId = e.ActorDeviceId,
+                ActorDeviceName = e.ActorDeviceName, ActorUser = e.ActorUser,
             });
         }
 
@@ -354,5 +356,61 @@ public sealed class GeraeteProtokollTests
         var nullFeld = Encoding.UTF8.GetBytes(
             """{"formatversion":1,"zeitpunkt":"2026-12-01T08:00:00+00:00","epoche":1,"konfiguration":{"configVersion":4,"deviceApprovalLog":null}}""");
         Assert.Equal(Ablehnungsgrund.InhaltUngueltig, KonfigurationsInhalt.Lese(nullFeld).Grund);
+    }
+
+    [Fact]
+    public void KuerzungAnDerFalschenStelle_WirdAlsBeschaedigtErkannt()
+    {
+        // Nur 3 Einträge, der erste „gekürzt“, mit passendem Anker: so würde ein Admin-PC frühe Einträge verschwinden lassen.
+        var voll = Kopie(MitDreiEintraegen().DeviceApprovalLog);
+        var gekuerzt = Kopie(voll);
+        gekuerzt.AnchorHash = voll.Entries[0].Hash;
+        gekuerzt.Entries.RemoveAt(0);
+
+        Assert.False(GeraeteProtokoll.IstUnversehrt(gekuerzt));
+        Assert.True(GeraeteProtokoll.IstUnversehrt(voll));
+    }
+
+    [Fact]
+    public void Namen_OhneUmkehrZeichen_UndOhneZerschnittenesSurrogat()
+    {
+        Assert.Equal("PCabc", GeraeteZulassung.Bereinige("PC\u202Eabc\u200B"));
+        var emoji = new string('x', GeraeteZulassung.MaxNamenslaenge - 1) + "\U0001F600";
+
+        var gekuerzt = GeraeteZulassung.Bereinige(emoji);
+
+        Assert.Equal(GeraeteZulassung.MaxNamenslaenge - 1, gekuerzt.Length);
+    }
+
+    // --- Umgehung ---
+
+    [Fact]
+    public void VerzeichnisOderSperreOhneProtokolleintrag_WirdAbgelehnt_MitProtokolleintragNicht()
+    {
+        var vorher = Wende(Neu(), Anfrage(DeviceApprovalAction.Approve, 'a'));
+        SharedConfig Kopie() => System.Text.Json.JsonSerializer.Deserialize<SharedConfig>(System.Text.Json.JsonSerializer.Serialize(vorher))!;
+
+        var zugelassen = Kopie();
+        zugelassen.DeviceDirectory[Guid.NewGuid()] = new string('c', 64);
+        Assert.Throws<GeraeteZulassungException>(() => GeraeteZulassung.PruefeProtokollpflicht(vorher, zugelassen));
+
+        var anderer = Kopie();
+        anderer.DeviceDirectory[Geraet] = new string('c', 64);
+        Assert.Throws<GeraeteZulassungException>(() => GeraeteZulassung.PruefeProtokollpflicht(vorher, anderer));
+
+        var gesperrt = Kopie();
+        gesperrt.DeviceStatus[Geraet] = new DeviceStatus { Blocked = true };
+        Assert.Throws<GeraeteZulassungException>(() => GeraeteZulassung.PruefeProtokollpflicht(vorher, gesperrt));
+
+        var entfernt = Kopie();
+        entfernt.DeviceDirectory.Remove(Geraet);
+        Assert.Throws<GeraeteZulassungException>(() => GeraeteZulassung.PruefeProtokollpflicht(vorher, entfernt));
+
+        // Gegenproben: der vorgesehene Weg, „Endgültig löschen“ und unbeteiligte Änderungen gehen durch.
+        GeraeteZulassung.PruefeProtokollpflicht(vorher, Wende(Kopie(), Anfrage(DeviceApprovalAction.Block), 9));
+        GeraeteZulassung.PruefeProtokollpflicht(vorher, GeraeteDaten.Loesche(Kopie(), Geraet, T0));
+        var anderes = Kopie();
+        anderes.AlarmProfiles.Add(new AlarmProfile { Id = Guid.NewGuid(), Name = "Notfall" });
+        GeraeteZulassung.PruefeProtokollpflicht(vorher, anderes);
     }
 }

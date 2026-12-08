@@ -607,6 +607,28 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
     }
 
     [Fact]
+    public async Task ZulassenOhneProtokoll_UeberDieAllgemeineVeroeffentlichung_WirdAbgelehnt_UndDerAkteurKommtVomEigenenPc()
+    {
+        var ich = _admin.Id;
+        new SettingsStore().Save(new OwnSettings { DeviceId = ich, CustomerGroupId = _kundengruppe });
+        await using var dienst = new ConfigSyncService(() => Identitaet(_kundengruppe, ich), () => []);
+
+        await Assert.ThrowsAsync<GeraeteZulassungException>(() => dienst.PublishDeviceDataAsync(c =>
+        {
+            c.DeviceDirectory[_geraetB.Id] = _geraetB.Fingerabdruck.ToString();
+            return c;
+        }));
+        Assert.False(SharedConfigStore.HatSignierte);
+
+        // Ein falscher Akteur in der Anfrage wird durch die Identität dieses PCs ersetzt.
+        var vorgetaeuscht = Zulassung(DeviceApprovalAction.Approve, _geraetB) with { AdminGeraeteId = Guid.NewGuid(), AdminBenutzer = "fremd" };
+        await dienst.PublishDeviceApprovalAsync(vorgetaeuscht);
+        var eintrag = _vertrauen.LadeGespeicherte()!.Wert!.Konfiguration.DeviceApprovalLog.Entries.Single();
+        Assert.Equal(ich, eintrag.ActorDeviceId);
+        Assert.Equal("Nutzer", eintrag.ActorUser);
+    }
+
+    [Fact]
     public async Task UnzulaessigeZulassung_AendertNichts_UndStehtImAuditLog()
     {
         var ich = _admin.Id;

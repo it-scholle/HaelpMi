@@ -149,6 +149,9 @@ public sealed class ConfigSyncService : IAsyncDisposable
     /// <exception cref="System.Security.Cryptography.CryptographicException">Dieser PC darf nicht signieren; der Text nennt den Lösungsweg.</exception>
     public async Task<SharedConfig> PublishDeviceApprovalAsync(GeraeteZulassungAnfrage anfrage, CancellationToken ct = default)
     {
+        // Wer handelt, bestimmt dieser PC, nicht der Aufrufer: sonst ließen sich Akteur und Selbstzulassungs-Sperre vortäuschen.
+        var identity = _identityProvider();
+        anfrage = anfrage with { AdminGeraeteId = identity.DeviceId, AdminGeraetename = identity.ComputerName, AdminBenutzer = identity.User };
         try
         {
             return await PublishDeviceDataAsync(c => GeraeteZulassung.Anwenden(c, anfrage, DateTimeOffset.UtcNow), ct);
@@ -228,6 +231,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
         previousSnapshotJson = System.Text.Json.JsonSerializer.Serialize(current);
 
         var updated = mutate(current);
+        GeraeteZulassung.PruefeProtokollpflicht(System.Text.Json.JsonSerializer.Deserialize<SharedConfig>(previousSnapshotJson)!, updated);
         var hoechster = Math.Max(current.ConfigVersion, bekannt?.Stand.Zaehler ?? 0);
         if (hoechster >= int.MaxValue - 1)
         {

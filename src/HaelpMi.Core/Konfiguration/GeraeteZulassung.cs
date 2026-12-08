@@ -151,10 +151,43 @@ public static class GeraeteZulassung
         return status;
     }
 
-    /// <summary>Entfernt Steuerzeichen (kein Einschleusen in Anzeige und Logs) und kürzt.</summary>
+    /// <summary>Entfernt Steuer- und Formatzeichen (kein Einschleusen in Anzeige, auch keine Umkehr der Leserichtung) und kürzt.</summary>
     internal static string Bereinige(string? text)
     {
-        var sauber = new string((text ?? string.Empty).Where(c => !char.IsControl(c)).ToArray()).Trim();
-        return sauber.Length > MaxNamenslaenge ? sauber[..MaxNamenslaenge] : sauber;
+        var sauber = new string((text ?? string.Empty).Where(c => !char.IsControl(c)
+            && char.GetUnicodeCategory(c) is not (System.Globalization.UnicodeCategory.Format
+                or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator)).ToArray()).Trim();
+        if (sauber.Length > MaxNamenslaenge)
+        {
+            var ende = char.IsHighSurrogate(sauber[MaxNamenslaenge - 1]) ? MaxNamenslaenge - 1 : MaxNamenslaenge;
+            sauber = sauber[..ende].TrimEnd();
+        }
+
+        return sauber;
+    }
+
+    /// <summary>
+    /// Stellt sicher, dass Verzeichnis und Sperren nur zusammen mit einem neuen Protokolleintrag geändert werden. Einzige Ausnahme:
+    /// „Endgültig löschen“ (<see cref="GeraeteDaten.Loesche"/>), das die Zulassung mit gesetztem Löschzeitpunkt entfernt.
+    /// </summary>
+    /// <exception cref="GeraeteZulassungException">Verzeichnis oder Sperre wurden ohne Protokolleintrag geändert.</exception>
+    internal static void PruefeProtokollpflicht(SharedConfig vorher, SharedConfig nachher)
+    {
+        var neuerEintrag = (nachher.DeviceApprovalLog.Entries.LastOrDefault()?.Sequence ?? 0) > (vorher.DeviceApprovalLog.Entries.LastOrDefault()?.Sequence ?? 0);
+        if (neuerEintrag)
+        {
+            return;
+        }
+
+        var verzeichnisGeaendert = nachher.DeviceDirectory.Any(e => !vorher.DeviceDirectory.TryGetValue(e.Key, out var alt) || alt != e.Value)
+            || vorher.DeviceDirectory.Keys.Any(id => !nachher.DeviceDirectory.ContainsKey(id)
+                && nachher.DeviceStatus.GetValueOrDefault(id)?.DeletedAtUtc is null);
+        var sperreGeaendert = nachher.DeviceStatus.Any(e => e.Value.Blocked != (vorher.DeviceStatus.GetValueOrDefault(e.Key)?.Blocked ?? false))
+            || vorher.DeviceStatus.Any(e => e.Value.Blocked && !nachher.DeviceStatus.ContainsKey(e.Key));
+        if (verzeichnisGeaendert || sperreGeaendert)
+        {
+            throw new GeraeteZulassungException(
+                "Zulassen und Sperren sind nur über die dafür vorgesehene Funktion möglich, damit sie im Protokoll stehen. Die Änderung wurde nicht gespeichert.");
+        }
     }
 }

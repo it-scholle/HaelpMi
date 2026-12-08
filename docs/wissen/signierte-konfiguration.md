@@ -88,10 +88,12 @@ Es ist Teil der signierten Konfiguration und nicht in der Form für 0.46.1 entha
 
 - Felder: laufende Nummer, Zeitpunkt (UTC, Uhr des Admin-PCs), Aktion, Geräte-ID, Rechnername, voller Fingerabdruck, ggf. bisheriger
   Fingerabdruck, Bestätigung, Geräte-ID, Rechnername und Windows-Konto des Admin-PCs. Keine Raum-, Adress- oder Personendaten des Geräts;
-  Namen werden von Steuerzeichen befreit und auf 64 Zeichen gekürzt.
+  Namen werden von Steuer- und Formatzeichen (auch Umkehr der Leserichtung) befreit und auf 64 Zeichen gekürzt.
 - Alle Änderungen laufen durch `GeraeteZulassung.Anwenden` (`ConfigSyncService.PublishDeviceApprovalAsync`): Prüfung, Änderung und Eintrag
   entstehen in einer Kopie und werden gemeinsam signiert. Es gibt keine Zulassung ohne Eintrag; `GeraeteDaten.Bestaetige` ist nicht
-  mehr öffentlich. Unzulässig sind u. a. ein PC, der sich selbst zulässt oder sperrt, doppeltes Zulassen/Sperren und ein Schlüsselwechsel
+  mehr öffentlich. Zusätzlich lehnt `ConfigSyncService` jede Veröffentlichung ab, die Verzeichnis oder Sperren ohne neuen Protokolleintrag
+  ändert (`GeraeteZulassung.PruefeProtokollpflicht`; Ausnahme „Endgültig löschen“). Wer handelt, bestimmt der PC selbst (Identität), nicht
+  die Anfrage. Unzulässig sind u. a. ein PC, der sich selbst zulässt oder sperrt, doppeltes Zulassen/Sperren und ein Schlüsselwechsel
   ohne Bestätigung. Die Meldungen sind für Nutzer geschrieben (`GeraeteZulassungException`).
 - **Manipulationsschutz in zwei Schichten:** (1) Die Admin-Signatur der Konfiguration; jede Änderung an einem Eintrag auf der Platte oder
   im Netz macht sie ungültig (Test: ein Zeichen im Rechnernamen). (2) Eine Hash-Kette (SHA-256 über alle Felder und den Vorgänger-Hash,
@@ -99,7 +101,8 @@ Es ist Teil der signierten Konfiguration und nicht in der Form für 0.46.1 entha
   Beim Übernehmen prüft jeder PC, ob das neue Protokoll das bisherige nur fortschreibt (`GeraeteProtokoll.SchreibtFort`) und in sich stimmt
   (`IstUnversehrt`); sonst steht eine Warnung im Betriebs-Log (Modul „Konfiguration“) und im Audit-Log. Die Konfiguration bleibt trotzdem
   gültig, damit ein Fehler im Protokoll den Abgleich nicht blockiert; ein Admin mit gültigem Schlüssel bleibt Teil des Vertrauensmodells.
-- Das Protokoll wird auf die letzten 500 Einträge gekürzt; der Hash des zuletzt entfernten bleibt als Anker (`AnchorHash`).
+- Das Protokoll wird auf die letzten 500 Einträge gekürzt; der Hash des zuletzt entfernten bleibt als Anker (`AnchorHash`). Eine Kette gilt nur
+  als unversehrt, wenn Kürzung und Anker zusammenpassen (gekürzt = genau 500 Einträge mit Anker; nicht gekürzt = kein Anker).
 - Rückgängig machen (Undo) einer Gruppen- oder Profiländerung lässt Protokoll, Verzeichnis und Sperren unverändert.
 - **Fehlversuche** (unzulässige Anfrage, PC darf nicht signieren) stehen nicht im signierten Protokoll, denn es gäbe keine Signatur, die
   sie trägt, und ein Fehlversuch dürfte sonst jeden Admin-PC Platz im Protokoll kosten. Sie stehen im lokalen Audit-Log
