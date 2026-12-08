@@ -18,5 +18,10 @@
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.4.0" />
   </ItemGroup>
+  <!-- Das Manifestformat (v2) kommt als Quelldatei aus HaelpMi.Core, ohne ProjectReference: Die Datei hängt von nichts anderem ab,
+       so schreiben Werkzeug und Programm dieselben Bytes. -->
+  <ItemGroup>
+    <Compile Include="..\HaelpMi.Core\Updates\UpdateManifestFormat.cs" Link="UpdateManifestFormat.cs" />
+  </ItemGroup>
 
 </Project>

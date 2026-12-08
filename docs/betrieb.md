@@ -131,6 +131,13 @@ Aufbewahrungsfrist, Rotation und eine Hash-Kette für das Audit-Log gibt es im a
   verloren. Auf dem Entwickler-Rechner ist nichts zu sichern. Der private Update-Signaturschlüssel
   liegt ebenfalls in Vaultwarden. Anleitung: `docs/handbuch/entwickler-kundendaten-vaultwarden.md`.
 
+## Update-Installer und Deinstallation als SYSTEM
+
+`HaelpMi-Update-<Version>.exe` aktualisiert still eine vorhandene Installation (Exit-Code ungleich 0 bei fehlender oder neuerer
+Installation; Grund im Setup-Log `%TEMP%\Setup Log …`). Er ändert weder Rolle noch Kundengruppe noch Schlüssel. Wird HälpMi als
+SYSTEM deinstalliert (Softwareverteilung), folgt der Deinstaller keiner vom Nutzer angelegten Umleitung (`RedirectionGuard`); bleibt
+deshalb Datenmüll zurück, steht das im Diagnoseprotokoll `%ProgramData%\HaelpMi-uninstall-diagnostics.log`. Details: `docs/wissen/update-paket.md`.
+
 ## Bekannte Störungen
 
 - Startverzögerung des Alarm-Selbsttests nach Admin-Installation:
