@@ -71,8 +71,44 @@ Installationen ohne Kundenwurzel (Test-Installer, die direkt mit ISCC gebaut wur
 
 - Auf Installationen mit Kundenwurzel gibt es kein Zurückfallen auf unsignierte Konfiguration und keinen Gossip-Status.
 - Die Anzeigekopie `shared-config.json` bleibt, damit Werkzeuge sie lesen können; maßgeblich ist sie nie.
-- Gerätedaten (Override, Deinstallation, Löschen) veröffentlicht der Admin ohne Eintrag in der Änderungshistorie.
+- Gerätedaten (Override, Deinstallation, Löschen) veröffentlicht der Admin ohne Eintrag in der Änderungshistorie. Zulassen und Sperren haben ein eigenes Protokoll (nächster Abschnitt).
 - Die Oberfläche (Erste Signatur, Bestätigen) ist als Mockup beschrieben und wird nach Abnahme gebaut.
+
+## Protokoll von Zulassen und Sperren (#343)
+
+Jede Zulassung und jede Sperre steht mit Wer, Wann, Gerät und Prüfnummer in `SharedConfig.DeviceApprovalLog` (`DeviceApprovalEntry`).
+Es ist Teil der signierten Konfiguration und nicht in der Form für 0.46.1 enthalten.
+
+| Aktion | Wirkung | Eintrag |
+|---|---|---|
+| `Approve` (Zulassen) | Gerät ins Geräteverzeichnis | Prüfnummer |
+| `Block` (Sperren) | Eintrag aus dem Verzeichnis, `DeviceStatus.Blocked` mit Zeitpunkt und gemeldeter Prüfnummer | Prüfnummer, bei geändertem Schlüssel auch die bisherige |
+| `Unblock` (Wieder-Zulassen) | Sperre weg, Gerät ins Verzeichnis; bei anderem Schlüssel als beim Sperren nur mit „neu aufgesetzt“-Bestätigung | Prüfnummer, ggf. die bisherige, Bestätigung |
+| `ApproveNewKey` („Neues Gerät zulassen“) | Schlüssel im Verzeichnis ersetzen; nur mit „neu aufgesetzt“-Bestätigung | neue und bisherige Prüfnummer, Bestätigung |
+
+- Felder: laufende Nummer, Zeitpunkt (UTC, Uhr des Admin-PCs), Aktion, Geräte-ID, Rechnername, voller Fingerabdruck, ggf. bisheriger
+  Fingerabdruck, Bestätigung, Geräte-ID, Rechnername und Windows-Konto des Admin-PCs. Keine Raum-, Adress- oder Personendaten des Geräts;
+  Namen werden von Steuerzeichen befreit und auf 64 Zeichen gekürzt.
+- Alle Änderungen laufen durch `GeraeteZulassung.Anwenden` (`ConfigSyncService.PublishDeviceApprovalAsync`): Prüfung, Änderung und Eintrag
+  entstehen in einer Kopie und werden gemeinsam signiert. Es gibt keine Zulassung ohne Eintrag; `GeraeteDaten.Bestaetige` ist nicht
+  mehr öffentlich. Unzulässig sind u. a. ein PC, der sich selbst zulässt oder sperrt, doppeltes Zulassen/Sperren und ein Schlüsselwechsel
+  ohne Bestätigung. Die Meldungen sind für Nutzer geschrieben (`GeraeteZulassungException`).
+- **Manipulationsschutz in zwei Schichten:** (1) Die Admin-Signatur der Konfiguration; jede Änderung an einem Eintrag auf der Platte oder
+  im Netz macht sie ungültig (Test: ein Zeichen im Rechnernamen). (2) Eine Hash-Kette (SHA-256 über alle Felder und den Vorgänger-Hash,
+  lückenlose Nummern): Sie zeigt, wenn ein Admin-PC, der selbst signieren darf, Einträge entfernt, ändert oder die Kette neu aufbaut.
+  Beim Übernehmen prüft jeder PC, ob das neue Protokoll das bisherige nur fortschreibt (`GeraeteProtokoll.SchreibtFort`) und in sich stimmt
+  (`IstUnversehrt`); sonst steht eine Warnung im Betriebs-Log (Modul „Konfiguration“) und im Audit-Log. Die Konfiguration bleibt trotzdem
+  gültig, damit ein Fehler im Protokoll den Abgleich nicht blockiert; ein Admin mit gültigem Schlüssel bleibt Teil des Vertrauensmodells.
+- Das Protokoll wird auf die letzten 500 Einträge gekürzt; der Hash des zuletzt entfernten bleibt als Anker (`AnchorHash`).
+- Rückgängig machen (Undo) einer Gruppen- oder Profiländerung lässt Protokoll, Verzeichnis und Sperren unverändert.
+- **Fehlversuche** (unzulässige Anfrage, PC darf nicht signieren) stehen nicht im signierten Protokoll, denn es gäbe keine Signatur, die
+  sie trägt, und ein Fehlversuch dürfte sonst jeden Admin-PC Platz im Protokoll kosten. Sie stehen im lokalen Audit-Log
+  (`geraetezulassung fehlgeschlagen …`) und als Warnung im Betriebs-Log. Die Meldung „Zulassen fehlgeschlagen“ im Mockup zeigt daher nur den
+  lokalen Fehlversuch dieses PCs, nicht den anderer PCs.
+- **Anzeige:** `GeraeteProtokoll.Anzeige(konfiguration)` liefert die Zeilen der Liste aller Änderungen, neueste zuerst, mit Prüfnummern
+  in 4er-Gruppen (`GeraeteProtokollZeile`). Die Oberfläche wird erst nach „Hannes hat freigegeben“ gebaut.
+- **Noch nicht umgesetzt:** Die Wirkung der Sperre (keine Alarme und keine Einstellungen mehr für das Gerät) gehört zu den Fenstern von
+  AP 4; die Logik hält Sperre und Prüfnummer nur fest. „Endgültig löschen“ entfernt die Zulassung weiterhin ohne Protokolleintrag.
 
 ## Konfliktregel (#184)
 

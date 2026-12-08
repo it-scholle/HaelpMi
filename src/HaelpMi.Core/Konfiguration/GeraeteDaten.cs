@@ -31,7 +31,7 @@ public static class GeraeteDaten
     }
 
     /// <summary>Ein Admin bestätigt den Schlüssel eines Geräts. Ein anderer Schlüssel für dieselbe Geräte-ID ersetzt den bisherigen.</summary>
-    public static SharedConfig Bestaetige(SharedConfig konfiguration, Guid geraeteId, Fingerabdruck fingerabdruck)
+    internal static SharedConfig Bestaetige(SharedConfig konfiguration, Guid geraeteId, Fingerabdruck fingerabdruck)
     {
         konfiguration.DeviceDirectory[geraeteId] = fingerabdruck.ToString();
         return konfiguration;

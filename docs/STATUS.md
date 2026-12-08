@@ -41,7 +41,7 @@ Stand: 2026-12-08
 - Beschlossen am 2026-12-07: Auto-Update und signierte Konfiguration (#15) kommen in 1.0
   (`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`, Plan `docs/plan/sicherheit-update-1.0.md`,
   Sammel-Ticket #331). Im Produkt noch nicht umgesetzt: Freigabe und Verteilung der Updates (AP 7) und die neuen Audit-Ereignisse aus `AGENTS.md`
-  Teil B fehlen im Code. Die Geräteausweise (#320) prüft im Netz noch niemand; bis dahin ist die Rolle eine Selbstauskunft des Geräts.
+  Teil B fehlen im Code. Konfiguration, Gerätestatus und Abmeldung prüfen die Ausweise (AP 4); Alarme und Boot-Calls noch nicht, dort ist die Rolle eine Selbstauskunft des Geräts.
   Der Termin 08.01.2027 ist laut Plan damit nicht haltbar.
 - Machbarkeit unter Windows geprüft (#317, AP 0): keine Grundannahme widerlegt, neun Planänderungen eingearbeitet,
   vier Punkte offen (in #320, #323 und #325). Bericht: `docs/plan/ap0-machbarkeit.md`.
@@ -56,6 +56,7 @@ Stand: 2026-12-08
 - Signierte Konfiguration mit Deaktivierung (#321, AP 4, #15): Konfiguration, Gerätestatus und Geräteverzeichnis gelten nur mit der
   Signatur eines Admin-Geräts; geprüft beim Empfang und beim Laden von der Platte, Replay- und Konfliktregel (#184),
   signierte Abmeldung bei der Deinstallation, gemischter Betrieb mit 0.46.1. `docs/wissen/signierte-konfiguration.md`.
+  Protokoll von Zulassen und Sperren mit Hash-Kette (#343, Logik und Anzeige-Modell, keine Oberfläche).
   Offen: Oberfläche (Erste Signatur, Bestätigung neuer Geräte) wartet auf die Abnahme des Mockups
   `docs/wissen/mockup-signierte-konfiguration.md`; Sammel-E2E (T43 ff. noch nie gelaufen); Zählung bestätigter Geräte in den
   Update-Wellen baut AP 7 (#324) ein. Rolle `Role` ist weiter Selbstauskunft in Boot-Calls und Lizenzkontingent (AP 11).

@@ -141,6 +141,28 @@ public sealed class ConfigSyncService : IAsyncDisposable
     }
 
     /// <summary>
+    /// Zulassen, Sperren, Wieder-Zulassen oder „Neues Gerät zulassen“: ändert Verzeichnis und Sperre, hängt den Protokolleintrag an
+    /// und signiert beides in einem Schritt. Gelingt es nicht, ändert sich nichts; der Versuch steht dann im lokalen Audit-Log und
+    /// im Betriebs-Log (nicht im signierten Protokoll, denn es gibt keine Signatur, die ihn tragen könnte).
+    /// </summary>
+    /// <exception cref="GeraeteZulassungException">Die Anfrage ist nicht zulässig.</exception>
+    /// <exception cref="System.Security.Cryptography.CryptographicException">Dieser PC darf nicht signieren; der Text nennt den Lösungsweg.</exception>
+    public async Task<SharedConfig> PublishDeviceApprovalAsync(GeraeteZulassungAnfrage anfrage, CancellationToken ct = default)
+    {
+        try
+        {
+            return await PublishDeviceDataAsync(c => GeraeteZulassung.Anwenden(c, anfrage, DateTimeOffset.UtcNow), ct);
+        }
+        catch (Exception ex) when (ex is GeraeteZulassungException or CryptographicException)
+        {
+            var grund = ex.GetType().Name;
+            _audit?.Invoke($"geraetezulassung fehlgeschlagen aktion={anfrage.Aktion} geraet={anfrage.GeraeteId} admin={anfrage.AdminGeraeteId} grund={grund}");
+            BetriebsLog.Warnung("Konfiguration", $"Geräteaktion {anfrage.Aktion} nicht ausgeführt ({grund}).", ex, anfrage.GeraeteId.ToString());
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Wie <see cref="PublishAsync"/>, aber ohne Eintrag in der Änderungshistorie: für Gerätestatus und Geräteverzeichnis, die
     /// keiner Gruppe und keinem Alarm-Profil gehören.
     /// </summary>
@@ -248,6 +270,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
         {
             restored.DeviceDirectory = aktuell.DeviceDirectory;
             restored.DeviceStatus = aktuell.DeviceStatus;
+            restored.DeviceApprovalLog = aktuell.DeviceApprovalLog;
             return restored;
         }, scopeKind, scopeId, $"Undo: {lastForScope.FieldPath}", lastForScope.NewValue, lastForScope.OldValue, ct);
 
@@ -527,9 +550,28 @@ public sealed class ConfigSyncService : IAsyncDisposable
             return;
         }
 
+        PruefeProtokoll(bekannt?.Konfiguration.DeviceApprovalLog, ergebnis.Wert.Konfiguration.DeviceApprovalLog, originDeviceId);
         _configStore.Speichere(ergebnis.Wert);
         ApplyToSelf(ergebnis.Wert.Konfiguration, ergebnis.Wert.Stand.Epoche);
         _audit?.Invoke($"configsync applied version={ergebnis.Wert.Stand.Zaehler} epoche={ergebnis.Wert.Stand.Epoche} from device={originDeviceId}");
+    }
+
+    /// <summary>
+    /// Meldet eine Kette, die in sich nicht stimmt oder bisherige Einträge nicht fortschreibt. Die Konfiguration ist trotzdem von einem
+    /// Admin signiert und bleibt gültig; die Meldung zeigt, dass ein Admin-PC Einträge entfernt oder verändert haben könnte.
+    /// </summary>
+    private void PruefeProtokoll(DeviceApprovalLog? bisher, DeviceApprovalLog neu, Guid originDeviceId)
+    {
+        var grund = !GeraeteProtokoll.IstUnversehrt(neu) ? "Kette beschädigt"
+            : bisher is not null && !GeraeteProtokoll.SchreibtFort(bisher, neu) ? "bisherige Einträge fehlen oder sind verändert"
+            : null;
+        if (grund is null)
+        {
+            return;
+        }
+
+        BetriebsLog.Warnung("Konfiguration", $"Protokoll von Zulassen und Sperren auffällig ({grund}).", objektId: originDeviceId.ToString());
+        _audit?.Invoke($"configsync: Protokoll von Zulassen und Sperren von device={originDeviceId} auffällig ({grund})");
     }
 
     private sealed record Abruf(SharedConfig? Legacy, byte[]? Umschlag);

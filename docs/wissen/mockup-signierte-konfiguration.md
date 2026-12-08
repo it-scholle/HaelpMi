@@ -337,9 +337,9 @@ Jede Meldung für alle endet bei Bedarf mit: „Haben Sie keine eigene IT, wende
   zulassen und sperren; Entsperren über Abschnitt 4a.
 - Gilt weiter, bis Hannes freigibt: Fenster werden erst danach gebaut.
 
-## Offene Lücke in der Logik (nicht Teil dieses Entwurfs)
+## Protokoll in der Logik (#343)
 
-Die Zusage „Jede Zulassung und Sperre steht in der Liste aller Änderungen (wer, wann, Prüfnummer)“ ist in der Logik noch nicht erfüllt:
-`ConfigHistoryEntry` kennt nur Feldänderungen an Gruppen und Alarmarten (ohne Prüfnummer-Feld), und in `Vertrauen/` und `Konfiguration/`
-wird weder ein Verlaufseintrag noch ein Audit-Eintrag für Zulassen, Sperren, Wieder-Zulassen oder „Neues Gerät zulassen“ geschrieben
-(auch nicht für fehlgeschlagene Versuche). Das ist Ticket #343 und Voraussetzung vor dem Bau der Fenster.
+Die Zusage „Jede Zulassung und Sperre steht in der Liste aller Änderungen (wer, wann, Prüfnummer)“ ist in der Logik umgesetzt:
+`SharedConfig.DeviceApprovalLog`, Anzeige über `GeraeteProtokoll.Anzeige`, Beschreibung in `signierte-konfiguration.md`. Zwei Abweichungen
+vom Entwurf: Fehlversuche stehen nur im lokalen Audit-Log dieses PCs, nicht in der Liste aller Änderungen; die Liste zeigt Zulassen und
+Sperren getrennt von den Änderungen an Gruppen und Alarmarten (eigene Quelle, die Oberfläche führt beide zusammen).

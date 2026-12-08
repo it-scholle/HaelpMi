@@ -34,8 +34,11 @@ public sealed class SharedConfig
     /// <summary>Gerätestatus (Deaktivierung, „deinstalliert“) je Geräte-ID, von einem Admin signiert.</summary>
     public Dictionary<Guid, DeviceStatus> DeviceStatus { get; set; } = new();
 
+    /// <summary>Protokoll von Zulassen und Sperren, von einem Admin signiert. 0.46.1 kennt es nicht.</summary>
+    public DeviceApprovalLog DeviceApprovalLog { get; set; } = new();
+
     /// <summary>
-    /// Die Form, die 0.46.1 lesen kann: ohne Verzeichnis und Status. Altgeräte lesen höchstens 8 KiB je Nachricht
+    /// Die Form, die 0.46.1 lesen kann: ohne Verzeichnis, Status und Protokoll. Altgeräte lesen höchstens 8 KiB je Nachricht
     /// und verwerfen längere ohne Meldung.
     /// </summary>
     public SharedConfig ToLegacyForm() => new()
@@ -61,6 +64,14 @@ public sealed class DeviceStatus
     public bool Removed { get; set; }
 
     public DateTimeOffset? RemovedSetAtUtc { get; set; }
+
+    /// <summary>Ein Admin hat das Gerät gesperrt (<see cref="HaelpMi.Core.Konfiguration.GeraeteZulassung"/>); es ist dann nicht im Verzeichnis.</summary>
+    public bool Blocked { get; set; }
+
+    public DateTimeOffset? BlockedSetAtUtc { get; set; }
+
+    /// <summary>Fingerabdruck, den das Gerät beim Sperren meldete; beim Wieder-Zulassen vergleicht der Admin damit.</summary>
+    public string? BlockedFingerprint { get; set; }
 
     /// <summary>Zeitpunkt von „Endgültig löschen“ im Geräte-Tab; <c>null</c>, solange das Gerät nicht gelöscht wurde.</summary>
     public DateTimeOffset? DeletedAtUtc { get; set; }

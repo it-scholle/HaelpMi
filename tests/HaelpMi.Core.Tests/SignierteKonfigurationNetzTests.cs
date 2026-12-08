@@ -576,6 +576,122 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
         Assert.True(new DeviceStore().Load().Single(d => d.DeviceId == _geraetB.Id).Removed);
     }
 
+    // --- #343: Protokoll von Zulassen und Sperren ---
+
+    private GeraeteZulassungAnfrage Zulassung(DeviceApprovalAction aktion, TestGeraet geraet, bool neuBestaetigt = false) =>
+        new(aktion, geraet.Id, "PC-0107", geraet.Fingerabdruck, neuBestaetigt, _admin.Id, "ADMIN-PC", "a.leiter");
+
+    [Fact]
+    public async Task ZulassenUndSperren_StehenSigniertImProtokoll_UndUeberstehenNeustartUndKette()
+    {
+        var ich = _admin.Id;
+        new SettingsStore().Save(new OwnSettings { DeviceId = ich, CustomerGroupId = _kundengruppe });
+        await using var dienst = new ConfigSyncService(() => Identitaet(_kundengruppe, ich), () => []);
+
+        await dienst.PublishDeviceApprovalAsync(Zulassung(DeviceApprovalAction.Approve, _geraetB));
+        await dienst.PublishDeviceApprovalAsync(Zulassung(DeviceApprovalAction.Block, _geraetB));
+
+        var geladen = _vertrauen.LadeGespeicherte();
+        Assert.Null(geladen!.Grund);
+        var log = geladen.Wert!.Konfiguration.DeviceApprovalLog;
+        Assert.Equal([DeviceApprovalAction.Approve, DeviceApprovalAction.Block], log.Entries.Select(e => e.Action));
+        Assert.All(log.Entries, e =>
+        {
+            Assert.Equal(_geraetB.Fingerabdruck.ToString(), e.Fingerprint);
+            Assert.Equal(_admin.Id, e.ActorDeviceId);
+            Assert.Equal(_geraetB.Id, e.DeviceId);
+        });
+        Assert.True(GeraeteProtokoll.IstUnversehrt(log));
+        Assert.False(GeraeteDaten.IstBestaetigt(geladen.Wert.Konfiguration, _geraetB.Id));
+        Assert.True(geladen.Wert.Konfiguration.DeviceStatus[_geraetB.Id].Blocked);
+    }
+
+    [Fact]
+    public async Task UnzulaessigeZulassung_AendertNichts_UndStehtImAuditLog()
+    {
+        var ich = _admin.Id;
+        new SettingsStore().Save(new OwnSettings { DeviceId = ich, CustomerGroupId = _kundengruppe });
+        var audit = new List<string>();
+        await using var dienst = new ConfigSyncService(() => Identitaet(_kundengruppe, ich), () => [], audit.Add);
+        await dienst.PublishDeviceApprovalAsync(Zulassung(DeviceApprovalAction.Approve, _geraetB));
+        var vorher = _vertrauen.LadeGespeicherte()!.Wert!.Konfiguration.ConfigVersion;
+
+        // Ein Admin-PC lässt sich nicht selbst zu; das scheitert, bevor etwas signiert wird.
+        var selbst = new GeraeteZulassungAnfrage(DeviceApprovalAction.Approve, ich, "ADMIN-PC", _admin.Fingerabdruck, false, ich, "ADMIN-PC", "a.leiter");
+        await Assert.ThrowsAsync<GeraeteZulassungException>(() => dienst.PublishDeviceApprovalAsync(selbst));
+
+        var nachher = _vertrauen.LadeGespeicherte()!.Wert!.Konfiguration;
+        Assert.Equal(vorher, nachher.ConfigVersion);
+        Assert.Single(nachher.DeviceApprovalLog.Entries);
+        Assert.Contains(audit, m => m.StartsWith("geraetezulassung fehlgeschlagen aktion=Approve", StringComparison.Ordinal));
+        // Gegenprobe: die erfolgreiche Zulassung hat keinen Fehlereintrag erzeugt.
+        Assert.Single(audit, m => m.StartsWith("geraetezulassung fehlgeschlagen", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task RueckgaengigMachenEinerGruppenaenderung_LaesstDasProtokollStehen()
+    {
+        var ich = _admin.Id;
+        new SettingsStore().Save(new OwnSettings { DeviceId = ich, CustomerGroupId = _kundengruppe });
+        await using var dienst = new ConfigSyncService(() => Identitaet(_kundengruppe, ich), () => []);
+        await dienst.PublishDeviceApprovalAsync(Zulassung(DeviceApprovalAction.Approve, _geraetB));
+        var profil = Guid.NewGuid();
+        await dienst.PublishAsync(c =>
+        {
+            c.AlarmProfiles.Add(new AlarmProfile { Id = profil, Name = "Notfall" });
+            return c;
+        }, EditScopeKind.Profile, profil, "AlarmProfil.Name", "", "Notfall");
+
+        Assert.True(await dienst.UndoLastChangeAsync(EditScopeKind.Profile, profil));
+
+        var konfiguration = _vertrauen.LadeGespeicherte()!.Wert!.Konfiguration;
+        Assert.Empty(konfiguration.AlarmProfiles);
+        Assert.Single(konfiguration.DeviceApprovalLog.Entries);
+        Assert.True(GeraeteDaten.IstBestaetigt(konfiguration, _geraetB.Id));
+    }
+
+    [Fact]
+    public void VeraendertesProtokoll_ImUmschlag_WirdAbgelehnt_AuchMitBeiBehaltenerLaenge()
+    {
+        var umschlag = AdminKonfiguration(5, c => GeraeteZulassung.Anwenden(c, Zulassung(DeviceApprovalAction.Approve, _geraetB), T0));
+        Assert.Null(_vertrauen.PruefeEmpfangene(umschlag, null).Grund);
+
+        var verfaelscht = (byte[])umschlag.Clone();
+        var stelle = verfaelscht.AsSpan().IndexOf("PC-0107"u8);
+        Assert.True(stelle >= 0);
+        verfaelscht[stelle + "PC-010".Length] = (byte)'8';
+
+        Assert.Equal(Ablehnungsgrund.SignaturUngueltig, _vertrauen.PruefeEmpfangene(verfaelscht, null).Grund);
+    }
+
+    [Fact]
+    public async Task EmpfangenesProtokoll_DasBisherigeEintraegeVerliert_WirdImLogGemeldet_EinFortgeschriebenesNicht()
+    {
+        var ich = Guid.NewGuid();
+        void Zweimal(SharedConfig c)
+        {
+            GeraeteZulassung.Anwenden(c, Zulassung(DeviceApprovalAction.Approve, _geraetB), T0);
+            GeraeteZulassung.Anwenden(c, Zulassung(DeviceApprovalAction.Block, _geraetB), T0.AddMinutes(1));
+        }
+
+        var (erste, _) = await RufeAb(AdminKonfiguration(4, Zweimal), 4, ich);
+        Assert.Single(erste);
+
+        // Gegenprobe zuerst: Eine Konfiguration, die das Protokoll fortschreibt, löst keine Meldung aus.
+        var (fort, meldungenFort) = await RufeAb(AdminKonfiguration(5, c =>
+        {
+            Zweimal(c);
+            GeraeteZulassung.Anwenden(c, Zulassung(DeviceApprovalAction.Unblock, _geraetB), T0.AddMinutes(2));
+        }), 5, ich);
+        Assert.Single(fort);
+        Assert.DoesNotContain(meldungenFort, m => m.Contains("auffällig", StringComparison.Ordinal));
+
+        // Ein Admin-PC liefert eine neuere Konfiguration, in der die bisherigen Einträge fehlen.
+        var (ohne, meldungenOhne) = await RufeAb(AdminKonfiguration(6), 6, ich);
+        Assert.Single(ohne);
+        Assert.Contains(meldungenOhne, m => m.Contains("Protokoll von Zulassen und Sperren", StringComparison.Ordinal) && m.Contains("auffällig", StringComparison.Ordinal));
+    }
+
     private sealed class Ablage(TestGeraet admin, TestGeraet geraet) : ISchluesselablage
     {
         public System.Security.Cryptography.ECDsa Oeffne(Schluesselzweck zweck) => (zweck == Schluesselzweck.Admin ? admin : geraet).Oeffne(zweck);
