@@ -3,7 +3,10 @@ using System.Security.Principal;
 
 namespace HaelpMi.Core.Vertrauen;
 
-/// <summary>Prüft, dass normale Nutzer im Programmordner nichts ändern können. Sonst wären Kundenwurzel und Programme austauschbar.</summary>
+/// <summary>
+/// Prüft, dass normale Nutzer im Programmordner nichts ändern können. Sonst wären Kundenwurzel und Programme austauschbar.
+/// Der Installer setzt Besitzer und Rechte vorher auf den Standard (HaelpMiAusweise.iss.inc, SetzeOrdnerrechte).
+/// </summary>
 public static class Ordnerrechte
 {
     private const int GenericAll = 0x10000000;
@@ -47,11 +50,10 @@ public static class Ordnerrechte
         return null;
     }
 
-    internal static string? FindeSchwachstelle(FileSystemSecurity rechte, SecurityIdentifier? installierer)
+    internal static string? FindeSchwachstelle(FileSystemSecurity rechte)
     {
         var besitzer = rechte.GetOwner(typeof(SecurityIdentifier))?.Value;
-        // Je nach Richtlinie gehört neuen Dateien der installierende Administrator statt der Gruppe Administratoren.
-        if (besitzer is null || (!Vertraut.Contains(besitzer) && besitzer != installierer?.Value))
+        if (besitzer is null || !Vertraut.Contains(besitzer))
         {
             return $"Besitzer ist {besitzer ?? "unbekannt"}";
         }
@@ -78,7 +80,6 @@ public static class Ordnerrechte
             return $"{eintrag.FullName}: Umleitung";
         }
 
-        using var ich = WindowsIdentity.GetCurrent();
-        return FindeSchwachstelle(rechte(), ich.User) is { } grund ? $"{eintrag.FullName}: {grund}" : null;
+        return FindeSchwachstelle(rechte()) is { } grund ? $"{eintrag.FullName}: {grund}" : null;
     }
 }

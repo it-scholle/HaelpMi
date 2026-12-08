@@ -87,6 +87,12 @@ Source: "UserInstallerPayload\HaelpMi-User-Setup.exe"; DestDir: "{app}"; Flags: 
 #endif
 #endif
 
+#ifndef HaelpMiAdminInstall
+[InstallDelete]
+; Rest einer Admin-Installation; der User-Installer enthält den Beitrittsschlüssel für User-PCs.
+Type: files; Name: "{app}\HaelpMi-User-Setup.exe"
+#endif
+
 [Registry]
 ; Installer bis 0.46.1 suchen die installierte Version wegen eines Klammerfehlers unter „{{4B6C…}_is1“ statt unter dem
 ; Schlüssel, den Inno anlegt. Steht sie auch dort, brechen sie selbst mit „neuere Version installiert“ ab, statt die
@@ -605,12 +611,54 @@ begin
 #endif
 end;
 
+// Für einen PowerShell-String in einfachen Anführungszeichen (z. B. /DIR mit Apostroph im Pfad).
+function PsLiteral(Wert: String): String;
+begin
+  Result := Wert;
+  StringChangeEx(Result, '''', '''''', True);
+  Result := '''' + Result + '''';
+end;
+
+// Vor dem Kopieren: In einem für normale Nutzer beschreibbaren Ordner können fremde DLLs liegen, die HaelpMi.Agent.exe
+// erhöht laden würde. Das installierende Konto ist selbst Administrator und darf deshalb Rechte haben. Läuft PowerShell
+// nicht, prüft HaelpMi.Agent.exe den Ordner nach dem Kopieren (Ordnerrechte.cs, dieselben Regeln).
+function PruefeVorhandenenOrdner(): String;
+var
+  Skript: String;
+  ResultCode: Integer;
+begin
+  Result := '';
+  if not DirExists(FesterOrdner()) then
+    Exit;
+  Skript := '& { $ErrorActionPreference = ''Stop''; ' +
+    '$ok = ''S-1-5-18'', ''S-1-5-32-544'', ''S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'', [Security.Principal.WindowsIdentity]::GetCurrent().User.Value; ' +
+    '$sid = [Security.Principal.SecurityIdentifier]; $o = ' + PsLiteral(FesterOrdner()) + '; ' +
+    '@(Get-Item -LiteralPath $o -Force) + @(Get-ChildItem -LiteralPath $o -Recurse -Force) | ForEach-Object { ' +
+    'if ($_.Attributes -band 1024) { exit 3 }; $r = $_.GetAccessControl(''Owner, Access''); ' +
+    'if ($ok -notcontains $r.GetOwner($sid).Value) { exit 3 }; ' +
+    'foreach ($a in $r.GetAccessRules($true, $true, $sid)) { $k = $a.IdentityReference.Value; ' +
+    'if ($a.AccessControlType -eq ''Allow'' -and $ok -notcontains $k -and ([int]$a.FileSystemRights -band 0x500D0046) ' +
+    '-and -not ($k -eq ''S-1-3-0'' -and ([int]$a.PropagationFlags -band 2))) { exit 3 } } }; exit 0 }';
+  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + Skript + '"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    ResultCode := -1;
+  Log(Format('Rechte des vorhandenen Programmordners prüfen -> Rückgabecode %d', [ResultCode]));
+  if ResultCode = 3 then
+    Result := 'Normale Nutzer können den Ordner ' + FesterOrdner() + ' ändern, er ist nicht ausreichend geschützt.' + #13#10#13#10 +
+      'So geht es weiter:' + #13#10 +
+      '1. HälpMi unter „Installierte Apps“ deinstallieren. Die Frage, ob auch Einstellungen und Geräteliste entfernt werden sollen, mit „Nein“ beantworten.' + #13#10 +
+      '2. Den Ordner ' + FesterOrdner() + ' löschen, falls es ihn noch gibt.' + #13#10 +
+      '3. Diesen Installer noch einmal starten. Raum, Lizenz und Konfiguration bleiben erhalten.';
+end;
+
 // Letzte Prüfung vor dem Kopieren, auch für Angaben aus /LOADINF.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   if not IstFesterOrdner(WizardDirValue()) then
-    Result := 'HälpMi wird immer in ' + FesterOrdner() + ' installiert. Bitte den Installer ohne Ordnerangabe starten.';
+    Result := 'HälpMi wird immer in ' + FesterOrdner() + ' installiert. Bitte den Installer ohne Ordnerangabe starten.'
+  else
+    Result := PruefeVorhandenenOrdner();
 #ifdef HaelpMiAdminInstall
   if (Result = '') and (KontoSid = '') then
     Result := 'Es steht nicht fest, welches Windows-Konto das Dashboard öffnen darf. Bitte den Installer mit /KONTO=Domäne\Name starten.';
@@ -627,14 +675,6 @@ begin
     Log(Format('netsh %s -> Rückgabecode %d', [Params, ResultCode]))
   else
     Log(Format('netsh %s -> nicht gestartet: %s', [Params, SysErrorMessage(ResultCode)]));
-end;
-
-// Für einen PowerShell-String in einfachen Anführungszeichen (z. B. /DIR mit Apostroph im Pfad).
-function PsLiteral(Wert: String): String;
-begin
-  Result := Wert;
-  StringChangeEx(Result, '''', '''''', True);
-  Result := '''' + Result + '''';
 end;
 
 // Entfernt nur lokale (PersistentStore) Inbound-Block-Regeln, deren Programm genau eine HälpMi-.exe
@@ -734,6 +774,7 @@ procedure BereiteErstenStartVor();
 begin
   SchreibeInstallationsdateien();
   EnsureFirewallRules();
+  SetzeOrdnerrechte();
   RichteAusweiseEin();
 end;
 
@@ -771,6 +812,7 @@ begin
   begin
     Log('Installationsdateien nicht vor einem [Run]-Start geschrieben, jetzt nachgeholt');
     SchreibeInstallationsdateien();
+    SetzeOrdnerrechte();
     RichteAusweiseEin();
   end;
 end;

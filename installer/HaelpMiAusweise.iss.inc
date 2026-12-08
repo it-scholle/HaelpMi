@@ -108,6 +108,9 @@ begin
   Eingabe := Trim(Eingabe);
   if Eingabe = '' then
     Exit;
+  // max@firma.de wäre auflösbar, ergäbe aber keinen Kontonamen der Form Domäne\Name.
+  if (Pos('@', Eingabe) > 0) and (Pos('\', Eingabe) = 0) then
+    Exit;
   if Copy(Eingabe, 1, 2) = '.\' then
     Eingabe := ExpandConstant('{computername}') + Copy(Eingabe, 2, Length(Eingabe));
   SetLength(Sid, 64);
@@ -194,7 +197,21 @@ var
   Eingabe: String;
 begin
   Eingabe := Trim(KontoSeite.Values[0]);
-  // Das schon bestätigte Konto gilt auch, wenn der Domänenserver gerade nicht erreichbar ist.
+  Result := SucheKonto(Eingabe, KontoName, KontoSid);
+  // Ohne Domäne findet Windows das lokale Konto vor dem gleichnamigen der Firma; welches gemeint ist, weiß nur der Mensch.
+  if Result and (Pos('\', Eingabe) = 0) and not WizardSilent() then
+  begin
+    KontoSeite.Values[0] := KontoName;
+    KontoSid := '';
+    SuppressibleMsgBox('Gefunden wurde das Konto „' + KontoName + '“. Bitte prüfen, ob es das richtige ist, und dann noch einmal auf „Weiter“ klicken.', mbInformation, MB_OK, IDOK);
+    Result := False;
+    Exit;
+  end;
+  if Result then
+    Exit;
+
+  // Das schon bestätigte Konto gilt auch, wenn der Domänenserver gerade nicht erreichbar ist. Erst nach dem Nachschlagen:
+  // Ein gelöschtes und gleichnamig neu angelegtes Konto hat eine andere SID.
   if (GespeicherteSid <> '') and (CompareText(Eingabe, GespeichertesKonto) = 0) then
   begin
     KontoName := GespeichertesKonto;
@@ -202,10 +219,6 @@ begin
     Result := True;
     Exit;
   end;
-
-  Result := SucheKonto(Eingabe, KontoName, KontoSid);
-  if Result then
-    Exit;
   KontoSid := '';
   Log('Das Windows-Konto für das Dashboard wurde nicht gefunden.');
   SuppressibleMsgBox('Das Windows-Konto „' + Eingabe + '“ wurde nicht gefunden.' + #13#10#13#10 +
@@ -259,6 +272,23 @@ begin
     DeleteFile(Menue + '\{#MyAppName}\HälpMi Dashboard.lnk');
 end;
 #endif
+
+procedure RunIcacls(const Parameter: String);
+var
+  ResultCode: Integer;
+begin
+  if not Exec(ExpandConstant('{sys}\icacls.exe'), '"' + ExpandConstant('{app}') + '" ' + Parameter + ' /T /L /Q', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    ResultCode := -1;
+  Log(Format('icacls %s -> Rückgabecode %d', [Parameter, ResultCode]));
+end;
+
+// Je nach Richtlinie gehören neue Dateien dem installierenden Administrator persönlich. Zuerst der Besitzer: Aus ihm
+// entstehen beim Zurücksetzen die geerbten Rechte für ERSTELLER-BESITZER.
+procedure SetzeOrdnerrechte();
+begin
+  RunIcacls('/setowner *S-1-5-32-544');
+  RunIcacls('/reset');
+end;
 
 // Ein Fehler bricht die Installation nicht ab: Alarme hängen nicht an den Ausweisen, und ein PC ohne HälpMi wäre schlimmer.
 procedure RichteAusweiseEin();

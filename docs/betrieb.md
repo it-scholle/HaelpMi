@@ -31,9 +31,12 @@
   die Windows-Abfrage bestätigt. Nur das bestätigte Konto kann das Dashboard öffnen und den Admin-Schlüssel nutzen. Zum
   Wechseln den Admin-Installer erneut ausführen und das Konto ändern.
 - Stiller Admin-Lauf: `/VERYSILENT /SUPPRESSMSGBOXES /PASSWORD=… /KONTO=Domäne\Name`. Ohne `/KONTO` bleibt das bisherige
-  Konto; gibt es keines, gilt die Person der laufenden Sitzung. Inno Setup schreibt
+  Konto; gibt es keines, gilt die Person der laufenden Sitzung. Beim ersten Update
+  von vor 1.0 ist nur der Name ohne Domäne bekannt: dann `/KONTO` immer angeben, sonst zählt bei gleichem Namen das lokale Konto. Inno Setup schreibt
   die Kommandozeile samt Passwort ins Setup-Log (`/LOG=…`, sonst `%TEMP%\Setup Log ….txt`): das Log danach löschen und vor dem
   Weitergeben prüfen. Beim Lauf mit Assistent steht das Passwort nicht im Log.
+- Exit-Code 7: Abbruch vor dem Kopieren, z. B. weil normale Nutzer den Programmordner ändern können („Rückgabecode 3“ im Setup-Log).
+  Deinstallieren und dabei die Einstellungen behalten, den Ordner löschen, neu installieren.
 - Exit-Code 20: HälpMi ist installiert und alarmiert, aber Schlüssel oder Ausweise fehlen. Der Grund mit Lösungsweg steht im Setup-Log
   („Ausweise nicht eingerichtet: …“). Meist hilft ein erneuter Lauf desselben Installers.
 - Meldung „Reparatur nötig“ am HälpMi-Symbol: Beim Start passte der Schlüssel oder Ausweis nicht. Denselben Installer erneut

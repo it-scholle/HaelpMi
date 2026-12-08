@@ -10,35 +10,41 @@ namespace HaelpMi.Core.Vertrauen;
 public sealed class Ausweiseinrichtung(ISchluesselverwaltung schluessel, Ausweisablage ablage)
 {
     private const string ErneutInstallieren =
-        "Bitte den Installer noch einmal ausführen. Bleibt der Fehler, das Setup-Protokoll an den HälpMi-Anbieter schicken.";
+        "Bitte den Installer noch einmal ausführen. Bleibt der Fehler, das Setup-Protokoll an den HälpMi-Anbieter schicken und vorher " +
+        "das Passwort aus der Zeile „Setup command line“ entfernen.";
 
+    /// <param name="ladeGeraeteId">
+    /// Läuft erst, wenn die bisherige Person den Admin-Schlüssel nicht mehr nutzen kann: Normale Nutzer können settings.json
+    /// beschädigen und könnten den Entzug sonst verhindern.
+    /// </param>
     /// <param name="beitrittsordner">Ordner mit den ausgepackten Dateien; die geheimen Schlüssel darin sind danach gelöscht.</param>
     /// <param name="kontoSid">Konto mit Dashboard-Zugang; Pflicht bei der Rolle Admin.</param>
     /// <exception cref="EinrichtungsException">Mit Meldung und Lösungsweg für den Nutzer.</exception>
-    public void Richte(DeploymentInfo installation, Guid geraeteId, string beitrittsordner, string? kontoSid)
+    public void Richte(DeploymentInfo installation, Func<Guid> ladeGeraeteId, string beitrittsordner, string? kontoSid)
     {
         try
         {
             var istAdmin = installation.Role == Role.Admin;
-            using var daten = Beitrittsdaten.LiesUndLoesche(beitrittsordner, istAdmin);
-            var anker = installation.LadeVertrauensanker()
-                ?? throw new EinrichtungsException($"In deployment.json fehlt die Kundenwurzel. {ErneutInstallieren}");
-            var (liste, neueListe) = WaehleVertrauensliste(daten.Vertrauensliste, anker);
-
-            var geraet = StelleAusweisBereit(Schluesselzweck.Geraet, daten.User, liste, geraeteId, null);
-            Ausweis? admin = null;
             if (istAdmin)
             {
-                admin = StelleAusweisBereit(Schluesselzweck.Admin, daten.Admin!, liste, geraeteId,
+                schluessel.StelleBereit(Schluesselzweck.Admin,
                     kontoSid ?? throw new EinrichtungsException($"Das Windows-Konto für das Dashboard fehlt. {ErneutInstallieren}"));
             }
             else
             {
-                // Aus dem Admin-PC wird ein User-PC: Der Admin-Schlüssel darf nicht nutzbar liegen bleiben.
                 schluessel.Entferne(Schluesselzweck.Admin);
             }
 
-            ablage.Speichere(geraet, admin, neueListe);
+            using var daten = Beitrittsdaten.LiesUndLoesche(beitrittsordner, istAdmin);
+            var anker = installation.LadeVertrauensanker()
+                ?? throw new EinrichtungsException($"In deployment.json fehlt die Kundenwurzel. {ErneutInstallieren}");
+            var geraeteId = ladeGeraeteId();
+            var liste = UebernimmVertrauensliste(daten.Vertrauensliste, anker);
+
+            schluessel.StelleBereit(Schluesselzweck.Geraet, null);
+            var geraet = StelleAusweisBereit(Schluesselzweck.Geraet, daten.User, liste, geraeteId);
+            var admin = istAdmin ? StelleAusweisBereit(Schluesselzweck.Admin, daten.Admin!, liste, geraeteId) : null;
+            ablage.Speichere(geraet, admin);
         }
         catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException or ArgumentException or FormatException)
         {
@@ -70,26 +76,32 @@ public sealed class Ausweiseinrichtung(ISchluesselverwaltung schluessel, Ausweis
         }
     }
 
-    /// <summary>Ein älterer Installer darf eine neuere Liste mit Sperren nicht ersetzen.</summary>
-    private (Vertrauensliste Liste, byte[]? Neu) WaehleVertrauensliste(byte[] ausInstaller, Vertrauensanker anker)
+    /// <summary>
+    /// Ein älterer Installer darf eine neuere Liste mit Sperren nicht ersetzen. Eine neuere wird sofort gespeichert, damit ihre
+    /// Sperren auch gelten, wenn sie diesen PC oder diesen Installer selbst betreffen.
+    /// </summary>
+    private Vertrauensliste UebernimmVertrauensliste(byte[] ausInstaller, Vertrauensanker anker)
     {
         var vorhanden = ablage.LadeVertrauensliste() is { } bytes ? Vertrauensliste.Pruefe(bytes, anker, null).Wert : null;
         var ergebnis = Vertrauensliste.Pruefe(ausInstaller, anker, vorhanden);
         if (ergebnis.Gueltig)
         {
-            return ReferenceEquals(ergebnis.Wert, vorhanden) ? (vorhanden, null) : (ergebnis.Wert, ausInstaller);
+            if (!ReferenceEquals(ergebnis.Wert, vorhanden))
+            {
+                ablage.SpeichereVertrauensliste(ausInstaller);
+            }
+
+            return ergebnis.Wert;
         }
 
         return vorhanden is not null && ergebnis.Grund == Ablehnungsgrund.Veraltet
-            ? (vorhanden, null)
+            ? vorhanden
             : throw new EinrichtungsException(
                 $"Die Vertrauensliste in diesem Installer ist ungültig ({ergebnis.Grund}). Bitte beim HälpMi-Anbieter einen neuen Installer anfordern.");
     }
 
-    private Ausweis StelleAusweisBereit(
-        Schluesselzweck zweck, Beitrittsschluessel beitritt, Vertrauensliste liste, Guid geraeteId, string? kontoSid)
+    private Ausweis StelleAusweisBereit(Schluesselzweck zweck, Beitrittsschluessel beitritt, Vertrauensliste liste, Guid geraeteId)
     {
-        schluessel.StelleBereit(zweck, kontoSid);
         using var eigener = schluessel.Oeffne(zweck);
         var vorhanden = ablage.Lade(zweck);
         if (vorhanden is not null && Eigenpruefung.PruefeAusweis(vorhanden, zweck, eigener, liste, geraeteId) is null)

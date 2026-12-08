@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Storage;
 using HaelpMi.Core.Vertrauen;
@@ -29,18 +30,8 @@ internal static class Ausweisbefehle
         string? fehler = null;
         try
         {
-            if (Ordnerrechte.FindeSchwachstelle(AppContext.BaseDirectory) is { } schwachstelle)
-            {
-                throw new EinrichtungsException(
-                    $"Der Programmordner ist nicht ausreichend geschützt ({schwachstelle}). Bitte HälpMi deinstallieren und dabei die Daten behalten, " +
-                    "den Programmordner löschen und HälpMi neu installieren.");
-            }
-
-            // Nicht über SettingsStore: Der schreibt beim Laden fehlende Angaben zurück, hier mit Administratorrechten.
-            var einstellungen = JsonFileStore.Load<OwnSettings>(AppPaths.SettingsFilePath)
-                ?? throw new EinrichtungsException("settings.json fehlt. Bitte den Installer noch einmal ausführen.");
             new Ausweiseinrichtung(new WindowsSchluesselverwaltung(), new Ausweisablage(AppContext.BaseDirectory))
-                .Richte(DeploymentInfoStore.Load(), einstellungen.DeviceId, ordner, kontoSid);
+                .Richte(DeploymentInfoStore.Load(), PruefeOrdnerUndLadeGeraeteId, ordner, kontoSid);
         }
         catch (EinrichtungsException ex)
         {
@@ -58,6 +49,33 @@ internal static class Ausweisbefehle
 
         File.WriteAllText(Path.Combine(ordner, "ergebnis.txt"), fehler);
         return 1;
+    }
+
+    private static Guid PruefeOrdnerUndLadeGeraeteId()
+    {
+        if (Ordnerrechte.FindeSchwachstelle(AppContext.BaseDirectory) is { } schwachstelle)
+        {
+            throw new EinrichtungsException(
+                $"Der Programmordner ist nicht ausreichend geschützt ({schwachstelle}). Bitte HälpMi deinstallieren und dabei die Daten behalten, " +
+                "den Programmordner löschen und HälpMi neu installieren.");
+        }
+
+        try
+        {
+            // Nicht über SettingsStore: Der schreibt beim Laden fehlende Angaben zurück, hier mit Administratorrechten.
+            if (JsonFileStore.Load<OwnSettings>(AppPaths.SettingsFilePath) is { } einstellungen && einstellungen.DeviceId != Guid.Empty)
+            {
+                return einstellungen.DeviceId;
+            }
+        }
+        catch (JsonException)
+        {
+            // Gleicher Lösungsweg wie bei einer fehlenden Geräte-ID.
+        }
+
+        throw new EinrichtungsException(
+            $"{AppPaths.SettingsFilePath} fehlt oder ist beschädigt. Bitte diese Datei löschen und den Installer per Doppelklick noch einmal ausführen. " +
+            "Raum und Raumnummer fragt er dann neu ab, Lizenz und Konfiguration bleiben.");
     }
 
     private static int EntferneSchluessel()

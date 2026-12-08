@@ -215,6 +215,7 @@ public class InstallerSkriptTests
         Assert.Contains(@"DefaultDirName={autopf}\HaelpMi", zeilen);
         Assert.Contains("DisableDirPage=yes", zeilen);
         Assert.Contains("UsePreviousAppDir=no", zeilen);
+        Assert.Contains("RedirectionGuard=yes", zeilen);
         Assert.Contains("Result := PruefeInstallationsordner();", Prozedur(InnoCode(), "InitializeSetup", "function"));
 
         Assert.Contains("#include \"HaelpMiCommon.iss.inc\"", zeilen);

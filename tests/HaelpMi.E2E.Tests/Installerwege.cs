@@ -377,7 +377,9 @@ internal static class Installerwege
         var vorher = LadeEinstellungen("T32");
         Directory.CreateDirectory(Artefakte.Ordner);
 
+        var schluessel = Ausweise.Geraeteschluessel();
         await DeinstalliereAsync(geraet, "nein", datenEntfernen: false);
+        Assert.Equal(schluessel, Ausweise.Geraeteschluessel());
         Assert.True(File.Exists(AppPaths.SettingsFilePath), "Nach „Nein“ auf „Einstellungen entfernen?“ fehlt settings.json.");
         PruefeUnveraendert(vorher, "nach der Deinstallation mit „Nein“");
 
@@ -394,6 +396,7 @@ internal static class Installerwege
         HaelpMiApp.BeendeAlles();
 
         await DeinstalliereAsync(geraet, "ja", datenEntfernen: true);
+        Ausweise.PruefeEntfernt("t32");
         Assert.False(Directory.Exists(E2EUmgebung.DatenOrdner), $"Nach „Ja“ auf „Einstellungen entfernen?“ existiert {E2EUmgebung.DatenOrdner} noch.");
         var regeln = Prozess.PowerShell("@(Get-NetFirewallRule -DisplayName 'HälpMi Agent','HälpMi Konfiguration' -ErrorAction SilentlyContinue).Count").Trim();
         Assert.True(regeln == "0", $"Nach der Deinstallation sind noch {regeln} HälpMi-Firewall-Regeln vorhanden.");

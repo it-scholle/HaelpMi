@@ -54,6 +54,8 @@ DefaultDirName={autopf}\HaelpMi
 ; Bestand an anderem Ort behandelt PruefeInstallationsordner.
 DisableDirPage=yes
 UsePreviousAppDir=no
+; Der Installer schreibt erhöht in Ordner, die normale Nutzer ändern dürfen; untergeschobene Umleitungen darf er nicht verfolgen.
+RedirectionGuard=yes
 DefaultGroupName=HälpMi
 DisableProgramGroupPage=yes
 OutputBaseFilename=HaelpMi-Setup-{#MyAppVersion}

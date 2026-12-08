@@ -22,12 +22,13 @@
   #endif
 #endif
 
+; Erst ab 6.7 gibt es RedirectionGuard. Die Verschlüsselung des Admin-Installers (XChaCha20, PBKDF2) braucht mindestens 6.4.
+#if Ver < EncodeVer(6, 7, 0)
+  #error Inno Setup 6.7 oder neuer ist nötig. Bitte Inno Setup aktualisieren.
+#endif
+
 #ifdef HaelpMiAdminInstall
   #ifdef Baudaten
-    ; Erst ab 6.4 verschlüsselt Inno mit XChaCha20 und leitet den Schlüssel mit PBKDF2 aus dem Passwort ab.
-    #if Ver < EncodeVer(6, 4, 0)
-      #error Für den Admin-Installer ist Inno Setup 6.4 oder neuer nötig. Bitte Inno Setup aktualisieren.
-    #endif
     #define PasswortPfad AddBackslash(Baudaten) + "passwort.txt"
     #define PasswortHandle FileOpen(PasswortPfad)
     #if !PasswortHandle

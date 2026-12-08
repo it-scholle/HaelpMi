@@ -47,12 +47,15 @@ Schlüssel stehen nie auf der Kommandozeile. Die Prüfungen in `installer/HaelpM
 
 Ablauf in `installer/HaelpMiAusweise.iss.inc`, nach dem Kopieren und vor dem ersten Start eines HälpMi-Programms:
 
-1. `[Code]` packt Vertrauensliste und Beitrittsschlüssel nach `{tmp}` und startet
+1. Vor dem Kopieren prüft `[Code]` einen vorhandenen Programmordner. Können normale Nutzer dort schreiben, bricht die Installation ab:
+   Dort könnten fremde DLLs liegen. Nach dem Kopieren setzt `icacls` Besitzer und Rechte auf den Standard.
+2. `[Code]` packt Vertrauensliste und Beitrittsschlüssel nach `{tmp}` und startet
    `HaelpMi.Agent.exe --ausweise-einrichten="{tmp}" [--konto=<SID>]` mit den Rechten des Installers.
-2. Der Agent (`Ausweisbefehle.cs`) prüft die Rechte des Programmordners (kann ein normaler Nutzer dort schreiben, bricht er ab),
-   liest die Beitrittsschlüssel und löscht die `.p8`-Dateien sofort.
-3. `Ausweiseinrichtung` legt die Schlüssel an (P-256, Windows-Schlüsselspeicher der Maschine, nicht exportierbar), stellt die Ausweise
+3. Der Agent (`Ausweisbefehle.cs`, `Ausweiseinrichtung`) löscht zuerst den Admin-Schlüssel (User-PC) oder setzt seine Rechte auf das bestätigte
+   Konto (Admin-PC). Kein späterer Fehler, auch keine beschädigte `settings.json`, lässt die bisherige Person berechtigt. Dann liest er die
+   Beitrittsschlüssel, löscht die `.p8`-Dateien, prüft den Programmordner noch einmal, legt den Geräteschlüssel an, stellt die Ausweise
    für die Geräte-ID aus und schreibt `ausweise.json` und `vertrauensliste.bin` in den Programmordner.
+   Schlüssel: P-256, Windows-Schlüsselspeicher der Maschine, nicht exportierbar.
 4. `[Code]` löscht die `.p8`-Dateien noch einmal, falls der Agent nicht so weit kam.
 
 | Schlüssel | Zugriff |
@@ -77,3 +80,11 @@ läuft, muss ihn einbinden, sonst bleiben Schlüssel und Datenordner zurück.
 
 `ci/installer-lebenszyklus.ps1` prüft den ganzen Ablauf in der CI mit echten Installern und Wegwerfschlüsseln
 (`ci/testschluessel-erzeugen.ps1`).
+
+## Bekannte Grenzen
+
+- Auf Admin-PCs liegt `HaelpMi-User-Setup.exe` zum Weitergeben im Programmordner, für alle Nutzer des PCs lesbar. Damit liegt dort auch der
+  Beitrittsschlüssel User (nie der für Admins). Das nimmt der Plan hin: Wer den User-Installer hat, kann Geräte der Rolle User
+  anmelden. Der Wechsel zu einem User-PC entfernt die Datei.
+- Gegen untergeschobene Umleitungen in Ordnern normaler Nutzer schützt `RedirectionGuard` (Inno Setup ab 6.7). Windows unterstützt das
+  nur auf Windows 11 und Windows 10 22H2, ältere Stände sind nicht geschützt.

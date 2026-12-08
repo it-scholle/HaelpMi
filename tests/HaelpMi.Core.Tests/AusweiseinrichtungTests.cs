@@ -1,6 +1,5 @@
 using System.Security.AccessControl;
 using System.Security.Cryptography;
-using System.Security.Principal;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Vertrauen;
 using Xunit;
@@ -40,7 +39,7 @@ public sealed class AusweiseinrichtungTests : IDisposable
     };
 
     private void Richte(
-        Role rolle, VertrauenTestUmgebung? kunde = null, byte[]? liste = null, VertrauenTestUmgebung.Stelle? user = null, string? sid = Sid, Guid? id = null)
+        Role rolle, VertrauenTestUmgebung? kunde = null, byte[]? liste = null, VertrauenTestUmgebung.Stelle? user = null, string? sid = Sid, Guid? id = null, Func<Guid>? ladeId = null)
     {
         kunde ??= _kunde;
         Directory.CreateDirectory(Ausgepackt);
@@ -51,7 +50,7 @@ public sealed class AusweiseinrichtungTests : IDisposable
             Schreibe("beitritt-admin", kunde.BeitrittAdmin);
         }
 
-        new Ausweiseinrichtung(_speicher, _ablage).Richte(Installation(rolle, kunde), id ?? _geraeteId, Ausgepackt, rolle == Role.Admin ? sid : null);
+        new Ausweiseinrichtung(_speicher, _ablage).Richte(Installation(rolle, kunde), ladeId ?? (() => id ?? _geraeteId), Ausgepackt, rolle == Role.Admin ? sid : null);
 
         void Schreibe(string name, VertrauenTestUmgebung.Stelle stelle)
         {
@@ -121,6 +120,31 @@ public sealed class AusweiseinrichtungTests : IDisposable
         Assert.Null(_ablage.Lade(Schluesselzweck.Admin));
         Assert.False(_speicher.Schluessel.ContainsKey(Schluesselzweck.Admin));
         Assert.Null(Pruefe(Schluesselzweck.Geraet, Role.User));
+    }
+
+    /// <summary>Normale Nutzer können settings.json beschädigen; den Entzug des Admin-Schlüssels dürfen sie damit nicht verhindern.</summary>
+    [Fact]
+    public void FehlerBeiDerGeraeteId_VerhindertWederKontowechselNochEntzug()
+    {
+        const string Neu = "S-1-5-21-1-2-3-1002";
+        Richte(Role.Admin);
+
+        Assert.Throws<EinrichtungsException>(() => Richte(Role.Admin, sid: Neu, ladeId: () => throw new IOException()));
+        Assert.Equal(Neu, _speicher.Konten[Schluesselzweck.Admin]);
+        Assert.Throws<EinrichtungsException>(() => Richte(Role.User, ladeId: () => Guid.Empty));
+        Assert.False(_speicher.Schluessel.ContainsKey(Schluesselzweck.Admin));
+        KeineGeheimenDateien();
+    }
+
+    [Fact]
+    public void GesperrterInstaller_VerhindertDenEntzugNicht()
+    {
+        Richte(Role.Admin);
+        var liste = _kunde.ListeBytes(nummer: 2, beitritt: [_kunde.BeitrittUser.Fingerabdruck]);
+
+        Assert.Throws<EinrichtungsException>(() => Richte(Role.User, liste: liste));
+        Assert.False(_speicher.Schluessel.ContainsKey(Schluesselzweck.Admin));
+        Assert.Equal(liste, _ablage.LadeVertrauensliste());
     }
 
     [Fact]
@@ -221,7 +245,7 @@ public sealed class AusweiseinrichtungTests : IDisposable
         var rechte = new DirectorySecurity();
         rechte.SetSecurityDescriptorSddlForm(sddl);
 
-        Assert.Equal(sicher, Ordnerrechte.FindeSchwachstelle(rechte, new SecurityIdentifier(Sid)) is null);
+        Assert.Equal(sicher, Ordnerrechte.FindeSchwachstelle(rechte) is null);
     }
 
     private sealed class Speicher : ISchluesselverwaltung

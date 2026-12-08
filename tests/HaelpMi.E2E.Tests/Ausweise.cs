@@ -76,6 +76,20 @@ internal static class Ausweise
         }));
     }
 
+    /// <summary>T32: Nach der Deinstallation mit „Nein“ bleibt der Geräteschlüssel; <c>null</c> bei Altständen ohne Schlüssel.</summary>
+    public static string? Geraeteschluessel()
+    {
+        try
+        {
+            using var schluessel = new WindowsSchluesselverwaltung().Oeffne(Schluesselzweck.Geraet);
+            return Convert.ToHexString(schluessel.ExportSubjectPublicKeyInfo());
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Nach der Deinstallation mit „Daten entfernen“ (still immer) darf kein Schlüssel zurückbleiben.</summary>
     public static void PruefeEntfernt(string log)
     {

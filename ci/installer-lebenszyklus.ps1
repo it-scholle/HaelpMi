@@ -88,7 +88,9 @@ Set-Content -LiteralPath "$daten\settings.json" -Encoding utf8NoBOM -Value (@{
 Set-Content -LiteralPath "$daten\bestand.txt" -Value 'bleibt'
 
 # --- User-Installation ---
-$null = Starte '01-user' $UserInstaller @() 0
+$text = Starte '01-user' $UserInstaller @() 0
+# Steht nur im Log, wenn die Dateien schon vor dem Ende des Installers fehlen.
+Pruefe ($text.Contains('Beitrittsschlüssel entfernt.')) 'Beitrittsschlüssel gleich nach Gebrauch gelöscht'
 $geraet = Schluessel $geraeteName
 Pruefe ($null -ne $geraet) 'Geräteschlüssel angelegt'
 Pruefe ($null -eq (Schluessel $adminName)) 'kein Admin-Schlüssel auf einem User-PC'
@@ -120,6 +122,16 @@ Pruefe ((Get-Content "$app\installed-by.json" -Raw | ConvertFrom-Json).Installin
 $null = Starte '04-kontowechsel' $AdminInstaller @("/PASSWORD=$passwort", "/KONTO=$env:COMPUTERNAME\hm-größe") 0
 Pruefe ((AlsNutzer 'hm-größe' $adminName) -eq 0 -and (AlsNutzer 'hm-dashboard' $adminName) -eq 3) 'nach dem Kontowechsel zählt nur das neue Konto'
 
+# --- Beschädigte settings.json darf den Entzug nicht verhindern ---
+$gut = [IO.File]::ReadAllBytes("$daten\settings.json")
+Get-Process HaelpMi.* -ErrorAction SilentlyContinue | Stop-Process -Force
+Set-Content -LiteralPath "$daten\settings.json" -Value '{ kaputt'
+$text = Starte '04b-settings-kaputt' $AdminInstaller @("/PASSWORD=$passwort", $konto) 20
+Pruefe ($text.Contains('Bitte diese Datei löschen')) 'Meldung nennt den Lösungsweg'
+Pruefe ((AlsNutzer 'hm-größe' $adminName) -eq 3 -and (AlsNutzer 'hm-dashboard' $adminName) -eq 0) 'Kontowechsel wirkt trotz beschädigter settings.json'
+Get-Process HaelpMi.* -ErrorAction SilentlyContinue | Stop-Process -Force
+[IO.File]::WriteAllBytes("$daten\settings.json", $gut)
+
 # --- Abbrüche mit Lösungsweg ---
 $text = Starte '05-falscher-ordner' $AdminInstaller @("/PASSWORD=$passwort", '/DIR="C:\HaelpMi"') 1
 Pruefe ($text.Contains('ist nicht erlaubt')) '/DIR außerhalb des festen Ordners wird abgelehnt'
@@ -134,11 +146,17 @@ Set-ItemProperty $uninstall 'Inno Setup: App Path' $pfad
 $text = Starte '07-unbekanntes-konto' $AdminInstaller @("/PASSWORD=$passwort", '/KONTO=gibt-es-nicht') 1
 Pruefe ($text.Contains('wurde nicht gefunden')) 'ein unbekanntes Konto wird abgelehnt'
 & icacls.exe $app /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
-$text = Starte '08-offener-ordner' $UserInstaller @() 20
-Pruefe ($text.Contains('nicht ausreichend geschützt')) 'ein für Nutzer beschreibbarer Programmordner wird erkannt'
+# 7 = Abbruch in PrepareToInstall, vor dem Kopieren.
+$text = Starte '08-offener-ordner' $UserInstaller @() 7
+Pruefe ($text.Contains('prüfen -> Rückgabecode 3')) 'ein für Nutzer beschreibbarer Programmordner wird erkannt'
 KeineBeitrittsschluessel
 & icacls.exe $app /remove:g '*S-1-5-32-545' | Out-Null
 & icacls.exe $app /reset | Out-Null
+
+# --- Gehört der Ordner dem installierenden Administrator persönlich, stellt der Installer den Standard her ---
+& icacls.exe $app /setowner "$env:USERDOMAIN\$env:USERNAME" /T /Q | Out-Null
+$null = Starte '08a-besitzer' $AdminInstaller @("/PASSWORD=$passwort", $konto) 0
+Pruefe ((Get-Acl "$app\HaelpMi.Agent.exe").GetOwner([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-32-544') 'Besitzer ist wieder die Gruppe Administratoren'
 
 # --- Migration: Admin-Installation im Format von 0.46.1 (nur der Name, keine Ausweise), still ohne Kontoangabe ---
 Remove-Item "$app\ausweise.json", "$app\vertrauensliste.bin"
@@ -158,6 +176,7 @@ Pruefe ((Get-Content "$daten\settings.json" -Raw | ConvertFrom-Json).DeviceId -e
 $null = Starte '09-admin-zu-user' $UserInstaller @() 0
 Pruefe ($null -eq (Schluessel $adminName) -and $null -eq (Ausweise).Admin) 'Admin-Schlüssel und Admin-Ausweis nach dem Wechsel zu User entfernt'
 Pruefe ((Schluessel $geraeteName) -eq $geraet) 'Geräteschlüssel bleibt beim Wechsel Admin → User'
+Pruefe (-not (Test-Path "$app\HaelpMi-User-Setup.exe")) 'eingebetteter User-Installer beim Wechsel zu User entfernt'
 Pruefe (Test-Path "$daten\bestand.txt") 'Datenordner unverändert'
 
 # --- Deinstallation (still entfernt immer auch die Daten) ---

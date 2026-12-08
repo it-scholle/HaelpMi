@@ -24,16 +24,14 @@ public sealed class Ausweisablage(string ordner)
     /// <returns><c>null</c>, wenn die Liste fehlt.</returns>
     public byte[]? LadeVertrauensliste() => File.Exists(ListenPfad) ? File.ReadAllBytes(ListenPfad) : null;
 
-    internal void Speichere(Ausweis geraet, Ausweis? admin, byte[]? neueListe)
+    internal void SpeichereVertrauensliste(byte[] liste)
     {
-        if (neueListe is not null)
-        {
-            File.WriteAllBytes(ListenPfad + ".neu", neueListe);
-            File.Move(ListenPfad + ".neu", ListenPfad, overwrite: true);
-        }
-
-        JsonFileStore.Save(AusweisPfad, new Datei { Geraet = Eintrag.Aus(geraet), Admin = admin is null ? null : Eintrag.Aus(admin) });
+        File.WriteAllBytes(ListenPfad + ".neu", liste);
+        File.Move(ListenPfad + ".neu", ListenPfad, overwrite: true);
     }
+
+    internal void Speichere(Ausweis geraet, Ausweis? admin) =>
+        JsonFileStore.Save(AusweisPfad, new Datei { Geraet = Eintrag.Aus(geraet), Admin = admin is null ? null : Eintrag.Aus(admin) });
 
     private Datei? LadeDatei()
     {
