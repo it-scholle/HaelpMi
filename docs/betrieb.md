@@ -131,8 +131,8 @@ Die Zuordnung Gerät → VMID, Rolle und Raumnummer steht nur in `ci/e2e/geraete
 `ci/e2e/geraete.sh` übersetzt die Auswahl eines Laufs (z. B. `a,b,c`) daraus für Workflow, Reset,
 Relay und Stopp. Ein weiteres Gerät (D) heißt: Klon der Vorlage mit Snapshot `clean-base`, Runner
 mit Label `vm-d` registrieren, Zeile in `geraete.json`, `VM_<vmid>_IP` in `e2e.conf` und die VM in
-die Rechte des Tokens aufnehmen. VM 9110 (`haelpmi-manual`) ist für Handtests und gehört nicht zum
-Workflow.
+die Rechte des Tokens aufnehmen. VM 9110 (`haelpmi-manual`) und ihre Klone 9111/9112 sind für
+Handtests (Abschnitt „Handtest-VMs“) und gehören nicht zum Workflow.
 
 Orchestrator einrichten:
 
@@ -190,3 +190,224 @@ installiert kein SDK; bei einer neuen Vorlage von Hand als Admin:
 `winget install --id Microsoft.DotNet.SDK.10 --exact --silent --accept-package-agreements --accept-source-agreements`.
 Prüfen: `dotnet --list-sdks` zeigt `10.0.404` (oder neuer), `dotnet --list-runtimes` zeigt
 `Microsoft.WindowsDesktop.App 10.0.x`.
+
+## Handtest-VMs
+
+Auf jeder Handtest-VM (9110, 9111, 9112) dieselbe Zeile in eine PowerShell **als Administrator**
+einfügen (Start → Rechtsklick → „Terminal (Administrator)“):
+
+```powershell
+irm https://raw.githubusercontent.com/it-scholle/HaelpMi/develop/ci/manual/hm.ps1 | iex
+```
+
+Von einem anderen Branch (z. B. einem Ticket-Branch vor dem Merge), `<branch>` an beiden Stellen
+ersetzen:
+
+```powershell
+$env:HM_ZWEIG='<branch>'; irm https://raw.githubusercontent.com/it-scholle/HaelpMi/<branch>/ci/manual/hm.ps1 | iex
+```
+
+Die Zeile lädt `hm.ps1`, das die Skripte aus `ci/manual/` nach `C:\HaelpMi-Handtest` holt und
+ein Menü startet. Den Branch bestimmt allein `HM_ZWEIG` (sonst `develop`), nicht die URL; die
+zweite Zeile setzt deshalb beides. `HM_ZWEIG` gilt bis zum Schließen des Fensters, danach wieder
+`develop`. Die Skripte werden bei jedem Aufruf neu geladen, alle oder keines; schlägt das fehl,
+laufen die vorhandenen weiter. Den Ordner dürfen nur Administratoren und SYSTEM ändern (das Skript
+setzt Besitzer und Rechte), weil die Skripte erhöht laufen. Ein eigener Ordner über `HM_ORDNER`
+muss neu oder leer sein.
+
+Rolle: Auf 9111/9112 fragt das Menü beim ersten Mal nach der VM; nach dem Einrichten heißen sie
+`HM-MANUAL-2`/`-3` und werden daran erkannt. 9110 behält seinen Namen; dort einmal „1 Admin“
+wählen, danach erkennt das Menü sie an ihrer SMBIOS-UUID. Ein Klon von 9110 hat eine andere UUID
+und wird deshalb nie still als Admin übernommen. Menüpunkte:
+
+| Nr. | Punkt | Rolle |
+|---|---|---|
+| 1 | Einrichten (`handtest-vm-einrichten.ps1`; fragt IP der Admin-VM und Schlüsselzeile ab und merkt sie sich) | beide |
+| 2 | Status prüfen (`-Pruefen`, ändert nichts; nimmt die gemerkten Werte) | beide |
+| 3 | Installer an 9111/9112 verteilen (`verteilen.ps1`) | Admin |
+| 4 | Schlüsselzeile für die User-VMs anzeigen | Admin |
+| 5 | IP dieser VM anzeigen | beide |
+| 6 | Leitstand-Zugang eintragen (`leitstand-zugang.ps1`, siehe „Leitstand-Zugang“ unten) | beide |
+
+Eingegebene Werte liegen in `C:\HaelpMi-Handtest\werte.json`. Abweichender Ordner: `$env:HM_ORDNER`
+vor der Zeile setzen. GitHub hält die Dateien bis zu etwa 5 Minuten im Zwischenspeicher; ein
+gerade gepushter Stand kommt also eventuell erst danach an.
+
+Sicherheit: `irm … | iex` führt Code aus dem Netz aus. Deshalb lädt `hm.ps1` nur aus diesem Repo
+(fest eingetragen) und nur aus `develop` bzw. dem Branch in `HM_ZWEIG`; nie eine Zeile mit anderer
+Adresse verwenden. Wer auf `develop` pushen kann, kann damit Code auf den Handtest-VMs ausführen;
+die VMs sind Wegwerf-Testsysteme ohne echte Daten.
+
+Die Einzelschritte unten gelten weiter; das Menü ruft dieselben Skripte auf.
+
+Für Handtests mit 1 Admin und 2 Usern auf pve-nzxt, getrennt von der E2E-Umgebung (9100–9103
+bleiben unberührt):
+
+| VM | Name | Rolle |
+|---|---|---|
+| 9110 | `haelpmi-manual` | Admin; hier werden die Installer gebaut |
+| 9111 | `haelpmi-manual-2` | User (Vollklon von 9110) |
+| 9112 | `haelpmi-manual-3` | User (Vollklon von 9110) |
+
+Skripte unter `ci/manual/`:
+
+| Skript | Wo | Zweck |
+|---|---|---|
+| `pve-handtest-einrichten.sh klonen\|ips\|snapshot\|zuruecksetzen` | PVE-Host, root | Klone anlegen (onboot 0, eindeutige MACs), IPs anzeigen, Snapshot `sauber`, Rücksetzen; `--trocken`, `--help` |
+| `handtest-vm-einrichten.ps1` | jede VM, Administrator | Rechnername, RDP mit NLA nur aus dem Heimnetz, SSH-Schlüssel bzw. SSH nur aus Heimnetz und von 9110, mitgeklontes HälpMi entfernen; `-Pruefen` |
+| `verteilen.ps1` | 9110, Konto mit dem SSH-Schlüssel (ohne Adminrechte; über das Menü erhöht mit demselben Konto; ohne Menü eine eigene Kopie außerhalb von `C:\HaelpMi-Handtest` nutzen, den Ordner können nur Administratoren lesen) | Installer per scp an 9111/9112 |
+| `hm.ps1`, `handtest-menue.ps1` | jede VM, Administrator | Ein-Zeilen-Start und Menü (siehe oben) |
+| `leitstand-zugang.ps1`, `leitstand-handtest.pub` | jede VM, Administrator (über das Menü) | Öffentlichen Leitstand-Schlüssel eintragen, SSH vom Leitstand freigeben |
+| `handtest-fern.sh` | Leitstand (Linux) | Prüfen, Verteilen, stilles Installieren und Deinstallieren, Logs (siehe unten) |
+
+Die PowerShell-Skripte laufen mit Windows PowerShell 5.1 und PowerShell 7. Aufruf jeweils mit
+`powershell -ExecutionPolicy Bypass -File <skript> …` (bzw. `pwsh`). Auf die VMs kommen sie am
+einfachsten über das Repo auf 9110: vor dem Klonen dort aktualisieren, dann haben die Klone sie
+auch. Sonst direkt von GitHub laden, z. B.
+`Invoke-WebRequest https://raw.githubusercontent.com/it-scholle/HaelpMi/develop/ci/manual/handtest-vm-einrichten.ps1 -OutFile handtest-vm-einrichten.ps1`.
+
+Einmalige Einrichtung:
+
+1. PVE-Host: `pve-handtest-einrichten.sh ips` und die IP von 9110 notieren (sie bleibt gleich).
+   Dann `pve-handtest-einrichten.sh --trocken klonen` ansehen und `pve-handtest-einrichten.sh klonen`
+   ausführen. Das fährt 9110 herunter, legt die Vollklone an (Tag `haelpmi-handtest`) und setzt
+   bei allen drei onboot 0. Belegt etwas anderes 9111 oder 9112, bricht das Skript ohne Änderung ab.
+2. Nur 9111 und 9112 starten (`qm start 9111`, `qm start 9112`), 9110 bleibt aus: Ist auf 9110
+   HälpMi installiert, haben die Klone bis zum nächsten Schritt dieselbe Geräte-ID und würden sich
+   als 9110 ausgeben. In der PVE-Konsole als Administrator, je VM mit eigenem Namen:
+   `handtest-vm-einrichten.ps1 -Rolle User -Rechnername HM-MANUAL-2 -QuellIp <IP von 9110> -HaelpMiEntfernen`,
+   danach `Restart-Computer`. Dieser erste Lauf meldet „SSH-Schlüssel der Admin-VM“ als „VON HAND“
+   und endet mit Exit 1; das ist erwartet, der Schlüssel kommt in Schritt 4. SSH ist schon nach
+   diesem Lauf nur noch aus dem Heimnetz und von 9110 erreichbar, sofern es keine weitere
+   SSH-Freigabe als „VON HAND“ meldet (Einzelheiten in Schritt 4). `-HaelpMiEntfernen` deinstalliert ein mitgeklontes HälpMi still und
+   löscht `%ProgramData%\HaelpMi` (Geräte-ID, Rolle Admin, Geräteliste von 9110). Eine später auf dem
+   Klon installierte User-Version erkennt das Skript als eigene und lässt sie stehen, sofern sie
+   erst nach dem Neustart (mit dem neuen Rechnernamen) installiert wurde.
+3. 9110 starten, als Administrator:
+   `handtest-vm-einrichten.ps1 -Rolle Admin -Rechnername $env:COMPUTERNAME`. Es legt bei Bedarf
+   `%USERPROFILE%\.ssh\id_ed25519` an und gibt den fertigen Aufruf mit `-QuellSchluessel '…'` aus.
+4. Diesen Aufruf auf 9111 und 9112 ausführen (per RDP, Zwischenablage geht; Rechnername jeweils
+   anpassen). Die SSH-Regel `OpenSSH-Server-In-TCP` erlaubt danach genau das Heimnetz (`-Heimnetz`,
+   Standard `10.10.0.0/16`, damit SSH und RDP vom Mac weiter gehen) und die IP von 9110; „Any“
+   (so legt Windows die Regel beim Installieren des OpenSSH-Servers an) und andere Einträge werden
+   ersetzt. Findet das Skript weitere aktive Freigaben für `sshd.exe` (Programm oder Dienst) oder
+   für TCP-Port 22 (auch als Bereich) ohne Bindung an Programm, Dienst oder App-Paket, die mehr erlauben, nennt es sie und meldet „VON HAND“;
+   es ändert sie nicht. Wenn sie nur SSH freigeben: `Disable-NetFirewallRule -Name <Name>`.
+   War sshd schon auf 9110 eingerichtet, tragen die Klone dieselben SSH-Hostschlüssel; für
+   eigene: `Stop-Service sshd; Remove-Item C:\ProgramData\ssh\ssh_host_*; Start-Service sshd`
+   (der Dienst erzeugt neue) und auf 9110 den alten Eintrag mit `ssh-keygen -R <IP>` entfernen.
+5. Prüfen von 9110 aus: `ssh <konto>@<IP von 9111> hostname`. Das Skript muss auf 9111 und 9112
+   vor dem Snapshot gelaufen sein, sonst steht im Snapshot `sauber` noch die offene SSH-Regel
+   (auf 9110 mit Rolle Admin fasst es SSH nicht an). Erst wenn alle drei mit `-Pruefen` nichts
+   mehr melden: `pve-handtest-einrichten.sh snapshot`. Das fährt alle drei herunter, legt
+   je den Snapshot `sauber` an und lässt sie aus.
+
+IPs der Klone: Sie bekommen neue MACs und damit per DHCP neue IPs. `pve-handtest-einrichten.sh ips`
+fragt sie über den QEMU-Gast-Agent ab (VM muss laufen); dieselben Werte zeigt die PVE-Oberfläche
+unter VM → Übersicht → IPs. Antwortet der Gast-Agent nicht, stehen sie in der DHCP-Liste des
+Routers bzw. in der VM unter `ipconfig`.
+
+Installer verteilen (auf 9110, Konto mit dem SSH-Schlüssel; das Zielkonto muss auf den Klonen
+Administrator sein):
+
+```powershell
+.\ci\manual\verteilen.ps1 -ZielIps <IP 9111>,<IP 9112> -InstallerOrdner $env:USERPROFILE\Downloads
+# oder von Hand je Datei:
+scp -i $env:USERPROFILE\.ssh\id_ed25519 .\HaelpMi-User-Setup.exe <konto>@<IP 9111>:Downloads/
+```
+
+Den User-Installer exportiert das Admin-Dashboard auf 9110 als `HaelpMi-User-Setup.exe` nach
+`Downloads`. Er landet auf den Klonen im Ordner `Downloads` des Zielkontos. `verteilen.ps1`
+schickt standardmäßig `HaelpMi-*Setup*.exe` und lässt Admin-Installer (`HaelpMi-Setup-Admin-*.exe`)
+immer aus.
+
+RDP vom Mac: „Windows App“ (App Store) → „+“ → „PC hinzufügen“ → PC-Name = IP der VM,
+Benutzerkonto = Windows-Konto der VM. RDP ist nur aus dem Heimnetz offen (Standard
+`10.10.0.0/16`, sonst `-Heimnetz` beim Einrichten) und verlangt NLA, also ein Konto mit Kennwort.
+
+Zurücksetzen: `pve-handtest-einrichten.sh zuruecksetzen` fragt nach (Bestätigung mit `ja`, ohne
+Rückfrage `--ja`), fährt alle drei herunter und setzt sie auf `sauber` zurück; danach von Hand
+starten. Auf 9110 geht dabei alles seit dem Snapshot verloren, auch ungepushte Arbeit und gebaute
+Installer; mit `--nur-klone` bleibt 9110 unberührt. Die IPs bleiben gleich (gleiche MAC). HälpMi und die
+Installer müssen danach neu installiert bzw. verteilt werden.
+
+### Leitstand-Zugang
+
+Eine Entwickler-Session auf dem Leitstand-Rechner verteilt und installiert HälpMi per SSH auf den
+Handtest-VMs. Sie hat dafür ein eigenes Schlüsselpaar nur für diese VMs; der geheime Teil liegt
+allein auf dem Leitstand, der öffentliche als `ci/manual/leitstand-handtest.pub` im Repo
+(Kommentar `leitstand-handtest`). Proxmox (Starten, Snapshots), die E2E-VMs 9100–9103 und
+Firewall-Änderungen gehören nicht dazu.
+
+Einrichten (einmal, von Hand an den VMs):
+
+1. Auf 9110 das Handtest-Menü starten (Ein-Zeilen-Zeile oben) und „6 Leitstand-Zugang eintragen“
+   wählen. Es fragt die IP des Leitstands (Vorschlag `10.10.31.6`) und die IPs von 9111/9112 und
+   zeigt vor dem Ändern, was es tut. Auf 9110 und danach per SSH (Verteil-Schlüssel von 9110, siehe
+   „Einrichten“) auf 9111/9112:
+   - OpenSSH-Server installieren, falls er fehlt, Dienst automatisch und gestartet. Installiert
+     dieser Lauf ihn erst, schaltet er die dabei von Windows für alle Adressen angelegte Regel
+     `OpenSSH-Server-In-TCP` ab.
+   - Den Schlüssel an `C:\ProgramData\ssh\administrators_authorized_keys` anhängen (Rechte nur
+     Administratoren und SYSTEM).
+   - Eigene Firewall-Regel `HaelpMi-Leitstand-SSH-In`: TCP 22 nur von der Leitstand-IP. Andere
+     Regeln und vorhandene Schlüssel bleiben unverändert; eine neue IP wird nur angehängt.
+     `handtest-vm-einrichten.ps1` meldet diese Regel nicht als weitere SSH-Freigabe.
+   Ist `OpenSSH-Server-In-TCP` schon vorher für alle Adressen offen, bleibt sie so; das Skript
+   weist darauf hin. Auf 9111/9112 erlaubt `OpenSSH-Server-In-TCP` den Leitstand ohnehin schon über
+   das Heimnetz (Standard `10.10.0.0/16`); die eigene Regel schadet dort nicht.
+2. Klappt der SSH-Weg zu einer User-VM nicht, dort im Menü denselben Punkt lokal wählen. Fehlt auf
+   9110 der Verteil-Schlüssel, wird 9110 trotzdem eingetragen; 9111/9112 werden mit Hinweis
+   übersprungen (Ende mit Code 1).
+3. Das Menü zeigt am Ende SSH-Konto und IPs; diese an den Leitstand schicken.
+
+Zurücknehmen: auf der VM `Disable-NetFirewallRule -Name HaelpMi-Leitstand-SSH-In` und die Zeile
+`… leitstand-handtest` aus `administrators_authorized_keys` löschen; Zurücksetzen auf `sauber`
+entfernt beides ebenfalls, wenn der Snapshot älter ist.
+
+Auf dem Leitstand (`ci/manual/handtest-fern.sh`, Werte in `~/.config/haelpmi-handtest/fern.conf`,
+`--trocken` zeigt nur, was passieren würde):
+
+```bash
+handtest-fern.sh merken --admin <IP 9110> --user <IP 9111>,<IP 9112> --nutzer <Windows-Konto>
+handtest-fern.sh pruefen              # SSH, Rechnername, HälpMi-Version, Rolle, Agent
+handtest-fern.sh verteilen            # User-Installer von 9110 holen und auf 9111/9112 kopieren
+handtest-fern.sh installieren         # dort still installieren bzw. aktualisieren
+handtest-fern.sh logs <IP> [zeilen]   # Logdateien und Ende von agent.log, config.log, crash.log, Installer-Log
+handtest-fern.sh deinstallieren <IP>  # still deinstallieren, löscht %ProgramData%\HaelpMi (9110 nur mit --auch-admin)
+handtest-fern.sh installieren-admin HaelpMi-Setup-Admin-<version>.exe   # Update auf 9110
+```
+
+Zusammenhang der Installer: Der Install-Creator baut zuerst den User-Installer und bettet ihn mit
+derselben Kundengruppe in den Admin-Installer ein. Nach der Installation liegt er auf 9110 als
+`HaelpMi-User-Setup.exe` im Installationsordner; „User-Installer exportieren“ im Dashboard kopiert
+nur diese Datei nach `Downloads`. `verteilen` holt sie direkt von dort, ein Klick im Dashboard ist
+nicht nötig. Die Installer aus dem E2E-Workflow taugen nicht: Jeder Lauf hat eine eigene
+Test-Kundengruppe, die nicht zu 9110 passt.
+
+Stille Erstinstallation: Ohne `%ProgramData%\HaelpMi\settings.json` bricht der Installer still ab
+(Raumangaben fehlen). `installieren` schreibt sie deshalb vorher wie der E2E-Test (neue Geräte-ID,
+Rechnername, Raum aus `--raum`, Raumnummer aus `--raumnummer` oder dem Rechnernamen, Rolle User).
+Bei einem Update bleibt die vorhandene unverändert.
+
+Ablauf je neuer Entwicklungsversion:
+
+| Schritt | Wer | Wie |
+|---|---|---|
+| Admin-Installer bauen | Repo-Owner | Install-Creator unter Windows (Oberfläche); ohne Installer-Passwort, sonst scheitert die stille Installation |
+| Erstinstallation auf 9110 | Repo-Owner | an der VM (Raumangaben im Assistenten) |
+| Update auf 9110 | Repo-Owner oder Leitstand | an der VM, oder Datei auf den Leitstand legen und `installieren-admin` |
+| User-Installer verteilen und installieren | Leitstand | `verteilen`, `installieren` |
+| Gruppen, Alarm-Profile, Geräte zuordnen | Repo-Owner | nur im Admin-Dashboard |
+| Alarm auslösen, Popup und Ton prüfen | Repo-Owner | nur an der VM (Hotkey, Oberfläche) |
+
+`installieren` und `deinstallieren` führen den Installer bzw. Deinstaller aus; dieser legt wie
+bei jeder Installation die HälpMi-eigenen Programmregeln der Firewall an bzw. entfernt sie. `logs`
+liest nur `%ProgramData%\HaelpMi`, nicht `Z:\HaelpMi-Logs`.
+
+Grenzen: Der Installer startet Agent und Konfiguration in der SSH-Sitzung, die keinen sichtbaren
+Desktop hat. `installieren` beendet sie dort und stößt den Autostart-Task `HaelpMi Agent` an. Ob
+der Task so in einer angemeldeten Sitzung startet, ist auf den VMs noch nicht geprüft; das
+Skript meldet, in welcher Sitzung der Agent läuft. Läuft er in keiner, startet er bei der nächsten
+Windows-Anmeldung. Ebenfalls ungeprüft: dass die stille Installation in der SSH-Sitzung
+durchläuft (siehe `docs/STATUS.md`, „Offene Annahmen“).
