@@ -1,3 +1,4 @@
+using HaelpMi.Core.Models;
 using HaelpMi.Installer.Tests;
 using Xunit;
 
@@ -22,4 +23,13 @@ public partial class GeraetCTests
     public Task T37_Hinweis_JetztDeinstallieren() =>
         Artefakte.SichereAsync(nameof(T37_Hinweis_JetztDeinstallieren),
             () => Dashboardwege.GeraetEntferntAufCAsync(ZweiGeraete.EigeneDeviceId()), "t37");
+
+    /// <summary>T41: Schlüssel und Ausweise nach dem Update vom Kundenstand 0.46.1.</summary>
+    [Fact, TestPriority(14), Trait("Bereich", "Migration")]
+    public Task T41_Ausweise_NachInstallationGueltig() =>
+        Artefakte.SichereAsync(nameof(T41_Ausweise_NachInstallationGueltig), () =>
+        {
+            Ausweise.Pruefe(Role.User, ZweiGeraete.EigeneDeviceId(), "installer-C.log");
+            return Task.CompletedTask;
+        });
 }

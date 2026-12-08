@@ -1,3 +1,5 @@
+using HaelpMi.Core.Vertrauen;
+
 namespace HaelpMi.Core.Models;
 
 /// <summary>
@@ -43,4 +45,13 @@ public sealed class DeploymentInfo
     /// Ersetzt den früheren fest einkompilierten Platzhalter (siehe #55).
     /// </summary>
     public required string LicensePublicKeyHex { get; set; }
+
+    /// <summary>Wurzelzertifikat der Kundengruppe (DER, hex). Leer bei Installern ohne Schlüssel und vor 1.0.</summary>
+    public string? KundenwurzelHex { get; set; }
+
+    /// <returns><c>null</c>, wenn diese Installation keine Kundenwurzel hat.</returns>
+    /// <exception cref="FormatException">Die Angabe ist kein Hex-Text.</exception>
+    /// <exception cref="System.Security.Cryptography.CryptographicException">Das Zertifikat taugt nicht als Kundenwurzel.</exception>
+    public Vertrauensanker? LadeVertrauensanker() =>
+        string.IsNullOrEmpty(KundenwurzelHex) ? null : Vertrauensanker.Lade(CustomerGroupId, Convert.FromHexString(KundenwurzelHex));
 }

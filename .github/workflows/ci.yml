@@ -149,6 +149,69 @@ jobs:
       - name: Schlüssel und Passwort im Installer
         run: ci/installer-baudaten-pruefen.ps1 -Iscc $env:ISCC
 
+  # Echte Installer mit Wegwerfschlüsseln: Schlüsselspeicher, Ausweise, Kontobindung, fester Ordner, Deinstallation.
+  installer-lebenszyklus:
+    name: Installer-Lebenszyklus (Schlüssel und Ausweise)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      DOTNET_NOLOGO: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      INNO_VERSION: 7.1.1
+      INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Inno Setup installieren (Prüfsumme wird verifiziert)
+        run: |
+          $datei = "innosetup-$env:INNO_VERSION-x64.exe"
+          $tag = 'is-' + ($env:INNO_VERSION -replace '\.', '_')
+          $pfad = Join-Path $env:RUNNER_TEMP $datei
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/$tag/$datei" -OutFile $pfad
+          $ist = (Get-FileHash $pfad -Algorithm SHA256).Hash
+          if ($ist -ne $env:INNO_SHA256) { throw "SHA256 von $datei ist $ist, erwartet $env:INNO_SHA256" }
+          $ziel = Join-Path $env:RUNNER_TEMP 'inno'
+          $p = Start-Process $pfad -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=`"$ziel`"" -PassThru
+          $p.WaitForExit()
+          if ($p.ExitCode) { throw "Inno-Setup-Installation endete mit $($p.ExitCode)" }
+          "ISCC=$(Join-Path $ziel 'ISCC.exe')" >> $env:GITHUB_ENV
+      - name: Nutzlast und Install-Creator bauen
+        run: |
+          foreach ($p in 'Agent', 'Config', 'Notify') {
+              dotnet publish "src/HaelpMi.$p/HaelpMi.$p.csproj" -c Release -r win-x64 -p:Platform=x64 --self-contained true -o installer/payload
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          dotnet build src/HaelpMi.InstallCreator -c Release -o "$env:RUNNER_TEMP/installcreator"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Installer kompilieren
+        run: |
+          $gruppe = [guid]::NewGuid()
+          $bau = Join-Path $env:RUNNER_TEMP 'bau'
+          ci/testschluessel-erzeugen.ps1 -InstallCreator "$env:RUNNER_TEMP/installcreator/HaelpMi.InstallCreator.dll" -Gruppe $gruppe -Ausgabe $bau
+          & $env:ISCC /Q "/DCustomerGroupId=$gruppe" "/DBaudaten=$bau\user" "/O$bau\admin" /FHaelpMi-User-Setup installer\HaelpMi.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $env:ISCC /Q "/DCustomerGroupId=$gruppe" "/DBaudaten=$bau\admin" "/O$bau" /FHaelpMi-Admin-Setup installer\HaelpMi-Admin.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Move-Item "$bau\admin\HaelpMi-User-Setup.exe" $bau
+          Move-Item "$bau\admin\passwort.txt" $bau
+          # Sonst fände die Suche nach liegen gebliebenen Beitrittsschlüsseln diese Vorlagen.
+          Remove-Item -Recurse "$bau\user", "$bau\admin"
+      - name: Installieren, reparieren, deinstallieren
+        run: |
+          $bau = Join-Path $env:RUNNER_TEMP 'bau'
+          ci/installer-lebenszyklus.ps1 -UserInstaller "$bau\HaelpMi-User-Setup.exe" -AdminInstaller "$bau\HaelpMi-Admin-Setup.exe" -PasswortDatei "$bau\passwort.txt" -Protokolle "$env:RUNNER_TEMP\setup-logs"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: installer-lebenszyklus-logs
+          path: ${{ runner.temp }}/setup-logs
+          retention-days: 7
+
   exec-bits:
     name: Ausführbar-Bit (Hooks, Skripte)
     runs-on: ubuntu-latest

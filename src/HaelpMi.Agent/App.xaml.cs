@@ -14,6 +14,7 @@ using HaelpMi.Core.Networking;
 using HaelpMi.Core.Runtime;
 using HaelpMi.Core.Sending;
 using HaelpMi.Core.Storage;
+using HaelpMi.Core.Vertrauen;
 using HaelpMi.UI.Windows;
 
 namespace HaelpMi.Agent;
@@ -100,6 +101,13 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // Vor jedem Log: Diese Aufrufe laufen mit Administratorrechten und sollen den für Nutzer beschreibbaren Datenordner nicht beschreiben.
+        if (Ausweisbefehle.FuehreAus(e.Args) is { } exitCode)
+        {
+            Shutdown(exitCode);
+            return;
+        }
 
         CrashLogger.InstallProcessWideHooks(nameof(HaelpMi.Agent));
         BetriebsLog.StarteFuerProzess("agent");
@@ -910,6 +918,46 @@ public partial class App : System.Windows.Application
                 "HälpMi - Autostart nicht eingerichtet",
                 "HälpMi startet nach einem Geräteneustart NICHT automatisch (Task-Planer-Registrierung fehlgeschlagen, vermutlich durch eine Richtlinie blockiert). Bitte den Systemadministrator informieren - Details im lokalen Protokoll.",
                 System.Windows.Forms.ToolTipIcon.Warning);
+        }
+
+        _ = Task.Run(PruefeAusweise);
+    }
+
+    /// <summary>
+    /// Meldet fehlende oder nicht nutzbare Schlüssel. Legt nie neue an: Windows meldet ein fehlendes Recht genauso wie einen
+    /// fehlenden Schlüssel. Alarme hängen nicht davon ab.
+    /// </summary>
+    private void PruefeAusweise()
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(_deployment.KundenwurzelHex))
+            {
+                BetriebsLog.Info("Ausweis", "Installation ohne Kundenwurzel, keine Ausweise zu prüfen.");
+                return;
+            }
+
+            var pruefung = new Eigenpruefung(new WindowsSchluesselverwaltung(), new Ausweisablage(AppContext.BaseDirectory));
+            var zwecke = DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment)
+                ? new[] { Schluesselzweck.Geraet, Schluesselzweck.Admin }
+                : [Schluesselzweck.Geraet];
+            var fehler = zwecke.Select(z => (Zweck: z, Grund: pruefung.Pruefe(z, _deployment, _settings.DeviceId))).Where(p => p.Grund is not null).ToList();
+            if (fehler.Count == 0)
+            {
+                BetriebsLog.Info("Ausweis", $"Schlüssel und Ausweise geprüft: {string.Join(", ", zwecke)}.");
+                return;
+            }
+
+            BetriebsLog.Fehler("Ausweis", string.Join("; ", fehler.Select(f => $"{f.Zweck}: {f.Grund}")));
+            Dispatcher.BeginInvoke(() => _trayIcon?.ShowBalloonTip(
+                10000,
+                "HälpMi - Reparatur nötig",
+                "Die Schlüssel dieses PCs fehlen oder sind nicht nutzbar. Alarme funktionieren weiter. Bitte den HälpMi-Installer auf diesem PC noch einmal ausführen (Reparatur).",
+                System.Windows.Forms.ToolTipIcon.Warning));
+        }
+        catch (Exception ex)
+        {
+            BetriebsLog.Fehler("Ausweis", "Prüfung der Schlüssel und Ausweise abgebrochen.", ex);
         }
     }
 

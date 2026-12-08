@@ -41,7 +41,7 @@ internal static class Installerwege
         Directory.CreateDirectory(Artefakte.Ordner);
 
         var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t28-silent.log");
-        var ergebnis = await InstallerAssistent.StarteUndFuehreDurchAsync(E2EUmgebung.InstallerPfad, $"/VERYSILENT /NORESTART /LOG=\"{log}\"",
+        var ergebnis = await InstallerAssistent.StarteUndFuehreDurchAsync(E2EUmgebung.InstallerPfad, $"/VERYSILENT /NORESTART /LOG=\"{log}\"{E2EUmgebung.PasswortParameter}",
             new AssistentOptionen { Dialoge = [new Dialogregel(TextSilentAbgelehnt, Antwort.OK)], Log = log });
         Assert.True(ergebnis.Dialoge.Count == 1, $"Stille Erstinstallation: keine Meldung mit dem Grund „{TextSilentAbgelehnt}“ (Log: {log}).");
         Assert.True(ergebnis.ExitCode is not null and not 0, $"Stille Erstinstallation endete mit Exit-Code {ergebnis.ExitCode} statt einem Fehlercode.");
@@ -50,7 +50,7 @@ internal static class Installerwege
         var logOhne = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t28-suppress.log");
         // Eine Meldung trotz /SUPPRESSMSGBOXES wird beantwortet, damit kein Installer hängen bleibt und T1 stört.
         var ohne = await InstallerAssistent.StarteUndFuehreDurchAsync(E2EUmgebung.InstallerPfad,
-            $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{logOhne}\"",
+            $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{logOhne}\"{E2EUmgebung.PasswortParameter}",
             new AssistentOptionen { Dialoge = [new Dialogregel(TextSilentAbgelehnt, Antwort.OK)], Log = logOhne });
         PruefeNichtsInstalliert("mit /SUPPRESSMSGBOXES");
         Assert.True(ohne.ExitCode is not null and not 0, $"Stille Erstinstallation mit /SUPPRESSMSGBOXES endete mit Exit-Code {ohne.ExitCode} (Log: {logOhne}).");
@@ -257,7 +257,7 @@ internal static class Installerwege
                 HaelpMiApp.BeendeAlles();
                 var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t31-wiederherstellung.log");
                 var exitCode = await Prozess.UeberShellStartenUndWartenAsync(
-                    E2EUmgebung.InstallerPfad, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{log}\"", TimeSpan.FromMinutes(10));
+                    E2EUmgebung.InstallerPfad, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{log}\"{E2EUmgebung.PasswortParameter}", TimeSpan.FromMinutes(10));
                 if (exitCode != 0 || Altstand.AgentVersion() != soll)
                 {
                     return $"[T31W] Wiederherstellung von v{soll} fehlgeschlagen: Exit-Code {exitCode}, Agent v{Altstand.AgentVersion()} (Log: {log}). " +
@@ -320,7 +320,7 @@ internal static class Installerwege
 
             var logStill = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t40-downgrade-still.log");
             var still = await InstallerAssistent.StarteUndFuehreDurchAsync(
-                E2EUmgebung.InstallerPfad, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{logStill}\"",
+                E2EUmgebung.InstallerPfad, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{logStill}\"{E2EUmgebung.PasswortParameter}",
                 new AssistentOptionen { Dialoge = [new Dialogregel(TextDowngrade, Antwort.OK)], Log = logStill });
             Assert.True(still.Dialoge.Count == 0, $"Stiller Downgrade-Versuch zeigt trotz /SUPPRESSMSGBOXES eine Meldung (Log: {logStill}).");
             Assert.True(still.ExitCode is not null and not 0, $"[T40D] Stiller Downgrade-Versuch endete mit Exit-Code {still.ExitCode} (Log: {logStill}).");
@@ -377,7 +377,9 @@ internal static class Installerwege
         var vorher = LadeEinstellungen("T32");
         Directory.CreateDirectory(Artefakte.Ordner);
 
+        var schluessel = Ausweise.Geraeteschluessel();
         await DeinstalliereAsync(geraet, "nein", datenEntfernen: false);
+        Assert.Equal(schluessel, Ausweise.Geraeteschluessel());
         Assert.True(File.Exists(AppPaths.SettingsFilePath), "Nach „Nein“ auf „Einstellungen entfernen?“ fehlt settings.json.");
         PruefeUnveraendert(vorher, "nach der Deinstallation mit „Nein“");
 
@@ -394,6 +396,7 @@ internal static class Installerwege
         HaelpMiApp.BeendeAlles();
 
         await DeinstalliereAsync(geraet, "ja", datenEntfernen: true);
+        Ausweise.PruefeEntfernt("t32");
         Assert.False(Directory.Exists(E2EUmgebung.DatenOrdner), $"Nach „Ja“ auf „Einstellungen entfernen?“ existiert {E2EUmgebung.DatenOrdner} noch.");
         var regeln = Prozess.PowerShell("@(Get-NetFirewallRule -DisplayName 'HälpMi Agent','HälpMi Konfiguration' -ErrorAction SilentlyContinue).Count").Trim();
         Assert.True(regeln == "0", $"Nach der Deinstallation sind noch {regeln} HälpMi-Firewall-Regeln vorhanden.");
@@ -442,6 +445,7 @@ internal static class Installerwege
         try
         {
             await DeinstalliereAsync(geraet, "t38", datenEntfernen: true);
+            Ausweise.PruefeEntfernt("t38");
 
             await InstalliereRolleAsync(userSetup, Role.User, geraet, "1-user", erstinstallation: true);
             if (E2EUmgebung.LizenzPfad is { } lizenz)
@@ -454,12 +458,14 @@ internal static class Installerwege
 
             await InstalliereRolleAsync(E2EUmgebung.InstallerPfad, Role.Admin, geraet, "2-admin", erstinstallation: false);
             PruefeUnveraendert(vorher, "nach dem Admin-Setup über dem User-Setup");
+            Ausweise.Pruefe(Role.Admin, vorher.DeviceId, "t38-2-admin");
             await StarteAgentRechtelosAsync();
             await Bedienwege.TrayUndStartmenueAsync(Role.Admin);
             await Bedienwege.RolleInEinstellungenAsync(Role.Admin);
 
             await InstalliereRolleAsync(userSetup, Role.User, geraet, "3-user", erstinstallation: false);
             PruefeUnveraendert(vorher, "nach dem User-Setup über dem Admin-Setup");
+            Ausweise.Pruefe(Role.User, vorher.DeviceId, "t38-3-user");
             await StarteAgentRechtelosAsync();
             await Bedienwege.TrayUndStartmenueAsync(Role.User);
             await Bedienwege.RolleInEinstellungenAsync(Role.User);
@@ -488,7 +494,7 @@ internal static class Installerwege
         await PruefeFensterNachFertigstellenAsync(rolle);
     }
 
-    private static Task DeinstalliereAsync(string geraet, string fall, bool datenEntfernen)
+    public static Task DeinstalliereAsync(string geraet, string fall, bool datenEntfernen)
     {
         var verknuepfung = DeinstallVerknuepfung();
         return PruefeDeinstallationAsync(fall, datenEntfernen, verknuepfung,
@@ -561,21 +567,21 @@ internal static class Installerwege
     }
 
     /// <summary>Wie nach T1/T24: der vom Installer gestartete Agent läuft mit dessen Token, die Tests brauchen ihn rechtelos.</summary>
-    private static async Task StarteAgentRechtelosAsync()
+    public static async Task StarteAgentRechtelosAsync()
     {
         await Task.Delay(TimeSpan.FromSeconds(3));
         HaelpMiApp.BeendeAlles();
         await HaelpMiApp.StarteAgentAsync();
     }
 
-    private static OwnSettings LadeEinstellungen(string test)
+    public static OwnSettings LadeEinstellungen(string test)
     {
         Assert.True(File.Exists(AppPaths.SettingsFilePath), $"settings.json fehlt - {test} braucht die Installation aus T1.");
         return JsonFileStore.Load<OwnSettings>(AppPaths.SettingsFilePath)
             ?? throw new InvalidOperationException("settings.json ist nicht lesbar.");
     }
 
-    private static void PruefeUnveraendert(OwnSettings vorher, string wann)
+    public static void PruefeUnveraendert(OwnSettings vorher, string wann)
     {
         var jetzt = JsonFileStore.Load<OwnSettings>(AppPaths.SettingsFilePath);
         Assert.True(jetzt is not null, $"settings.json fehlt {wann}.");
@@ -597,7 +603,7 @@ internal static class Installerwege
     }
 
     /// <summary>Version des Kundenstands aus dem Dateinamen, den der Workflow vergibt (HaelpMi-User-Setup-0.46.1.exe).</summary>
-    private static Version KundenstandVersion(string installer)
+    public static Version KundenstandVersion(string installer)
     {
         var treffer = System.Text.RegularExpressions.Regex.Match(Path.GetFileNameWithoutExtension(installer), @"(\d+)\.(\d+)\.(\d+)$");
         Assert.True(treffer.Success, $"Version des Kundenstands nicht aus dem Dateinamen lesbar: {installer}");

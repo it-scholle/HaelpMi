@@ -27,7 +27,7 @@ internal static class Installation
     {
         var installer = E2EUmgebung.InstallerPfad;
         Assert.True(File.Exists(installer), $"Installer fehlt: {installer}");
-        var update = E2EUmgebung.KundenstandInstaller is not null && File.Exists(AppPaths.SettingsFilePath);
+        var update = geraet == "C" && E2EUmgebung.KundenstandInstaller is not null && File.Exists(AppPaths.SettingsFilePath);
         Assert.True(update || !File.Exists(AppPaths.SettingsFilePath),
             "settings.json existiert schon - VM ist nicht auf clean-base, eine Erstinstallation lässt sich so nicht prüfen.");
 
@@ -60,6 +60,7 @@ internal static class Installation
             });
             Assert.True(ergebnis.ExitCode == 0, $"Installer endete mit Exit-Code {ergebnis.ExitCode}, Log: {log}");
             Assert.True(update || ergebnis.RaumSeiteGesehen, $"Die Raum-Seite fehlte bei der Erstinstallation, Log: {log}");
+            Ausweise.PruefeKontoVorschlag(rolle, ergebnis, log);
             Assert.True(ergebnis.FertigHakenGesehen, $"Die Fertig-Seite mit dem Haken zum Öffnen kam nicht, Log: {log}");
             Erstinstallation.PruefeSetupLog(log, MarkeLaufzeitfehler, settingsNeu: !update);
         }
@@ -73,7 +74,7 @@ internal static class Installation
             }
 
             var exitCode = await Prozess.UeberShellStartenUndWartenAsync(
-                installer, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{log}\"", InstallerTimeout);
+                installer, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{log}\"{E2EUmgebung.PasswortParameter}", InstallerTimeout);
             Assert.True(exitCode == 0, $"Installer endete mit Exit-Code {exitCode}, Log: {log}");
         }
 
@@ -276,7 +277,7 @@ internal static class Installation
             Directory.CreateDirectory(Artefakte.Ordner);
             var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-reparatur.log");
             var exitCode = await Prozess.UeberShellStartenUndWartenAsync(
-                E2EUmgebung.InstallerPfad, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{log}\"", InstallerTimeout);
+                E2EUmgebung.InstallerPfad, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{log}\"{E2EUmgebung.PasswortParameter}", InstallerTimeout);
             Assert.True(exitCode == 0, $"Reparatur-Installation endete mit Exit-Code {exitCode}, Log: {log}");
 
             PruefeKeineBlockregel(agentExe, HaelpMiApp.KonfigExe);

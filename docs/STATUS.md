@@ -28,7 +28,7 @@ Stand: 2026-12-08
   - DoD 4: CI (Build, Unit-Tests, gitleaks) grün, zuletzt auf dem RC-Stand (develop v0.47.40 plus
     Doku und Version 0.48.0): [45956263306](https://github.com/it-scholle/HaelpMi/actions/runs/45956263306).
 - Entwicklung läuft auf `develop` (GitHub-Default) mit PATCH-Version und Tag pro Merge, Stand
-  v0.48.27 (Release-Kandidat 0.48.21 plus InstallCreator mit Vaultwarden, #248, Plan für Auto-Update und Absicherung, #4, samt Machbarkeitsbericht, #317, stabilere Wartezeit in T17, #336, Vertrauenskern, #318, und Kundenwurzel im InstallCreator, #319). Milestone `v1.0` (geplant 08.01.2027). Alarmweg einschließlich
+  v0.48.28 (Release-Kandidat 0.48.21 plus InstallCreator mit Vaultwarden, #248, Plan für Auto-Update und Absicherung, #4, samt Machbarkeitsbericht, #317, stabilere Wartezeit in T17, #336, Vertrauenskern, #318, Kundenwurzel im InstallCreator, #319, und Schlüssel und Ausweise bei der Installation, #320). Milestone `v1.0` (geplant 08.01.2027). Alarmweg einschließlich
   Schließpfad (#136, #36), Empfangsbestätigung (#37, #182), Wiederholungstakt (#177), Erreichbarkeit
   beim Start (#73), Firewall (#150, #222), Erstinstallation (#229), Lizenz- und Sperrhinweise (#133,
   #179, #180, #181, #183), Betriebs-Log (#227, #214), „Kein Empfänger eingestellt!“ (#232) und
@@ -40,9 +40,8 @@ Stand: 2026-12-08
   manuell per Installer.
 - Beschlossen am 2026-12-07: Auto-Update und signierte Konfiguration (#15) kommen in 1.0
   (`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`, Plan `docs/plan/sicherheit-update-1.0.md`,
-  Sammel-Ticket #331). Im Produkt noch nicht umgesetzt: Update-Installer, Admin-Signatur, Reserve- und
-  Geräteschlüssel und die neuen Audit-Ereignisse aus `AGENTS.md`
-  Teil B fehlen im Code, ebenso Geräteausweise (bis dahin ist die Rolle eine Selbstauskunft des Geräts).
+  Sammel-Ticket #331). Im Produkt noch nicht umgesetzt: Update-Installer, Admin-Signatur, Reserveschlüssel und die neuen Audit-Ereignisse aus `AGENTS.md`
+  Teil B fehlen im Code. Die Geräteausweise (#320) prüft im Netz noch niemand; bis dahin ist die Rolle eine Selbstauskunft des Geräts.
   Der Termin 08.01.2027 ist laut Plan damit nicht haltbar.
 - Machbarkeit unter Windows geprüft (#317, AP 0): keine Grundannahme widerlegt, neun Planänderungen eingearbeitet,
   vier Punkte offen (in #320, #323 und #325). Bericht: `docs/plan/ap0-machbarkeit.md`.
@@ -50,8 +49,10 @@ Stand: 2026-12-08
   Vertrauensliste und Replay-Schutz in `HaelpMi.Core/Vertrauen`, noch ohne Wirkung im Produkt. Formate und
   Pflichten der Aufrufer: `docs/wissen/vertrauenskern.md`.
 - InstallCreator (#319, AP 2): Kundenwurzel, Beitrittsschlüssel und Vertrauensliste je Kundengruppe im Tresor (Schema 2),
-  Schlüssel in den Installern, Pflichtpasswort für den Admin-Installer. Die Installation nutzt die Schlüssel
-  erst mit #320: `docs/wissen/installer-schluessel.md`.
+  Schlüssel in den Installern, Pflichtpasswort für den Admin-Installer.
+- Schlüssel und Ausweise bei der Installation (#320, AP 3): Jeder PC bekommt einen eigenen Schlüssel und Ausweis, der Admin-Schlüssel gehört dem im
+  Installer bestätigten Windows-Konto, der Installationsordner ist fest. Signiert wird damit noch nichts (AP 4). Offen: Sammel-E2E
+  (T41, T42 noch nie gelaufen) und der Handtest mit fremdem Administrator (Alpha-Testplan). `docs/wissen/installer-schluessel.md`.
 - E2E deckt die Kundenaktionen über den Kundenweg ab (#259): Installation, Reparatur, Update vom
   Kundenstand 0.46.1, Downgrade, Deinstallation über das Startmenü, Tray, Einstellungen und die
   Dashboard-Aktionen laufen per Doppelklick bzw. Klick (T1, T28 bis T40). Inventar mit Abdeckung,

@@ -12,8 +12,16 @@ internal static class E2EUmgebung
     public static string InstallerPfad => Env("HAELPMI_E2E_INSTALLER")
         ?? throw new InvalidOperationException("HAELPMI_E2E_INSTALLER ist nicht gesetzt (Pfad zur Installer-exe für dieses Gerät).");
 
+    /// <summary>Passwort des Admin-Installers aus passwort.txt neben der Installer-exe; null bei Installern ohne Schlüssel (User, ältere Stände).</summary>
+    public static string? InstallerPasswort => Path.Combine(Path.GetDirectoryName(InstallerPfad)!, "passwort.txt") is var datei && File.Exists(datei)
+        ? File.ReadAllText(datei).Trim()
+        : null;
+
+    /// <summary>Zusatz für stille Läufe von <see cref="InstallerPfad"/>, sonst leer.</summary>
+    public static string PasswortParameter => InstallerPasswort is { } passwort ? $" /PASSWORD={passwort}" : string.Empty;
+
     /// <summary>
-    /// User-Installer des Kundenstands (0.46.1, gleiche Kundengruppe) für den Update-Test T30, nur auf C und ohne
+    /// Installer des Kundenstands (0.46.1, gleiche Kundengruppe, Rolle dieses Geräts) für T30 (C) und T42 (A, B), nur ohne
     /// <c>produkt_ref</c>; sonst null. Der Workflow legt genau eine .exe in den Ordner aus HAELPMI_E2E_KUNDENSTAND.
     /// </summary>
     public static string? KundenstandInstaller => Env("HAELPMI_E2E_KUNDENSTAND") is { } ordner && Directory.Exists(ordner)

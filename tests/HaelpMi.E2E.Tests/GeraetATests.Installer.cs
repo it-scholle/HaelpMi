@@ -11,11 +11,20 @@ public partial class GeraetATests
     [Fact, TestPriority(165), Trait("Bereich", "Installer")]
     public Task T29_Reparatur_UeberAssistent() =>
         Artefakte.SichereAsync(nameof(T29_Reparatur_UeberAssistent),
-            () => Installerwege.ReparaturUeberAssistentAsync(Role.Admin, "A"));
+            () => Ausweise.ReparaturBehaeltSchluesselAsync(Role.Admin, "A"));
 
-    /// <summary>Als letzter Test auf A, nach T27: A bekommt eine neue Geräte-ID und ist danach ein User-Gerät.</summary>
+    /// <summary>Vor T42, nach T27: A bekommt eine neue Geräte-ID und ist danach ein User-Gerät.</summary>
     [Fact, TestPriority(180), Trait("Bereich", "Installer")]
     public Task T38_Rollenwechsel_AdminSetupUeberUserSetup() =>
         Artefakte.SichereAsync(nameof(T38_Rollenwechsel_AdminSetupUeberUserSetup),
             () => Installerwege.RollenwechselAsync("A"));
+
+    /// <summary>T41: Schlüssel und Ausweise nach der Erstinstallation.</summary>
+    [Fact, TestPriority(14), Trait("Bereich", "Migration")]
+    public Task T41_Ausweise_NachInstallationGueltig() =>
+        Artefakte.SichereAsync(nameof(T41_Ausweise_NachInstallationGueltig), () =>
+        {
+            Ausweise.Pruefe(Role.Admin, ZweiGeraete.EigeneDeviceId(), "installer-A.log");
+            return Task.CompletedTask;
+        });
 }

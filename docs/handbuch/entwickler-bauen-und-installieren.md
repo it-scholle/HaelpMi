@@ -208,7 +208,7 @@ In der App:
    **das** ist die eine Datei für den Sysadmin.
 4. Links erscheint das Passwort für genau diesen Installer. Jetzt kopieren und auf getrenntem Weg
    weitergeben (z. B. am Telefon). Es wird nirgends gespeichert; geht es verloren, den Installer neu
-   bauen. Nötig ist Inno Setup 6.4 oder neuer.
+   bauen. Nötig ist Inno Setup 6.7 oder neuer.
 
 Das Protokollfenster zeigt die verwendete Kunden-Gruppen-ID (nie das Passwort - das landet
 absichtlich nirgends, auch nicht im Log).

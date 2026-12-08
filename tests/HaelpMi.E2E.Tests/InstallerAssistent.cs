@@ -47,6 +47,11 @@ internal sealed class AssistentErgebnis
 {
     public bool RaumSeiteGesehen { get; set; }
 
+    public bool PasswortEingegeben { get; set; }
+
+    /// <summary>Vorgeschlagenes Konto auf der Kontoseite des Admin-Installers; null, wenn sie nicht kam.</summary>
+    public string? VorgeschlagenesKonto { get; set; }
+
     public bool FertigHakenGesehen { get; set; }
 
     /// <summary>Texte der beantworteten Meldungen in ihrer Reihenfolge.</summary>
@@ -212,6 +217,18 @@ internal static class InstallerAssistent
                 await FuelleRaumSeiteAsync(automation, pids, assistent, optionen, ergebnis);
             }
 
+            if (assistent is not null && !ergebnis.PasswortEingegeben && Passwortfeld(assistent) is { } passwortfeld)
+            {
+                passwortfeld.Text = E2EUmgebung.InstallerPasswort
+                    ?? throw new InvalidOperationException("Der Installer verlangt ein Passwort, passwort.txt fehlt neben der Installer-exe.");
+                ergebnis.PasswortEingegeben = true;
+            }
+
+            if (assistent is not null && ergebnis.VorgeschlagenesKonto is null && Gilt(() => Sichtbar(assistent, "Windows-Konto (Domäne\\Name):")))
+            {
+                ergebnis.VorgeschlagenesKonto = SichtbareFelder(assistent).Single().AsTextBox().Text;
+            }
+
             assistentGesehen |= assistent is not null;
             var knopf = assistent is null ? null : Weiterknopf(assistent);
             if (assistent is not null && knopf is null && Seitenkennung(assistent) is var ohneKnopf && ohneKnopf != letzteProtokollSeite)
@@ -284,6 +301,21 @@ internal static class InstallerAssistent
 
         felder[0].Text = optionen.Raum!;
         felder[1].Text = optionen.Raumnummer ?? string.Empty;
+    }
+
+    private static List<AutomationElement> SichtbareFelder(AutomationElement assistent) =>
+        assistent.FindAllDescendants(cf => cf.ByControlType(ControlType.Edit)).Where(e => Gilt(() => !Verdeckt(e))).ToList();
+
+    private static TextBox? Passwortfeld(AutomationElement assistent)
+    {
+        try
+        {
+            return SichtbareFelder(assistent).FirstOrDefault(f => f.Properties.IsPassword.ValueOrDefault)?.AsTextBox();
+        }
+        catch (Exception ex) when (IstUiaFehler(ex))
+        {
+            return null; // Seite wechselt gerade, die nächste Runde sieht den neuen Stand.
+        }
     }
 
     private static List<TextBox> Raumfelder(AutomationElement assistent)

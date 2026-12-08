@@ -132,7 +132,10 @@ JSON via `System.Text.Json`, atomar geschrieben (Temp-Datei + `File.Replace` mit
 | `config-history.json` | Änderungshistorie inkl. Undo-Snapshots |
 | `update-lockout.json` | Kill-Switch-Zustand der Update-Pipeline |
 | `lizenz.json`, `lizenz-pending.json`, `license-reminder.json` | Lizenzstand des Geräts |
-| `{app}\deployment.json`, `installed-by.json` | Installer-fixe Werte (CustomerGroupId, Role, IsTestInstaller) |
+| `{app}\deployment.json` | Installer-fixe Werte (CustomerGroupId, Role, IsTestInstaller, Kundenwurzel) |
+| `{app}\installed-by.json` | Konto mit Zugang zum Dashboard (Name und SID; es zählt die SID) |
+| `{app}\ausweise.json`, `vertrauensliste.bin` | Ausweise des PCs und Vertrauensliste, öffentlich; geschrieben nur vom Installer |
+| Windows-Schlüsselspeicher (Maschine) | `HaelpMi.Geraeteschluessel`, auf Admin-PCs zusätzlich `HaelpMi.Adminschluessel`; nicht exportierbar, siehe `docs/wissen/installer-schluessel.md` |
 | `audit.log`, `crash.log` | Logs, siehe `docs/betrieb.md` |
 
 Install-Creator (nur Entwickler-Rechner): Kunden, Lizenzen, Schlüsselpaare und die Historie der

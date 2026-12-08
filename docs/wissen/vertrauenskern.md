@@ -1,8 +1,8 @@
 # Vertrauenskern (`HaelpMi.Core/Vertrauen`)
 
 Prüft Signaturen, Ausweise und Rollen für signierte Konfiguration, Update-Freigabe und Vertrauensliste. Grundlage ist
-der Plan „Auto-Update und Absicherung für 1.0“ (Abschnitt A). Noch ohne Wirkung im Produkt: Kein Programmteil ruft den
-Kern bisher auf.
+der Plan „Auto-Update und Absicherung für 1.0“ (Abschnitt A). Bisher nutzt ihn nur die Installation
+(`installer-schluessel.md`); Konfiguration und Updates sind noch nicht signiert.
 
 ## Umschlag
 

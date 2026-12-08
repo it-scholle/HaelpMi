@@ -87,6 +87,12 @@ Source: "UserInstallerPayload\HaelpMi-User-Setup.exe"; DestDir: "{app}"; Flags: 
 #endif
 #endif
 
+#ifndef HaelpMiAdminInstall
+[InstallDelete]
+; Rest einer Admin-Installation; der User-Installer enthält den Beitrittsschlüssel für User-PCs.
+Type: files; Name: "{app}\HaelpMi-User-Setup.exe"
+#endif
+
 [Registry]
 ; Installer bis 0.46.1 suchen die installierte Version wegen eines Klammerfehlers unter „{{4B6C…}_is1“ statt unter dem
 ; Schlüssel, den Inno anlegt. Steht sie auch dort, brechen sie selbst mit „neuere Version installiert“ ab, statt die
@@ -100,12 +106,9 @@ Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\{#Altst
 ; Admin-Installer: derselbe Prozess, aber mit --open-dashboard direkt ins Dashboard, daher
 ; auch anders benannt, damit der Unterschied schon am Startmenü-Eintrag sichtbar ist.
 #ifdef HaelpMiAdminInstall
-; Issue #10: bewusst {userprograms} statt {group} (das unter PrivilegesRequired=admin im
-; gemeinsamen Startmenü liegt) - dieser Eintrag darf nur beim installierenden Windows-
-; Nutzer sichtbar sein. Die eigentliche Zugriffssperre ist die Laufzeit-Prüfung in
-; HaelpMi.Config (DashboardAccessGuard, siehe --open-dashboard-Behandlung in
-; HaelpMi.Config/App.xaml.cs) - dieser Eintrag ist nur die dazu passende Sichtbarkeit.
-Name: "{userprograms}\{#MyAppName}\HälpMi Dashboard"; Filename: "{app}\{#MyConfigExeName}"; Parameters: "--open-dashboard"
+; Im Startmenü des bestätigten Kontos: {userprograms} gehört bei einer Installation mit fremdem Administratorkonto diesem
+; Administrator. Die Zugriffssperre selbst ist DashboardAccessGuard.
+Name: "{code:DashboardMenue}\{#MyAppName}\HälpMi Dashboard"; Filename: "{app}\{#MyConfigExeName}"; Parameters: "--open-dashboard"; Check: DashboardMenueBekannt
 #else
 Name: "{group}\HälpMi Konfiguration"; Filename: "{app}\{#MyConfigExeName}"
 #endif
@@ -166,13 +169,6 @@ Filename: "{app}\{#MyConfigExeName}"; Parameters: "--open-dashboard"; Descriptio
 Filename: "{app}\{#MyConfigExeName}"; Description: "HälpMi Konfiguration öffnen - hier siehst du deine Hotkeys und wen sie im Alarmfall erreichen"; Flags: nowait postinstall runasoriginaluser
 #endif
 
-[UninstallRun]
-; Mirror of EnsureFirewallRules below, run in reverse on uninstall - a stale allow-rule
-; for a program that's no longer installed is exactly the kind of leftover Pflichtenheft
-; 6. warns about avoiding.
-Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#AgentFirewallRule}"""; Flags: runhidden; RunOnceId: "HaelpMiRemoveAgentRule"
-Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#ConfigFirewallRule}"""; Flags: runhidden; RunOnceId: "HaelpMiRemoveConfigRule"
-
 [Code]
 // Compares two dotted version strings (e.g. "1.2.0" vs "1.10.0") numerically,
 // component by component - a plain string compare would wrongly rank "1.10.0" before
@@ -222,6 +218,45 @@ begin
   Result := Value;
 end;
 
+function FesterOrdner(): String;
+begin
+  Result := ExpandConstant('{autopf}\HaelpMi');
+end;
+
+// GetShortName: derselbe Ordner kann in kurzer (PROGRA~1) oder langer Schreibweise angegeben sein.
+function IstFesterOrdner(const Ordner: String): Boolean;
+begin
+  Result := CompareText(RemoveBackslash(GetShortName(RemoveBackslash(Ordner))), RemoveBackslash(GetShortName(FesterOrdner()))) = 0;
+end;
+
+// Umziehen kommt nicht infrage: Der alte Ordner kann fremde Dateien enthalten und für normale Nutzer beschreibbar sein.
+function PruefeInstallationsordner(): Boolean;
+var
+  Verlangt, Vorhanden: String;
+begin
+  Result := True;
+  Verlangt := ExpandConstant('{param:DIR|}');
+  if (Verlangt <> '') and not IstFesterOrdner(Verlangt) then
+  begin
+    Log('Abbruch: /DIR=' + Verlangt + ' ist nicht erlaubt, fester Ordner ist ' + FesterOrdner());
+    SuppressibleMsgBox('HälpMi wird immer in ' + FesterOrdner() + ' installiert. Bitte den Installer ohne /DIR starten.', mbError, MB_OK, IDOK);
+    Result := False;
+    Exit;
+  end;
+
+  if RegQueryStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#MyAppGuid}_is1', 'Inno Setup: App Path', Vorhanden)
+    and (Vorhanden <> '') and DirExists(Vorhanden) and not IstFesterOrdner(Vorhanden) then
+  begin
+    Log('Abbruch: HälpMi ist in ' + Vorhanden + ' installiert, fester Ordner ist ' + FesterOrdner());
+    SuppressibleMsgBox('HälpMi ist auf diesem PC in einem anderen Ordner installiert:' + #13#10 + Vorhanden + #13#10#13#10 +
+      'Ab dieser Version liegt HälpMi aus Sicherheitsgründen immer in ' + FesterOrdner() + '.' + #13#10#13#10 +
+      'So geht es weiter:' + #13#10 +
+      '1. HälpMi unter „Installierte Apps“ deinstallieren. Die Frage, ob auch Einstellungen und Geräteliste entfernt werden sollen, mit „Nein“ beantworten.' + #13#10 +
+      '2. Diesen Installer noch einmal starten. Raum, Lizenz und Konfiguration bleiben erhalten.', mbError, MB_OK, IDOK);
+    Result := False;
+  end;
+end;
+
 function InitializeSetup(): Boolean;
 var
   InstalledVersion: String;
@@ -262,6 +297,9 @@ begin
     // Comparison < 0: an older version is installed - this is a genuine update, proceed
     // without asking (FR-28: "bietet Update statt Neuinstallation an").
   end;
+
+  if Result then
+    Result := PruefeInstallationsordner();
 
   // FR-37: Raumbezeichnung/Raumnummer sind Pflichtangaben bei der Ersteinrichtung (siehe
   // RoomPage unten) - die kann ein unbeaufsichtigter/silent-Lauf naturgemäß nicht
@@ -413,6 +451,8 @@ begin
   SaveStringsToUTF8FileWithoutBOM(FileName, Lines, False);
 end;
 
+#include "HaelpMiAusweise.iss.inc"
+
 // Models.Role: User = 0, Admin = 1 (System.Text.Json serialisiert Enums standardmäßig als
 // Zahl, siehe HaelpMi.Core/Storage/JsonFileStore.cs). HaelpMiAdminInstall unterscheidet
 // HaelpMi.iss (User-Installer) von HaelpMi-Admin.iss (Admin-Installer, siehe FR-35) -
@@ -471,7 +511,8 @@ begin
     '  "CustomerNumber": {#CustomerNumber},' + #13#10 +
     '  "Role": ' + GetRoleValue() + ',' + #13#10 +
     '  "IsTestInstaller": {#IsTestInstaller},' + #13#10 +
-    '  "LicensePublicKeyHex": "{#LicensePublicKeyHex}"' + #13#10 +
+    '  "LicensePublicKeyHex": "{#LicensePublicKeyHex}",' + #13#10 +
+    '  "KundenwurzelHex": "' + KundenwurzelHex() + '"' + #13#10 +
     '}';
 
   // Aktuell nur ASCII-Inhalte (GUID/Zahlen), aber aus Konsistenz mit WriteSettingsJson
@@ -479,22 +520,25 @@ begin
   SaveJsonUtf8(ExpandConstant('{app}\deployment.json'), Json);
 end;
 
-// Issue #10: das Admin-Dashboard darf nur beim installierenden Windows-Nutzer sichtbar/
-// startbar sein - anders als deployment.json (WriteDeploymentJson, compile-time-konstant)
-// erst zur Installationszeit bekannt, welcher Windows-Nutzer das ist. Write-once wie
-// settings.json (siehe SchreibeInstallationsdateien) - sonst könnte ein einfaches
-// "Reparieren" durch einen anderen Windows-Nutzer die Dashboard-Berechtigung stillschweigend
-// umziehen. {username} liefert laut Inno-Setup-Doku den Namen des gerade angemeldeten,
-// diesen Installer ausführenden Nutzers - identisches Format zu Environment.UserName, mit
-// dem HaelpMi.Core.Runtime.DashboardAccessGuard es zur Laufzeit vergleicht.
+// Wer das Dashboard öffnen darf (DashboardAccessGuard). Der Admin-Installer trägt bei jedem Lauf das bestätigte Konto ein;
+// der User-Installer hat keine Kontoseite und schreibt die Datei nur, wenn sie fehlt.
 procedure WriteInstalledByJson();
 var
   Json: String;
 begin
+#ifdef HaelpMiAdminInstall
+  Json :=
+    '{' + #13#10 +
+    '  "InstallingUserName": "' + JsonEscape(NameOhneDomaene(KontoName)) + '",' + #13#10 +
+    '  "InstallingAccount": "' + JsonEscape(KontoName) + '",' + #13#10 +
+    '  "InstallingUserSid": "' + KontoSid + '"' + #13#10 +
+    '}';
+#else
   Json :=
     '{' + #13#10 +
     '  "InstallingUserName": "' + JsonEscape(ExpandConstant('{username}')) + '"' + #13#10 +
     '}';
+#endif
 
   SaveJsonUtf8(ExpandConstant('{app}\installed-by.json'), Json);
 end;
@@ -520,6 +564,9 @@ begin
     'Admin-Dashboard ändern.');
   RoomPage.Add('Raumbezeichnung:', False);
   RoomPage.Add('Raumnummer:', False);
+#ifdef HaelpMiAdminInstall
+  ErzeugeKontoSeite(RoomPage.ID);
+#endif
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
@@ -558,6 +605,64 @@ begin
       Result := False;
     end;
   end;
+#ifdef HaelpMiAdminInstall
+  if CurPageID = KontoSeite.ID then
+    Result := UebernimmKonto();
+#endif
+end;
+
+// Für einen PowerShell-String in einfachen Anführungszeichen (z. B. /DIR mit Apostroph im Pfad).
+function PsLiteral(Wert: String): String;
+begin
+  Result := Wert;
+  StringChangeEx(Result, '''', '''''', True);
+  Result := '''' + Result + '''';
+end;
+
+// Vor dem Kopieren: In einem für normale Nutzer beschreibbaren Ordner können fremde DLLs liegen, die HaelpMi.Agent.exe
+// erhöht laden würde. Das installierende Konto ist selbst Administrator und darf deshalb Rechte haben. Auch ein
+// Fehler der Prüfung bricht ab: SetzeOrdnerrechte überschreibt die Rechte später, danach wäre nichts mehr zu erkennen.
+function PruefeVorhandenenOrdner(): String;
+var
+  Skript: String;
+  ResultCode: Integer;
+begin
+  Result := '';
+  if not DirExists(FesterOrdner()) then
+    Exit;
+  Skript := '& { $ErrorActionPreference = ''Stop''; ' +
+    '$ok = ''S-1-5-18'', ''S-1-5-32-544'', ''S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'', [Security.Principal.WindowsIdentity]::GetCurrent().User.Value; ' +
+    '$sid = [Security.Principal.SecurityIdentifier]; $o = ' + PsLiteral(FesterOrdner()) + '; ' +
+    '@(Get-Item -LiteralPath $o -Force) + @(Get-ChildItem -LiteralPath $o -Recurse -Force) | ForEach-Object { ' +
+    'if ($_.Attributes -band 1024) { exit 3 }; $r = $_.GetAccessControl(''Owner, Access''); ' +
+    'if ($ok -notcontains $r.GetOwner($sid).Value) { exit 3 }; ' +
+    'foreach ($a in $r.GetAccessRules($true, $true, $sid)) { $k = $a.IdentityReference.Value; ' +
+    'if ($a.AccessControlType -eq ''Allow'' -and $ok -notcontains $k -and ([int]$a.FileSystemRights -band 0x500D0046) ' +
+    '-and -not ($k -eq ''S-1-3-0'' -and ([int]$a.PropagationFlags -band 2))) { exit 3 } } }; exit 0 }';
+  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + Skript + '"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    ResultCode := -1;
+  Log(Format('Rechte des vorhandenen Programmordners prüfen -> Rückgabecode %d', [ResultCode]));
+  if ResultCode <> 0 then
+    Result := 'Der Ordner ' + FesterOrdner() + ' ist nicht ausreichend geschützt oder lässt sich nicht prüfen.' + #13#10#13#10 +
+      'So geht es weiter:' + #13#10 +
+      '1. HälpMi unter „Installierte Apps“ deinstallieren. Die Frage, ob auch Einstellungen und Geräteliste entfernt werden sollen, mit „Nein“ beantworten.' + #13#10 +
+      '2. Den Ordner ' + FesterOrdner() + ' löschen, falls es ihn noch gibt.' + #13#10 +
+      '3. Diesen Installer noch einmal starten. Raum, Lizenz und Konfiguration bleiben erhalten.';
+end;
+
+// Letzte Prüfung vor dem Kopieren, auch für Angaben aus /LOADINF.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if not IstFesterOrdner(WizardDirValue()) then
+    Result := 'HälpMi wird immer in ' + FesterOrdner() + ' installiert. Bitte den Installer ohne Ordnerangabe starten.'
+  else
+    Result := PruefeVorhandenenOrdner();
+#ifdef HaelpMiAdminInstall
+  if (Result = '') and (KontoSid = '') then
+    Result := 'Es steht nicht fest, welches Windows-Konto das Dashboard öffnen darf. Bitte den Installer mit /KONTO=Domäne\Name starten.';
+#endif
 end;
 
 // Schreibt den netsh-Rückgabecode ins Setup-Log (/LOG), damit eine fehlende Regel ohne Nachstellen
@@ -570,14 +675,6 @@ begin
     Log(Format('netsh %s -> Rückgabecode %d', [Params, ResultCode]))
   else
     Log(Format('netsh %s -> nicht gestartet: %s', [Params, SysErrorMessage(ResultCode)]));
-end;
-
-// Für einen PowerShell-String in einfachen Anführungszeichen (z. B. /DIR mit Apostroph im Pfad).
-function PsLiteral(Wert: String): String;
-begin
-  Result := Wert;
-  StringChangeEx(Result, '''', '''''', True);
-  Result := '''' + Result + '''';
 end;
 
 // Entfernt nur lokale (PersistentStore) Inbound-Block-Regeln, deren Programm genau eine HälpMi-.exe
@@ -642,8 +739,7 @@ var
   InstallationsdateienGeschrieben: Boolean;
 
 // Schreibt bei jedem Lauf eine Setup-Log-Zeile je Datei, damit die Reihenfolge zum ersten [Run]-Start nachprüfbar ist.
-// settings.json und installed-by.json nur beim ersten Mal (siehe WriteSettingsJson, WriteInstalledByJson),
-// deployment.json bei jedem Lauf (siehe WriteDeploymentJson).
+// settings.json nur beim ersten Mal, deployment.json bei jedem Lauf; installed-by.json siehe WriteInstalledByJson.
 procedure SchreibeInstallationsdateien();
 begin
   if not FileExists(ExpandConstant('{commonappdata}\HaelpMi\settings.json')) then
@@ -654,6 +750,11 @@ begin
   else
     Log('Installationsdatei vorhanden, unverändert: settings.json');
 
+#ifdef HaelpMiAdminInstall
+  EntferneAlteVerknuepfung();
+  WriteInstalledByJson();
+  Log('Installationsdatei geschrieben: installed-by.json');
+#else
   if not FileExists(ExpandConstant('{app}\installed-by.json')) then
   begin
     WriteInstalledByJson();
@@ -661,6 +762,7 @@ begin
   end
   else
     Log('Installationsdatei vorhanden, unverändert: installed-by.json');
+#endif
 
   WriteDeploymentJson();
   Log('Installationsdatei geschrieben: deployment.json');
@@ -672,6 +774,8 @@ procedure BereiteErstenStartVor();
 begin
   SchreibeInstallationsdateien();
   EnsureFirewallRules();
+  SetzeOrdnerrechte();
+  RichteAusweiseEin();
 end;
 
 // Update must stop the running Agent before overwriting its files, and the [Run]
@@ -708,147 +812,13 @@ begin
   begin
     Log('Installationsdateien nicht vor einem [Run]-Start geschrieben, jetzt nachgeholt');
     SchreibeInstallationsdateien();
-  end;
-end;
-
-// --- Uninstall: remove every trace, not just {app} ---------------------------------
-// Inno only ever auto-removes {app}, the Start Menu group and the uninstall registry
-// key by itself. Three things it does NOT know about because they were created by the
-// *app*, not by Setup, and would otherwise be left behind forever:
-//   1. the running Agent process (would block deleting its own .exe/.dll files)
-//   2. the self-registered "bei Anmeldung" Task-Scheduler entry (5.7)
-//   3. %ProgramData%\HaelpMi (settings/devices/logs, maschinenweit seit Teil 2/FR-34) -
-//      real (device) data, so asked about explicitly rather than silently wiped, except
-//      in a silent uninstall where there is no one to ask and "remove everything" is the
-//      only sensible default.
-var
-  RemoveUserDataOnUninstall: Boolean;
-
-function InitializeUninstall(): Boolean;
-begin
-  Result := True;
-  if UninstallSilent() then
-    RemoveUserDataOnUninstall := True
-  else
-    RemoveUserDataOnUninstall := (SuppressibleMsgBox(
-      'Sollen auch die lokal gespeicherten Einstellungen und die Geräteliste entfernt werden?' + #13#10 +
-      '(' + ExpandConstant('{commonappdata}') + '\HaelpMi)' + #13#10#13#10 +
-      'Bei "Nein" bleiben sie erhalten - z. B. für eine spätere Neuinstallation auf diesem Rechner.',
-      mbConfirmation, MB_YESNO, IDYES) = IDYES);
-end;
-
-// Untersuchung 09.08.2026 (Fehlerbericht "im Hintergrund läuft nach dem Deinstallieren
-// immer noch eine Alarmmeldung"): Codeanalyse fand ein passendes Risiko in
-// HaelpMi.UpdateService/UpdateServiceWorker.cs - Testinstanzen des Agents aus
-// StartTest() (--update-test-port, volle AlarmFlowCoordinator-Logik, gestartet unter
-// {app}\versions\<Version>\) werden nur in einem In-Memory-Dictionary verfolgt und laufen
-// als Waise unbegrenzt weiter, falls der Update-Dienst währenddessen neu startet (siehe
-// Kommentar dort - jetzt mit eigener Aufräumroutine beim Dienststart gehärtet). Auf der
-// Entwicklungsmaschine ließ sich der Vorfall nicht selbst nachstellen (HälpMi war dort
-// gar nicht installiert) - dieses Log soll beim nächsten Auftreten harte Beweise statt
-// erneuter Vermutung liefern, bevor der Uninstaller die Spuren beseitigt. Bewusst NICHT
-// unter {commonappdata}\HaelpMi (siehe RemoveUserDataOnUninstall unten) - genau der Fall
-// "Nutzer entfernt auch die lokalen Daten" darf die Diagnose nicht mit wegwerfen.
-procedure LogUninstallDiagnostics(const Line: String);
-begin
-  SaveStringToFile(
-    ExpandConstant('{commonappdata}') + '\HaelpMi-uninstall-diagnostics.log',
-    GetDateTimeString('yyyy-mm-dd hh:nn:ss', #0, #0) + '  ' + Line + #13#10,
-    True);
-end;
-
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
-var
-  ResultCode: Integer;
-  LogPath: String;
-begin
-  if CurUninstallStep = usUninstall then
-  begin
-    LogPath := ExpandConstant('{commonappdata}') + '\HaelpMi-uninstall-diagnostics.log';
-    LogUninstallDiagnostics('=== HaelpMi {#MyAppVersion} Uninstall gestartet ===');
-    // Momentaufnahme VOR dem Aufräumen unten - genau das, was ein Support-Fall sonst nie
-    // sieht, weil taskkill/DelTree es gleich darauf beseitigen. /V (tasklist) bzw. /FO LIST
-    // (schtasks) liefern den vollen Bildpfad mit - der einzige Weg, um im Log zwischen einer
-    // regulären Instanz ({app}\...) und einer herrenlosen Testinstanz ({app}\versions\...,
-    // siehe Kommentar oben) zu unterscheiden.
-    Exec('cmd.exe', '/C tasklist /FI "IMAGENAME eq {#MyAgentExeName}" /V >> "' + LogPath + '" 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Exec('cmd.exe', '/C tasklist /FI "IMAGENAME eq {#MyConfigExeName}" /V >> "' + LogPath + '" 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Exec('cmd.exe', '/C schtasks /Query /TN "HaelpMi Agent" /V /FO LIST >> "' + LogPath + '" 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Exec('cmd.exe', '/C sc query HaelpMiUpdateService >> "' + LogPath + '" 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    if DirExists(ExpandConstant('{app}\versions')) then
-      LogUninstallDiagnostics('WARNUNG: {app}\versions existiert noch - deutet auf ein unterbrochenes Update hin (siehe UpdateServiceWorker-Kommentar).');
-    if DirExists(ExpandConstant('{app}\_previous')) then
-      LogUninstallDiagnostics('WARNUNG: {app}\_previous existiert noch - deutet auf einen unterbrochenen Swap hin.');
-
-    // Issue #61-Nachtrag (Nutzerwunsch 08.09.2026 "der Admin sollte im besten Fall auch
-    // gar nicht händisch deaktivieren müssen"): meldet die eigene Deinstallation aktiv ans
-    // Netz (Broadcast + Direct-Unicast an jeden bisher bekannten Peer, siehe
-    // DiscoveryService.AnnounceSelfRemovedAsync) - bewusst als expliziter Exec-Aufruf HIER,
-    // nicht als deklaratives [UninstallRun] (dessen Ausführungsreihenfolge relativ zu DIESEM
-    // Event-Handler nicht garantiert vor dem taskkill unten liegt): {#MyAgentExeName} matcht
-    // taskkill /IM rein nach Bilddateinamen (siehe Kommentar dort) - ein zu spät gestarteter
-    // Meldeversuch würde sich selbst mitten im Senden abschießen. ewWaitUntilTerminated
-    // erzwingt genau die Reihenfolge "erst melden, dann killen". Best-effort: ein
-    // Fehlschlag (z. B. kein Netz mehr) darf die eigentliche Deinstallation nicht
-    // aufhalten - Exec liefert dafür ohnehin nur einen Ergebniscode, kein Abbruch.
-    Exec(ExpandConstant('{app}\{#MyAgentExeName}'), '--notify-uninstall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-
-    // Bugfix 06.08.2026 ("Uninstall entfernt Programm-Ordner nicht", Fehlerbericht): hier
-    // stand bisher NUR der Agent-Kill - HaelpMi.Config.exe (Dashboard/Konfigurationsfenster,
-    // z. B. offen gelassen über das Tray-Menü "HälpMi öffnen") wurde nie beendet. Solange
-    // dieser Prozess läuft, hält er seine eigenen Dateien UND gemeinsam genutzte DLLs
-    // (HaelpMi.Core.dll, HaelpMi.UI.dll, PresentationNative_cor3.dll, ...) gesperrt - Inno
-    // überspringt gesperrte Dateien beim automatischen {app}-Aufräumen kommentarlos, wodurch
-    // der ganze Ordner nicht leer und damit nicht entfernbar wird. Gleiches Muster wie
-    // CurStepChanged oben bei der Installation, hier nur bisher vergessen.
-    Exec('taskkill.exe', '/IM {#MyConfigExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Exec('taskkill.exe', '/IM {#MyNotifyExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    // Stop the Agent first - otherwise its own files can be locked and skipped/
-    // deferred-to-reboot instead of actually being removed. taskkill /IM matcht nach reinem
-    // Bilddateinamen, unabhängig vom Pfad - trifft also auch eine herrenlose Testinstanz
-    // unter {app}\versions\... (siehe Log-Ausgabe oben), sofern sie überhaupt noch läuft.
-    Exec('taskkill.exe', '/IM {#MyAgentExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    // Task name must match AutostartRegistrar.TaskName in HaelpMi.Core exactly ("HaelpMi
-    // Agent", plain ASCII spelling - not "HälpMi") or this silently deletes nothing.
-    Exec('schtasks.exe', '/Delete /TN "HaelpMi Agent" /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    // Handles werden nach Prozessende nicht immer sofort freigegeben (gleiches Prinzip wie
-    // CurStepChanged oben und UpdateServiceWorker.ConfirmSwapAsync) - kurz warten, bevor
-    // die Dateien unter {app} gelöscht werden.
-    Sleep(500);
-
-    // Bugfix 10.09.2026 (Issue #104), REVERTIERT/korrigiert 10.09.2026 (Fehlerbericht
-    // "Uninstaller haengt bei 0% Fortschritt"): Issue #104 verlegte den vollstaendigen
-    // DelTree({app}) hierher (usUninstall, vor Innos eigener interner Loeschung), um die
-    // faelschliche UninstalledMost-Meldung zu vermeiden. Das riss dabei aber {app}\
-    // unins000.exe/unins000.dat mit weg - Innos eigenes Uninstall-Log/Datenfile, das
-    // Inno fuer die anschliessende, fortschrittsbalkengetriebene Loeschung der eigenen
-    // [Files]-Eintraege noch braucht (siehe AppPaths.FindUninstallerExecutable). Ohne
-    // diese Datei bleibt Innos interne Loeschung bei 0% haengen. Deshalb hier nur noch
-    // gezielt die konkret bekannten, nicht in [Files] registrierten Laufzeit-Artefakte
-    // vorab entfernen (nie {app} als Ganzes) - {app} enthaelt danach beim Start von Innos
-    // eigener Loeschung nur noch das, was Inno selbst kennt (inkl. unins000.*), wird also
-    // korrekt vollstaendig entfernt und zeigt die richtige Abschlussmeldung.
-    DeleteFile(ExpandConstant('{app}\installed-by.json'));
-    DeleteFile(ExpandConstant('{app}\deployment.json'));
-    DelTree(ExpandConstant('{app}\versions'), True, True, True);
-    DelTree(ExpandConstant('{app}\_previous'), True, True, True);
+    SetzeOrdnerrechte();
+    RichteAusweiseEin();
   end;
 
-  if CurUninstallStep = usPostUninstall then
-  begin
-    // Sicherheitsnetz fuer alles, was trotz obigem gezieltem Aufraeumen und Innos eigener
-    // Loeschung noch uebrig ist (z. B. eine zum Kill-Zeitpunkt noch gesperrte Datei) -
-    // laeuft bewusst erst HIER, NACH Innos eigener Loeschung/Abschlussmeldungs-Entscheidung
-    // (siehe Kommentar oben), damit unins000.exe/.dat waehrend der eigentlichen Loeschung
-    // unangetastet bleiben.
-    DelTree(ExpandConstant('{app}'), True, True, True);
-
-    if DirExists(ExpandConstant('{app}')) then
-      LogUninstallDiagnostics('WARNUNG: {app} konnte nicht vollstaendig entfernt werden (vermutlich noch eine gesperrte Datei) - siehe tasklist-Ausgabe oben.');
-
-    if RemoveUserDataOnUninstall then
-      DelTree(ExpandConstant('{commonappdata}\HaelpMi'), True, True, True);
-
-    LogUninstallDiagnostics('=== HaelpMi {#MyAppVersion} Uninstall abgeschlossen ===');
-  end;
+  // Noch einmal für die Dateien, die seit dem ersten Mal entstanden sind (Ausweise, Deinstallationsprogramm).
+  if CurStep = ssPostInstall then
+    SetzeOrdnerrechte();
 end;
+
+#include "HaelpMiDeinstallation.iss.inc"
