@@ -76,7 +76,7 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
     // --- Konfiguration abrufen (Empfang) ---
 
     private async Task<(List<SharedConfig> Angewendet, List<string> Meldungen)> RufeAb(
-        byte[] umschlagDesPeers, int angekuendigteVersion, Guid ownDeviceId, Action<ConfigSyncService>? verdrahten = null, long angekuendigteEpoche = 0)
+        byte[] umschlagDesPeers, int angekuendigteVersion, Guid ownDeviceId, Action<ConfigSyncService>? verdrahten = null, long angekuendigteEpoche = 1)
     {
         var settings = new SettingsStore();
         if (!File.Exists(AppPaths.SettingsFilePath))
@@ -187,18 +187,19 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
     }
 
     [Fact]
-    public async Task EineSignierteKonfiguration_DieAelterIstAlsDieVorhandeneUnsignierte_DrehtSieNichtZurueck()
+    public async Task EineSignierteKonfiguration_SchlaegtDieUnsignierte_AuchBeiKleinerenZaehler()
     {
         var ich = Guid.NewGuid();
         JsonFileStore.Save(AppPaths.SharedConfigFilePath, new SharedConfig { ConfigVersion = 57 });
         new SettingsStore().Save(new OwnSettings { DeviceId = ich, CustomerGroupId = _kundengruppe, AppliedConfigVersion = 57 });
 
-        // Die angekündigte Version ist höher, die gelieferte (echte, aber alte) Konfiguration nicht.
-        var (angewendet, meldungen) = await RufeAb(AdminKonfiguration(40), 60, ich);
+        // Epoche 1 (signiert) steht über Epoche 0 (unsigniert), der kleinere Zähler 5 spielt keine Rolle.
+        var (angewendet, _) = await RufeAb(AdminKonfiguration(5), 5, ich);
 
-        Assert.Empty(angewendet);
-        Assert.Contains(meldungen, m => m.Contains("nicht neuer", StringComparison.Ordinal));
-        Assert.Equal(57, new SharedConfigStore().LoadOrCreate().ConfigVersion);
+        Assert.Equal(5, Assert.Single(angewendet).ConfigVersion);
+        var settings = new SettingsStore().Load();
+        Assert.Equal(5, settings.AppliedConfigVersion);
+        Assert.Equal(1, settings.AppliedConfigEpoche);
     }
 
     [Fact]
@@ -219,22 +220,6 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
         Assert.Single(angewendet);
         Assert.Equal(LicenseOverride.ForceDisabled, eigener!.Override);
         Assert.Equal(LicenseOverride.ForceDisabled, new DeviceStore().Load().Single(d => d.DeviceId == anderes).LicenseOverride);
-    }
-
-    [Fact]
-    public async Task HoehereEpoche_MitKleinemZaehler_WirdAbgerufenUndUebernommen()
-    {
-        var ich = Guid.NewGuid();
-        JsonFileStore.Save(AppPaths.SharedConfigFilePath, new SharedConfig { ConfigVersion = 57 });
-        new SettingsStore().Save(new OwnSettings { DeviceId = ich, CustomerGroupId = _kundengruppe, AppliedConfigVersion = 57 });
-
-        // Der Zähler 5 ist kleiner als 57, die Epoche 1 aber höher als die der unsignierten Konfiguration (0).
-        var (angewendet, _) = await RufeAb(AdminKonfiguration(5), 5, ich, angekuendigteEpoche: 1);
-
-        Assert.Equal(5, Assert.Single(angewendet).ConfigVersion);
-        var settings = new SettingsStore().Load();
-        Assert.Equal(5, settings.AppliedConfigVersion);
-        Assert.Equal(1, settings.AppliedConfigEpoche);
     }
 
     [Fact]

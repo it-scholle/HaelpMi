@@ -416,6 +416,13 @@ public sealed class ConfigSyncService : IAsyncDisposable
         var angewendet = signierteBeschaedigt ? 0 : settings.AppliedConfigVersion;
         var angewendeteEpoche = signierteBeschaedigt ? 0 : settings.AppliedConfigEpoche;
 
+        // Ohne Kundenwurzel zählt wie bei 0.46.1 nur die Version.
+        if (signiert is null)
+        {
+            remoteEpoche = 0;
+            angewendeteEpoche = 0;
+        }
+
         // Gleicher Stand: nur eine Ankündigung auslösen lassen (zwei Admins mit gleichem Zähler, Konfliktregel #184).
         // Der Boot-Call-Austausch soll bei gleichem Stand nie einen Abruf auslösen.
         if (IstNichtNeuer(remoteEpoche, remoteConfigVersion, angewendeteEpoche, angewendet, signiert is not null && ausAnkuendigung))
@@ -436,6 +443,12 @@ public sealed class ConfigSyncService : IAsyncDisposable
         {
             // Re-check under the lock in case a concurrent pull already applied this or a newer version.
             settings = _settingsStore.Load();
+            if (!signierteBeschaedigt)
+            {
+                angewendet = settings.AppliedConfigVersion;
+                angewendeteEpoche = signiert is null ? 0 : settings.AppliedConfigEpoche;
+            }
+
             if (IstNichtNeuer(remoteEpoche, remoteConfigVersion, angewendeteEpoche, angewendet, signiert is not null && ausAnkuendigung))
             {
                 CatchUpWithOtherProcess(settings);
