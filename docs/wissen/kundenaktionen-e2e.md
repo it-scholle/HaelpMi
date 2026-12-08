@@ -27,14 +27,14 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | I4 | Haken auf der Fertig-Seite: „Dashboard öffnen“ (Admin) bzw. „HälpMi Konfiguration öffnen“ (User) ist vorausgewählt und öffnet das Fenster | beide | T1, T29, T30, T32, T38 | Kundenweg |
 | I5 | Stille Erstinstallation ohne `settings.json` (`/VERYSILENT` mit Meldung; mit `/SUPPRESSMSGBOXES` ohne Meldung): wird abgelehnt, nichts installiert | beide | T28 (B; Skript gemeinsam für Admin und User) | Kundenweg |
 | I6 | Stille Installation bzw. Reparatur bei vorhandener `settings.json` (Softwareverteilung) | beide | T24 (A, stille Reparatur); mit `produkt_ref` T1 | Kundenweg |
-| I7 | Update vom Kundenstand 0.46.1 per Doppelklick bei laufendem Agent: keine Raum-Seite, Geräte-ID, Raum und Lizenz bleiben, genau ein Agent mit neuer Version, keine Firewall-Sperre | User | T30 (Kundenstand per Assistent), T1 (Update), T31 (Ergebnis), alle auf C | Kundenweg |
+| I7 | Update vom Kundenstand 0.46.1 per Doppelklick bei laufendem Agent: keine Raum-Seite, Geräte-ID, Raum und Lizenz bleiben, genau ein Agent mit neuer Version, keine Firewall-Sperre | User | T42 (A und B, Admin zuerst), T30 (Kundenstand per Assistent), T1 (Update), T31 (Ergebnis), alle auf C | Kundenweg |
 | I8 | Gleiche Version erneut per Doppelklick: Rückfrage „Erneut installieren (Reparatur)?“ → Ja, Raum-Seite übersprungen, Geräte-ID bleibt | beide | T29 (A; Skript gemeinsam) | Kundenweg |
 | I9 | Reparatur-Rückfrage mit Nein: Installer endet, nichts geändert, Agent läuft weiter | beide | T29 (A; Skript gemeinsam) | Kundenweg |
 | I10 | Älteren Installer starten (Downgrade): Meldung „neuere Version“, Abbruch, nichts geändert | beide | T40 (A, aktueller Installer; neuere Version nur in der Registry vorgegeben), T31 (C, 0.46.1 nach dem Update) | Kundenweg |
 | I11 | Deinstallation über Startmenü „HälpMi entfernen“, Rückfrage „Einstellungen entfernen?“ → Nein: Programm, Aufgabe und Startmenü weg, `settings.json` bleibt | beide | T32 (B; Skript gemeinsam) | Kundenweg |
 | I12 | Neuinstallation nach I11 per Doppelklick: Raum-Seite übersprungen, Geräte-ID gleich | beide | T32 (B; Skript gemeinsam) | Kundenweg |
 | I13 | Deinstallation wie I11, Rückfrage → Ja: alles entfernt (Programm, Daten, Aufgabe, Firewall-Regeln); ebenso über den Hinweis „Jetzt deinstallieren“ | beide | T32 (B, danach Neuinstallation mit Raum-Seite), T37 (C) | Kundenweg |
-| I14 | Admin-Installer mit Passwort (Pflicht; der User-Installer hat keines) | Admin | – | Lücke: E2E baut den Admin-Installer mit `/DTestOhnePasswort`, bis die Testfälle das Passwort eingeben (#320) |
+| I14 | Admin-Installer mit Passwort (Pflicht; der User-Installer hat keines) und Bestätigung des Kontos für das Dashboard | Admin | T1 (A), T27, T29, T38, T42 | Kundenweg; fremdes Administratorkonto siehe I16 |
 | I15 | Autostart bei Windows-Anmeldung | beide | T1 prüft die Aufgabe, die Tests starten sie per `schtasks /Run` | Ausnahme: eine echte Ab-/Anmeldung trennt die Runner-Sitzung; Handtest 9e |
 | I16 | UAC-Abfrage beim Start des Installers | beide | – | Ausnahme: auf den Test-VMs erhöht Windows ohne Abfrage (`ConsentPromptBehaviorAdmin=0`), die Abfrage läuft auf dem sicheren Desktop und ist nicht automatisierbar |
 | I17 | Admin-Setup über eine User-Installation per Doppelklick (Rollenwechsel): Geräte-ID und Raum bleiben, Haken, Tray, Startmenü und Einstellungsfenster öffnen das Dashboard | Admin | T38 (A) | Kundenweg |
@@ -145,6 +145,6 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | mit #259 | 71 | 60 | 0 | 4 | 7 |
 | mit #283 | 73 | 62 | 0 | 4 | 7 |
 
-Mit #259 kam I16 (UAC-Abfrage) als Ausnahme dazu. Offene Lücken: I14 (Kundenpasswort), D18 (Edit-Lock zweier Admins),
+Mit #259 kam I16 (UAC-Abfrage) als Ausnahme dazu. Offene Lücken: D18 (Edit-Lock zweier Admins),
 L8 (Kontingent-Hinweis „Gelesen“), F5 (belegtes Tastenkürzel, wartet auf Produktentscheidung).
 Ob ein Fall auf den VMs wirklich grün läuft, steht im PR (E2E-Lauf).

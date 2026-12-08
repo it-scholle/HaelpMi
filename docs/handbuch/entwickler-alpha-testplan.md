@@ -75,17 +75,27 @@ der drei `payload`-Dateien.
 - [ ] Seite "Raum-Zuordnung" erscheint, Raumbezeichnung + Raumnummer sind Pflicht -
       **absichtlich mal beide leer lassen und auf "Weiter" klicken** → muss eine
       Fehlermeldung zeigen und nicht weiterlassen
+- [ ] Seite "Zugang zum Dashboard" schlägt das angemeldete Windows-Konto vor. Absichtlich ein
+      erfundenes Konto eintragen → Meldung "wurde nicht gefunden" mit Lösungsweg, kein Weiterkommen
 - [ ] Beide Felder ausgefüllt, Installation läuft durch
 - [ ] Nach Abschluss: `HaelpMi.Agent.exe` läuft automatisch (Task-Manager prüfen)
 - [ ] `C:\ProgramData\HaelpMi\settings.json` existiert und enthält Raumname/-nummer,
       `"Role": 1` (Admin)
-- [ ] Im Installationsordner (typischerweise `C:\Program Files\HälpMi\`) liegt
+- [ ] Im Installationsordner (immer `C:\Program Files\HaelpMi\`) liegt
       `deployment.json` mit `"Role": 1` und einer Kunden-Gruppen-ID (nicht lauter Nullen)
 - [ ] Im Installationsordner liegt `HaelpMi-User-Setup.exe` (fertig vom Install-Creator
       eingebettet - "User-Installer exportieren" kopiert nur noch diese Datei, kompiliert
       nicht mehr selbst)
 - [ ] Windows-Dienst "HaelpMiUpdateService" existiert und läuft (`services.msc` oder
       `sc query HaelpMiUpdateService`)
+- [ ] **Fremder Administrator** (nicht automatisierbar, vor 1.0 Pflicht): als normaler Benutzer ohne
+      Administratorrechte anmelden, Admin-Installer starten, in der Windows-Abfrage Name und
+      Passwort eines ANDEREN Administratorkontos eingeben:
+      - Die Seite "Zugang zum Dashboard" schlägt die angemeldete Person vor, nicht den Administrator
+      - Nach "Fertigstellen" öffnet sich das Dashboard bei der angemeldeten Person
+      - Die Verknüpfung "HälpMi Dashboard" steht in ihrem Startmenü, nicht in dem des Administrators
+      - `HaelpMi.Agent.exe` läuft laut Task-Manager unter ihrem Namen, "Erhöht" steht auf "Nein"
+      - Mit einem dritten Benutzer angemeldet: kein Zugang zum Dashboard
 - [ ] Task-Planer: ein "HaelpMi Agent"-Eintrag existiert (Autostart bei Anmeldung)
 - [ ] **Regressionstest 11.08.2026** ("Autostart nicht eingerichtet" trotz Admin-Install):
       Task-Planer-Eintrag "HaelpMi Agent" öffnen → Reiter "Allgemein" → Prinzipal muss

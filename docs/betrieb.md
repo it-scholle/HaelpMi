@@ -22,13 +22,30 @@
   Wer die Firewall per GPO verwaltet und lokale Regeln nicht zulässt, gibt die beiden Programme
   oder die Ports aus `docs/architektur.md` dort frei.
 
+## Installation
+
+- Installationsordner ist immer `C:\Program Files\HaelpMi`. Eine andere Angabe mit `/DIR` lehnt der Installer ab. Liegt
+  HälpMi schon an einem anderen Ort, bricht er ab: dort deinstallieren, die Frage nach den Einstellungen mit „Nein“
+  beantworten, dann neu installieren. Geräte-ID, Lizenz und Konfiguration bleiben dabei erhalten.
+- Admin-Installer: Die Seite „Zugang zum Dashboard“ schlägt die angemeldete Person vor, auch wenn ein fremder Administrator
+  die Windows-Abfrage bestätigt. Nur das bestätigte Konto kann das Dashboard öffnen und den Admin-Schlüssel nutzen. Zum
+  Wechseln den Admin-Installer erneut ausführen und das Konto ändern.
+- Stiller Admin-Lauf: `/VERYSILENT /SUPPRESSMSGBOXES /PASSWORD=… /KONTO=Domäne\Name`. Ohne `/KONTO` bleibt das bisherige
+  Konto; gibt es keines, gilt die Person der laufenden Sitzung. Passwörter auf der Kommandozeile sind für andere Programme auf dem PC sichtbar.
+- Exit-Code 20: HälpMi ist installiert und alarmiert, aber Schlüssel oder Ausweise fehlen. Der Grund mit Lösungsweg steht im Setup-Log
+  („Ausweise nicht eingerichtet: …“). Meist hilft ein erneuter Lauf desselben Installers.
+- Meldung „Reparatur nötig“ am HälpMi-Symbol: Beim Start passte der Schlüssel oder Ausweis nicht. Denselben Installer erneut
+  ausführen, Geräte-ID und Einstellungen bleiben. Der Grund steht im Betriebs-Log.
+- Ist ein Installer gesperrt (Meldung „neuen Installer anfordern“), hilft nur ein neu gebauter.
+
 ## Konfiguration
 
 - Gerätezustand und synchronisierte Konfiguration: `%ProgramData%\HaelpMi` (Dateien siehe
   `docs/architektur.md`, Abschnitt "Datenhaltung").
-- Installer-fixe Werte (`CustomerGroupId`, Rolle, Test-Installer): `deployment.json` im
+- Installer-fixe Werte (`CustomerGroupId`, Rolle, Test-Installer, Kundenwurzel): `deployment.json` im
   Programmverzeichnis. Wird vom laufenden Programm nie neu geschrieben. Der Installer schreibt
-  `settings.json` (nur bei der Erstinstallation), `installed-by.json` (nur beim ersten Mal) und
+  `settings.json` (nur bei der Erstinstallation), `installed-by.json` (User-Installer: nur beim ersten Mal;
+  Admin-Installer: bei jedem Lauf mit dem bestätigten Konto) und
   `deployment.json` (bei jedem Lauf) vor dem ersten Start eines HälpMi-Programms; das Setup-Log
   (`/LOG=…`) enthält dazu je eine Zeile „Installationsdatei geschrieben: …“ bzw. „Installationsdatei
   vorhanden, unverändert: …“.
@@ -99,6 +116,8 @@ Aufbewahrungsfrist, Rotation und eine Hash-Kette für das Audit-Log gibt es im a
   sichern, HälpMi über „Installierte Apps“ deinstallieren und die Frage nach dem Entfernen der Einstellungen mit
   „Nein“ beantworten, dann den Installer der Vorversion ausführen. Direkt über die neuere Version bricht er ab
   (still mit Exit-Code 1). Eine stille Deinstallation löscht die Einstellungen immer.
+- Schlüssel: Sie liegen nur im Windows-Schlüsselspeicher des PCs und lassen sich nicht sichern. „Einstellungen entfernen: Ja“
+  löscht sie mit; die nächste Installation legt neue an.
 - Gerätezustand: `%ProgramData%\HaelpMi` sichern. Eine Neuinstallation übernimmt eine vorhandene
   Konfiguration.
 - Install-Creator: Kundendaten und Lizenz-Schlüsselpaare liegen nur in Vaultwarden; gesichert wird
