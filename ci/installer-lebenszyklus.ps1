@@ -86,6 +86,14 @@ function WarteBisDienstLaeuft {
         if ((Get-Service $dienstName -ErrorAction SilentlyContinue).Status -eq 'Running') { return $true }
         Start-Sleep 1
     }
+    # Ohne Hinweis auf die Ursache wäre ein Dienst, der nach dem Start wieder verschwindet, nur „läuft nicht“.
+    Write-Host "DIAGNOSE: Zustand $((Get-Service $dienstName -ErrorAction SilentlyContinue).Status)"
+    foreach ($datei in 'service.log', 'audit.log') {
+        $pfad = Join-Path $updateOrdner $datei
+        if (Test-Path -LiteralPath $pfad) { Write-Host "DIAGNOSE $datei`:"; Get-Content -LiteralPath $pfad -Tail 25 | Write-Host }
+    }
+    Get-WinEvent -FilterHashtable @{ LogName = 'System', 'Application'; StartTime = (Get-Date).AddMinutes(-3) } -ErrorAction SilentlyContinue |
+        Where-Object { $_.Message -match 'HaelpMi|Update-Dienst' } | Select-Object -First 8 | ForEach-Object { Write-Host "DIAGNOSE Ereignis $($_.ProviderName) $($_.Id): $($_.Message)" }
     $false
 }
 # Wie der Helfer vor einem Update: Dienst anhalten, damit seine Datei ersetzt werden kann.
