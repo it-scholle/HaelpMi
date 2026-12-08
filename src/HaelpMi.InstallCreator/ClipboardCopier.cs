@@ -69,7 +69,8 @@ internal static class ClipboardCopier
 
     internal static System.Windows.Forms.DataObject Inhalt(string text, bool vertraulich)
     {
-        var inhalt = new System.Windows.Forms.DataObject(text);
+        var inhalt = new System.Windows.Forms.DataObject();
+        inhalt.SetText(text);
         if (vertraulich)
         {
             // Windows wertet nur aus, dass dieses Format vorhanden ist.
