@@ -11,7 +11,9 @@ public static class BetriebsLogFehlerZaehler
 {
     /// <param name="ordner">Ablageordner des Betriebs-Logs.</param>
     /// <param name="seit">Nur Einträge ab diesem Zeitpunkt zählen.</param>
-    /// <exception cref="IOException">Der Ordner oder eine Datei ließ sich nicht lesen; der Aufrufer zeigt dann „Fehlerzahl unbekannt“.</exception>
+    /// <exception cref="IOException">Der Ordner ließ sich nicht lesen; der Aufrufer zeigt dann „Fehlerzahl unbekannt“. Einzelne Dateien, die
+    /// gerade umbenannt, komprimiert oder gesperrt werden, werden übersprungen.</exception>
+    /// <remarks>Liest bis zu die Größe des ganzen Logs; vom Aufrufer nicht auf dem UI-Thread ausführen.</remarks>
     public static int Zaehle(string ordner, DateTimeOffset seit)
     {
         if (!Directory.Exists(ordner))
@@ -34,7 +36,14 @@ public static class BetriebsLogFehlerZaehler
                 continue;
             }
 
-            anzahl += ZaehleDatei(datei, komprimiert, seit);
+            try
+            {
+                anzahl += ZaehleDatei(datei, komprimiert, seit);
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or InvalidDataException or UnauthorizedAccessException)
+            {
+                // Der schreibende Prozess benennt um oder komprimiert gerade (Tageswechsel); die Datei zählt beim nächsten Mal.
+            }
         }
 
         return anzahl;
@@ -61,11 +70,16 @@ public static class BetriebsLogFehlerZaehler
     {
         try
         {
+            if (!zeile.Contains("\"FEHLER\"", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
             using var dokument = JsonDocument.Parse(zeile);
             var wurzel = dokument.RootElement;
             return wurzel.ValueKind == JsonValueKind.Object
                 && wurzel.TryGetProperty("stufe", out var stufe) && stufe.GetString() == "FEHLER"
-                && wurzel.TryGetProperty("zeit", out var zeit) && DateTimeOffset.TryParse(zeit.GetString(), out var wann) && wann >= seit;
+                && wurzel.TryGetProperty("zeit", out var zeit) && DateTimeOffset.TryParse(zeit.GetString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var wann) && wann >= seit;
         }
         catch (JsonException)
         {

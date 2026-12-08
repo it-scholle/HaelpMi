@@ -95,6 +95,19 @@ public sealed class HerkunftTests : IDisposable
     }
 
     [Fact]
+    public void RechnernameMitUmkehrZeichen_WirdVomAusstellerBereinigt()
+    {
+        var node = _kit.AdminNode();
+        var issuer = new ApprovalIssuer(
+            new UmschlagErsteller(_kit.Trust.Anker, node.AdminKey!), () => node.AdminKey!.Ausweis, node.TrustSync.CurrentList, node.Approvals,
+            () => "1.0.1", node.Audit, () => "PC\u202E-7\u200B", _kit.Clock);
+
+        Assert.True(issuer.Issue(node.AllRequest(_package)).Success);
+
+        Assert.Equal("PC-7", node.Approvals.Current()!.Approval.IssuedBy);
+    }
+
+    [Fact]
     public void LeererRechnername_ErsetztDerAusstellerDurchEinFragezeichen()
     {
         var node = _kit.AdminNode();
@@ -109,6 +122,9 @@ public sealed class HerkunftTests : IDisposable
 
     [Theory]
     [InlineData("PC\nFALSCH")]
+    [InlineData("PC\u202Egnirts")]
+    [InlineData("PC\u200B1")]
+    [InlineData("PC\u2028X")]
     [InlineData(" PC")]
     [InlineData("")]
     public void UngueltigerName_LehntDiePruefungAb(string name)

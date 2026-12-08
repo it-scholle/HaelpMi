@@ -149,7 +149,12 @@ public sealed class UpdateApproval
 
     /// <summary>Nicht leer, ohne Steuerzeichen und Zeilenumbrüche, damit die Anzeige und das Protokoll nicht verfälscht werden können.</summary>
     internal static bool IsDisplayName(string? text) =>
-        text is { Length: >= 1 and <= MaxIssuerNameLength } && text.Trim() == text && !text.Any(char.IsControl);
+        text is { Length: >= 1 and <= MaxIssuerNameLength } && text.Trim() == text && !text.Any(IsInvisible);
+
+    /// <summary>Steuer- und Formatzeichen (z. B. Umkehr der Schreibrichtung, Nullbreiten-Zeichen) sowie Zeilen- und Absatztrenner verfälschen die Anzeige.</summary>
+    internal static bool IsInvisible(char c) =>
+        char.IsControl(c) || System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) is System.Globalization.UnicodeCategory.Format
+            or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator;
 
     private static bool IsHash(string? text) => text is { Length: 64 } && text.All(char.IsAsciiHexDigitLower);
 

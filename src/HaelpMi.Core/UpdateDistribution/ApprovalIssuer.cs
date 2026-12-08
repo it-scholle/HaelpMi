@@ -106,7 +106,7 @@ public sealed class ApprovalIssuer(
     /// <summary>Rechnername, gekürzt und von Steuerzeichen befreit; ein Name, den die Prüfung ablehnen würde, ließe die Freigabe scheitern.</summary>
     private string IssuerName()
     {
-        var name = new string([.. adminPcName().Where(c => !char.IsControl(c))]).Trim();
+        var name = new string([.. adminPcName().Where(c => !UpdateApproval.IsInvisible(c))]).Trim();
         return name.Length == 0 ? "?" : name[..Math.Min(name.Length, UpdateApproval.MaxIssuerNameLength)].TrimEnd();
     }
 

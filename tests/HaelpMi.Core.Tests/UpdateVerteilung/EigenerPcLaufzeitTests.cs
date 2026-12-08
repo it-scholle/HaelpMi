@@ -137,4 +137,25 @@ public sealed class EigenerPcLaufzeitTests : IDisposable
 
         Assert.Equal(1, BetriebsLogFehlerZaehler.Zaehle(_folder, Start));
     }
+
+    [Fact]
+    public void Fehlerzaehler_KaputtesArchivBrichtDieZaehlungNichtAb()
+    {
+        File.WriteAllText(Path.Combine(_folder, "agent-2026-12-07.log.gz"), "kein gzip");
+        File.WriteAllLines(Path.Combine(_folder, "config.log"), [Line("FEHLER", Start.AddMinutes(1))]);
+
+        Assert.Equal(1, BetriebsLogFehlerZaehler.Zaehle(_folder, Start));
+    }
+
+    [Fact]
+    public void Fehlerzaehler_VergleichtZeitenMitZeitzonenversatz()
+    {
+        // 11:30 +02:00 ist 09:30 UTC und damit vor dem Start um 10:00 UTC; 12:30 +02:00 ist 10:30 UTC und zählt.
+        File.WriteAllLines(Path.Combine(_folder, "agent.log"), [
+            Line("FEHLER", new DateTimeOffset(2026, 12, 8, 11, 30, 0, TimeSpan.FromHours(2))),
+            Line("FEHLER", new DateTimeOffset(2026, 12, 8, 12, 30, 0, TimeSpan.FromHours(2))),
+        ]);
+
+        Assert.Equal(1, BetriebsLogFehlerZaehler.Zaehle(_folder, Start));
+    }
 }
