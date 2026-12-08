@@ -131,9 +131,13 @@ internal static class Installation
         var aufgabe = Prozess.Ausfuehren("schtasks.exe", $"/Query /TN \"{AutostartRegistrar.TaskName}\"");
         Assert.True(aufgabe.ExitCode == 0, $"Geplante Aufgabe '{AutostartRegistrar.TaskName}' fehlt: {aufgabe.Ausgabe}");
 
-        // Der Update-Dienst wird auf diesem Stand absichtlich nicht angelegt ([Run] in HaelpMiCommon.iss.inc).
-        var dienst = Prozess.Ausfuehren("sc.exe", "query HaelpMiUpdateService");
-        Assert.True(dienst.ExitCode != 0, "HaelpMiUpdateService ist registriert, laut Installer-Skript sollte es ihn nicht geben.");
+        // Ab v0.48.32 legt der Installer den Update-Dienst an (#346; geprüft unten, Marke T1D); ältere Stände nicht.
+        var hatUpdateDienst = Altstand.Pruefen("T1", Altstand.UpdateDienst);
+        if (!hatUpdateDienst)
+        {
+            var dienst = Prozess.Ausfuehren("sc.exe", "query HaelpMiUpdateService");
+            Assert.True(dienst.ExitCode != 0, "HaelpMiUpdateService ist registriert, laut Installer-Skript sollte es ihn nicht geben.");
+        }
 
         // Die postinstall-Einträge starten Agent und Konfiguration mit dem Token des Installers, je nach Aufrufer
         // erhöht oder in einer fremden Sitzung. Der Test braucht den Agent rechtelos in der eigenen Sitzung, wie nach einer Anmeldung.
@@ -212,7 +216,7 @@ internal static class Installation
             MitMarke(Altstand.BetriebsLog, PruefeBetriebsLog);
         }
 
-        if (Altstand.Pruefen("T1", Altstand.UpdateDienst))
+        if (hatUpdateDienst)
         {
             MitMarke(Altstand.UpdateDienst, PruefeUpdateDienst);
         }
