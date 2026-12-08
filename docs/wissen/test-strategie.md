@@ -319,7 +319,7 @@ Bekannte Umgehungen in der Testvorbereitung (keine Produktkorrektur):
   Der Workflow erzeugt deshalb pro Lauf Gruppe, Schlüsselpaar und signierte Lizenz wie der
   Install-Creator für einen Test-Installer. Der private Schlüssel existiert nur im Speicher des
   Build-Jobs. Mit demselben Schlüssel entstehen für T9 `lizenz-bald.json` (läuft in 10 Tagen ab),
-  `lizenz-abgelaufen.json`, für T14 `lizenz-abgelaufen-neuer.json` und für T17 unter `lizenz-kurz/` Lizenzen, die gestaffelt alle 5 min bis 8 h nach dem Build ablaufen (der private Schlüssel ist zur Testzeit nicht mehr da); `lizenz.json` gilt 365 Tage, weil ab 30 Tagen Restlaufzeit schon der
+  `lizenz-abgelaufen.json`, für T14 `lizenz-abgelaufen-neuer.json` und für T17 unter `lizenz-kurz/` Lizenzen, die gestaffelt jede Minute bis 8 h nach dem Build ablaufen, damit T17 unter 5 min ohne Eingabe wartet; danach waren die Test-VMs in langen Läufen oft stark verlangsamt (der private Schlüssel ist zur Testzeit nicht mehr da); `lizenz.json` gilt 365 Tage, weil ab 30 Tagen Restlaufzeit schon der
   Erinnerungs-Toast erscheint.
 
 ## G. Datenschutz/Sicherheit (Randnotiz, kein eigener Testlauf nötig)
