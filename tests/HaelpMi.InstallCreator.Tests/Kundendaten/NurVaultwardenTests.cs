@@ -39,7 +39,7 @@ public sealed class NurVaultwardenTests : IDisposable
         var anderer = await TestRechner.AnmeldenAsync(_server);
         Kundenkreis? gebaut = null;
         var installer = await InstallerAblauf.ErstellenAsync(anderer.Speicher,
-            new InstallerAuftrag(false, 10001, Kundenname, altesPaar.CustomerGroupId, "1.0.0"), ausgabe, (kreis, ordner) =>
+            new InstallerAuftrag(false, 10001, Kundenname, altesPaar.CustomerGroupId, "1.0.0"), ausgabe, _wurzel, _ => Task.FromResult(true), (kreis, _, ordner) =>
             {
                 gebaut = kreis;
                 File.WriteAllText(Path.Combine(ordner, "HaelpMi-Setup-Admin.exe"), "Installer");
@@ -55,7 +55,7 @@ public sealed class NurVaultwardenTests : IDisposable
 
         Assert.Equal(altesPaar.PublicKeyHex, gebaut!.PublicKeyHex);
         Assert.False(gebaut.KundeNeu || gebaut.SchluesselNeu);
-        Assert.Equal([installer!], Dateien());
+        Assert.Equal([installer!.Pfad], Dateien());
         Assert.Equal(appDatenVorher, AppDaten());
 
         // Alles ist im Tresor, für jeden weiteren Rechner.
@@ -63,6 +63,7 @@ public sealed class NurVaultwardenTests : IDisposable
         Assert.Equal(altesPaar, Assert.Single(imTresor.Schluesselpaare));
         Assert.Equal(lizenz, Assert.Single(imTresor.Lizenzen));
         Assert.Single(imTresor.Builds);
+        Assert.Equal(altesPaar.CustomerGroupId, Assert.Single(imTresor.Vertrauen).CustomerGroupId);
         Assert.Equal(10002, imTresor.NaechsteNummer());
     }
 

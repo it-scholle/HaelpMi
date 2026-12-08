@@ -54,9 +54,11 @@ Vaultwarden-Konto, siehe `docs/handbuch/entwickler-kundendaten-vaultwarden.md`.
       erscheint ohne Fehler
 - [ ] An Vaultwarden angemeldet (beim allerersten Mal die Frage nach einem neuen Bestand mit „Ja“
       beantwortet) - das Hauptfenster erscheint
-- [ ] Häkchen bei "Test-Installer" gesetzt (kein Kundenname/Passwort nötig)
+- [ ] Häkchen bei "Test-Installer" gesetzt (kein Kundenname nötig)
 - [ ] "Admin-Installer erstellen" geklickt
 - [ ] Protokollfenster zeigt am Ende "Admin-Installer erfolgreich erstellt"
+- [ ] Links steht das Passwort für diesen Installer; aufdecken und kopieren funktioniert, im
+      Protokoll steht es nicht. Für Test 2 notieren
 - [ ] Datei liegt unter `HälpMi\installer\Output\HaelpMi-Setup-Admin-0.1.1.exe`
 
 **Wenn das fehlschlägt:** Protokolltext komplett mitschicken (ohne Passwort, das steht da

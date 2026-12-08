@@ -27,9 +27,9 @@ zurücksetzen.
    dotnet publish src\HaelpMi.Notify\HaelpMi.Notify.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true -p:PublishReadyToRun=true -o installer\payload
    dotnet publish src\HaelpMi.UpdateService\HaelpMi.UpdateService.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true -p:PublishReadyToRun=true -o installer\payload
    installer\inno-compiler\ISCC.exe installer\HaelpMi.iss
-   installer\inno-compiler\ISCC.exe installer\HaelpMi-Admin.iss
+   installer\inno-compiler\ISCC.exe /DTestOhnePasswort installer\HaelpMi-Admin.iss
    ```
-   (Test-Installer, kein `/DCustomerGroupId`/`/DInstallerPassword` nötig - beide Installer
+   (Test-Installer ohne Schlüssel und Passwort, kein `/DCustomerGroupId` nötig - beide Installer
    bekommen dieselbe zufällige Test-Kundengruppe, siehe `HaelpMiKundengruppe.iss.inc`.) Dieses Projekt baut die Installer bewusst
    NICHT selbst - das ist ein separater, langsamer Schritt und gehört in die Build-Pipeline
    davor, nicht in jeden einzelnen Testlauf.

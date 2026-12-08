@@ -199,13 +199,16 @@ Commit neu, der den Quellcode berührt, statt sich auf `Start.cmd` beim nächste
 verlassen. Details: `docs/wissen/installcreator-rebuild-hook.md`.
 
 In der App:
-1. Häkchen "Test-Installer" setzen (für interne Tests) oder Kundenname + Passwort
+1. Häkchen "Test-Installer" setzen (für interne Tests) oder den Kundennamen
    eintragen (für eine echte Auslieferung).
 2. "Admin-Installer erstellen" klicken - baut jetzt zuerst automatisch den Payload (Schritt 1
    oben) neu, bevor ISCC läuft. Dauert dadurch spürbar länger als früher (mehrere `dotnet
    publish`-Durchläufe), garantiert dafür aktuellen Code statt eines vergessenen Handschritts.
 3. Ergebnis liegt unter `HälpMi\installer\Output\HaelpMi-Setup-Admin-<Version>.exe` -
    **das** ist die eine Datei für den Sysadmin.
+4. Links erscheint das Passwort für genau diesen Installer. Jetzt kopieren und auf getrenntem Weg
+   weitergeben (z. B. am Telefon). Es wird nirgends gespeichert; geht es verloren, den Installer neu
+   bauen. Nötig ist Inno Setup 6.4 oder neuer.
 
 Das Protokollfenster zeigt die verwendete Kunden-Gruppen-ID (nie das Passwort - das landet
 absichtlich nirgends, auch nicht im Log).
@@ -232,7 +235,7 @@ absichtlich nirgends, auch nicht im Log).
 ## Direkt per ISCC kompilieren (ohne Install-Creator, z. B. zum schnellen Testen)
 
 ```powershell
-& "HälpMi\installer\inno-compiler\ISCC.exe" HälpMi\installer\HaelpMi-Admin.iss
+& "HälpMi\installer\inno-compiler\ISCC.exe" /DTestOhnePasswort HälpMi\installer\HaelpMi-Admin.iss
 & "HälpMi\installer\inno-compiler\ISCC.exe" HälpMi\installer\HaelpMi.iss
 ```
 
@@ -243,6 +246,9 @@ derselben Arbeitskopie zusammenpassen; ISCC zeigt sie als „Test-Kundengruppe �
 Eine neue Gruppe gibt es durch Löschen der Datei. Mit `/DIsTestInstaller=false` ohne
 `/DCustomerGroupId` bricht ISCC ab: Kunden-Installer baut nur der Install-Creator (siehe
 `HälpMi\installer\HaelpMiKundengruppe.iss.inc`).
+
+So gebaute Installer enthalten keine Schlüssel. Ohne `/DTestOhnePasswort` bricht der Admin-Installer
+ab, weil er sonst immer ein Passwort braucht; für Kunden-Installer ist der Schalter gesperrt.
 
 Die Versionsnummer liest ISCC selbst aus `HälpMi\Directory.Build.props` (über
 `installer\HaelpMiVersion.iss.inc`). Dafür muss der Ordner `installer` wie im Repo direkt

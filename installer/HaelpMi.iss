@@ -83,6 +83,3 @@ SetupLogging=yes
 ; ebenfalls gegenstandslos (nichts wird von Inno's Restart Manager mehr verwaltet) - unser
 ; eigener [Run]-Abschnitt startet Agent/Config bereits gezielt neu.
 CloseApplications=no
-#if InstallerPassword != ""
-Password={#InstallerPassword}
-#endif

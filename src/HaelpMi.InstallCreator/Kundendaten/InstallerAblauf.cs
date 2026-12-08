@@ -5,6 +5,13 @@ namespace HaelpMi.InstallCreator.Kundendaten;
 /// <param name="BekannterKreis">Der ausgewählte vorhandene Kundenkreis; null bei einem neuen Kunden.</param>
 internal sealed record InstallerAuftrag(bool IstTest, int Kundennummer, string Kundenname, Guid? BekannterKreis, string ProgrammVersion);
 
+/// <param name="Passwort">Wird nirgends gespeichert; ohne es lässt sich der Installer nicht ausführen.</param>
+internal sealed record FertigerInstaller(string Pfad, string Passwort)
+{
+    /// <summary>Ohne Passwort, damit es nicht über eine Ausgabe oder Meldung nach außen gelangt.</summary>
+    public override string ToString() => Pfad;
+}
+
 /// <summary>
 /// Reihenfolge beim Bauen: erst Kunde und Schlüssel sichern, dann kompilieren, dann den Build eintragen
 /// und erst danach den Installer herausgeben. So gibt es keinen Installer, dessen Daten nicht gesichert sind.
@@ -13,10 +20,13 @@ internal static class InstallerAblauf
 {
     private const string Vorsilbe = "in-arbeit-";
 
+    /// <param name="tempOrdner">Für die Dateien mit Schlüsseln und Passwort, die es nur während des Kompilierens gibt.</param>
+    /// <param name="vorbereiten">Alles, was ohne Schlüssel und Passwort geht und lange dauert; false, wenn es fehlschlug.</param>
     /// <param name="kompilieren">Baut den Installer in den übergebenen Ordner; false, wenn das fehlschlug.</param>
-    /// <returns>Pfad des fertigen Installers oder null, wenn das Kompilieren fehlschlug.</returns>
-    public static async Task<string?> ErstellenAsync(
-        KundenSpeicher speicher, InstallerAuftrag auftrag, string ausgabeOrdner, Func<Kundenkreis, string, Task<bool>> kompilieren)
+    /// <returns>null, wenn Vorbereiten oder Kompilieren fehlschlug.</returns>
+    public static async Task<FertigerInstaller?> ErstellenAsync(
+        KundenSpeicher speicher, InstallerAuftrag auftrag, string ausgabeOrdner, string tempOrdner,
+        Func<Kundenkreis, Task<bool>> vorbereiten, Func<Kundenkreis, Bauordner, string, Task<bool>> kompilieren)
     {
         var kreis = await speicher.AendernAsync(d => d.KundenkreisSichern(
             auftrag.IstTest, auftrag.Kundennummer, auftrag.Kundenname, auftrag.BekannterKreis, DateTime.Now));
@@ -30,7 +40,9 @@ internal static class InstallerAblauf
         }
         try
         {
-            if (!await kompilieren(kreis, zwischenordner))
+            var passwort = Baudaten.PasswortErzeugen();
+            if (!await vorbereiten(kreis)
+                || !await Baudaten.BereitstellenAsync(tempOrdner, kreis.Beitritt, passwort, bau => kompilieren(kreis, bau, zwischenordner)))
             {
                 return null;
             }
@@ -40,13 +52,13 @@ internal static class InstallerAblauf
             var datum = DateTime.Now;
             await speicher.AendernAsync(d =>
             {
-                d.BuildEintragen(auftrag.IstTest, kreis.CustomerGroupId, auftrag.ProgrammVersion, datum);
+                d.BuildEintragen(auftrag.IstTest, kreis, auftrag.ProgrammVersion, datum);
                 return true;
             });
 
             var ziel = Path.Combine(ausgabeOrdner, Path.GetFileName(gebaut));
             File.Move(gebaut, ziel, overwrite: true);
-            return ziel;
+            return new FertigerInstaller(ziel, passwort);
         }
         finally
         {

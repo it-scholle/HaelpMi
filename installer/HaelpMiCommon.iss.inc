@@ -50,14 +50,8 @@
   #define LicensePublicKeyHex "0000000000000000000000000000000000000000000000000000000000000000"
 #endif
 
-; Optionales Installer-Passwort (kein Schlüsselpaar - siehe CLAUDE.md Lizenz & Secrets,
-; Punkt 3): schützt nur den Installer selbst vor versehentlichem/unbefugtem Ausführen,
-; keine Kryptografie. Leer = kein Passwortschutz (siehe Password=-Zeile im jeweiligen
-; [Setup]-Abschnitt); der Install-Creator setzt es per /DInstallerPassword=... nie zentral
-; gespeichert, nur transient für diesen ISCC-Aufruf.
-#ifndef InstallerPassword
-  #define InstallerPassword ""
-#endif
+; Beitrittsschlüssel, Vertrauensliste und Passwort des Admin-Installers.
+#include "HaelpMiBaudaten.iss.inc"
 
 [Languages]
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"
@@ -82,11 +76,15 @@ Source: "payload\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs creat
 ; und "User-Installer exportieren" rief ISCC live auf dem Kundenrechner auf - Quelle
 ; mehrerer Bugs (stdout/stderr, fehlende Icon-Datei im Bausatz, verwaiste ISCC-Prozesse)
 ; und unnötig groß. Der Install-Creator (MainWindow.xaml.cs) kompiliert den User-Installer
-; jetzt VORAB, mit dem exakt gleichen CustomerGroupId/IsTestInstaller/Passwort wie diesen
-; Admin-Installer, nach installer\UserInstallerPayload\ - hier wird nur noch die fertige,
+; jetzt VORAB, mit dem exakt gleichen CustomerGroupId/IsTestInstaller wie diesen
+; Admin-Installer (aber ohne Passwort), in den Ordner aus /DBaudaten - hier wird nur noch die fertige,
 ; bereits vollständig gebaute Datei eingebettet. "User-Installer exportieren" im Admin-
 ; Dashboard ist damit eine reine Kopieroperation ohne ISCC-Aufruf auf dem Kundenrechner.
+#ifdef Baudaten
+Source: "{#Baudaten}\HaelpMi-User-Setup.exe"; DestDir: "{app}"; Flags: ignoreversion
+#else
 Source: "UserInstallerPayload\HaelpMi-User-Setup.exe"; DestDir: "{app}"; Flags: ignoreversion
+#endif
 #endif
 
 [Registry]

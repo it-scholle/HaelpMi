@@ -193,6 +193,18 @@ public class InstallerSkriptTests
         Assert.Contains(abschnitt, z => Regex.IsMatch(z, @"^SetupLogging\s*=\s*yes$", RegexOptions.IgnoreCase));
     }
 
+    /// <summary>Ein Passwort allein verschlüsselt nichts: Der Beitrittsschlüssel Admin läge lesbar in der Datei.</summary>
+    [Fact]
+    public void AdminInstaller_IstMitPasswortImmerVerschluesselt()
+    {
+        var zeilen = File.ReadAllLines(Path.Combine(InstallerOrdner, "HaelpMiBaudaten.iss.inc"))
+            .Select(z => z.Trim()).Where(z => z.Length > 0 && !z.StartsWith(';')).ToList();
+        var start = zeilen.IndexOf("#ifdef AdminPasswort");
+        Assert.True(start >= 0, "#ifdef AdminPasswort fehlt in HaelpMiBaudaten.iss.inc.");
+
+        Assert.Equal(["[Setup]", "Password={#AdminPasswort}", "Encryption=yes", "#endif"], zeilen.Skip(start + 1).Take(4));
+    }
+
     /// <summary>
     /// Reparatur-Rückfrage und Downgrade-Sperre hängen daran, dass GetInstalledVersion den Uninstall-Schlüssel findet,
     /// den Inno aus AppId anlegt. In AppId= ist „{{“ das Escape für „{“, in einem Pascal-String im [Code] nicht.

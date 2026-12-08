@@ -6,8 +6,12 @@ namespace HaelpMi.InstallCreator.Kundendaten;
 /// <param name="LizenzId">Die beim Bauen neueste Lizenz des Kundenkreises; null, wenn noch keine ausgestellt war.</param>
 internal sealed record InstallerBuild(Guid CustomerGroupId, string Version, DateTime Datum, Guid? LizenzId);
 
-/// <summary>Was ein Installer-Build vom Kunden braucht; enthält bewusst keinen privaten Schlüssel.</summary>
-internal sealed record Kundenkreis(Guid CustomerGroupId, string PublicKeyHex, string Kundenname, bool KundeNeu, bool SchluesselNeu);
+/// <summary>
+/// Was ein Installer-Build vom Kunden braucht. Von den geheimen Schlüsseln sind nur die Beitrittsschlüssel dabei,
+/// die in die Installer gehören; Lizenzschlüssel und Kundenwurzel bleiben im Tresor.
+/// </summary>
+internal sealed record Kundenkreis(
+    Guid CustomerGroupId, string PublicKeyHex, string Kundenname, bool KundeNeu, bool SchluesselNeu, Beitrittsdaten Beitritt, bool VertrauenNeu);
 
 /// <summary>Kunden einer Nummernreihe; Produktiv und Test sind vollständig getrennt.</summary>
 internal sealed class KundenBereich
@@ -18,6 +22,9 @@ internal sealed class KundenBereich
     public List<LicenseRegistryEntry> Lizenzen { get; set; } = [];
     public List<LicenseKeyPairEntry> Schluesselpaare { get; set; } = [];
     public List<InstallerBuild> Builds { get; set; } = [];
+
+    /// <summary>Ab Schema 2. Fehlt für Kunden, die noch keinen Installer mit Kundenwurzel bekommen haben.</summary>
+    public List<Kundenvertrauen> Vertrauen { get; set; } = [];
 
     public int NaechsteNummer() =>
         Math.Max(NaechsteKundennummer, Kunden.Count > 0 ? Kunden.Max(k => k.Kundennummer) + 1 : 0);
@@ -33,7 +40,11 @@ internal sealed class KundenBereich
 /// <summary>Der gesamte Inhalt des Tresor-Eintrags.</summary>
 internal sealed class KundenDaten
 {
-    public const int AktuelleVersion = 1;
+    public const int AktuelleVersion = 2;
+
+    /// <summary>Schema 1 kannte keine Kundenwurzeln; sie entstehen beim nächsten Build des jeweiligen Kunden.</summary>
+    private const int VersionOhneVertrauen = 1;
+
     public const int ErsteKundennummer = 10001;
 
     /// <summary>Schema-Version, für spätere Migrationen.</summary>
@@ -52,8 +63,8 @@ internal sealed class KundenDaten
         istTest ? $"T{kundennummer:D4}" : kundennummer.ToString();
 
     /// <summary>
-    /// Liefert zu einem bekannten Kunden immer denselben Kundenkreis und dasselbe Schlüsselpaar: Ein neuer
-    /// Kreis oder Schlüssel würde bereits ausgegebene Lizenzen entwerten.
+    /// Liefert zu einem bekannten Kunden immer denselben Kundenkreis und dieselben Schlüssel: Ein neuer Kreis oder
+    /// Lizenzschlüssel würde ausgegebene Lizenzen entwerten, eine neue Kundenwurzel alle installierten Geräte aussperren.
     /// </summary>
     /// <param name="bekannterKreis">Der Kundenkreis, den die Person ausgewählt hat; null bei einem neuen Kunden.</param>
     public Kundenkreis KundenkreisSichern(bool istTest, int kundennummer, string kundenname, Guid? bekannterKreis, DateTime jetzt)
@@ -88,7 +99,16 @@ internal sealed class KundenDaten
             bereich.Schluesselpaare.Add(paar);
         }
 
-        return new Kundenkreis(kunde.CustomerGroupId, paar.PublicKeyHex, kunde.Kundenname, kundeNeu, schluesselNeu);
+        var vertrauen = bereich.Vertrauen.FirstOrDefault(v => v.CustomerGroupId == kunde.CustomerGroupId);
+        var vertrauenNeu = vertrauen is null;
+        if (vertrauen is null)
+        {
+            vertrauen = Kundenvertrauen.Erzeugen(kunde.CustomerGroupId, jetzt);
+            bereich.Vertrauen.Add(vertrauen);
+        }
+
+        return new Kundenkreis(
+            kunde.CustomerGroupId, paar.PublicKeyHex, kunde.Kundenname, kundeNeu, schluesselNeu, vertrauen.FuerInstaller(), vertrauenNeu);
     }
 
     /// <summary>Darf nach einem Speicherkonflikt erneut laufen, ohne doppelte Einträge zu erzeugen.</summary>
@@ -102,9 +122,18 @@ internal sealed class KundenDaten
     }
 
     /// <inheritdoc cref="LizenzEintragen"/>
-    public void BuildEintragen(bool istTest, Guid customerGroupId, string version, DateTime datum)
+    /// <exception cref="TresorException">Die eingebauten Schlüssel stehen nicht mehr im Tresor, z. B. nach einer Rücksicherung.</exception>
+    public void BuildEintragen(bool istTest, Kundenkreis kreis, string version, DateTime datum)
     {
         var bereich = Bereich(istTest);
+        var customerGroupId = kreis.CustomerGroupId;
+        var wurzel = Convert.ToBase64String(kreis.Beitritt.Kundenwurzel);
+        if (bereich.Schluesselpaar(customerGroupId)?.PublicKeyHex != kreis.PublicKeyHex
+            || !bereich.Vertrauen.Any(v => v.CustomerGroupId == customerGroupId && v.Wurzel.Zertifikat == wurzel))
+        {
+            throw new TresorException(
+                "Die Schlüssel dieses Kunden im Tresor wurden während des Bauens geändert. Bitte die Kundendaten neu laden und den Installer noch einmal erstellen.");
+        }
         if (bereich.Builds.Any(b => b.CustomerGroupId == customerGroupId && b.Datum == datum))
         {
             return;
@@ -137,6 +166,10 @@ internal sealed class KundenDaten
             throw new TresorException(
                 $"Die Kundendaten im Tresor haben das neuere Format {daten.Version}. Bitte den InstallCreator auf diesem Rechner aktualisieren.");
         }
+        if (daten is { Version: VersionOhneVertrauen })
+        {
+            daten.Version = AktuelleVersion;
+        }
         if (daten is not { Version: AktuelleVersion, Produktiv: { } p, Test: { } t } || !Vollstaendig(p) || !Vollstaendig(t))
         {
             throw Beschaedigt();
@@ -148,5 +181,6 @@ internal sealed class KundenDaten
         "Der Eintrag mit den Kundendaten oder sein Anhang ist unvollständig oder beschädigt. Es wurde nichts verändert. Bitte Vaultwarden (Datenbank und Anhänge) aus einer Sicherung wiederherstellen.");
 
     private static bool Vollstaendig(KundenBereich b) =>
-        b is { Kunden: not null, Lizenzen: not null, Schluesselpaare: not null, Builds: not null };
+        b is { Kunden: not null, Lizenzen: not null, Schluesselpaare: not null, Builds: not null, Vertrauen: not null }
+        && b.Vertrauen.All(v => v is { Wurzel: not null, BeitrittUser: not null, BeitrittAdmin: not null });
 }

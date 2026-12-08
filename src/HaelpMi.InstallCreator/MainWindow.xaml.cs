@@ -2,9 +2,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -32,8 +29,11 @@ public partial class MainWindow : Window
     private CustomerListItem? _selectedLicenseCustomer;
     private bool _installerWirdGebaut;
     private bool _schliessenNachAbbruch;
+    private bool _buildWirdEingetragen;
     private Process? _buildProzess;
     private string _vorgeschlageneNummer = string.Empty;
+    private string _letztesPasswort = string.Empty;
+    private bool _passwortSichtbar;
 
     internal MainWindow(KundenSpeicher speicher, string serverAdresse)
     {
@@ -77,7 +77,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_installerWirdGebaut && System.Windows.MessageBox.Show(
+        var wurdeGebaut = _installerWirdGebaut;
+        if (_installerWirdGebaut && !_buildWirdEingetragen && System.Windows.MessageBox.Show(
                 "Es wird gerade ein Installer erstellt. Beim Schließen wird das abgebrochen. Trotzdem schließen?",
                 "HälpMi Install-Creator", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
         {
@@ -87,12 +88,25 @@ public partial class MainWindow : Window
 
         // Erst aufräumen lassen: BuildAdminButton_Click schließt das Fenster, sobald der Zwischenstand gelöscht ist.
         // Erneut prüfen, weil der Build während der Rückfrage fertig geworden sein kann.
-        if (_installerWirdGebaut)
+        if (_buildWirdEingetragen)
+        {
+            // Sonst läge der Installer fertig im Ausgabeordner, ohne dass jemand sein Passwort gesehen hat.
+            e.Cancel = true;
+            System.Windows.MessageBox.Show("Der Installer ist fertig und wird gerade eingetragen. Bitte einen Moment warten und dann das Passwort kopieren.",
+                "HälpMi Install-Creator", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        else if (_installerWirdGebaut)
         {
             e.Cancel = true;
             _schliessenNachAbbruch = true;
             Log("Wird abgebrochen. Das Fenster schließt sich gleich ...");
             BuildProzessBeenden();
+        }
+        else if (wurdeGebaut)
+        {
+            e.Cancel = true;
+            System.Windows.MessageBox.Show("Der Build ist inzwischen beendet. Das Programm bleibt offen, damit du das Passwort kopieren oder die Meldungen lesen kannst.",
+                "HälpMi Install-Creator", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         else if (_speicher.Beschaeftigt)
         {
@@ -147,37 +161,13 @@ public partial class MainWindow : Window
         return int.TryParse(trimmed, out customerNumber);
     }
 
-    private void GeneratePasswordButton_Click(object sender, RoutedEventArgs e) =>
-        PasswordBox.Password = GenerateRandomPassword();
-
-    // Keine 0/O/1/l/I - vermeidet Verwechslungen, wenn das Passwort per Telefon/Zettel an
-    // den Kunden weitergegeben wird.
-    private static string GenerateRandomPassword()
-    {
-        const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-        const int length = 20;
-
-        var builder = new StringBuilder(length);
-        foreach (var b in RandomNumberGenerator.GetBytes(length))
-        {
-            builder.Append(alphabet[b % alphabet.Length]);
-        }
-        return builder.ToString();
-    }
-
     private async void CopyPasswordButton_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrEmpty(PasswordBox.Password))
-        {
-            return;
-        }
-
         // Siehe ClipboardCopier-Klassenkommentar: TryCopyAsync blockiert das UI nicht mehr,
         // Knopf während des Wartens deaktivieren, damit kein Doppelklick zwei Versuche
         // gegeneinander laufen lässt.
-        var password = PasswordBox.Password;
         CopyPasswordButton.IsEnabled = false;
-        var (success, errorCode) = await ClipboardCopier.TryCopyAsync(password);
+        var (success, errorCode) = await ClipboardCopier.TryCopyAsync(_letztesPasswort, vertraulich: true);
         CopyPasswordButton.IsEnabled = true;
 
         if (success)
@@ -186,86 +176,23 @@ public partial class MainWindow : Window
             return;
         }
 
-        // "Anzeigen"-Knopf ist der Fallback - WPFs PasswordBox blockt Strg+C absichtlich
-        // (Schutz gegen Mitlesen), "manuell markieren/kopieren" war daher vorher nie
-        // umsetzbar. Nutzer soll wissen, dass das Passwort NICHT sicher kopiert wurde.
         var message = $"Kopieren in die Zwischenablage fehlgeschlagen (HRESULT 0x{errorCode:X8}) - die Zwischenablage bleibt von einem anderen Prozess blockiert (z. B. VM-Zwischenablage-Synchronisation). Über den \"Anzeigen\"-Knopf lässt sich das Passwort anzeigen und stattdessen von Hand markieren/kopieren.";
         Log(message);
         System.Windows.MessageBox.Show(message, "HälpMi Install-Creator", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
-    // Bugfix 06.08.2026 (zweite Runde desselben Fehlerberichts): echter manueller Fallback,
-    // falls die automatische Zwischenablage-Kopie (wieder) an Fremd-Blockierung scheitert -
-    // WPFs PasswordBox verweigert Strg+C grundsätzlich, "einfach markieren und kopieren" war
-    // also nie eine tatsächlich befolgbare Anweisung. PasswordBox und PasswordRevealBox
-    // liegen in der XAML übereinander in derselben Grid-Zelle, nur eine ist je sichtbar.
-    private bool _isSyncingPasswordControls;
-    private bool _passwordRevealed;
+    // Sichtbar schalten zum Abschreiben oder Markieren, falls die Zwischenablage blockiert ist.
+    private void RevealPasswordToggle_Click(object sender, RoutedEventArgs e) => PasswortAnzeigen(!_passwortSichtbar);
 
-    private void RevealPasswordToggle_Click(object sender, RoutedEventArgs e)
+    private void PasswortAnzeigen(bool sichtbar)
     {
-        _passwordRevealed = !_passwordRevealed;
-        if (_passwordRevealed)
-        {
-            PasswordRevealBox.Text = PasswordBox.Password;
-            PasswordBox.Visibility = Visibility.Collapsed;
-            PasswordRevealBox.Visibility = Visibility.Visible;
-            EyeOpenIcon.Visibility = Visibility.Collapsed;
-            EyeClosedIcon.Visibility = Visibility.Visible;
-            RevealPasswordToggle.ToolTip = "Passwort wieder verbergen";
-            PasswordRevealBox.Focus();
-            PasswordRevealBox.SelectAll();
-        }
-        else
-        {
-            PasswordBox.Password = PasswordRevealBox.Text;
-            PasswordRevealBox.Visibility = Visibility.Collapsed;
-            PasswordBox.Visibility = Visibility.Visible;
-            EyeClosedIcon.Visibility = Visibility.Collapsed;
-            EyeOpenIcon.Visibility = Visibility.Visible;
-            RevealPasswordToggle.ToolTip = "Passwort anzeigen (zum manuellen Markieren/Kopieren, falls die Zwischenablage nicht mitmacht)";
-        }
-    }
-
-    // Beide Felder bleiben synchron, unabhängig davon, welches gerade sichtbar ist - alle
-    // anderen Stellen (TryValidate, BuildAdminButton_Click, CopyPasswordButton_Click) lesen
-    // weiterhin ausschließlich PasswordBox.Password, das muss also immer aktuell sein, auch
-    // wenn der Nutzer im "anzeigen"-Modus tippt. _isSyncingPasswordControls verhindert eine
-    // Endlosschleife zwischen den beiden Changed-Handlern.
-    private void PasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
-    {
-        if (_isSyncingPasswordControls)
-        {
-            return;
-        }
-
-        _isSyncingPasswordControls = true;
-        try
-        {
-            PasswordRevealBox.Text = PasswordBox.Password;
-        }
-        finally
-        {
-            _isSyncingPasswordControls = false;
-        }
-    }
-
-    private void PasswordRevealBox_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (_isSyncingPasswordControls)
-        {
-            return;
-        }
-
-        _isSyncingPasswordControls = true;
-        try
-        {
-            PasswordBox.Password = PasswordRevealBox.Text;
-        }
-        finally
-        {
-            _isSyncingPasswordControls = false;
-        }
+        _passwortSichtbar = sichtbar;
+        LastBuildPasswordBox.Text = sichtbar ? _letztesPasswort : "••••••••••";
+        EyeOpenIcon.Visibility = sichtbar ? Visibility.Collapsed : Visibility.Visible;
+        EyeClosedIcon.Visibility = sichtbar ? Visibility.Visible : Visibility.Collapsed;
+        var beschreibung = sichtbar ? "Passwort verbergen" : "Passwort anzeigen";
+        RevealPasswordToggle.ToolTip = beschreibung;
+        System.Windows.Automation.AutomationProperties.SetName(RevealPasswordToggle, beschreibung);
     }
 
     private async void BuildAdminButton_Click(object sender, RoutedEventArgs e)
@@ -278,7 +205,6 @@ public partial class MainWindow : Window
 
         TryParseCustomerNumberText(CustomerNumberBox.Text, out var customerNumber); // von TryValidate oben bereits geprüft
         var isTestInstaller = TestInstallerCheckBox.IsChecked == true;
-        var password = PasswordBox.Password;
         var customerNameOrTestLabel = CustomerNameBox.Text.Trim();
         if (!TryVorhandenenKundenBestaetigen(isTestInstaller, customerNumber, customerNameOrTestLabel, out var bekannterKreis))
         {
@@ -288,7 +214,7 @@ public partial class MainWindow : Window
         SetBusy(true);
         try
         {
-            await BuildAdminInstallerAsync(bekannterKreis, customerNumber, isTestInstaller, password, customerNameOrTestLabel);
+            await BuildAdminInstallerAsync(bekannterKreis, customerNumber, isTestInstaller, customerNameOrTestLabel);
         }
         catch (TresorException ex)
         {
@@ -308,6 +234,7 @@ public partial class MainWindow : Window
         }
         finally
         {
+            _buildWirdEingetragen = false;
             SetBusy(false);
             if (_schliessenNachAbbruch)
             {
@@ -369,12 +296,6 @@ public partial class MainWindow : Window
                 error = "Kundenname ist bei einem Produktiv-Installer Pflicht.";
                 return false;
             }
-
-            if (string.IsNullOrEmpty(PasswordBox.Password))
-            {
-                error = "Installer-Passwort ist bei einem Produktiv-Installer Pflicht.";
-                return false;
-            }
         }
 
         error = string.Empty;
@@ -390,7 +311,7 @@ public partial class MainWindow : Window
         CustomerNumberBox.IsEnabled = !busy;
     }
 
-    private async Task BuildAdminInstallerAsync(Guid? bekannterKreis, int customerNumber, bool isTestInstaller, string password, string customerNameOrTestLabel)
+    private async Task BuildAdminInstallerAsync(Guid? bekannterKreis, int customerNumber, bool isTestInstaller, string customerNameOrTestLabel)
     {
         Log("--- Installer werden erstellt ---");
         Log($"Kundennummer: {KundenDaten.NummerAnzeigen(customerNumber, isTestInstaller)}");
@@ -399,8 +320,7 @@ public partial class MainWindow : Window
         {
             Log($"Test-Bezeichnung: {customerNameOrTestLabel}");
         }
-        // Das Passwort selbst landet absichtlich nie im Protokoll - "keine zentrale
-        // Passwort-Speicherung" gilt auch fürs Protokollfenster, nicht nur für Dateien.
+        // Passwort und Schlüssel dürfen nie ins Protokoll.
 
         var installerDir = FindInstallerDirectory();
 
@@ -420,35 +340,40 @@ public partial class MainWindow : Window
             return;
         }
 
+        foreach (var rest in await Baudaten.ResteLoeschenAsync(Path.GetTempPath()))
+        {
+            Log($"Achtung: Geheime Schlüssel eines abgebrochenen Builds ließen sich nicht löschen. Bitte den Ordner von Hand löschen: {rest}");
+        }
+
         Log("Kundendaten werden in Vaultwarden gesichert ...");
         var outputDir = Path.Combine(installerDir, "Output");
         var auftrag = new InstallerAuftrag(isTestInstaller, customerNumber, customerNameOrTestLabel, bekannterKreis, ProgrammVersionLesen(installerDir));
-        var installerPath = await InstallerAblauf.ErstellenAsync(_speicher, auftrag, outputDir,
-            (kreis, zwischenordner) =>
-            {
-                KundendatenAnzeigen(kreis.CustomerGroupId);
-                return KompilierenAsync(kreis, auftrag, password, isccPath, installerDir, zwischenordner);
-            });
+        var fertig = await InstallerAblauf.ErstellenAsync(_speicher, auftrag, outputDir, Path.GetTempPath(),
+            kreis => VorbereitenAsync(kreis, installerDir),
+            (kreis, bau, zwischenordner) => KompilierenAsync(kreis, auftrag, bau, isccPath, installerDir, zwischenordner));
         KundendatenAnzeigen();
-        if (installerPath is null)
+        if (fertig is null)
         {
             return;
         }
 
         Log($"Admin-Installer erfolgreich erstellt (siehe {outputDir}) und in Vaultwarden eingetragen. " +
-            "Das ist die einzige Datei, die an den Sysadmin geht.");
-        ShowSuccessToast(installerPath);
+            "Das ist die einzige Datei, die an den Sysadmin geht. Das Passwort dazu steht links; bitte auf getrenntem Weg weitergeben.");
+        _letztesPasswort = fertig.Passwort;
+        PasswortAnzeigen(sichtbar: false);
+        ShowSuccessToast(fertig.Pfad);
     }
 
     // Dieselbe Quelle wie HaelpMiVersion.iss.inc, nicht die Version dieses Programms: Die kann älter sein.
     private static string ProgrammVersionLesen(string installerDir) =>
         XDocument.Load(Path.Combine(installerDir, "..", "Directory.Build.props")).Descendants("Version").First().Value.Trim();
 
-    private async Task<bool> KompilierenAsync(
-        Kundenkreis kreis, InstallerAuftrag auftrag, string password, string isccPath, string installerDir, string zwischenordner)
+    private async Task<bool> VorbereitenAsync(Kundenkreis kreis, string installerDir)
     {
+        KundendatenAnzeigen(kreis.CustomerGroupId);
         Log($"Kunden-Gruppen-ID: {kreis.CustomerGroupId}");
         Log(kreis.SchluesselNeu ? "Neues Lizenz-Schlüsselpaar erzeugt und gesichert." : "Bestehendes Lizenz-Schlüsselpaar wird wiederverwendet.");
+        Log(kreis.VertrauenNeu ? "Neue Kundenwurzel und Beitrittsschlüssel erzeugt und gesichert." : "Bestehende Kundenwurzel und Beitrittsschlüssel werden wiederverwendet.");
 
         // Bugfix 11.08.2026 (Fehlerbericht "Fix war im Installer nicht drin, obwohl main
         // längst korrekt war"): installer/payload/ ist ein reiner Datei-Cache, den bisher
@@ -462,86 +387,45 @@ public partial class MainWindow : Window
             Log("Payload-Aktualisierung fehlgeschlagen - Installer wird nicht gebaut.");
             return false;
         }
+        return true;
+    }
 
+    private async Task<bool> KompilierenAsync(
+        Kundenkreis kreis, InstallerAuftrag auftrag, Bauordner bau, string isccPath, string installerDir, string zwischenordner)
+    {
         // Nutzer-Wunsch 04.08.2026: der User-Installer wird nicht mehr auf dem
         // Kundenrechner live nachgebaut (siehe HaelpMiCommon.iss.inc-Kommentar), sondern
         // hier EINMALIG fertig kompiliert und danach als bereits fertige Datei in den
         // Admin-Installer eingebettet - Reihenfolge ist deshalb zwingend User vor Admin.
-        var userPayloadDir = Path.Combine(installerDir, "UserInstallerPayload");
-        if (Directory.Exists(userPayloadDir))
-        {
-            Directory.Delete(userPayloadDir, recursive: true);
-        }
-        Directory.CreateDirectory(userPayloadDir);
-        try
-        {
-            return await InstallerPaarKompilierenAsync(kreis, auftrag, password, isccPath, installerDir, userPayloadDir, zwischenordner);
-        }
-        finally
-        {
-            // Enthält Kundennummer und Kundengruppen-ID und steckt fertig im Admin-Installer.
-            if (!await KurzlebigerOrdner.LoeschenAsync(userPayloadDir))
-            {
-                Log($"Hinweis: Der Zwischenstand ließ sich nicht löschen. Bitte von Hand löschen: {userPayloadDir}");
-            }
-        }
-    }
-
-    private async Task<bool> InstallerPaarKompilierenAsync(
-        Kundenkreis kreis, InstallerAuftrag auftrag, string password, string isccPath, string installerDir, string userPayloadDir, string zwischenordner)
-    {
         var userScriptPath = Path.Combine(installerDir, "HaelpMi.iss");
         var adminScriptPath = Path.Combine(installerDir, "HaelpMi-Admin.iss");
         Log("Schritt 2/3: User-Installer wird kompiliert (für die Einbettung in den Admin-Installer)...");
-        // Nutzerfrage 06.08.2026 ("braucht der User-Installer wirklich ein Passwort?"): nein -
-        // das Passwort gilt bewusst nur für den Admin-Installer (siehe XAML-Kommentar beim
-        // PasswordBox). Bewusst KEIN /DInstallerPassword hier, auch wenn eines gesetzt ist.
-        var userExitCode = await RunIsccAsync(isccPath, installerDir, userScriptPath, args =>
-        {
-            args.Add($"/DCustomerGroupId={kreis.CustomerGroupId}");
-            args.Add($"/DCustomerNumber={auftrag.Kundennummer}");
-            args.Add($"/DIsTestInstaller={(auftrag.IstTest ? "true" : "false")}");
-            args.Add($"/DLicensePublicKeyHex={kreis.PublicKeyHex}");
-            args.Add($"/O{userPayloadDir}");
-            args.Add("/FHaelpMi-User-Setup");
-        });
+        var userExitCode = await RunIsccAsync(isccPath, installerDir, userScriptPath, IsccArgumente.User(kreis, auftrag, bau));
         if (userExitCode != 0)
         {
             Log($"User-Installer-Kompilierung fehlgeschlagen (ISCC-Exitcode {userExitCode}) - Admin-Installer wird nicht gebaut.");
             return false;
         }
-        if (!File.Exists(Path.Combine(userPayloadDir, "HaelpMi-User-Setup.exe")))
+        var userInstaller = Path.Combine(bau.Admin, IsccArgumente.UserInstallerName + ".exe");
+        if (!File.Exists(userInstaller))
         {
-            Log($"Fehler: User-Installer-Kompilierung meldete Erfolg, aber {Path.Combine(userPayloadDir, "HaelpMi-User-Setup.exe")} fehlt.");
+            Log($"Fehler: User-Installer-Kompilierung meldete Erfolg, aber {userInstaller} fehlt.");
             return false;
         }
 
         Log("Schritt 3/3: Admin-Installer wird kompiliert (bettet den eben gebauten User-Installer ein)...");
-        var adminExitCode = await RunIsccAsync(isccPath, installerDir, adminScriptPath, args =>
-        {
-            args.Add($"/DCustomerGroupId={kreis.CustomerGroupId}");
-            args.Add($"/DCustomerNumber={auftrag.Kundennummer}");
-            args.Add($"/DIsTestInstaller={(auftrag.IstTest ? "true" : "false")}");
-            args.Add($"/DLicensePublicKeyHex={kreis.PublicKeyHex}");
-            if (!string.IsNullOrEmpty(password))
-            {
-                args.Add($"/DInstallerPassword={password}");
-            }
-            args.Add($"/O{zwischenordner}");
-            // Bei mehreren Test-Installern nacheinander sonst immer derselbe Dateiname
-            // ("...-Admin-<Version>.exe") - mit Test-Bezeichnung bleiben sie im Output-
-            // Ordner unterscheidbar, ohne dass man sie manuell umbenennen müsste.
-            if (auftrag.IstTest && auftrag.Kundenname.Length > 0)
-            {
-                args.Add($"/FHaelpMi-Setup-Admin-Test-{SanitizeForFileName(auftrag.Kundenname)}");
-            }
-        });
+        var adminExitCode = await RunIsccAsync(isccPath, installerDir, adminScriptPath, IsccArgumente.Admin(kreis, auftrag, bau, zwischenordner));
 
         if (adminExitCode != 0)
         {
             Log($"Admin-Installer-Erstellung fehlgeschlagen (ISCC-Exitcode {adminExitCode}).");
             return false;
         }
+        if (_schliessenNachAbbruch)
+        {
+            return false;
+        }
+        _buildWirdEingetragen = true;
         Log("Build wird in Vaultwarden eingetragen ...");
         return true;
     }
@@ -620,12 +504,11 @@ public partial class MainWindow : Window
         return true;
     }
 
-    private Task<int> RunIsccAsync(string isccPath, string workingDirectory, string scriptPath, Action<System.Collections.Generic.IList<string>> addArgs) =>
+    private Task<int> RunIsccAsync(string isccPath, string workingDirectory, string scriptPath, List<string> argumente) =>
         RunProcessAsync(isccPath, workingDirectory, args =>
         {
-            // ArgumentList statt eines zusammengesetzten Kommandozeilen-Strings - vermeidet
-            // Escaping-Fehler/Injection, falls Kundenname oder Passwort Sonderzeichen enthalten.
-            addArgs(args);
+            // Einzeln statt als zusammengesetzte Zeile: Pfade und Kundenname können Sonderzeichen enthalten.
+            argumente.ForEach(args.Add);
             args.Add(scriptPath);
         }, "[ISCC] ");
 
@@ -778,17 +661,6 @@ public partial class MainWindow : Window
         }
 
         return Path.Combine(AppContext.BaseDirectory, "installer");
-    }
-
-    private static string SanitizeForFileName(string value)
-    {
-        var invalid = Path.GetInvalidFileNameChars();
-        var builder = new StringBuilder(value.Length);
-        foreach (var c in value)
-        {
-            builder.Append(invalid.Contains(c) || c == ' ' ? '-' : c);
-        }
-        return builder.ToString();
     }
 
     private void Log(string message)
@@ -1034,6 +906,12 @@ public partial class MainWindow : Window
     {
         if (((System.Windows.FrameworkElement)sender).DataContext is LicenseHistoryItem item)
         {
+            if (string.IsNullOrEmpty(item.KeyText))
+            {
+                System.Windows.MessageBox.Show("Zu dieser alten Lizenz ist kein Schlüsseltext gespeichert. Bitte eine neue Lizenz erstellen.",
+                    "HälpMi Install-Creator", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
             await CopyLicenseKeyTextWithFeedback(item.KeyText, sender as System.Windows.Controls.Primitives.ButtonBase);
         }
     }

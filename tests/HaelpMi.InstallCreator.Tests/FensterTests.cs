@@ -24,7 +24,7 @@ public class FensterTests
         var kreis = await rechner.KundeAnlegenAsync(10001, "Musterwerk");
         await rechner.Speicher.AendernAsync(d =>
         {
-            d.BuildEintragen(false, kreis.CustomerGroupId, "1.0.0", DateTime.Now);
+            d.BuildEintragen(false, kreis, "1.0.0", DateTime.Now);
             return true;
         });
 
@@ -36,6 +36,9 @@ public class FensterTests
             Assert.Contains("1 Kunden", fenster.TresorStandText.Text);
             Assert.Equal("T0001", fenster.CustomerNumberBox.Text);
             Assert.Contains("Version 1.0.0", Assert.Single(fenster.BuildHistoryListBox.Items.Cast<string>()));
+            // Das Passwort entsteht erst beim Bauen; vorher gibt es nichts anzuzeigen und nichts einzugeben.
+            Assert.Equal(Visibility.Collapsed, fenster.LastBuildPanel.Visibility);
+            Assert.True(fenster.LastBuildPasswordBox.IsReadOnly);
             Assert.NotNull(new ImportFenster(rechner.Speicher).Inhalt.Content);
         });
     }
