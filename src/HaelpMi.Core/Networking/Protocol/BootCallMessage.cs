@@ -84,4 +84,12 @@ public sealed record BootCallMessage(
     string? LicenseKeyText = null,
     DateTimeOffset LastInstalledAtUtc = default,
     IReadOnlyList<PermanentlyRemovedDeviceSummary>? PermanentlyRemovedDevices = null,
-    string? PendingLicenseKeyText = null);
+    string? PendingLicenseKeyText = null,
+    UpdateAnnouncement? Update = null);
+
+/// <summary>
+/// Bekanntgabe im Boot-Call: Stand der Update-Freigabe und der Vertrauensliste, die der Absender kennt. Nur ein Hinweis, damit
+/// ein PC ohne Abfragen im Leerlauf erfährt, dass es etwas Neues gibt; der Inhalt wird immer von einem Admin-PC geholt und
+/// dort selbst geprüft. Optional, damit Boot-Calls älterer Versionen unverändert gelesen werden.
+/// </summary>
+public sealed record UpdateAnnouncement(long ApprovalEpoch, long ApprovalNumber, bool Stopped, long TrustListNumber);

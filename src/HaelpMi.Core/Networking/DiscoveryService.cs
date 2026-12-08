@@ -27,6 +27,13 @@ public sealed class PeerLicenseInfo
     public required string LicenseKeyText { get; init; }
 }
 
+/// <summary>Siehe <see cref="DiscoveryService.PeerUpdateAnnouncementObserved"/>.</summary>
+public sealed class PeerUpdateAnnouncementInfo
+{
+    public required Guid DeviceId { get; init; }
+    public required UpdateAnnouncement Announcement { get; init; }
+}
+
 /// <summary>Siehe <see cref="DiscoveryService.PeerPendingLicenseObserved"/>.</summary>
 public sealed class PeerPendingLicenseInfo
 {
@@ -74,6 +81,7 @@ public sealed class DiscoveryService : IAsyncDisposable
     private readonly Func<LiveIdentity> _identityProvider;
     private readonly Func<string?>? _ownLicenseKeyTextProvider;
     private readonly Func<string?>? _ownPendingLicenseKeyTextProvider;
+    private readonly Func<UpdateAnnouncement?>? _ownUpdateAnnouncementProvider;
     private readonly int _discoveryPort;
     private readonly DeviceStore _deviceStore = new();
     private readonly RemovedDeviceStore _removedDeviceStore = new();
@@ -124,6 +132,12 @@ public sealed class DiscoveryService : IAsyncDisposable
     public event EventHandler<PeerPendingLicenseInfo>? PeerPendingLicenseObserved;
 
     /// <summary>
+    /// Ein Boot-Call bringt den Stand der Update-Freigabe und der Vertrauensliste des Absenders mit. Ohne Vorfilter, wie bei
+    /// <see cref="PeerLicenseObserved"/>: Ob etwas Neues dabei ist, entscheidet der Abonnent (<c>UpdateCoordinator</c>).
+    /// </summary>
+    public event EventHandler<PeerUpdateAnnouncementInfo>? PeerUpdateAnnouncementObserved;
+
+    /// <summary>
     /// Issue #61-Nachtrag (Propagierungs-Bugfix 08.09.2026): eine im Geräte-Tab getroffene
     /// Admin-Entscheidung ÜBER DIESES Gerät, gelernt aus dem Gossip-Anhang einer
     /// Boot-Call-Nachricht (Announce mit <c>includeKnownDevices: true</c> ODER Reply). Ein
@@ -163,13 +177,15 @@ public sealed class DiscoveryService : IAsyncDisposable
     /// vorliegt. Ebenfalls optional.
     /// </param>
     public DiscoveryService(Func<LiveIdentity> identityProvider, Action<string>? audit = null, int? discoveryPort = null,
-        Func<string?>? ownLicenseKeyTextProvider = null, Func<string?>? ownPendingLicenseKeyTextProvider = null)
+        Func<string?>? ownLicenseKeyTextProvider = null, Func<string?>? ownPendingLicenseKeyTextProvider = null,
+        Func<UpdateAnnouncement?>? ownUpdateAnnouncementProvider = null)
     {
         _identityProvider = identityProvider;
         _audit = audit;
         _discoveryPort = discoveryPort ?? AppConstants.DiscoveryUdpPort;
         _ownLicenseKeyTextProvider = ownLicenseKeyTextProvider;
         _ownPendingLicenseKeyTextProvider = ownPendingLicenseKeyTextProvider;
+        _ownUpdateAnnouncementProvider = ownUpdateAnnouncementProvider;
     }
 
     /// <summary>Binds the socket and starts the background receive loop. Call once at Agent startup.</summary>
@@ -491,7 +507,8 @@ public sealed class DiscoveryService : IAsyncDisposable
             _ownLicenseKeyTextProvider?.Invoke(),
             identity.LastInstalledAtUtc,
             permanentlyRemovedDevices,
-            _ownPendingLicenseKeyTextProvider?.Invoke());
+            _ownPendingLicenseKeyTextProvider?.Invoke(),
+            _ownUpdateAnnouncementProvider?.Invoke());
     }
 
     private async Task ReceiveLoopAsync(UdpClient socket, CancellationToken ct)
@@ -777,6 +794,15 @@ public sealed class DiscoveryService : IAsyncDisposable
                 DeviceId = message.DeviceId,
                 LicenseKeyText = message.LicenseKeyText,
             }), nameof(PeerLicenseObserved));
+        }
+
+        if (message.Update is { } announcement)
+        {
+            RaiseObserver(() => PeerUpdateAnnouncementObserved?.Invoke(this, new PeerUpdateAnnouncementInfo
+            {
+                DeviceId = message.DeviceId,
+                Announcement = announcement,
+            }), nameof(PeerUpdateAnnouncementObserved));
         }
 
         if (message.PendingLicenseKeyText is { Length: > 0 })
