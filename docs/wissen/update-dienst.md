@@ -1,0 +1,190 @@
+# Update-Dienst, Helfer und Rückweg (Arbeitspaket 6, #323)
+
+Plan: `docs/plan/sicherheit-update-1.0.md`, Abschnitt C („Update-Dienst“, „Helfer und Rückweg“). Hier steht, was in Arbeitspaket 6
+gebaut ist und welche Entscheidungen dabei fielen. Abruf, Freigabe im Dashboard und Wellen im Agent folgen in Arbeitspaket 7.
+
+## Teile
+
+| Teil | Ort | Aufgabe |
+|---|---|---|
+| Dienst | `src/HaelpMi.UpdateService` (`UpdateServiceWorker`) | Läuft als SYSTEM, spricht nur über die lokale Named Pipe, prüft, legt ab, bereitet vor |
+| Helfer | derselbe Prozess, Aufruf `--helper` | Läuft aus der **Sicherung** der bisherigen Dienst-Version, installiert, startet, testet, spielt zurück |
+| Logik | `src/HaelpMi.Core/UpdateService` | Prüfkette, Protokoll, Journal, Ablauf; ohne Windows prüfbar |
+| Windows | `src/HaelpMi.Core/UpdateService/Windows` | Dateien, Registry, Dienst, Aufgabenplanung, Sitzungen, Pipe-Rechte, RedirectionGuard |
+| Agent | `UpdateServiceClient`, `UpdateReadyReporter`, `App.MeldeUpdateBereitAsync` | Ruft den Dienst, meldet nach einem Update „bereit“ |
+
+## Orte
+
+Alles Folgende liegt unter „Programme“ (`UpdateServicePaths`), schreibbar nur für SYSTEM und Administratoren. Der Dienst prüft die Rechte
+beider Ordner beim Start (`Ordnerrechte.FindeSchwachstelle`) und **verweigert sonst Updates** (Status `UpdatesPossible=false`).
+`%ProgramData%\HaelpMi` fassen Dienst und Helfer **nie** an.
+
+| Pfad | Inhalt |
+|---|---|
+| `C:\Program Files\HaelpMi` | Programmordner, den der Installer ersetzt |
+| `C:\Program Files\HaelpMi-Update\anchor.json` | Kopie der Kundenwurzel (Vertrauensanker) |
+| `…\trustlist.bin` | höchste angenommene Vertrauensliste |
+| `…\state.json` | höchster Freigabestand, gescheiterte Versionen |
+| `…\journal.json`, `result.json` | Stufe des laufenden Updates, Ergebnis des letzten |
+| `…\backup\` | Sicherung des Programmordners; **zugleich der Helfer** |
+| `…\backup-registry.json` | Sicherung des Deinstallations-Eintrags |
+| `…\package\` | vom Dienst selbst abgelegtes Paket |
+| `…\expected-agents.json`, `ready-agents.json` | Einmalwerte (nur als Hash) und Bereit-Meldungen |
+| `…\service.log`, `audit.log`, `installer.log` | Dienst-Log, Audit-Protokoll mit Hash-Kette, Installer-Protokoll |
+
+Zähler und Journal liegen bewusst **außerhalb** des Programmordners: Ein Rückweg spielt den Programmordner zurück und darf den Zähler
+nicht mitdrehen (sonst wäre ein altes Update nach einem Rückweg wieder gültig). Die Datei `state.json` wird bei Beschädigung nie durch
+einen leeren Zustand ersetzt, sondern führt zum Fehler.
+
+## Die vier Befehle
+
+Rahmenformat (`Protocol`): Art (2 Byte), Länge (4 Byte), Inhalt, Big Endian; Länge wird vor dem Reservieren von Speicher geprüft, ein Rahmen
+hat höchstens 128 KiB. Der Dienst nimmt **keine Pfade, Argumente oder Versionsnummern** an, nur Daten.
+
+| Befehl | Inhalt vom Agent | Antwort |
+|---|---|---|
+| Status | – | Versionen, Stand der Vertrauensliste und Freigabe, gescheiterte Versionen, letztes Ergebnis, `UpdatesPossible` |
+| Update prüfen und installieren | Manifest und Freigabe; dann das Paket in Teilen; dann die Aktualitätsantwort | `Ok`, sonst nur die grobe Art der Ablehnung |
+| Vertrauensliste übernehmen | die Liste (Umschlag) | `Ok` oder Ablehnung |
+| Agent meldet sich bereit | Einmalwert und Selbsttest-Befund | `Ok` oder Ablehnung |
+
+Die Pipe (`PipePeer.CreateSecurity`): SYSTEM und Administratoren voll, angemeldete Nutzer lesen und schreiben, **Zugriff über das Netz
+ausdrücklich verweigert** (Deny vor Allow), niemand außer SYSTEM und Administratoren darf Instanzen anlegen. Die erste Instanz trägt
+`FirstPipeInstance`: Ist der Name schon belegt, beendet sich der Dienst, statt neben einem fremden Server zu laufen. Bis zu 8 Verbindungen
+gleichzeitig, 30 s Lese-Zeitlimit je Rahmen, 15 min je Verbindung. Der Agent prüft vor jeder Nachricht, dass am anderen Ende SYSTEM läuft.
+Die Prozess-ID des Clients stammt vom Betriebssystem (`GetNamedPipeClientProcessId`). Höchstens 6 Installationsversuche je 10 min,
+immer nur ein Update gleichzeitig.
+
+## Prüfkette (`UpdateChecker`, Schritt 7 des Plans)
+
+Alles auf **eigener Kopie** im geschützten Ordner. Jede Ablehnung steht mit Grund im Audit-Protokoll; dem Aufrufer wird der Grund nie genannt.
+
+1. Vertrauensliste und Anker vorhanden.
+2. Manifest: Rahmen, Anbieter-Signatur (eingebaute Schlüssel), Produkt, Architektur, Kanal (Testpaket nie auf Produktivgerät), Version höher
+   als die installierte, installierte Version mindestens die kleinste Ausgangsversion.
+3. Freigabe (`ApprovalChecker`): Umschlag der Art Freigabe mit gültigem **Admin**-Ausweis, nicht gesperrt, Geltungsbereich (nur dieser PC oder
+   alle), Epoche passend zur Vertrauensliste, Nummer nicht niedriger als der höchste angenommene Stand. Der Stand wird **vor** den weiteren
+   Prüfungen gemerkt, auch bei einer Stopp-Nachricht.
+4. Gestoppt, Paket nicht in der Liste (Version, SHA-256 der Manifest-Datei und des Pakets), Version schon auf diesem PC gescheitert: Ablehnung.
+5. Paket empfangen: genau so viele Bytes wie im Manifest, Hash prüfen, erst dann unter `package\HaelpMi-Update-<Version>.exe` ablegen.
+6. Aktualität: Der Dienst erzeugt eine Challenge (32 Byte, einmal, 60 s). Der Agent holt von einem in der Freigabe genannten Admin-PC eine
+   Antwort (Umschlag Art `Aktualitaetsantwort`, Geräteausweis Rolle User). Sie nennt Challenge, anfragendes Gerät, SHA-256 der Freigabe, Epoche
+   und Nummer. Die Challenge gilt auch nach einer Ablehnung als verbraucht.
+7. Vorbereitung (`UpdatePreparer`): Platz prüfen (3-fache Größe des Programmordners plus Paket), Journal, Sicherung des Programmordners und
+   des Registry-Eintrags, Aufgabe „beim Hochfahren fortsetzen“, Helfer aus der Sicherung starten.
+
+### Format der Freigabe (Inhalt des Umschlags, für Arbeitspaket 7)
+
+```json
+{
+  "scope": "all",
+  "deviceId": null,
+  "packages": [{ "version": "1.0.1", "manifestSha256": "<64 hex>", "packageSha256": "<64 hex>" }],
+  "epoch": 1,
+  "number": 5,
+  "stopped": false,
+  "distributors": ["<Fingerabdruck des Geräteschlüssels eines Admin-PCs>"],
+  "required": []
+}
+```
+
+`scope` ist `all` (ohne `deviceId`) oder `device` (mit `deviceId`). `required` nennt spätere Angaben, ohne die die Freigabe falsch verstanden
+würde; diese Version lehnt jede ab. Version nur als `HAUPT.NEBEN.FIX` mit Ziffern, weil sie in einen Dateinamen einfließt.
+
+### Format der Aktualitätsantwort
+
+```json
+{ "challenge": "<Base64>", "requester": "<Geräte-ID des Anfragenden>", "approvalSha256": "<64 hex über den Inhalt der Freigabe>", "epoch": 1, "number": 5 }
+```
+
+## Journal und Wiederanlauf (`UpdateHelper`)
+
+Das Journal hält die letzte erreichte Stufe fest, **bevor** der nächste Schritt beginnt. Aufruf des Helfers: direkt vom Dienst (`--helper`) oder
+beim Hochfahren durch die Aufgabe (`--helper --resume`).
+
+| Stufe | Bedeutung | Wiederanlauf |
+|---|---|---|
+| `Prepared`, `BackedUp` | nichts am Programmordner verändert | direkt: installieren; nach Neustart: **abbrechen**, nie blind installieren |
+| `Installing` | Installer lief oder wurde unterbrochen, Ordner kann halb sein | Rückweg |
+| `Installed`, `Started` | neuer Stand komplett | Dienst und Agents starten, Selbsttest, sonst Rückweg |
+| `Succeeded` | Selbsttest bestanden | aufräumen |
+| `RollingBack` | Rückweg läuft | Rückweg wiederholen (höchstens 3 Versuche, dann Aufgabe entfernen, Journal bleibt, Ergebnis `…:RueckwegGescheitert`) |
+| `RolledBack` | alter Stand läuft | aufräumen |
+
+Der Test `Absturz_AnJederStelle_AuchImRueckweg_HinterlaesstNieEinenHalbenStand` bricht an jeder Stelle des Ablaufs ab und danach noch einmal an
+jeder Stelle des Wiederanlaufs (mehr als 100 Kombinationen, mit und ohne Installer-Fehler) und verlangt: Journal und Aufgabe weg, Programmordner
+und Registry beide alt oder beide neu, Dienst läuft.
+
+**Selbsttest** binnen 2 min (`HelperOptions`): Version in „Installierte Apps“ und der Agent-Datei, der neue Dienst antwortet mit der Version,
+Port 51501 gebunden (nur wenn Agents gestartet wurden), und jeder gestartete Agent hat „bereit“ gemeldet. Konfiguration lesbar, Signieren und
+Prüfen sowie der Port prüft der **Agent selbst** (`App.UpdateSelbsttest`, nutzt `Eigenpruefung`), weil nur er an `%ProgramData%\HaelpMi` und
+den Schlüssel darf. „Bereit“ zählt nur vom Prozess, den der Helfer gestartet hat: Einmalwert als Umgebungsvariable (nicht als Argument),
+auf der Platte nur als Hash, vom Agent sofort aus der Umgebung entfernt; der Helfer gleicht die vom Dienst gemeldete Prozess-ID mit den selbst
+gestarteten ab.
+
+**Rückweg**: Agents und Dienst beenden, Programmordner und Registry-Eintrag aus der Sicherung, Version als gescheitert merken, Dienst und
+Agents (alter Stand) in den vorher erfassten Sitzungen starten, Audit-Eintrag, Ergebnis für den Admin in `result.json` (der Agent liest es über
+„Status“; die signierte Meldung an das Dashboard folgt in Arbeitspaket 7). Der Rückweg nutzt nur die lokale Sicherung, er ist kein Downgrade von außen.
+
+## Agent in jeder Sitzung (#178)
+
+`UserSessions` erfasst vor dem Update jede Sitzung mit einem laufenden Agent aus dem Programmordner (`Process.SessionId`, auch getrennte
+Sitzungen) und startet danach in jeder davon mit `WTSQueryUserToken` und `CreateProcessAsUser` einen Agent mit den Rechten des Nutzers
+(AP 0, S1–S4). Gibt es die Sitzung nicht mehr, wird sie übersprungen. Nach einem Neustart gibt es die alten Sitzungen meist nicht mehr; dann
+startet die Autostart-Aufgabe die Agents bei der Anmeldung und der Selbsttest verlangt keine Bereit-Meldung. #178 schließt der Merge nur, wenn
+auch Reparatur und Update von Hand abgedeckt sind (siehe Ticket); das ist hier **nicht** der Fall.
+
+## RedirectionGuard
+
+Dienst und Helfer schalten ihn beim Start selbst ein (`ProcessHardening.EnableRedirectionGuard`, `SetProcessMitigationPolicy`) und lesen ihn
+zurück. Gelingt das nicht, verweigert der Dienst Updates (`RedirectionGuard` im Status). Der Helfer bricht dann ab. `DirectoryMirror` folgt
+außerdem selbst nie einer Umleitung und bricht ab, wenn es in Programm- oder Sicherungsordner eine gibt.
+
+**Vererbung an den Agent (Frage aus AP 0):** siehe „Entscheidungen“.
+
+## Audit-Protokoll
+
+`audit.log` im Ordner des Dienstes, eine Zeile je Ereignis, Hash-Kette (jede Zeile trägt den Hash der vorigen), nur anhängend. Ereignisse:
+`update.started`, `update.installed`, `update.rolledback`, `update.rollback.failed`, `update.aborted`, `update.rejected` (mit Grund, auch
+abgelehnte Signatur), `update.selftest.failed`, `update.step.failed`, `trustlist.rejected`, `update.refused`, `request.failed`. Nie ein
+Paketinhalt oder Schlüsselmaterial. Offen: Aufbewahrung 1 Jahr und Schutz gegen Löschen (`AGENTS.md` Teil A „Audit-Log“) sind hier nicht
+umgesetzt; die Datei liegt im geschützten Ordner, aber ein lokaler Administrator kann sie ersetzen (Hash-Kette zeigt es, verhindert es nicht).
+
+## Entscheidungen in diesem Arbeitspaket
+
+Von der Projektleitung vertretbar selbst getroffen (Auftrag zu #323), hier und im PR begründet:
+
+1. **Die Sicherung ist der Helfer.** Der Plan nennt den Helfer „eine Kopie der bisherigen Dienst-Version samt Laufzeit im geschützten Ordner“.
+   Eine zweite Kopie wäre gleich groß und gleich alt; die Sicherung des Programmordners enthält ohnehin genau diesen Stand, samt
+   selbstständiger .NET-Laufzeit (die Nutzlast wird mit `--self-contained` veröffentlicht). Der Helfer läuft deshalb aus
+   `HaelpMi-Update\backup\HaelpMi.UpdateService.exe`. Sicherung und Journal macht noch der alte Dienst, damit der Helfer beim Start schon
+   existiert.
+2. **Format der Freigabe und der Aktualitätsantwort** legt dieses Paket fest (siehe oben), weil der Dienst sie prüfen muss und Arbeitspaket 7
+   sie nur erzeugt. Die Kundengruppe steht im Umschlag, nicht im Inhalt.
+3. **Vorbereitung im Dienst, Rest im Helfer.** Der Plan nennt Sichern und Journal als Schritte des Helfers; weil der Helfer aus der Sicherung
+   läuft, muss sie vorher entstehen.
+4. **Die Sicherung wird bei jedem Update neu aufgebaut** (Spiegeln, nicht Anhängen) und bleibt bis zum nächsten Update (Plan Schritt 6).
+5. **Der Vertrauensanker ist eine Kopie** im Ordner des Dienstes (übernommen aus `deployment.json`, wenn die Ordnerrechte stimmen). Eine
+   spätere Änderung der Datei im Programmordner ändert ihn nicht. Wird derselbe PC einer anderen Kundengruppe zugeordnet, muss die
+   Deinstallation `HaelpMi-Update` entfernen (siehe „Offen“).
+6. **Rückweg höchstens dreimal**, danach bleibt das Journal liegen und die Aufgabe wird entfernt, damit ein defekter PC nicht bei jedem
+   Start Agents beendet. Das Ergebnis meldet `…:RueckwegGescheitert`.
+7. **Nach einem Neustart wird nie blind installiert** (Stufen `Prepared`/`BackedUp`): Die Prüfung ist Stunden alt, das Update läuft nur nach
+   neuer Anfrage.
+8. **Alte Befehle des Dienstes entfallen** (`Install` mit Pfad, `StartTest`, `ConfirmSwap`, `Rollback`). Der Swap-Code (`UpdateOrchestrator`,
+   `SwapDirectoryMover`, `UpdateServiceIpcClient`) bleibt als stillgelegter Code im Repo, ohne Verbindung zum neuen Dienst, bis Arbeitspaket 7
+   ihn ersetzt. Er ist nirgends aufgerufen.
+
+## Offen
+
+- **Der Dienst wird noch von keinem Installer angelegt.** `HaelpMi.UpdateService` gehört nicht zur Nutzlast (`PayloadProjects` im
+  Install-Creator), und kein Installer legt `HaelpMiUpdateService` oder den Ordner `HaelpMi-Update` an; auch die Deinstallation räumt beides noch nicht auf.
+  Das gehört weder zu AP 3 noch zu AP 5 und ist in AP 6 nicht beauftragt. Vorschlag: eigenes Ticket vor AP 7 (Dienst und Ordner in
+  Admin- und User-Installer, Aufräumen in `HaelpMiDeinstallation.iss.inc`, `sc.exe failure`/Startart, Nutzlast um den Dienst erweitern).
+- Die Wirkung gegen eine echte Umleitung des Datenordners, Stromausfall (VM hart aus), zwei Sitzungen und der Angriff „lokaler Nutzer spricht
+  den Dienst über das Netz an“ brauchen den Sammel-E2E (AP 8). Vorgesehene Fälle (Nummern ab T43, T41 und T42 sind vergeben): defektes, echt
+  signiertes Paket; Stromausfall während der Installation; zwei Sitzungen auf einem PC (eine getrennt); lokaler Nutzer spricht den Dienst direkt
+  an, auch über das Netz; Datenordner durch Junction ersetzt (vor Update und Rückweg). Jeder Angriffstest mit Gegenprobe.
+- Der Handtest unter Windows 11 mit „Benutzer wechseln“ (getrennte Sitzung) steht aus.
+- Audit-Protokoll: Aufbewahrung und Schutz gegen Löschen (siehe oben).
+- Hinweis zur Meldung an das Dashboard: Der Dienst schreibt das Ergebnis nur in `result.json`; Boot-Call mit Version bzw. Fehlercode und signierte Meldung sind Arbeitspaket 7.
