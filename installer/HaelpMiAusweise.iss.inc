@@ -114,7 +114,9 @@ begin
   SidBytes := 128;
   SetLength(Domaene, 256);
   DomaeneZeichen := 256;
-  if not LookupAccountNameW(0, Eingabe, Sid, SidBytes, Domaene, DomaeneZeichen, Art) or (Art <> 1) then
+  if not LookupAccountNameW(0, Eingabe, Sid, SidBytes, Domaene, DomaeneZeichen, Art) then
+    Exit;
+  if Art <> 1 then
     Exit;
   SidText := SidAlsText(Sid);
   Konto := BisNull(Domaene) + '\' + NameOhneDomaene(Eingabe);

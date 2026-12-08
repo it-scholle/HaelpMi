@@ -491,7 +491,7 @@ internal static class Installerwege
         await PruefeFensterNachFertigstellenAsync(rolle);
     }
 
-    private static Task DeinstalliereAsync(string geraet, string fall, bool datenEntfernen)
+    public static Task DeinstalliereAsync(string geraet, string fall, bool datenEntfernen)
     {
         var verknuepfung = DeinstallVerknuepfung();
         return PruefeDeinstallationAsync(fall, datenEntfernen, verknuepfung,
@@ -564,21 +564,21 @@ internal static class Installerwege
     }
 
     /// <summary>Wie nach T1/T24: der vom Installer gestartete Agent läuft mit dessen Token, die Tests brauchen ihn rechtelos.</summary>
-    private static async Task StarteAgentRechtelosAsync()
+    public static async Task StarteAgentRechtelosAsync()
     {
         await Task.Delay(TimeSpan.FromSeconds(3));
         HaelpMiApp.BeendeAlles();
         await HaelpMiApp.StarteAgentAsync();
     }
 
-    private static OwnSettings LadeEinstellungen(string test)
+    public static OwnSettings LadeEinstellungen(string test)
     {
         Assert.True(File.Exists(AppPaths.SettingsFilePath), $"settings.json fehlt - {test} braucht die Installation aus T1.");
         return JsonFileStore.Load<OwnSettings>(AppPaths.SettingsFilePath)
             ?? throw new InvalidOperationException("settings.json ist nicht lesbar.");
     }
 
-    private static void PruefeUnveraendert(OwnSettings vorher, string wann)
+    public static void PruefeUnveraendert(OwnSettings vorher, string wann)
     {
         var jetzt = JsonFileStore.Load<OwnSettings>(AppPaths.SettingsFilePath);
         Assert.True(jetzt is not null, $"settings.json fehlt {wann}.");
@@ -600,7 +600,7 @@ internal static class Installerwege
     }
 
     /// <summary>Version des Kundenstands aus dem Dateinamen, den der Workflow vergibt (HaelpMi-User-Setup-0.46.1.exe).</summary>
-    private static Version KundenstandVersion(string installer)
+    public static Version KundenstandVersion(string installer)
     {
         var treffer = System.Text.RegularExpressions.Regex.Match(Path.GetFileNameWithoutExtension(installer), @"(\d+)\.(\d+)\.(\d+)$");
         Assert.True(treffer.Success, $"Version des Kundenstands nicht aus dem Dateinamen lesbar: {installer}");

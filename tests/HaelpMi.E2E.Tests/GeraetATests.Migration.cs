@@ -1,0 +1,53 @@
+using HaelpMi.Core.Models;
+using HaelpMi.Installer.Tests;
+using Xunit;
+using static HaelpMi.E2E.Tests.HaelpMiApp;
+
+namespace HaelpMi.E2E.Tests;
+
+public partial class GeraetATests
+{
+    /// <summary>Nach T27, vor T38: A bekommt eine neue Geräte-ID. Gegenstück: GeraetBTests.T42_Migration_VomKundenstand_AdminZuerst.</summary>
+    [Fact, TestPriority(175), Trait("Bereich", "Migration"), Trait("Teil", ZweiGeraete.Teil)]
+    public Task T42_Migration_VomKundenstand_AdminZuerst() =>
+        Artefakte.SichereAsync(nameof(T42_Migration_VomKundenstand_AdminZuerst), async () =>
+        {
+            if (!Migration.Moeglich)
+            {
+                return;
+            }
+
+            var a = await Migration.BeginneMitKundenstandAsync(Role.Admin, "A");
+            Rendezvous.Signal("t42-a-id", a.ToString());
+            var b = Guid.Parse((await Rendezvous.WaitForAsync("t42-b-id", Migration.Wartezeit)).Trim());
+            await ZweiGeraete.BereiteAlarmprofilVorAsync(a, b, Migration.ConfigVersion);
+            await LoeseMigrationsalarmAusAsync("alt-alt", b);
+
+            await Migration.AktualisiereAsync(Role.Admin, "A");
+            await LoeseMigrationsalarmAusAsync("neu-alt", b);
+
+            Rendezvous.Signal("t42-a-fertig");
+            await LoeseMigrationsalarmAusAsync("neu-neu", b);
+        }, Migration.Praefix);
+
+    private static async Task LoeseMigrationsalarmAusAsync(string stand, Guid b)
+    {
+        var raumB = (await Rendezvous.WaitForAsync($"t42-b-bereit-{stand}", Migration.InstallationsTimeout)).Trim();
+        await ZweiGeraete.WarteAufGeraetAsync(b, ZweiGeraete.DiscoveryTimeout);
+        using var app = new HaelpMiApp();
+        DrueckeHotkey(ZweiGeraete.AlarmHotkey);
+        Rendezvous.Signal($"t42-a-ausgeloest-{stand}");
+        var banner = app.WarteAufSenderBanner(TimeSpan.FromSeconds(10));
+        try
+        {
+            await Rendezvous.WaitForAsync($"t42-b-quittiert-{stand}", ZweiGeraete.SchrittTimeout);
+            await WarteBisAsync(() => AufDemWeg(banner).Any(n => n.StartsWith(raumB + " - ", StringComparison.Ordinal)),
+                TimeSpan.FromSeconds(15), $"T42 ({stand}): „Bin unterwegs“ von B erscheint nicht unter „Auf dem Weg“.");
+        }
+        finally
+        {
+            BrecheAlarmAbFallsAktiv(banner);
+            await app.SchliesseSenderBannerAsync();
+        }
+    }
+}

@@ -21,7 +21,7 @@ internal static class E2EUmgebung
     public static string PasswortParameter => InstallerPasswort is { } passwort ? $" /PASSWORD={passwort}" : string.Empty;
 
     /// <summary>
-    /// User-Installer des Kundenstands (0.46.1, gleiche Kundengruppe) für den Update-Test T30, nur auf C und ohne
+    /// Installer des Kundenstands (0.46.1, gleiche Kundengruppe, Rolle dieses Geräts) für T30 (C) und T42 (A, B), nur ohne
     /// <c>produkt_ref</c>; sonst null. Der Workflow legt genau eine .exe in den Ordner aus HAELPMI_E2E_KUNDENSTAND.
     /// </summary>
     public static string? KundenstandInstaller => Env("HAELPMI_E2E_KUNDENSTAND") is { } ordner && Directory.Exists(ordner)

@@ -27,7 +27,7 @@ internal static class Installation
     {
         var installer = E2EUmgebung.InstallerPfad;
         Assert.True(File.Exists(installer), $"Installer fehlt: {installer}");
-        var update = E2EUmgebung.KundenstandInstaller is not null && File.Exists(AppPaths.SettingsFilePath);
+        var update = geraet == "C" && E2EUmgebung.KundenstandInstaller is not null && File.Exists(AppPaths.SettingsFilePath);
         Assert.True(update || !File.Exists(AppPaths.SettingsFilePath),
             "settings.json existiert schon - VM ist nicht auf clean-base, eine Erstinstallation lässt sich so nicht prüfen.");
 
