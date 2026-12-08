@@ -582,6 +582,8 @@ end;
 procedure MeldeUpdateDienstFehler();
 begin
   Log('FEHLER: Der Update-Dienst ist nicht eingerichtet oder läuft nicht. HälpMi funktioniert, bekommt aber keine automatischen Updates.');
+  if WizardSilent() then
+    Exit;
   SuppressibleMsgBox('Der Update-Dienst von HälpMi konnte nicht gestartet werden. HälpMi funktioniert weiter, bekommt aber keine automatischen Updates.' + #13#10#13#10 +
     'So geht es weiter: Diesen Installer noch einmal starten (Reparatur). Hilft das nicht, steht die Ursache im Setup-Log im Ordner %TEMP%.',
     mbError, MB_OK, IDOK);

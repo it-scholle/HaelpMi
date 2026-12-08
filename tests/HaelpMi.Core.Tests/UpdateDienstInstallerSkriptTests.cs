@@ -79,10 +79,11 @@ public class UpdateDienstInstallerSkriptTests
     }
 
     [Fact]
-    public void DerDienstFasstDenDatenordnerNichtAn()
+    public void DerUpdateCodeNenntWederDatenordnerNochTaskkill()
     {
         var gemeinsam = Inc("HaelpMiGemeinsam.iss.inc").Split("// --- Update-Dienst")[1];
-        Assert.DoesNotContain("commonappdata", gemeinsam);
+        Assert.DoesNotContain("commonappdata", gemeinsam, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("ProgramData", gemeinsam, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("taskkill", gemeinsam);
     }
 

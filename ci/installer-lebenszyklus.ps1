@@ -187,7 +187,7 @@ PruefeUpdateOrdner '01-user'
 PruefeKeineFirewallRegelFuerDenDienst
 Pruefe (@((Get-Acl $daten).Access | Where-Object { $_.IdentityReference.Value -eq 'BUILTIN\Users' -and $_.FileSystemRights -match 'Modify' }).Count -gt 0) 'Datenordner bleibt für Nutzer beschreibbar (der Dienst ändert nichts daran)'
 # Ein Zeichen des Bestands im Ordner des Dienstes (Zähler, Anker, Sicherung): Reparatur und Upgrade dürfen ihn nicht verwerfen.
-Set-Content -LiteralPath "$updateOrdnerestand.txt" -Value 'bleibt'
+Set-Content -LiteralPath "$updateOrdner\bestand.txt" -Value 'bleibt'
 $updateBestand = (Get-FileHash "$updateOrdner\bestand.txt").Hash
 
 # --- Admin-Installation darüber, mit bestätigtem Konto ---

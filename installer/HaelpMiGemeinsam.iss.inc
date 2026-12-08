@@ -206,7 +206,7 @@ end;
 
 // --- Update-Dienst (docs/wissen/update-dienst.md) ---------------------------------------------------------------------------
 // Jeder PC braucht den Dienst, auch ein User-PC: Der Agent holt das Paket vom Admin-Gerät und reicht es dem lokalen Dienst, der es
-// prüft und über den Helfer installiert. Der Dienst läuft als SYSTEM und fasst %ProgramData%\HaelpMi nie an.
+// prüft und über den Helfer installiert. Der Dienst läuft als SYSTEM und fasst den Datenordner der Geräteeinstellungen nie an.
 
 function UpdateDatenordner(): String;
 begin
@@ -279,6 +279,8 @@ begin
   if not DirExists(Ordner) then
     ForceDirectories(Ordner);
   RunSystemTool('icacls.exe', '"' + Ordner + '" /setowner *S-1-5-32-544 /T /L /Q', 'Besitzer des Update-Ordners setzen');
+  // Erst zurücksetzen: /grant:r ersetzt nur die genannten Konten, ein von Hand gesetzter Eintrag für andere bliebe sonst stehen.
+  RunSystemTool('icacls.exe', '"' + Ordner + '" /reset /T /L /Q', 'Rechte des Update-Ordners zurücksetzen');
   RunSystemTool('icacls.exe', '"' + Ordner + '" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F /T /L /Q', 'Rechte des Update-Ordners setzen');
 end;
 
