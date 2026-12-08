@@ -299,7 +299,11 @@ var
   I: Integer;
 begin
   Ausgabe := ExpandConstant('{tmp}\dienst-diagnose.txt');
-  Skript := '& { sc.exe query {#UpdateServiceName}; Get-WinEvent -FilterHashtable @{LogName=''System'',''Application''; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue | ' +
+  // Ein Probelauf als Konsolenprogramm zeigt, ob die Datei überhaupt startet und wie lange sie dafür braucht (Windows meldet sonst nur 1053).
+  Skript := '& { sc.exe query {#UpdateServiceName}; $t = Get-Date; $p = Start-Process -FilePath ' + PsLiteral(ExpandConstant('{app}\{#UpdateServiceExeName}')) +
+    ' -PassThru -WindowStyle Hidden -RedirectStandardOutput ' + PsLiteral(ExpandConstant('{tmp}\probe-out.txt')) + ' -RedirectStandardError ' + PsLiteral(ExpandConstant('{tmp}\probe-err.txt')) +
+    '; Start-Sleep 20; ''Probelauf nach 20 s: beendet='' + $p.HasExited + '' Start bis jetzt='' + ((Get-Date) - $t).TotalSeconds; if (-not $p.HasExited) { $p.Kill() }; ' +
+    'Get-Content ' + PsLiteral(ExpandConstant('{tmp}\probe-out.txt')) + ', ' + PsLiteral(ExpandConstant('{tmp}\probe-err.txt')) + ' -ErrorAction SilentlyContinue | Select-Object -First 15; Get-WinEvent -FilterHashtable @{LogName=''System'',''Application''; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue | ' +
     'Where-Object { $_.Message -match ''HaelpMi'' } | Select-Object -First 6 | ForEach-Object { $_.ProviderName + '' '' + $_.Id + '': '' + ($_.Message -replace ''\s+'', '' '') } } *>&1 ' +
     '| Out-File -LiteralPath ' + PsLiteral(Ausgabe) + ' -Encoding utf8 -Width 4096';
   RunSystemTool('WindowsPowerShell\v1.0\powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + Skript + '"', 'Diagnose des Update-Dienstes sammeln');
@@ -344,7 +348,10 @@ begin
   // 1056: läuft schon (der Stopp vor dem Kopieren ist gescheitert, die Datei war nicht ersetzt worden).
   StartCode := RunSystemTool('sc.exe', 'start {#UpdateServiceName}', 'Update-Dienst starten');
   if (StartCode <> 0) and (StartCode <> 1056) then
+  begin
+    LogUpdateDienstDiagnose();
     Exit;
+  end;
   for I := 1 to 120 do
   begin
     if UpdateDienstZustandEnthaelt('RUNNING') then
