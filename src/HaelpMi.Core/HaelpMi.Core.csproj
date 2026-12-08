@@ -32,6 +32,8 @@
     </PropertyGroup>
     <Error Condition="!$(HaelpMiSchluesseltext.Contains('public const bool IstPlatzhalter = false;'))"
            Text="Release-Build mit Platzhalter-Anbieterschluesseln (Updates/EingebauteAnbieterSchluessel.cs, IstPlatzhalter). Bitte zuerst die echten oeffentlichen Schluessel eintragen: docs/wissen/anbieter-schluessel.md." />
+    <Error Condition="$(HaelpMiSchluesseltext.Contains('Eo0g8n1C4kQY1K0d4FCn3oQR1+0VOLLsoyhIhs9xdnY=')) Or $(HaelpMiSchluesseltext.Contains('xkirybVtkiaAbfjWr19AMDz0m69I2oxF+u76pY6MidI='))"
+           Text="Release-Build mit Platzhalter-Anbieterschluesseln (Updates/EingebauteAnbieterSchluessel.cs): Die Platzhalterwerte stehen noch im Quelltext. Bitte die echten oeffentlichen Schluessel eintragen: docs/wissen/anbieter-schluessel.md." />
   </Target>
 
 </Project>

@@ -13,8 +13,8 @@ internal sealed record FertigesUpdatePaket(string InstallerPfad, string Manifest
 
 /// <summary>
 /// Baut pro Version ein kundenneutrales Update-Paket und signiert sein Manifest. Der geheime Schlüssel wird erst geholt,
-/// wenn der Installer fertig kompiliert ist, bleibt im Arbeitsspeicher und wird danach überschrieben. Herausgegeben wird nur,
-/// was die eigene Signatur bestanden hat.
+/// wenn der Installer fertig kompiliert ist, bleibt im Arbeitsspeicher und wird danach überschrieben. Eine Gegenprobe
+/// der eigenen Signatur gibt es nicht: Der öffentliche Teil im Tresor wird beim Holen gegen den geheimen geprüft.
 /// </summary>
 internal static class UpdatePaketAblauf
 {
@@ -25,6 +25,11 @@ internal static class UpdatePaketAblauf
     public static async Task<FertigesUpdatePaket?> ErstellenAsync(
         UpdatePaketAuftrag auftrag, string ausgabeOrdner, IUpdateSchluesselQuelle schluesselQuelle, Func<string, Task<bool>> kompilieren)
     {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(auftrag.KleinsteAusgangsversion, @"^\d{1,5}\.\d{1,5}\.\d{1,5}$"))
+        {
+            throw new ArgumentException(
+                $"Die kleinste Ausgangsversion „{auftrag.KleinsteAusgangsversion}“ muss HAUPT.NEBEN.FIX heißen (z. B. 1.0.0); jedes Gerät würde das Paket sonst ablehnen.");
+        }
         Directory.CreateDirectory(ausgabeOrdner);
         var zwischen = KurzlebigerOrdner.NeuerPfad(ausgabeOrdner, Vorsilbe);
         Directory.CreateDirectory(zwischen);

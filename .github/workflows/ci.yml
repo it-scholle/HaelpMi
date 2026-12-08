@@ -241,7 +241,13 @@ jobs:
           grep -q "Platzhalter-Anbieterschluesseln" "$RUNNER_TEMP/gate.txt" || { cat "$RUNNER_TEMP/gate.txt"; echo "Der Build brach aus einem anderen Grund ab."; exit 1; }
       - name: Build mit eingetragenen Schlüsseln läuft durch
         run: |
+          # Nur das Umschalten des Flags genügt nicht: Die Platzhalterwerte müssen ersetzt sein.
           sed -i 's/public const bool IstPlatzhalter = true;/public const bool IstPlatzhalter = false;/' src/HaelpMi.Core/Updates/EingebauteAnbieterSchluessel.cs
+          if dotnet build src/HaelpMi.Core -p:EnableWindowsTargeting=true -p:HaelpMiRelease=true >"$RUNNER_TEMP/gate2.txt" 2>&1; then
+            echo "Das Gate ließ Platzhalterwerte bei umgeschaltetem Flag durch."
+            exit 1
+          fi
+          sed -i 's|Eo0g8n1C4kQY1K0d4FCn3oQR1+0VOLLsoyhIhs9xdnY=|AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=|; s|xkirybVtkiaAbfjWr19AMDz0m69I2oxF+u76pY6MidI=|ISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0A=|' src/HaelpMi.Core/Updates/EingebauteAnbieterSchluessel.cs
           git diff --stat
           dotnet build src/HaelpMi.Core -p:EnableWindowsTargeting=true -p:HaelpMiRelease=true
 

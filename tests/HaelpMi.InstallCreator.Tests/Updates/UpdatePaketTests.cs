@@ -66,6 +66,33 @@ public sealed class UpdatePaketTests : IDisposable
         Assert.Equal(SHA256.HashData(Inhalt), ergebnis.Manifest.PaketSha256);
     }
 
+    [Theory]
+    [InlineData("1.0")]
+    [InlineData("1.0.0.0")]
+    [InlineData("abc")]
+    [InlineData("")]
+    public async Task UngueltigeAusgangsversion_WirdVorDemKompilierenAbgelehnt(string ausgang)
+    {
+        var quelle = new Quelle();
+        var kompiliert = false;
+
+        await Assert.ThrowsAsync<ArgumentException>(() => UpdatePaketAblauf.ErstellenAsync(
+            new UpdatePaketAuftrag(Version, ausgang, false), _ausgabe, quelle,
+            ordner => { kompiliert = true; return Task.FromResult(true); }));
+
+        Assert.False(kompiliert);
+        Assert.Equal(0, quelle.Aufrufe);
+    }
+
+    [Fact]
+    public void Schluessel_SigniertNachDemFreigebenNicht()
+    {
+        var schluessel = UpdateSignierschluessel.AusSeed(Seed);
+        schluessel.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => schluessel.Signiere([1, 2, 3]));
+    }
+
     [Fact]
     public async Task Testpaket_WirdAlsTestKanalSigniert_UndFindetKeinenProduktivPc()
     {

@@ -262,6 +262,15 @@ public class UpdateManifestTests
         var projekt = File.ReadAllText(Path.Combine(RepoWurzel(), "src", "HaelpMi.Core", "HaelpMi.Core.csproj"));
         Assert.Contains("HaelpMiPlatzhalterPruefen", projekt);
         Assert.Contains("public const bool IstPlatzhalter = false;", projekt);
+        // Das Umschalten des Flags allein darf das Gate nicht öffnen: Die Platzhalterwerte stehen als Sperre im Gate.
+        Assert.Contains(EingebauteAnbieterSchluessel.Update, projekt);
+        Assert.Contains(EingebauteAnbieterSchluessel.Reserve, projekt);
+    }
+
+    [Fact]
+    public void EingebauteSchluessel_UpdateUndReserveSindVerschieden()
+    {
+        Assert.NotEqual(EingebauteAnbieterSchluessel.Update, EingebauteAnbieterSchluessel.Reserve);
     }
 
     /// <summary>

@@ -12,6 +12,7 @@ internal sealed class UpdateSignierschluessel : IDisposable
 {
     private const int SeedLaenge = 32;
     private readonly byte[] _seed;
+    private bool _freigegeben;
 
     private UpdateSignierschluessel(byte[] seed)
     {
@@ -36,13 +37,18 @@ internal sealed class UpdateSignierschluessel : IDisposable
 
     public byte[] Signiere(byte[] nachricht)
     {
+        ObjectDisposedException.ThrowIf(_freigegeben, this);
         var signierer = new Ed25519Signer();
         signierer.Init(true, new Ed25519PrivateKeyParameters(_seed, 0));
         signierer.BlockUpdate(nachricht, 0, nachricht.Length);
         return signierer.GenerateSignature();
     }
 
-    public void Dispose() => CryptographicOperations.ZeroMemory(_seed);
+    public void Dispose()
+    {
+        _freigegeben = true;
+        CryptographicOperations.ZeroMemory(_seed);
+    }
 
     public override string ToString() => $"Update-Signierschlüssel {KennungText}";
 }

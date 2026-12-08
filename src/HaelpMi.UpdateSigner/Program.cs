@@ -64,7 +64,22 @@ static int GenKey(string[] args)
     var privateKey = (Ed25519PrivateKeyParameters)keyPair.Private;
     var publicKey = (Ed25519PublicKeyParameters)keyPair.Public;
 
-    File.WriteAllText(args[1], Convert.ToBase64String(privateKey.GetEncoded()));
+    if (File.Exists(args[1]) || File.Exists(args[2]))
+    {
+        Console.Error.WriteLine("Eine der Zieldateien gibt es schon; sie wird nie überschrieben. Bitte andere Namen wählen oder die Datei bewusst selbst entfernen.");
+        return 1;
+    }
+
+    // CreateNew: schlägt fehl statt zu überschreiben; die Datei mit dem geheimen Teil bekommt nur der Benutzer.
+    var privateOptions = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+    if (!OperatingSystem.IsWindows())
+    {
+        privateOptions.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+    }
+    using (var privateFile = new StreamWriter(args[1], privateOptions))
+    {
+        privateFile.Write(Convert.ToBase64String(privateKey.GetEncoded()));
+    }
     File.WriteAllText(args[2], Convert.ToBase64String(publicKey.GetEncoded()));
 
     Console.WriteLine("Schlüsselpaar erzeugt.");
@@ -87,6 +102,11 @@ static int Sign(string[] args)
     if (!treffer.Success)
     {
         Console.Error.WriteLine("Der Installer muss HaelpMi-Update-<HAUPT.NEBEN.FIX>.exe heißen: Die Version wird aus dem Namen gelesen.");
+        return 1;
+    }
+    if (!Regex.IsMatch(args[3], @"^\d{1,5}\.\d{1,5}\.\d{1,5}$"))
+    {
+        Console.Error.WriteLine("Die kleinste Ausgangsversion muss HAUPT.NEBEN.FIX heißen (z. B. 1.0.0).");
         return 1;
     }
     UpdateKanal kanal;
