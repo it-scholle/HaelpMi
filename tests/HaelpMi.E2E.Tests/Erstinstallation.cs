@@ -38,6 +38,8 @@ internal static class Erstinstallation
         Assert.False(File.Exists(AppPaths.SettingsFilePath),
             $"{AppPaths.SettingsFilePath} existiert nach der stillen Deinstallation noch; ohne Erstinstallation lässt sich T27 nicht prüfen.");
 
+        Ausweise.PruefeEntfernt(deinstallLog);
+
         // %ProgramData%\HaelpMi bleibt bis zur Installation leer wie bei einem neuen Gerät; der Installer legt den Ordner mit
         // seinen Rechten an ([Dirs]). lizenz.json kommt erst danach, vor dem rechtelosen Neustart des Agents.
         var raum = E2EUmgebung.Raum + " T27";

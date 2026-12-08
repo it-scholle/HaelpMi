@@ -41,7 +41,7 @@ internal static class Installerwege
         Directory.CreateDirectory(Artefakte.Ordner);
 
         var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t28-silent.log");
-        var ergebnis = await InstallerAssistent.StarteUndFuehreDurchAsync(E2EUmgebung.InstallerPfad, $"/VERYSILENT /NORESTART /LOG=\"{log}\"",
+        var ergebnis = await InstallerAssistent.StarteUndFuehreDurchAsync(E2EUmgebung.InstallerPfad, $"/VERYSILENT /NORESTART /LOG=\"{log}\"{E2EUmgebung.PasswortParameter}",
             new AssistentOptionen { Dialoge = [new Dialogregel(TextSilentAbgelehnt, Antwort.OK)], Log = log });
         Assert.True(ergebnis.Dialoge.Count == 1, $"Stille Erstinstallation: keine Meldung mit dem Grund „{TextSilentAbgelehnt}“ (Log: {log}).");
         Assert.True(ergebnis.ExitCode is not null and not 0, $"Stille Erstinstallation endete mit Exit-Code {ergebnis.ExitCode} statt einem Fehlercode.");
@@ -50,7 +50,7 @@ internal static class Installerwege
         var logOhne = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t28-suppress.log");
         // Eine Meldung trotz /SUPPRESSMSGBOXES wird beantwortet, damit kein Installer hängen bleibt und T1 stört.
         var ohne = await InstallerAssistent.StarteUndFuehreDurchAsync(E2EUmgebung.InstallerPfad,
-            $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{logOhne}\"",
+            $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{logOhne}\"{E2EUmgebung.PasswortParameter}",
             new AssistentOptionen { Dialoge = [new Dialogregel(TextSilentAbgelehnt, Antwort.OK)], Log = logOhne });
         PruefeNichtsInstalliert("mit /SUPPRESSMSGBOXES");
         Assert.True(ohne.ExitCode is not null and not 0, $"Stille Erstinstallation mit /SUPPRESSMSGBOXES endete mit Exit-Code {ohne.ExitCode} (Log: {logOhne}).");
@@ -257,7 +257,7 @@ internal static class Installerwege
                 HaelpMiApp.BeendeAlles();
                 var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t31-wiederherstellung.log");
                 var exitCode = await Prozess.UeberShellStartenUndWartenAsync(
-                    E2EUmgebung.InstallerPfad, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{log}\"", TimeSpan.FromMinutes(10));
+                    E2EUmgebung.InstallerPfad, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{log}\"{E2EUmgebung.PasswortParameter}", TimeSpan.FromMinutes(10));
                 if (exitCode != 0 || Altstand.AgentVersion() != soll)
                 {
                     return $"[T31W] Wiederherstellung von v{soll} fehlgeschlagen: Exit-Code {exitCode}, Agent v{Altstand.AgentVersion()} (Log: {log}). " +
@@ -320,7 +320,7 @@ internal static class Installerwege
 
             var logStill = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t40-downgrade-still.log");
             var still = await InstallerAssistent.StarteUndFuehreDurchAsync(
-                E2EUmgebung.InstallerPfad, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{logStill}\"",
+                E2EUmgebung.InstallerPfad, $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=\"{logStill}\"{E2EUmgebung.PasswortParameter}",
                 new AssistentOptionen { Dialoge = [new Dialogregel(TextDowngrade, Antwort.OK)], Log = logStill });
             Assert.True(still.Dialoge.Count == 0, $"Stiller Downgrade-Versuch zeigt trotz /SUPPRESSMSGBOXES eine Meldung (Log: {logStill}).");
             Assert.True(still.ExitCode is not null and not 0, $"[T40D] Stiller Downgrade-Versuch endete mit Exit-Code {still.ExitCode} (Log: {logStill}).");
@@ -442,6 +442,7 @@ internal static class Installerwege
         try
         {
             await DeinstalliereAsync(geraet, "t38", datenEntfernen: true);
+            Ausweise.PruefeEntfernt("t38");
 
             await InstalliereRolleAsync(userSetup, Role.User, geraet, "1-user", erstinstallation: true);
             if (E2EUmgebung.LizenzPfad is { } lizenz)
@@ -454,12 +455,14 @@ internal static class Installerwege
 
             await InstalliereRolleAsync(E2EUmgebung.InstallerPfad, Role.Admin, geraet, "2-admin", erstinstallation: false);
             PruefeUnveraendert(vorher, "nach dem Admin-Setup über dem User-Setup");
+            Ausweise.Pruefe(Role.Admin, vorher.DeviceId, "t38-2-admin");
             await StarteAgentRechtelosAsync();
             await Bedienwege.TrayUndStartmenueAsync(Role.Admin);
             await Bedienwege.RolleInEinstellungenAsync(Role.Admin);
 
             await InstalliereRolleAsync(userSetup, Role.User, geraet, "3-user", erstinstallation: false);
             PruefeUnveraendert(vorher, "nach dem User-Setup über dem Admin-Setup");
+            Ausweise.Pruefe(Role.User, vorher.DeviceId, "t38-3-user");
             await StarteAgentRechtelosAsync();
             await Bedienwege.TrayUndStartmenueAsync(Role.User);
             await Bedienwege.RolleInEinstellungenAsync(Role.User);

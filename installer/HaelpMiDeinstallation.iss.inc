@@ -1,9 +1,9 @@
+[UninstallRun]
 ; Deinstallation für Admin- und User-Installer; der Update-Installer bindet dieselbe Datei ein. Jede Installation über eine
 ; vorhandene ersetzt deren Deinstallations-Code: Fehlt er, bleiben Datenordner, Schlüssel und Autostart-Aufgabe zurück.
 ; Braucht MyAppVersion, MyAgentExeName, MyConfigExeName, MyNotifyExeName, AgentFirewallRule und ConfigFirewallRule.
 
-[UninstallRun]
-; Mirror of EnsureFirewallRules below, run in reverse on uninstall - a stale allow-rule
+; Mirror of EnsureFirewallRules, run in reverse on uninstall - a stale allow-rule
 ; for a program that's no longer installed is exactly the kind of leftover Pflichtenheft
 ; 6. warns about avoiding.
 Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#AgentFirewallRule}"""; Flags: runhidden; RunOnceId: "HaelpMiRemoveAgentRule"

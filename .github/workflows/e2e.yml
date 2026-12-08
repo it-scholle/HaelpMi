@@ -253,12 +253,26 @@ jobs:
           if ($env:SCHLUESSEL -notmatch '^[0-9A-Fa-f]{64}$') { throw 'Kein gültiger Lizenzschlüssel aus der Testlizenz.' }
           $gemeinsam = "/DCustomerGroupId=$env:GRUPPE", '/DIsTestInstaller=true', "/DLicensePublicKeyHex=$env:SCHLUESSEL"
           $q = $env:QUELLE
-          & $env:ISCC @gemeinsam "/O$q\installer\UserInstallerPayload" /FHaelpMi-User-Setup "$q\installer\HaelpMi.iss"
+          # Stände vor der Einrichtung der Ausweise (produkt_ref): Installer ohne Schlüssel und Passwort wie bisher.
+          $mitAusweisen = Test-Path "$q\installer\HaelpMiAusweise.iss.inc"
+          $user = @(); $admin = @()
+          if ($mitAusweisen) {
+              $bau = Join-Path $env:RUNNER_TEMP 'bau'
+              dotnet build "$q/src/HaelpMi.InstallCreator" -c Release -o "$env:RUNNER_TEMP/installcreator"
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+              ci/testschluessel-erzeugen.ps1 -InstallCreator "$env:RUNNER_TEMP/installcreator/HaelpMi.InstallCreator.dll" -Gruppe $g -Ausgabe $bau
+              $user = "/DBaudaten=$bau\user"; $admin = "/DBaudaten=$bau\admin"
+          } elseif (Test-Path "$q\installer\HaelpMiBaudaten.iss.inc") {
+              $admin = '/DTestOhnePasswort'
+          }
+          & $env:ISCC @gemeinsam $user "/O$q\installer\UserInstallerPayload" /FHaelpMi-User-Setup "$q\installer\HaelpMi.iss"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if (-not (Test-Path "$q\installer\UserInstallerPayload\HaelpMi-User-Setup.exe")) { throw 'User-Installer fehlt in installer\UserInstallerPayload, der Admin-Installer würde ohne ihn scheitern.' }
-          # Ohne Schlüssel und Passwort, bis die Testfälle das Passwort eingeben können.
-          & $env:ISCC @gemeinsam /DTestOhnePasswort "/O$PWD\e2e-installer\admin" /FHaelpMi-Admin-Setup "$q\installer\HaelpMi-Admin.iss"
+          if ($mitAusweisen) { Copy-Item "$q\installer\UserInstallerPayload\HaelpMi-User-Setup.exe" "$bau\admin" }
+          & $env:ISCC @gemeinsam $admin "/O$PWD\e2e-installer\admin" /FHaelpMi-Admin-Setup "$q\installer\HaelpMi-Admin.iss"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Wegwerfpasswort dieses Laufs, nur für den Admin-Installer der Testgruppe.
+          if ($mitAusweisen) { Copy-Item "$bau\admin\passwort.txt" e2e-installer/admin/ }
           New-Item -ItemType Directory -Force -Path e2e-installer/user | Out-Null
           Copy-Item "$q\installer\UserInstallerPayload\HaelpMi-User-Setup.exe" e2e-installer/user/
           foreach ($datei in 'lizenz.json', 'lizenz-bald.json', 'lizenz-abgelaufen.json', 'lizenz-abgelaufen-neuer.json') {
