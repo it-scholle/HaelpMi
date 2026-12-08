@@ -59,6 +59,12 @@ Stand: 2026-12-08
   erzeugt und legt der Repo-Owner ab (`docs/wissen/anbieter-schluessel.md`, inkl. Übung der Wiederherstellung). Prüfung und Installation auf
   dem PC folgen in AP 6. Die Schaltfläche im Install-Creator ist nur als Mockup vorgeschlagen. `docs/wissen/update-paket.md`.
   Offen: Installer-Skripte und CI-Lebenszyklus (Update, Deinstallation als SYSTEM) sind erst in der CI und im Sammel-E2E erprobt.
+- Update-Dienst mit Selbsttest und Rückweg (#323, AP 6): Dienst (nur lokale Pipe), Prüfkette (Anbieter-Signatur, Admin-Freigabe,
+  Paket-Hash, Aktualitäts-Challenge), Sicherung, Helfer mit Journal, Selbsttest, Rückweg und Wiederanlauf nach Neustart, Agent-Start in
+  jeder Sitzung, RedirectionGuard. Logik in `HaelpMi.Core/UpdateService`, Tests „UpdateDienst“. **Nicht fertig verdrahtet:** Kein Installer
+  legt den Dienst oder den Ordner `HaelpMi-Update` an (eigenes Ticket vorgeschlagen); Abruf, Freigabe und Wellen folgen in AP 7; E2E-Fälle ab
+  T43 und der Handtest „Benutzer wechseln“ in AP 8. RedirectionGuard wird an den vom Helfer gestarteten Agent vererbt (im CI gemessen).
+  `docs/wissen/update-dienst.md`.
 - E2E deckt die Kundenaktionen über den Kundenweg ab (#259): Installation, Reparatur, Update vom
   Kundenstand 0.46.1, Downgrade, Deinstallation über das Startmenü, Tray, Einstellungen und die
   Dashboard-Aktionen laufen per Doppelklick bzw. Klick (T1, T28 bis T40). Inventar mit Abdeckung,
