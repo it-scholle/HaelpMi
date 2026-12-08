@@ -291,6 +291,24 @@ begin
     Result := False;
 end;
 
+// Schreibt Zustand und die letzten Ereignisse des Dienstes ins Setup-Log; ohne sie wäre die Ursache auf einem fremden PC nicht zu erkennen.
+procedure LogUpdateDienstDiagnose();
+var
+  Ausgabe, Skript: String;
+  Zeilen: TArrayOfString;
+  I: Integer;
+begin
+  Ausgabe := ExpandConstant('{tmp}\dienst-diagnose.txt');
+  Skript := '& { sc.exe query {#UpdateServiceName}; Get-WinEvent -FilterHashtable @{LogName=''System'',''Application''; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue | ' +
+    'Where-Object { $_.Message -match ''HaelpMi'' } | Select-Object -First 6 | ForEach-Object { $_.ProviderName + '' '' + $_.Id + '': '' + ($_.Message -replace ''\s+'', '' '') } } *>&1 ' +
+    '| Out-File -LiteralPath ' + PsLiteral(Ausgabe) + ' -Encoding utf8 -Width 4096';
+  RunSystemTool('WindowsPowerShell\v1.0\powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + Skript + '"', 'Diagnose des Update-Dienstes sammeln');
+  if LoadStringsFromFile(Ausgabe, Zeilen) then
+    for I := 0 to GetArrayLength(Zeilen) - 1 do
+      if Trim(Zeilen[I]) <> '' then
+        Log('Diagnose Update-Dienst: ' + Zeilen[I]);
+end;
+
 // Legt den Dienst an oder gleicht einen vorhandenen an (Pfad, Startart, Konto); beides ist wiederholbar. Ein "sc"-Argument
 // besteht aus Name=, Leerzeichen und Wert.
 function RichteUpdateDienstEin(): Boolean;
@@ -327,7 +345,7 @@ begin
   StartCode := RunSystemTool('sc.exe', 'start {#UpdateServiceName}', 'Update-Dienst starten');
   if (StartCode <> 0) and (StartCode <> 1056) then
     Exit;
-  for I := 1 to 60 do
+  for I := 1 to 120 do
   begin
     if UpdateDienstZustandEnthaelt('RUNNING') then
     begin
@@ -336,7 +354,8 @@ begin
     end;
     Sleep(500);
   end;
-  Log('FEHLER: Der Update-Dienst läuft 30 s nach dem Start nicht.');
+  Log('FEHLER: Der Update-Dienst läuft 60 s nach dem Start nicht.');
+  LogUpdateDienstDiagnose();
 end;
 
 // Entfernt Dienst, Aufgabe „beim Hochfahren fortsetzen“ und den Ordner samt Sicherung, Zähler und Anker. Der Anker gehört zu
