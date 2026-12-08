@@ -75,6 +75,60 @@ function AlsSystem([string] $Schritt, [string] $Exe, [string[]] $Argumente) {
 }
 function Protokoll([string] $Schritt) { Get-Content -LiteralPath (Join-Path $Protokolle "$Schritt.log") -Raw }
 
+# Update-Dienst und sein Ordner (#346). Namen wie in installer/HaelpMiKonstanten.iss.inc.
+$dienstName = 'HaelpMiUpdateService'
+$updateOrdner = Join-Path $env:ProgramFiles 'HaelpMi-Update'
+$dienstExe = Join-Path $app 'HaelpMi.UpdateService.exe'
+function DienstWmi { Get-CimInstance Win32_Service -Filter "Name='$dienstName'" }
+function WarteBisDienstLaeuft {
+    $bis = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $bis) {
+        if ((Get-Service $dienstName -ErrorAction SilentlyContinue).Status -eq 'Running') { return $true }
+        Start-Sleep 1
+    }
+    $false
+}
+# Wie der Helfer vor einem Update: Dienst anhalten, damit seine Datei ersetzt werden kann.
+function HalteDienstAn {
+    Stop-Service $dienstName -ErrorAction Stop
+    (Get-Service $dienstName).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(60))
+}
+function PruefeDienst([string] $Wo) {
+    $d = DienstWmi
+    Pruefe ($null -ne $d) "$Wo`: Update-Dienst ist registriert"
+    Pruefe ($d.StartName -eq 'LocalSystem') "$Wo`: Update-Dienst läuft als SYSTEM"
+    Pruefe ($d.StartMode -eq 'Auto') "$Wo`: Update-Dienst startet automatisch"
+    Pruefe ($d.PathName.Trim('"') -eq $dienstExe) "$Wo`: Dienst zeigt auf die Datei im Programmordner ($($d.PathName))"
+    Pruefe (WarteBisDienstLaeuft) "$Wo`: Update-Dienst läuft"
+    $dienstPid = (DienstWmi).ProcessId
+    Pruefe ($dienstPid -gt 0) "$Wo`: Dienstprozess hat eine Prozess-ID"
+    # Der Dienst legt seinen Pipe-Server beim Start an; ohne sie wäre er gestartet, aber nutzlos.
+    $bis = (Get-Date).AddSeconds(30)
+    while (-not ([IO.Directory]::GetFiles('\\.\pipe\') -contains '\\.\pipe\HaelpMi.UpdateService.Ipc') -and (Get-Date) -lt $bis) { Start-Sleep 1 }
+    Pruefe ([IO.Directory]::GetFiles('\\.\pipe\') -contains '\\.\pipe\HaelpMi.UpdateService.Ipc') "$Wo`: die Pipe des Dienstes ist da"
+    $dienstPid
+}
+# Im Ordner des Dienstes dürfen nur SYSTEM und Administratoren Rechte haben, auch an seinen Dateien.
+function PruefeUpdateOrdner([string] $Wo) {
+    Pruefe (Test-Path -LiteralPath $updateOrdner) "$Wo`: Ordner HaelpMi-Update vorhanden"
+    $erlaubt = 'S-1-5-18', 'S-1-5-32-544'
+    $fremde = @(@(Get-Item -LiteralPath $updateOrdner -Force) + @(Get-ChildItem -LiteralPath $updateOrdner -Recurse -Force) | ForEach-Object {
+            $acl = Get-Acl -LiteralPath $_.FullName
+            if ($erlaubt -notcontains $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value) { "$($_.FullName): Besitzer" }
+            foreach ($r in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+                if ($erlaubt -notcontains $r.IdentityReference.Value) { "$($_.FullName): $($r.IdentityReference.Value)" }
+            }
+        })
+    Pruefe ($fremde.Count -eq 0) "$Wo`: HaelpMi-Update gehört nur SYSTEM und Administratoren $($fremde -join '; ')"
+    Pruefe (-not (Get-Item -LiteralPath $updateOrdner -Force).Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) "$Wo`: HaelpMi-Update ist keine Umleitung"
+}
+function PruefeKeineFirewallRegelFuerDenDienst {
+    $regeln = @(Get-NetFirewallRule -PolicyStore PersistentStore -ErrorAction SilentlyContinue | Where-Object {
+            ($_ | Get-NetFirewallApplicationFilter).Program -like '*HaelpMi.UpdateService.exe'
+        })
+    Pruefe ($regeln.Count -eq 0) 'keine Firewall-Regel für den Update-Dienst (er spricht nie ins Netz)'
+}
+
 # Standardnutzer: einer bekommt das Dashboard, der andere nicht.
 $kennwort = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(18)) + 'aA1!'
 $sicher = [Security.SecureString]::new()
@@ -127,6 +181,15 @@ Pruefe ((Get-Content "$daten\settings.json" -Raw | ConvertFrom-Json).DeviceId -e
 KeineBeitrittsschluessel
 foreach ($nutzer in 'hm-dashboard', 'hm-größe') { Pruefe ((AlsNutzer $nutzer $geraeteName) -eq 0) "$nutzer kann mit dem Geräteschlüssel signieren, ihn aber nicht exportieren" }
 
+# Update-Dienst gleich nach der Neuinstallation (auch User-PCs brauchen ihn: Der Agent reicht Pakete an den lokalen Dienst).
+$dienstPid1 = PruefeDienst '01-user'
+PruefeUpdateOrdner '01-user'
+PruefeKeineFirewallRegelFuerDenDienst
+Pruefe (@((Get-Acl $daten).Access | Where-Object { $_.IdentityReference.Value -eq 'BUILTIN\Users' -and $_.FileSystemRights -match 'Modify' }).Count -gt 0) 'Datenordner bleibt für Nutzer beschreibbar (der Dienst ändert nichts daran)'
+# Ein Zeichen des Bestands im Ordner des Dienstes (Zähler, Anker, Sicherung): Reparatur und Upgrade dürfen ihn nicht verwerfen.
+Set-Content -LiteralPath "$updateOrdnerestand.txt" -Value 'bleibt'
+$updateBestand = (Get-FileHash "$updateOrdner\bestand.txt").Hash
+
 # --- Admin-Installation darüber, mit bestätigtem Konto ---
 $konto = "/KONTO=$env:COMPUTERNAME\hm-dashboard"
 $null = Starte '02-admin' $AdminInstaller @("/PASSWORD=$passwort", $konto) 0
@@ -137,10 +200,20 @@ Pruefe ((Get-Content "$app\installed-by.json" -Raw | ConvertFrom-Json).Installin
 Pruefe ((AlsNutzer 'hm-dashboard' $adminName) -eq 0) 'das bestätigte Konto kann mit dem Admin-Schlüssel signieren, ihn aber nicht exportieren'
 Pruefe ((AlsNutzer 'hm-größe' $adminName) -eq 3) 'ein anderer Standardnutzer kann den Admin-Schlüssel nicht nutzen'
 KeineBeitrittsschluessel
+$dienstPid2 = PruefeDienst '02-admin'
+Pruefe ($dienstPid2 -ne $dienstPid1) 'Upgrade über eine 0.48.x-Installation: Dienst wurde gestoppt, ersetzt und neu gestartet'
+PruefeUpdateOrdner '02-admin'
+Pruefe ((Get-FileHash "$updateOrdner\bestand.txt").Hash -eq $updateBestand) 'Upgrade behält den Inhalt von HaelpMi-Update'
 
 # --- Reparatur: ohne Kontoangabe bleibt das bestätigte Konto ---
 $vorher = Get-Content "$app\ausweise.json" -Raw
+# Der Dienst steht, der Ordner des Dienstes ist für alle offen (Fehlerfall: von Hand verändert): Die Reparatur stellt beides her.
+HalteDienstAn
+& icacls.exe $updateOrdner /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
 $null = Starte '03-reparatur' $AdminInstaller @("/PASSWORD=$passwort") 0
+$null = PruefeDienst '03-reparatur'
+PruefeUpdateOrdner '03-reparatur'
+Pruefe ((Get-FileHash "$updateOrdner\bestand.txt").Hash -eq $updateBestand) 'Reparatur behält den Inhalt von HaelpMi-Update'
 Pruefe ((Schluessel $geraeteName) -eq $geraet -and (Schluessel $adminName) -eq $admin) 'Reparatur behält beide Schlüssel'
 Pruefe ((Get-Content "$app\ausweise.json" -Raw) -eq $vorher) 'Reparatur behält beide Ausweise'
 Pruefe ((Get-Content "$app\installed-by.json" -Raw | ConvertFrom-Json).InstallingUserSid -eq $kontoSid) 'Reparatur behält das Konto'
@@ -200,7 +273,16 @@ $alteAngaben.Role = 1
 Set-Content "$app\deployment.json" -Encoding utf8NoBOM -Value ($alteAngaben | Select-Object CustomerGroupId, CustomerNumber, Role, IsTestInstaller, LicensePublicKeyHex | ConvertTo-Json)
 Set-Content "$app\installed-by.json" -Encoding utf8NoBOM -Value "{`r`n  `"InstallingUserName`": `"hm-größe`"`r`n}"
 $bestand = (Get-FileHash "$daten\bestand.txt").Hash
+# 0.46.1 kennt weder Dienst noch Ordner des Dienstes: Beides verschwindet, danach muss die Migration es neu anlegen.
+HalteDienstAn
+& sc.exe delete $dienstName | Out-Null
+$bis = (Get-Date).AddSeconds(30)
+while (($null -ne (DienstWmi)) -and (Get-Date) -lt $bis) { Start-Sleep 1 }
+Remove-Item -LiteralPath $updateOrdner -Recurse -Force
+Pruefe ($null -eq (DienstWmi) -and -not (Test-Path $updateOrdner)) 'Stand wie 0.46.1: kein Update-Dienst, kein Ordner'
 $null = Starte '08b-migration' $AdminInstaller @("/PASSWORD=$passwort") 0
+$null = PruefeDienst '08b-migration (von 0.46.1)'
+PruefeUpdateOrdner '08b-migration (von 0.46.1)'
 $geraet = Schluessel $geraeteName
 Pruefe ($null -ne $geraet -and $null -ne (Schluessel $adminName) -and $null -ne (Ausweise).Admin) 'Migration legt Schlüssel und Ausweise an'
 Pruefe ((Get-Content "$app\installed-by.json" -Raw | ConvertFrom-Json).InstallingUserSid -eq (Get-LocalUser 'hm-größe').SID.Value) 'Migration behält die bisherige Person, jetzt mit SID'
@@ -212,6 +294,8 @@ Pruefe ($null -eq (Schluessel $adminName) -and $null -eq (Ausweise).Admin) 'Admi
 Pruefe ((Schluessel $geraeteName) -eq $geraet) 'Geräteschlüssel bleibt beim Wechsel Admin → User'
 Pruefe (-not (Test-Path "$app\HaelpMi-User-Setup.exe")) 'eingebetteter User-Installer beim Wechsel zu User entfernt'
 Pruefe (Test-Path "$daten\bestand.txt") 'Datenordner unverändert'
+$null = PruefeDienst '09-admin-zu-user'
+PruefeUpdateOrdner '09-admin-zu-user'
 
 # --- Update als SYSTEM über die Admin-Installation: nur die Programmdateien ändern sich ---
 $null = Starte '10-admin' $AdminInstaller @("/PASSWORD=$passwort", $konto) 0
@@ -223,8 +307,14 @@ $unveraendert = @{
 }
 $geraetVor = Schluessel $geraeteName
 $adminVor = Schluessel $adminName
+# Der Helfer des Dienstes hält ihn vor dem Update an, weil der Installer auch dessen Datei ersetzt; der Update-Installer selbst fasst den Dienst nicht an.
+HalteDienstAn
 $code = AlsSystem '10a-update' $UpdateInstaller @()
 Pruefe ($code -eq 0) "Update als SYSTEM beendet mit Exit-Code $code"
+Pruefe ($null -ne (DienstWmi) -and (Get-Service $dienstName).Status -eq 'Stopped') 'das Update lässt die Registrierung des Dienstes stehen und startet ihn nicht selbst (das tut der Helfer)'
+Start-Service $dienstName
+$null = PruefeDienst '10a-update'
+PruefeUpdateOrdner '10a-update'
 Pruefe ((Get-ItemProperty $uninstall).DisplayVersion -eq '99.0.0') 'Version unter „Installierte Apps“ ist die des Updates'
 Pruefe ((Get-ItemProperty $uninstall).DisplayName -eq $anzeigename) "Name unter „Installierte Apps“ unverändert (vorher '$anzeigename', jetzt '$((Get-ItemProperty $uninstall).DisplayName)')"
 Pruefe ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}_is1' -ErrorAction SilentlyContinue).DisplayVersion -eq '99.0.0') 'Version auch unter dem Schlüssel für 0.46.1'
@@ -243,12 +333,19 @@ $code = AlsSystem '10b-update-erneut' $UpdateInstaller @()
 Pruefe ($code -eq 1 -and (Protokoll '10b-update-erneut').Contains('nicht neuer')) 'dasselbe Update noch einmal wird abgelehnt'
 
 # --- Deinstallation (still entfernt immer auch die Daten) ---
+# Aufgabe „beim Hochfahren fortsetzen“, wie sie ein laufendes Update hinterlässt: Die Deinstallation muss sie entfernen.
+Register-ScheduledTask -TaskName 'HaelpMiUpdateResume' -Action (New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c exit 0') -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
+Pruefe ($null -ne (Get-ScheduledTask -TaskName 'HaelpMiUpdateResume' -ErrorAction SilentlyContinue)) 'Fortsetzungs-Aufgabe des Updates vor der Deinstallation angelegt'
 $null = Starte '11-deinstallation' "$app\unins000.exe" @() 0
 # Der Deinstaller arbeitet in einer Kopie weiter, nachdem der gestartete Prozess beendet ist.
 $bis = (Get-Date).AddMinutes(2)
 while (((Test-Path $app) -or (Test-Path $daten)) -and (Get-Date) -lt $bis) { Start-Sleep 1 }
 Pruefe ($null -eq (Schluessel $geraeteName) -and $null -eq (Schluessel $adminName)) 'beide Schlüssel nach der Deinstallation entfernt'
 Pruefe (-not (Test-Path $app) -and -not (Test-Path $daten)) 'Programm- und Datenordner entfernt'
+Pruefe ($null -eq (DienstWmi)) 'Update-Dienst nach der Deinstallation entfernt'
+Pruefe (-not (Test-Path $updateOrdner)) 'Ordner HaelpMi-Update nach der Deinstallation entfernt'
+Pruefe ($null -eq (Get-ScheduledTask -TaskName 'HaelpMiUpdateResume' -ErrorAction SilentlyContinue)) 'Fortsetzungs-Aufgabe des Updates nach der Deinstallation entfernt'
+Pruefe ($null -eq (Get-Process 'HaelpMi.UpdateService' -ErrorAction SilentlyContinue)) 'kein Prozess des Update-Dienstes nach der Deinstallation'
 
 # --- Update ohne Installation wird abgelehnt ---
 $code = AlsSystem '12-update-ohne-installation' $UpdateInstaller @()
@@ -270,6 +367,7 @@ $code = AlsSystem '14-deinstallation-system' "$app\unins000.exe" @()
 $bis = (Get-Date).AddMinutes(2)
 while ((Test-Path $app) -and (Get-Date) -lt $bis) { Start-Sleep 1 }
 Pruefe ($code -eq 0 -and -not (Test-Path $app)) 'Deinstallation als SYSTEM entfernt den Programmordner'
+Pruefe ($null -eq (DienstWmi) -and -not (Test-Path $updateOrdner)) 'Deinstallation als SYSTEM entfernt auch Update-Dienst und HaelpMi-Update'
 Pruefe ((Get-Content -LiteralPath "$waechter\datei.txt" -Raw).Trim() -eq 'bleibt') 'der Deinstaller folgt der Junction nicht und löscht nichts außerhalb des Datenordners'
 Write-Host "INFO: Datenordner nach der SYSTEM-Deinstallation vorhanden: $(Test-Path $daten)"
 Remove-Item $waechter -Recurse -Force

@@ -182,7 +182,7 @@ jobs:
           "ISCC=$(Join-Path $ziel 'ISCC.exe')" >> $env:GITHUB_ENV
       - name: Nutzlast und Install-Creator bauen
         run: |
-          foreach ($p in 'Agent', 'Config', 'Notify') {
+          foreach ($p in 'Agent', 'Config', 'Notify', 'UpdateService') {
               dotnet publish "src/HaelpMi.$p/HaelpMi.$p.csproj" -c Release -r win-x64 -p:Platform=x64 --self-contained true -o installer/payload
               if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }

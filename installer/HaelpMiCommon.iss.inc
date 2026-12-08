@@ -97,14 +97,8 @@ Name: "{group}\HälpMi Konfiguration"; Filename: "{app}\{#MyConfigExeName}"
 Name: "{group}\{cm:UninstallProgram,HälpMi}"; Filename: "{uninstallexe}"
 
 [Run]
-; Nutzerwunsch 20.08.2026 ("die 16 soll das Update-Ei und die Update-Pipeline komplett
-; ignorieren, nur manueller Installer und manuelle Updates"): der Windows-Dienst
-; HaelpMiUpdateService (Abschnitt 11) wird auf diesem Vorstellungsversion-Branch bewusst
-; NICHT mehr angelegt/gestartet - HaelpMi.UpdateService.exe liegt seit dieser Änderung gar
-; nicht mehr im Payload (siehe HaelpMi.InstallCreator/MainWindow.xaml.cs PayloadProjects
-; und HaelpMi.iss-Kopfkommentar), ein sc.exe create dagegen wäre ein von Anfang an
-; kaputter Dienst. Ein Update dieses Demo-Standes läuft ausschließlich manuell: neuer
-; Installer-Lauf pro Gerät.
+; Den Update-Dienst richtet CurStepChanged(ssPostInstall) ein, nachdem Dateien und Ordnerrechte endgültig stehen: Der Dienst
+; prüft beim Start die Rechte des Programmordners und läse sonst einen Zwischenstand.
 
 ; Bugfix 11.08.2026 (Fehlerbericht "Autostart nicht eingerichtet", auf einem normalen
 ; Win11-Rechner reproduziert): der Agent-Start unten läuft mit Absicht "runasoriginaluser"
@@ -583,6 +577,16 @@ begin
   RichteAusweiseEin();
 end;
 
+// Ein fehlender Update-Dienst verhindert nur automatische Updates, nie Alarme; deshalb bricht die Installation nicht ab.
+// Still (/SUPPRESSMSGBOXES) steht der Grund im Setup-Log.
+procedure MeldeUpdateDienstFehler();
+begin
+  Log('FEHLER: Der Update-Dienst ist nicht eingerichtet oder läuft nicht. HälpMi funktioniert, bekommt aber keine automatischen Updates.');
+  SuppressibleMsgBox('Der Update-Dienst von HälpMi konnte nicht gestartet werden. HälpMi funktioniert weiter, bekommt aber keine automatischen Updates.' + #13#10#13#10 +
+    'So geht es weiter: Diesen Installer noch einmal starten (Reparatur). Hilft das nicht, steht die Ursache im Setup-Log im Ordner %TEMP%.',
+    mbError, MB_OK, IDOK);
+end;
+
 // Update must stop the running Agent before overwriting its files, and the [Run]
 // section above starts it again afterwards (Pflichtenheft 5.8). The device list lives
 // under %ProgramData%\HaelpMi, entirely outside {app}, so nothing here can touch it -
@@ -596,9 +600,7 @@ end;
 // Installer nie zeigen sollte - alles, was die eigenen Dateien sperren könnte, muss VOR
 // [Files] beendet sein, nicht erst im [Run]-Abschnitt danach.
 //
-// Nutzerwunsch 20.08.2026: der frühere dritte Punkt hier (Windows-Dienst
-// HaelpMiUpdateService stoppen) ist entfallen - dieser Branch installiert/startet den
-// Dienst gar nicht mehr (siehe [Run] oben), es gibt also nichts mehr zu stoppen.
+// Der Update-Dienst muss ebenfalls beendet sein, sonst ließe sich seine Datei nicht ersetzen; er wird danach neu eingerichtet.
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
@@ -608,6 +610,7 @@ begin
     Exec('taskkill.exe', '/IM {#MyAgentExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Exec('taskkill.exe', '/IM {#MyConfigExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Exec('taskkill.exe', '/IM {#MyNotifyExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    StoppeUpdateDienst();
     Sleep(500);
   end;
 
@@ -623,7 +626,11 @@ begin
 
   // Noch einmal für die Dateien, die seit dem ersten Mal entstanden sind (Ausweise, Deinstallationsprogramm).
   if CurStep = ssPostInstall then
+  begin
     SetzeOrdnerrechte();
+    if not RichteUpdateDienstEin() then
+      MeldeUpdateDienstFehler();
+  end;
 end;
 
 #include "HaelpMiDeinstallation.iss.inc"
