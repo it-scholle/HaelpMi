@@ -9,6 +9,7 @@
 param(
     [Parameter(Mandatory)] [string] $UserInstaller,
     [Parameter(Mandatory)] [string] $AdminInstaller,
+    [Parameter(Mandatory)] [string] $UpdateInstaller,
     [Parameter(Mandatory)] [string] $PasswortDatei,
     [Parameter(Mandatory)] [string] $Protokolle
 )
@@ -52,6 +53,28 @@ function KeineBeitrittsschluessel {
     Pruefe ($reste.Count -eq 0) "kein Beitrittsschlüssel auf dem PC $($reste.FullName)"
 }
 
+# Startet einen Installer als SYSTEM, wie es später der Update-Dienst tut (Sitzung 0, eigenes Profil). Liefert den Exit-Code.
+function AlsSystem([string] $Schritt, [string] $Exe, [string[]] $Argumente) {
+    $log = Join-Path $Protokolle "$Schritt.log"
+    $ergebnis = Join-Path $Protokolle "$Schritt.exitcode"
+    Remove-Item -LiteralPath $ergebnis -ErrorAction SilentlyContinue
+    $text = (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"") + $Argumente) -join ' '
+    $skript = "`$p = Start-Process -FilePath '$Exe' -ArgumentList '$text' -Wait -PassThru; Set-Content -LiteralPath '$ergebnis' -Value `$p.ExitCode"
+    $kodiert = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($skript))
+    $aktion = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $kodiert"
+    Register-ScheduledTask -TaskName "hm-$Schritt" -Action $aktion -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
+    try {
+        Start-ScheduledTask -TaskName "hm-$Schritt"
+        $bis = (Get-Date).AddMinutes(5)
+        while (-not (Test-Path -LiteralPath $ergebnis) -and (Get-Date) -lt $bis) { Start-Sleep 1 }
+        if (-not (Test-Path -LiteralPath $ergebnis)) { throw "$Schritt`: als SYSTEM nach 5 min nicht fertig" }
+    } finally {
+        Unregister-ScheduledTask -TaskName "hm-$Schritt" -Confirm:$false -ErrorAction SilentlyContinue
+    }
+    [int](Get-Content -LiteralPath $ergebnis -Raw).Trim()
+}
+function Protokoll([string] $Schritt) { Get-Content -LiteralPath (Join-Path $Protokolle "$Schritt.log") -Raw }
+
 # Standardnutzer: einer bekommt das Dashboard, der andere nicht.
 $kennwort = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(18)) + 'aA1!'
 $sicher = [Security.SecureString]::new()
@@ -81,11 +104,15 @@ function AlsNutzer([string] $Nutzer, [string] $Name) {
 
 # Bestand: Geräte-ID, Lizenz und Konfiguration wie nach einer älteren Version, ohne Programmordner.
 $geraeteId = [guid]::NewGuid().ToString()
-Set-Content -LiteralPath "$daten\settings.json" -Encoding utf8NoBOM -Value (@{
-        DeviceId = $geraeteId; ComputerName = $env:COMPUTERNAME; RoomName = 'Büro'; RoomNumber = '1'; IncomingSoundId = 'ton-1'
-        Role = 0; CustomerGroupId = [guid]::NewGuid().ToString(); AppliedConfigVersion = 0; FirstRunCompleted = $true
-    } | ConvertTo-Json)
-Set-Content -LiteralPath "$daten\bestand.txt" -Value 'bleibt'
+function BestandAnlegen {
+    New-Item -ItemType Directory -Force -Path $daten | Out-Null
+    Set-Content -LiteralPath "$daten\settings.json" -Encoding utf8NoBOM -Value (@{
+            DeviceId = $geraeteId; ComputerName = $env:COMPUTERNAME; RoomName = 'Büro'; RoomNumber = '1'; IncomingSoundId = 'ton-1'
+            Role = 0; CustomerGroupId = [guid]::NewGuid().ToString(); AppliedConfigVersion = 0; FirstRunCompleted = $true
+        } | ConvertTo-Json)
+    Set-Content -LiteralPath "$daten\bestand.txt" -Value 'bleibt'
+}
+BestandAnlegen
 
 # --- User-Installation ---
 $text = Starte '01-user' $UserInstaller @() 0
@@ -186,12 +213,64 @@ Pruefe ((Schluessel $geraeteName) -eq $geraet) 'Geräteschlüssel bleibt beim We
 Pruefe (-not (Test-Path "$app\HaelpMi-User-Setup.exe")) 'eingebetteter User-Installer beim Wechsel zu User entfernt'
 Pruefe (Test-Path "$daten\bestand.txt") 'Datenordner unverändert'
 
-# --- Deinstallation (still entfernt immer auch die Daten) ---
+# --- Update als SYSTEM über die Admin-Installation: nur die Programmdateien ändern sich ---
 $null = Starte '10-admin' $AdminInstaller @("/PASSWORD=$passwort", $konto) 0
+$anzeigename = (Get-ItemProperty $uninstall).DisplayName
+$unveraendert = @{
+    Deployment = (Get-FileHash "$app\deployment.json").Hash; InstalledBy = (Get-FileHash "$app\installed-by.json").Hash
+    Ausweise = (Get-FileHash "$app\ausweise.json").Hash; Vertrauensliste = (Get-FileHash "$app\vertrauensliste.bin").Hash
+    Settings = (Get-FileHash "$daten\settings.json").Hash; Bestand = (Get-FileHash "$daten\bestand.txt").Hash
+}
+$geraetVor = Schluessel $geraeteName
+$adminVor = Schluessel $adminName
+$code = AlsSystem '10a-update' $UpdateInstaller @()
+Pruefe ($code -eq 0) "Update als SYSTEM beendet mit Exit-Code $code"
+Pruefe ((Get-ItemProperty $uninstall).DisplayVersion -eq '99.0.0') 'Version unter „Installierte Apps“ ist die des Updates'
+Pruefe ((Get-ItemProperty $uninstall).DisplayName -eq $anzeigename) 'Name unter „Installierte Apps“ unverändert'
+Pruefe ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}_is1' -ErrorAction SilentlyContinue).DisplayVersion -eq '99.0.0') 'Version auch unter dem Schlüssel für 0.46.1'
+Pruefe ((Get-FileHash "$app\deployment.json").Hash -eq $unveraendert.Deployment) 'deployment.json (Rolle, Kundengruppe, Kundenwurzel) unverändert'
+Pruefe ((Get-FileHash "$app\installed-by.json").Hash -eq $unveraendert.InstalledBy) 'installed-by.json (Konto) unverändert'
+Pruefe ((Get-FileHash "$app\ausweise.json").Hash -eq $unveraendert.Ausweise -and (Get-FileHash "$app\vertrauensliste.bin").Hash -eq $unveraendert.Vertrauensliste) 'Ausweise und Vertrauensliste unverändert'
+Pruefe ((Get-FileHash "$daten\settings.json").Hash -eq $unveraendert.Settings -and (Get-FileHash "$daten\bestand.txt").Hash -eq $unveraendert.Bestand) 'Geräte-ID und Datenordner unverändert'
+Pruefe ((Schluessel $geraeteName) -eq $geraetVor -and (Schluessel $adminName) -eq $adminVor) 'Geräte- und Admin-Schlüssel unverändert'
+Pruefe ((AlsNutzer 'hm-dashboard' $adminName) -eq 0 -and (AlsNutzer 'hm-größe' $adminName) -eq 3) 'Rechte am Admin-Schlüssel unverändert'
+Pruefe ($null -eq (Get-Process 'HaelpMi.Agent' -ErrorAction SilentlyContinue)) 'das Update startet den Agent nicht (das tut der Helfer des Dienstes)'
+Pruefe (-not (Test-Path "$env:SystemRoot\System32\config\systemprofile\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\HälpMi")) 'keine persönlichen Verknüpfungen im Profil von SYSTEM'
+Pruefe ($null -ne (Get-NetFirewallRule -DisplayName 'HälpMi Agent' -ErrorAction SilentlyContinue)) 'Firewall-Regel des Agents vorhanden'
+Pruefe ((Get-Acl "$app\HaelpMi.Agent.exe").GetOwner([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-32-544') 'Programmdateien gehören wieder der Gruppe Administratoren'
+KeineBeitrittsschluessel
+$code = AlsSystem '10b-update-erneut' $UpdateInstaller @()
+Pruefe ($code -eq 1 -and (Protokoll '10b-update-erneut').Contains('nicht neuer')) 'dasselbe Update noch einmal wird abgelehnt'
+
+# --- Deinstallation (still entfernt immer auch die Daten) ---
 $null = Starte '11-deinstallation' "$app\unins000.exe" @() 0
 # Der Deinstaller arbeitet in einer Kopie weiter, nachdem der gestartete Prozess beendet ist.
 $bis = (Get-Date).AddMinutes(2)
 while (((Test-Path $app) -or (Test-Path $daten)) -and (Get-Date) -lt $bis) { Start-Sleep 1 }
 Pruefe ($null -eq (Schluessel $geraeteName) -and $null -eq (Schluessel $adminName)) 'beide Schlüssel nach der Deinstallation entfernt'
 Pruefe (-not (Test-Path $app) -and -not (Test-Path $daten)) 'Programm- und Datenordner entfernt'
+
+# --- Update ohne Installation wird abgelehnt ---
+$code = AlsSystem '12-update-ohne-installation' $UpdateInstaller @()
+Pruefe ($code -eq 1 -and (Protokoll '12-update-ohne-installation').Contains('auf diesem PC nicht installiert')) 'ein Update ohne vorhandene Installation wird abgelehnt'
+Pruefe (-not (Test-Path $app) -and -not (Test-Path $daten)) 'das abgelehnte Update hat nichts angelegt'
+
+# --- Deinstallation als SYSTEM (z. B. durch eine Softwareverteilung) bei einer Umleitung im Datenordner ---
+# Ein Standardnutzer darf im Datenordner Ordner anlegen. Legt er dort eine Junction auf einen anderen Ordner, darf der Deinstaller als
+# SYSTEM weder deren Inhalt löschen noch hindurchschreiben (RedirectionGuard).
+BestandAnlegen
+$null = Starte '13-user-neu' $UserInstaller @() 0
+$waechter = (New-Item -ItemType Directory -Force 'C:\hm-waechter').FullName
+Set-Content -LiteralPath "$waechter\datei.txt" -Value 'bleibt'
+$p = Start-Process "$env:SystemRoot\System32\cmd.exe" -PassThru -WindowStyle Hidden -Credential ([pscredential]::new("$env:COMPUTERNAME\hm-größe", $sicher)) `
+    -WorkingDirectory $env:PUBLIC -ArgumentList '/c', "mklink /J `"$daten\falle`" `"$waechter`""
+if (-not $p.WaitForExit(60000)) { throw 'Junction als Standardnutzer: hängt' }
+Pruefe ($p.ExitCode -eq 0 -and (Get-Item "$daten\falle").LinkType -eq 'Junction') 'Standardnutzer legt eine Junction im Datenordner an'
+$code = AlsSystem '14-deinstallation-system' "$app\unins000.exe" @()
+$bis = (Get-Date).AddMinutes(2)
+while ((Test-Path $app) -and (Get-Date) -lt $bis) { Start-Sleep 1 }
+Pruefe ($code -eq 0 -and -not (Test-Path $app)) 'Deinstallation als SYSTEM entfernt den Programmordner'
+Pruefe ((Get-Content -LiteralPath "$waechter\datei.txt" -Raw).Trim() -eq 'bleibt') 'der Deinstaller folgt der Junction nicht und löscht nichts außerhalb des Datenordners'
+Write-Host "INFO: Datenordner nach der SYSTEM-Deinstallation vorhanden: $(Test-Path $daten)"
+Remove-Item $waechter -Recurse -Force
 exit 0

@@ -40,7 +40,7 @@ Stand: 2026-12-08
   manuell per Installer.
 - Beschlossen am 2026-12-07: Auto-Update und signierte Konfiguration (#15) kommen in 1.0
   (`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`, Plan `docs/plan/sicherheit-update-1.0.md`,
-  Sammel-Ticket #331). Im Produkt noch nicht umgesetzt: Update-Installer, Admin-Signatur, Reserveschlüssel und die neuen Audit-Ereignisse aus `AGENTS.md`
+  Sammel-Ticket #331). Im Produkt noch nicht umgesetzt: Admin-Signatur und die neuen Audit-Ereignisse aus `AGENTS.md`
   Teil B fehlen im Code. Die Geräteausweise (#320) prüft im Netz noch niemand; bis dahin ist die Rolle eine Selbstauskunft des Geräts.
   Der Termin 08.01.2027 ist laut Plan damit nicht haltbar.
 - Machbarkeit unter Windows geprüft (#317, AP 0): keine Grundannahme widerlegt, neun Planänderungen eingearbeitet,
@@ -53,6 +53,12 @@ Stand: 2026-12-08
 - Schlüssel und Ausweise bei der Installation (#320, AP 3): Jeder PC bekommt einen eigenen Schlüssel und Ausweis, der Admin-Schlüssel gehört dem im
   Installer bestätigten Windows-Konto, der Installationsordner ist fest. Signiert wird damit noch nichts (AP 4). Offen: Sammel-E2E
   (T41, T42 noch nie gelaufen) und der Handtest mit fremdem Administrator (Alpha-Testplan). `docs/wissen/installer-schluessel.md`.
+- Anbieter-Signatur und Update-Paket (#322, AP 5): Manifest v2 mit Signaturliste und Brückenversion, Prüfer in `HaelpMi.Core/Updates`,
+  stiller Update-Installer `installer/HaelpMi-Update.iss`, Signieren im Install-Creator (Schlüssel aus Vaultwarden) und im
+  `HaelpMi.UpdateSigner`, Release-Gate gegen Platzhalterschlüssel. Eingebaut sind **Platzhalter**; echte Update- und Reserveschlüssel
+  erzeugt und legt der Repo-Owner ab (`docs/wissen/anbieter-schluessel.md`, inkl. Übung der Wiederherstellung). Prüfung und Installation auf
+  dem PC folgen in AP 6. Die Schaltfläche im Install-Creator ist nur als Mockup vorgeschlagen. `docs/wissen/update-paket.md`.
+  Offen: Installer-Skripte und CI-Lebenszyklus (Update, Deinstallation als SYSTEM) sind erst in der CI und im Sammel-E2E erprobt.
 - E2E deckt die Kundenaktionen über den Kundenweg ab (#259): Installation, Reparatur, Update vom
   Kundenstand 0.46.1, Downgrade, Deinstallation über das Startmenü, Tray, Einstellungen und die
   Dashboard-Aktionen laufen per Doppelklick bzw. Klick (T1, T28 bis T40). Inventar mit Abdeckung,

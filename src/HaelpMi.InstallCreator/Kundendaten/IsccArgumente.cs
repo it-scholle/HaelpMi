@@ -24,6 +24,9 @@ internal static class IsccArgumente
         return argumente;
     }
 
+    /// <summary>Der Update-Installer ist kundenneutral: keine Kundengruppe, keine Schlüssel, kein Passwort.</summary>
+    public static List<string> Update(string ausgabe) => [$"/O{ausgabe}"];
+
     private static List<string> Gemeinsam(Kundenkreis kreis, InstallerAuftrag auftrag, string baudaten, string ausgabe) =>
     [
         $"/DCustomerGroupId={kreis.CustomerGroupId}",

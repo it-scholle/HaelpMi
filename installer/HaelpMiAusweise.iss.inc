@@ -273,23 +273,6 @@ begin
 end;
 #endif
 
-procedure RunIcacls(const Parameter: String);
-var
-  ResultCode: Integer;
-begin
-  if not Exec(ExpandConstant('{sys}\icacls.exe'), '"' + ExpandConstant('{app}') + '" ' + Parameter + ' /T /L /Q', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
-    ResultCode := -1;
-  Log(Format('icacls %s -> Rückgabecode %d', [Parameter, ResultCode]));
-end;
-
-// Je nach Richtlinie gehören neue Dateien dem installierenden Administrator persönlich. Zuerst der Besitzer: Aus ihm
-// entstehen beim Zurücksetzen die geerbten Rechte für ERSTELLER-BESITZER.
-procedure SetzeOrdnerrechte();
-begin
-  RunIcacls('/setowner *S-1-5-32-544');
-  RunIcacls('/reset');
-end;
-
 // Ein Fehler bricht die Installation nicht ab: Alarme hängen nicht an den Ausweisen, und ein PC ohne HälpMi wäre schlimmer.
 procedure RichteAusweiseEin();
 #ifdef Baudaten

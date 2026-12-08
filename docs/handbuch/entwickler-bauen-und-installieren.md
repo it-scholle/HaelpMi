@@ -96,77 +96,33 @@ per `recursesubdirs` ohnehin den ganzen Ordner, das war schon immer so vorbereit
 Diesen Schritt nur nach Codeänderungen wiederholen müssen - für reines Neu-Bauen des
 Installers mit anderer Kunden-Gruppen-ID reicht Schritt 2.
 
-## Schritt 1b: Update-Paket signieren (optional, für Auto-Update)
+## Schritt 1b: Update-Paket erstellen und signieren (für Auto-Update)
 
-Nutzerwunsch 09.08.2026: "vollautomatisch, sobald der Admin sich selbst aktualisiert hat" -
-dafür muss der Installer selbst schon ein signiertes P2P-Update-Paket für genau diese
-Version mitbringen (siehe `HaelpMi.Core/Updates/UpdateSeedImporter.cs`). Dieser Schritt ist
-**optional** - ohne ihn baut der Installer genauso wie bisher, nur ohne das automatische
-Auto-Seeding (dann bleibt der Weg unten nötig, um eine Version ins P2P-Netz zu bringen).
+Pro Version entsteht ein kundenneutrales Update-Paket: der stille Update-Installer `installer/HaelpMi-Update.iss` und daneben ein
+signiertes Manifest (`HaelpMi-Update-<Version>.exe` und `HaelpMi-Update-<Version>.manifest`). Das Paket enthält weder Kundengruppe
+noch Schlüssel noch Passwort und gilt für alle Kunden. Aufbau, Prüfregeln und Entscheidungen: `docs/wissen/update-paket.md`.
+Den Update-Dienst, der es auf den PCs installiert, gibt es erst mit Arbeitspaket 6; bis dahin wird nur gebaut und signiert.
 
-**Empfohlen (automatisiert, seit 13.08.2026, "Update-Ei"):** Install-Creator selbst signiert
-und bettet das Update-Paket ein - kein manuelles `UpdateSigner`/`Compress-Archive`/Kopieren
-mehr nötig. Der private Schlüssel liegt dafür verschlüsselt in Vaultwarden (Notiz
-`HälpMi-Update-PrivateKey`), nicht als Klartextdatei auf der Build-Maschine:
+**Voraussetzung (einmalig):** Update- und Reserveschlüssel erzeugen, ablegen und eintragen: `docs/wissen/anbieter-schluessel.md`.
+Ohne echte Schlüssel im Programm bricht jeder Kunden-Build ab (Release-Gate, `-p:HaelpMiRelease=true`).
 
-1. Install-Creator öffnen - beim Start automatisch die Vaultwarden-Karte ausfüllen
-   (Server-URL, Konto-E-Mail, Master-Passwort) und auf "Schlüssel laden" klicken. Existiert
-   noch kein Schlüssel, "Neuen Schlüssel erzeugen" nutzen - der öffentliche Schlüssel wird
-   dabei angezeigt/in die Zwischenablage kopiert und muss einmalig manuell in
-   `HälpMi\src\HaelpMi.Core\Updates\UpdateSignaturePublicKey.cs` eingetragen werden (bewusst
-   kein automatisches Editieren von Quelltext durch das Tool).
-2. "Admin-Installer erstellen" klicken (kein separates Häkchen mehr nötig seit 16.08.2026 -
-   das Update-Paket wird automatisch signiert und eingebettet, sofern ein Schlüssel geladen
-   ist) - landet in `installer/payload/update-seed/`, bevor ISCC läuft.
-3. **"Update erstellen"** (seit 16.08.2026; der frühere schlanke "Update-Paket
-   veröffentlichen"-Knopf ohne ISCC/Kundengruppen-ID/Installer-Passwort ist entfernt,
-   Nutzerwunsch 18.08.2026 - "Update erstellen" deckt den eigentlichen Zweck, eine bereits
-   installierte Maschine auf die neue Version zu bringen, ohnehin ab): baut eine
-   einzelne, eigenständig lauffähige Datei (`HaelpMi-Update-<Version>.exe`) - signiertes
-   Paket an eine einmal veröffentlichte `HaelpMi.UpdateBootstrapper`-Kopie angehängt. Diese
-   eine Datei geht an den Admin; per Doppelklick auf einer bereits installierten Maschine
-   aktualisiert sie diese Maschine sofort selbst (Install/Test/Swap gegen den lokal
-   laufenden `HaelpMi.UpdateService`, ohne auf einen Peer zu warten) und macht die Version
-   danach im "Updates"-Tab des Admin-Dashboards zur Freigabe sichtbar. Das ist der
-   vorgesehene Weg, um die allererste Maschine einer Kundengruppe auf eine neue Version zu
-   bringen, ohne einen kompletten neuen Installer laufen lassen zu müssen. Ab der
-   Ein-Klick-Freigabe im Dashboard verbreitet sich die Version wie gewohnt automatisch
-   (in Wellen) an alle anderen erreichbaren Geräte weiter.
+**Normalweg (Install-Creator):** Der Install-Creator kompiliert den Update-Installer, holt den geheimen Update-Schlüssel aus
+Vaultwarden (Notiz „HälpMi InstallCreator – Update-Schlüssel“), signiert im Arbeitsspeicher und schreibt Installer und Manifest in
+`Output`. Der Schlüssel liegt dabei nie auf der Platte. Die Schaltfläche dafür ist als Mockup vorgeschlagen (die Oberfläche
+entscheidet der Auftraggeber); bis dahin gibt es `UpdatePaketAblauf` nur im Code und in den Tests.
 
-**Fallback (manuell, z. B. auf einer Maschine ohne Vaultwarden-Zugriff):**
+**Fallback und Notfall (`HaelpMi.UpdateSigner`, Schlüssel als Datei):**
 
-1. Einmalig (nur beim allerersten Mal): Schlüsselpaar erzeugen und **außerhalb** des
-   Repo-Checkouts sichern (die Namenskonvention unten matcht `.gitignore`, falls doch
-   versehentlich im Checkout erzeugt):
-   ```powershell
-   dotnet run --project HälpMi\src\HaelpMi.UpdateSigner -- genkey update-private-key.txt update-public-key.txt
-   ```
-   Den öffentlichen Schlüssel einmalig in
-   `HälpMi\src\HaelpMi.Core\Updates\UpdateSignaturePublicKey.cs` einbetten (siehe
-   docs/architektur.md - der dort eingebettete Key ist noch ein Wegwerf-Dev-Key).
-   Den privaten Schlüssel nie ins Repo, nie ins Log, nie in eine Fehlermeldung (CLAUDE.md).
+```powershell
+# Paket bauen (die Nutzlast liegt nach Schritt 1 in installer\payload)
+ISCC.exe installer\HaelpMi-Update.iss
+# signieren: Version steht im Dateinamen; dann kleinste Ausgangsversion, Kanal und ein oder mehrere Schlüssel
+dotnet run --project HälpMi\src\HaelpMi.UpdateSigner -- sign installer\Output\HaelpMi-Update-1.0.1.exe HaelpMi-Update-1.0.1.manifest 1.0.0 produktiv update-privat.txt
+# gegenprüfen
+dotnet run --project HälpMi\src\HaelpMi.UpdateSigner -- check HaelpMi-Update-1.0.1.manifest installer\Output\HaelpMi-Update-1.0.1.exe update-oeffentlich.txt
+```
 
-2. Payload (aus Schritt 1) zu `package.zip` packen und signieren:
-   ```powershell
-   Compress-Archive -Path HälpMi\installer\payload\* -DestinationPath package.zip -Force
-   dotnet run --project HälpMi\src\HaelpMi.UpdateSigner -- sign package.zip update-private-key.txt <Version, z.B. 0.8.0> manifest.json
-   ```
-
-3. Beide Dateien nach `HälpMi\installer\payload\update-seed\` kopieren, **bevor** du Schritt
-   2 (Install-Creator) ausführst - das bestehende `[Files]`-Statement
-   (`Source: "payload\*"; ... recursesubdirs`) nimmt den Unterordner dann automatisch mit,
-   keine .iss-Änderung nötig:
-   ```powershell
-   New-Item -ItemType Directory -Force HälpMi\installer\payload\update-seed
-   Copy-Item package.zip, manifest.json HälpMi\installer\payload\update-seed\
-   ```
-
-Jedes damit gebaute Gerät (Admin **und** User - kein Rollen-Sonderfall) importiert sein
-mitgebrachtes Paket beim ersten Start automatisch ins lokale P2P-Cache und dient danach als
-Quelle für andere Peers. Das ersetzt **nicht** die Freigabe im Admin-Dashboard
-(`SharedConfig.UpdateRollout`) - andere Geräte pullen es weiterhin erst, nachdem der Admin
-die Version dort einmalig freigegeben hat (CLAUDE.md "Rollout-Freigabe": kein Kontingent mehr,
-ab der Freigabe verbreitet sich die Version automatisch von Gerät zu Gerät weiter).
+Den Reserveschlüssel benutzt nur dieser Weg, auf einem Rechner ohne Netz. Schlüsseldateien gehören nie ins Repo und nie ins Log.
 
 ## Schritt 2: Install-Creator - hier baust du den Admin-Installer
 

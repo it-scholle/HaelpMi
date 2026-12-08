@@ -18,9 +18,12 @@ internal enum ZweiterFaktor
 /// Jeder Stand ist ein neuer Anhang. Der Eintrag nennt den gültigen Stand und dessen Schlüssel; erst seine
 /// Änderung macht den neuen Anhang gültig. Begründung: docs/entscheidungen/0011-kundendaten-in-vaultwarden.md.
 /// </summary>
-internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
+internal sealed class BwTresor(IBwProzess bw) : IKundenTresor, Updates.IUpdateSchluesselQuelle
 {
     public const string EintragName = "HälpMi InstallCreator – Kundendaten";
+    public const string UpdateSchluesselEintragName = "HälpMi InstallCreator – Update-Schlüssel";
+    private const string UpdateSchluesselFeld = "privat";
+    private const string UpdateOeffentlichFeld = "oeffentlich";
 
     private const string PasswortVariable = "HAELPMI_BW_PASSWORT";
     private const string StandFeld = "stand";
@@ -158,6 +161,49 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
         return daten.SchreibId == stand ? daten : throw KundenDaten.Beschaedigt();
     }
 
+    /// <summary>
+    /// Holt den geheimen Update-Schlüssel (Ed25519, Feld „privat“, Base64) aus der eigenen Notiz. Er wird nie gespeichert; wer
+    /// ihn bekommt, gibt ihn nach dem Signieren frei. Das Feld „oeffentlich“ muss zum geheimen Teil passen.
+    /// </summary>
+    public async Task<Updates.UpdateSignierschluessel> HolenAsync()
+    {
+        const string Fehlt = "Der geheime Update-Schlüssel ist nicht in Vaultwarden. Bitte eine sichere Notiz „" + UpdateSchluesselEintragName +
+            "“ mit den versteckten Feldern „privat“ und „oeffentlich“ anlegen (Anleitung: docs/wissen/anbieter-schluessel.md).";
+        await MitSitzungAsync(["sync", "--force"], "Vaultwarden ist nicht erreichbar. Bitte Netzwerk bzw. VPN prüfen und noch einmal versuchen");
+        var treffer = Eintraege(await MitSitzungAsync(ListeBefehl, LesenFehlgeschlagen), UpdateSchluesselEintragName);
+        if (treffer.Count != 1)
+        {
+            throw new TresorException(treffer.Count == 0
+                ? Fehlt
+                : $"Im Tresor gibt es {treffer.Count} Einträge „{UpdateSchluesselEintragName}“. Bitte in Vaultwarden prüfen und den falschen umbenennen.");
+        }
+
+        byte[]? seed = null;
+        try
+        {
+            seed = Convert.FromBase64String(FeldWert(treffer[0], UpdateSchluesselFeld) ?? throw new TresorException(Fehlt));
+            var schluessel = Updates.UpdateSignierschluessel.AusSeed(seed);
+            if (FeldWert(treffer[0], UpdateOeffentlichFeld) is not { } oeffentlich || Convert.ToBase64String(schluessel.Oeffentlich) != oeffentlich.Trim())
+            {
+                schluessel.Dispose();
+                throw new TresorException(
+                    $"Im Eintrag „{UpdateSchluesselEintragName}“ passt das Feld „oeffentlich“ nicht zum geheimen Schlüssel. Es wurde nicht signiert.");
+            }
+            return schluessel;
+        }
+        catch (Exception ex) when (ex is FormatException or ArgumentException)
+        {
+            throw new TresorException($"Das Feld „privat“ im Eintrag „{UpdateSchluesselEintragName}“ ist kein gültiger Ed25519-Schlüssel (32 Byte, Base64).");
+        }
+        finally
+        {
+            if (seed is not null)
+            {
+                System.Security.Cryptography.CryptographicOperations.ZeroMemory(seed);
+            }
+        }
+    }
+
     public async Task SpeichernAsync(KundenDaten daten, Guid? erwarteteSchreibId)
     {
         var vorher = await EintragHolenAsync();
@@ -293,12 +339,12 @@ internal sealed class BwTresor(IBwProzess bw) : IKundenTresor
         }
     }
 
-    private static List<JsonObject> Eintraege(BwErgebnis liste)
+    private static List<JsonObject> Eintraege(BwErgebnis liste, string name = EintragName)
     {
         try
         {
             return JsonNode.Parse(liste.Ausgabe)!.AsArray().OfType<JsonObject>()
-                .Where(e => e["name"]?.GetValue<string>() == EintragName).ToList();
+                .Where(e => e["name"]?.GetValue<string>() == name).ToList();
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or NullReferenceException)
         {

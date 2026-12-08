@@ -22,4 +22,16 @@
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.4.0" />
   </ItemGroup>
 
+  <!-- Release-Gate (Ticket #123): Mit -p:HaelpMiRelease=true bricht der Build ab, solange die eingebauten Anbieterschlüssel
+       Platzhalter sind. Der Install-Creator setzt das für jeden Kunden-Installer. Liest die Zeile als Text; ein Test
+       (UpdateManifestTests.ReleaseGate_LiestDieZeileDerEingebautenSchluessel) hält ihre Schreibweise fest.
+       Gate-Zeile im Quelltext: public const bool IstPlatzhalter = true; -->
+  <Target Name="HaelpMiPlatzhalterPruefen" BeforeTargets="CoreCompile" Condition="'$(HaelpMiRelease)' == 'true'">
+    <PropertyGroup>
+      <HaelpMiSchluesseltext>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/Updates/EingebauteAnbieterSchluessel.cs'))</HaelpMiSchluesseltext>
+    </PropertyGroup>
+    <Error Condition="!$(HaelpMiSchluesseltext.Contains('public const bool IstPlatzhalter = false;'))"
+           Text="Release-Build mit Platzhalter-Anbieterschluesseln (Updates/EingebauteAnbieterSchluessel.cs, IstPlatzhalter). Bitte zuerst die echten oeffentlichen Schluessel eintragen: docs/wissen/anbieter-schluessel.md." />
+  </Target>
+
 </Project>
