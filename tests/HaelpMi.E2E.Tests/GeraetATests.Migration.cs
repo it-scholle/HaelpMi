@@ -41,11 +41,17 @@ public partial class GeraetATests
         try
         {
             await Rendezvous.WaitForAsync($"t42-b-quittiert-{stand}", ZweiGeraete.SchrittTimeout);
+            var quittiert = DateTimeOffset.UtcNow;
             await WarteBisAsync(() => AufDemWeg(banner).Any(n => n.StartsWith(raumB + " - ", StringComparison.Ordinal)),
-                TimeSpan.FromSeconds(15), $"T42 ({stand}): „Bin unterwegs“ von B erscheint nicht unter „Auf dem Weg“.");
+                TimeSpan.FromSeconds(15),
+                () => $"T42 ({stand}): „Bin unterwegs“ von B ('{raumB}') erscheint nicht unter „Auf dem Weg“ " +
+                      $"({(DateTimeOffset.UtcNow - quittiert).TotalSeconds:0.0} s nach B-Quittierung). " +
+                      $"Auf dem Weg: [{string.Join(" | ", AufDemWeg(banner))}], AckedText: '{NameVon(banner, "AckedText")}'.");
         }
         finally
         {
+            // B darf seinen Agent erst neu starten, wenn A die Antwort gesehen hat (oder der Test scheitert).
+            Rendezvous.Signal($"t42-a-gesehen-{stand}");
             BrecheAlarmAbFallsAktiv(banner);
             await app.SchliesseSenderBannerAsync();
         }
