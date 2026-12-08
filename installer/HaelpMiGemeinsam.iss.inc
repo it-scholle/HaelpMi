@@ -318,7 +318,7 @@ end;
 function RichteUpdateDienstEin(): Boolean;
 var
   Exe, Aktion: String;
-  I, StartCode: Integer;
+  I, Versuch, StartCode: Integer;
 begin
   Result := False;
   Exe := ExpandConstant('{app}\{#UpdateServiceExeName}');
@@ -345,21 +345,26 @@ begin
   // Fällt der Dienst aus, startet ihn Windows nach 1 min neu; der Zähler wird nach einem Tag zurückgesetzt.
   RunSystemTool('sc.exe', 'failure {#UpdateServiceName} reset= 86400 actions= restart/60000/restart/60000/restart/60000', 'Wiederanlauf des Update-Dienstes');
 
+  // Der erste Start nach dem Kopieren der Dateien kann auf einem langsamen PC (Virenscan der neuen Dateien) länger dauern als die 30 s, die
+  // Windows dem Dienst gibt (Fehler 1053); der zweite Start geht über die schon geprüften Dateien. Deshalb bis zu dreimal.
   // 1056: läuft schon (der Stopp vor dem Kopieren ist gescheitert, die Datei war nicht ersetzt worden).
-  StartCode := RunSystemTool('sc.exe', 'start {#UpdateServiceName}', 'Update-Dienst starten');
-  if (StartCode <> 0) and (StartCode <> 1056) then
+  for Versuch := 1 to 3 do
   begin
-    LogUpdateDienstDiagnose();
-    Exit;
-  end;
-  for I := 1 to 120 do
-  begin
-    if UpdateDienstZustandEnthaelt('RUNNING') then
+    StartCode := RunSystemTool('sc.exe', 'start {#UpdateServiceName}', Format('Update-Dienst starten (Versuch %d)', [Versuch]));
+    if (StartCode = 0) or (StartCode = 1056) then
     begin
-      Result := True;
-      Exit;
-    end;
-    Sleep(500);
+      for I := 1 to 120 do
+      begin
+        if UpdateDienstZustandEnthaelt('RUNNING') then
+        begin
+          Result := True;
+          Exit;
+        end;
+        Sleep(500);
+      end;
+    end
+    else if StartCode <> 1053 then
+      Break;
   end;
   Log('FEHLER: Der Update-Dienst läuft 60 s nach dem Start nicht.');
   LogUpdateDienstDiagnose();
