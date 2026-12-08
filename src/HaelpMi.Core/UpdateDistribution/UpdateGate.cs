@@ -33,7 +33,7 @@ public sealed record GateDecision(GateStep Step, DateTimeOffset? Until = null, i
 
 /// <summary>
 /// Entscheidet, ob ein Update jetzt beginnen darf: nie während eines Alarms, vorher ein Hinweis mit „Später“ (begrenzt oft).
-/// Nach dem letzten „Später“ beginnt das Update trotzdem, damit ein PC nicht dauerhaft zurückbleibt. Ohne Nutzer am PC gibt es
+/// Nach Ablauf des letzten „Später“ beginnt das Update ohne weiteren Hinweis, damit ein PC nicht dauerhaft zurückbleibt. Ohne Nutzer am PC gibt es
 /// keinen Hinweis; dann gilt die Wartezeit, nicht der Hinweis (<c>interactive</c>).
 /// </summary>
 public sealed class UpdateGate(Func<bool> alarmActive, TimeProvider clock, UpdateGateOptions options, string stateFile)
@@ -51,13 +51,13 @@ public sealed class UpdateGate(Func<bool> alarmActive, TimeProvider clock, Updat
         {
             var state = Load(version);
             var left = Math.Max(0, options.MaxPostponements - state.Postponements);
-            if (state.Accepted || !interactive || left == 0)
+            if (state.PostponedUntil is { } until && until > clock.GetUtcNow() && !state.Accepted)
             {
-                return new GateDecision(GateStep.Proceed);
+                return new GateDecision(GateStep.PostponedUntil, until, left);
             }
 
-            return state.PostponedUntil is { } until && until > clock.GetUtcNow()
-                ? new GateDecision(GateStep.PostponedUntil, until, left)
+            return state.Accepted || !interactive || left == 0
+                ? new GateDecision(GateStep.Proceed)
                 : new GateDecision(GateStep.AskUser, null, left);
         }
     }

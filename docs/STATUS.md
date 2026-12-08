@@ -102,6 +102,10 @@ Stand: 2026-12-08
   (Entscheidung 0011).
 - #248: Als Lizenz-ID in der Historie der gebauten Installer gilt die beim Bauen neueste Lizenz des
   Kundenkreises (`KundenDaten.BuildEintragen`); der Installer selbst enthält keine Lizenz.
+- #324 (PR #349): ANNAHME: Bis das Geräteverzeichnis aus #321 gemerged ist, gelten alle Geräte als „bestätigt“
+  (`IConfirmedDevices`); Abgleich gilt als erledigt, wenn kein anderer Admin bekannt ist oder mindestens einer antwortet.
+  Das Anhalten der Verteilung ist lokal ohne Admin-Schlüssel; der Update-Dienst prüft unabhängig. Verdrahtung im Agent und
+  Oberfläche folgen nach Mockup-Freigabe (`docs/wissen/mockup-updates.md`).
 
 ## Bekannte Abweichungen von `AGENTS.md` Teil A
 
