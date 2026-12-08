@@ -101,6 +101,9 @@ public sealed class OwnSettings
     /// </summary>
     public bool Blocked { get; set; }
 
+    /// <summary>Gewählte Darstellung der Prüfnummer (Wörter, Emojis, Zeichen); gilt in allen Fenstern dieses PCs.</summary>
+    public Vertrauen.PruefAnsicht PruefAnsicht { get; set; } = Vertrauen.PruefAnsicht.Woerter;
+
     /// <summary>
     /// Issue #61-Nachtrag (Nutzerwunsch 08.09.2026 "wird das Gerät neu installiert, wird
     /// der Delete-Tag einfach entfernt"): Zeitpunkt des letzten <c>--post-install</c>-Starts

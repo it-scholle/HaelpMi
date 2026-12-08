@@ -257,6 +257,15 @@ public sealed class KonfigurationsVertrauen
         return new UmschlagErsteller(Liste.Anker, _schluessel).Erstelle(UmschlagArt.Abmeldung, inhalt, ausweis);
     }
 
+    /// <summary>
+    /// Prüfnummer des Ausweises dieses PCs für die Anzeige (Prüfwörter im Info-Fenster und im Dashboard). <c>null</c>, wenn der PC keinen
+    /// gültigen Ausweis dieser Art hat.
+    /// </summary>
+    public Fingerabdruck? EigenerFingerabdruck(Schluesselzweck zweck) =>
+        Gesperrt || _ausweise(zweck) is not { } ausweis || AusweisPruefer.Pruefe(ausweis, Liste.Anker) is not { } geprueft
+            ? null
+            : geprueft.Fingerabdruck;
+
     /// <summary>Gerätezertifikat dieses PCs zur Anzeige und Bestätigung im Dashboard.</summary>
     public Ausweis? EigenerAusweis() => _ausweise(Schluesselzweck.Geraet);
 
