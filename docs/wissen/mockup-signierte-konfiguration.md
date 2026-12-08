@@ -29,13 +29,13 @@ Dieser Text steht als einklappbarer Hinweis („Was bedeutet das?“) oben im Fe
   | Altgeräte, Geräte mit älterer Version | PCs, die noch nicht auf die neue Version aktualisiert sind |
   | Verwalter-Rechte, Admin-PC | Admin-Rechte; „PC mit Admin-Rechten“ ist der PC, an dem Einstellungen geändert werden |
   | Änderungsverlauf | Liste aller Änderungen (wer, wann, was) |
-  | Tray-Symbol | kleines Symbol unten rechts neben der Uhr |
+  | Tray-Symbol | HälpMi-Symbol unten rechts neben der Uhr |
   | Fingerabdruck, Gerätekennung, Kennung, ID | Prüfwörter (am Telefon und im Dialog); „Prüfnummer“ nur für die vollständige Zeichenfolge unter „Technische Details“ |
 
   Ist ein Fachwort unvermeidbar, steht es nur hinter „Technische Details (für die IT)“.
 - **Prüfwörter statt Zeichenreihe.** Jeder PC hat Prüfwörter: 6 Wörter, z. B. **Birne · Wolke · Anker · Tisch · Fuchs · Segel**. Sie
   stehen in allen Dialogen dort, wo man einen PC mit der Anzeige am PC vergleicht. Am Telefon liest der Admin die 6 Wörter vor; die Person
-  am PC vergleicht sie mit der Anzeige unter „kleines Symbol unten rechts neben der Uhr → ‚Info‘“. Satz im Dialog: „Lesen Sie der Person
+  am PC vergleicht sie mit der Anzeige unter „HälpMi-Symbol unten rechts neben der Uhr → ‚Info‘“. Satz im Dialog: „Lesen Sie der Person
   am PC die 6 Wörter vor. Sie müssen genau so auf ihrem Bildschirm stehen.“ Die Wörter stammen aus einer festen Liste (Abschnitt 6) und
   werden aus der vollständigen Prüfnummer des PCs berechnet; es gibt sie also nicht doppelt für verschiedene PCs.
 - **Umschalter „Wörter | Emojis | Zeichen“** über der Anzeige (Standard: **Wörter**; die Wahl gilt für alle Dialoge und wird auf diesem PC
@@ -43,7 +43,7 @@ Dieser Text steht als einklappbarer Hinweis („Was bedeutet das?“) oben im Fe
   schlechter sind. *Zeichen*: das Ende der vollständigen Prüfnummer, 12 Zeichen in 3er-Gruppen von je 4 (z. B. `9A11 C3F8 55D2`), für die
   IT. Am PC (Info-Fenster) gibt es denselben Umschalter mit denselben Werten.
 - **Prüfnummer (vollständig).** Die vollständige Prüfnummer (64 Zeichen in 4er-Gruppen, `3F9A 07C1 B2D4 …`) steht unter „Technische Details
-  (für die IT)“. Sie ist markier- und kopierbar und hat einen Knopf „Kopieren“. Wo die Prüfwörter am PC stehen: „Am PC: kleines Symbol
+  (für die IT)“. Sie ist markier- und kopierbar und hat einen Knopf „Kopieren“. Wo die Prüfwörter am PC stehen: „Am PC: HälpMi-Symbol
   unten rechts neben der Uhr → ‚Info‘.“ **Dieses Info-Fenster mit Prüfwörtern gibt es im Agent noch nicht; es ist Teil des
   Fensterbaus von AP 4** (Abschnitt 6).
 - **Wann die volle Prüfnummer zusätzlich sichtbar ist.** Bei „Gerät hat sich verändert“ und „Neues Gerät zulassen“ (Abschnitt 4 und 4a)
@@ -187,7 +187,7 @@ Admin-Rechten.“
 │              [ Wörter | Emojis | Zeichen ]                             │
 │ Lesen Sie der Person am PC diese 6 Wörter vor. Stimmen sie mit der     │
 │ Anzeige am PC überein?                                                 │
-│ (Am PC: kleines Symbol unten rechts neben der Uhr → „Info“.)           │
+│ (Am PC: HälpMi-Symbol unten rechts neben der Uhr → „Info“.)            │
 │   ( ) Ja, sie stimmt überein.                                          │
 │   ( ) Nein, sie stimmt nicht überein.                                  │
 │   ( ) Ich kann den PC gerade nicht ansehen.                            │
@@ -361,7 +361,7 @@ Prüfnummer eine kurze, sprechbare Darstellung abgeleitet. Die Prüfnummer selbs
 
 ### Für die Anwender (Laiensprache)
 
-Am Telefon: Der Admin sagt „Bitte öffnen Sie das kleine Symbol unten rechts neben der Uhr und dann ‚Info‘. Dort stehen 6 Wörter. Ich
+Am Telefon: Der Admin sagt „Bitte öffnen Sie das HälpMi-Symbol unten rechts neben der Uhr und dann ‚Info‘. Dort stehen 6 Wörter. Ich
 lese Ihnen meine vor; sagen Sie mir, ob sie genau gleich sind.“ Gleich → „Ja, sie stimmt überein.“ Nicht gleich oder unsicher → „Später
 entscheiden“. Emojis sind eine zusätzliche Ansicht; jedes hat einen Wortnamen und wird vom Screenreader vorgelesen.
 
