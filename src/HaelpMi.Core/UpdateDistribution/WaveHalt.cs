@@ -9,7 +9,7 @@ namespace HaelpMi.Core.UpdateDistribution;
 /// Admin-Schlüssel, gilt für diese Freigabe und jede ältere und endet erst mit einer neuen, höheren Freigabe des Admins.
 /// Die Datei liegt im Datenordner; wer sie löscht, nimmt sich nur selbst die Bremse, denn der Dienst prüft unabhängig davon.
 /// </summary>
-public sealed class WaveHalt(string file, IUpdateAudit audit)
+public sealed class WaveHalt(string file, IUpdateAudit audit, TimeProvider? clock = null)
 {
     private readonly object _lock = new();
 
@@ -30,13 +30,17 @@ public sealed class WaveHalt(string file, IUpdateAudit audit)
                 return;
             }
 
-            JsonFileStore.Save(file, new State { Epoch = approval.Epoch, Number = approval.Number, Version = version });
+            JsonFileStore.Save(file, new State { Epoch = approval.Epoch, Number = approval.Number, Version = version, HaltedAt = (clock ?? TimeProvider.System).GetUtcNow(), FailedDevices = failedDevices });
             audit.Record("update.distribution.halted", version, $"{failedDevices}GeraeteGescheitert");
         }
     }
 
     /// <summary>Nur für die Anzeige im Dashboard: die Version, bei der angehalten wurde.</summary>
     public string? HaltedVersion(UpdateApproval approval) => IsHalted(approval) ? Load()?.Version : null;
+
+    /// <summary>Wann und bei wie vielen gescheiterten PCs von selbst angehalten wurde (Zeile „Angehalten von selbst am …“); <c>null</c>, wenn nicht angehalten.</summary>
+    public HaltInfo? Info(UpdateApproval approval) =>
+        IsHalted(approval) && Load() is { HaltedAt: { } at } state ? new HaltInfo(state.Version, at, state.FailedDevices) : null;
 
     private State? Load()
     {
@@ -57,5 +61,11 @@ public sealed class WaveHalt(string file, IUpdateAudit audit)
         public long Number { get; init; }
 
         public string Version { get; init; } = "";
+
+        public DateTimeOffset? HaltedAt { get; init; }
+
+        public int FailedDevices { get; init; }
     }
 }
+
+public sealed record HaltInfo(string Version, DateTimeOffset At, int FailedDevices);

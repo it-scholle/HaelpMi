@@ -8,6 +8,9 @@ namespace HaelpMi.Core.UpdateDistribution;
 public interface IConfirmedDevices
 {
     bool IsConfirmed(Guid deviceId);
+
+    /// <summary>Zahl der bestätigten PCs im Geräteverzeichnis; 0 heißt unbekannt.</summary>
+    int Count { get; }
 }
 
 public enum ReportOutcome
@@ -76,6 +79,9 @@ public sealed class ReportBook(
             return new ReportResult(ReportOutcome.Accepted);
         }
     }
+
+    /// <summary>Zahl der bestätigten PCs; Grundlage der Prozent-Schwelle beim Anhalten (<see cref="WavePolicy.HaltThreshold"/>).</summary>
+    public int ConfirmedDevices => confirmed.Count;
 
     /// <summary>Alle noch gültigen Meldungen. Gezählt wird nur, was <see cref="IConfirmedDevices"/> bestätigt.</summary>
     public IReadOnlyList<CountedReport> Reports()

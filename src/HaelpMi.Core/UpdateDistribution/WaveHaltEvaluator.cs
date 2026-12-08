@@ -1,6 +1,6 @@
 namespace HaelpMi.Core.UpdateDistribution;
 
-/// <summary>Hält die Verteilung an, sobald genug bestätigte Geräte an der freigegebenen Version gescheitert sind.</summary>
+/// <summary>Hält die Verteilung an, sobald die Schwelle aus <see cref="WavePolicy.HaltThreshold"/> erreicht ist (3 Geräte oder 10 % der bestätigten PCs).</summary>
 public static class WaveHaltEvaluator
 {
     /// <returns><c>true</c>, wenn die Verteilung angehalten ist (jetzt oder schon vorher).</returns>
@@ -24,7 +24,7 @@ public static class WaveHaltEvaluator
 
         var failed = reports.Reports().Count(r => r.Confirmed && !r.Report.Success && r.Report.Version == newest
             && WavePolicy.CountsFor(r.Report, current.Approval.Epoch, current.Approval.Number));
-        if (failed < WavePolicy.MaxFailedDevices)
+        if (failed < WavePolicy.HaltThreshold(reports.ConfirmedDevices))
         {
             return false;
         }

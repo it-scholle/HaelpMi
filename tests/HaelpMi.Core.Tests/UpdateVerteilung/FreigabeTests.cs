@@ -83,7 +83,7 @@ public sealed class FreigabeTests : IDisposable
     {
         var kit = new VerteilungKit();
         var node = kit.AdminNode();
-        var issuer = new ApprovalIssuer(new UmschlagErsteller(kit.Trust.Anker, node.AdminKey!), () => node.AdminKey!.Ausweis, () => null, node.Approvals, () => "1.0.1", node.Audit);
+        var issuer = new ApprovalIssuer(new UmschlagErsteller(kit.Trust.Anker, node.AdminKey!), () => node.AdminKey!.Ausweis, () => null, node.Approvals, () => "1.0.1", node.Audit, () => "PC-Test", kit.Clock);
 
         Assert.Equal(IssueFailure.NoTrustList, issuer.Issue(node.AllRequest(_package)).Failure);
         kit.Dispose();

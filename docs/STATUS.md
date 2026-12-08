@@ -106,6 +106,11 @@ Stand: 2026-12-08
   (`IConfirmedDevices`); Abgleich gilt als erledigt, wenn kein anderer Admin bekannt ist oder mindestens einer antwortet.
   Das Anhalten der Verteilung ist lokal ohne Admin-Schlüssel; der Update-Dienst prüft unabhängig. Verdrahtung im Agent und
   Oberfläche folgen nach Mockup-Freigabe (`docs/wissen/mockup-updates.md`).
+- #324 (PR #349): Die Logik-Lücken aus dem Mockup sind entschieden (PO): Stopp bei 3 Fehlern oder 10 % der bestätigten PCs (L1),
+  Name und Uhrzeit in der signierten Freigabe (L2, Formatänderung vor der ersten Auslieferung, Felder optional beim Lesen), Laufzeit
+  und Fehlerzahl des eigenen PCs als Hinweis mit 30 Minuten (L4). Nicht in 1.0: Meldung „wegen Alarm verschoben“ (L3, Folgeticket 1.1)
+  und eine Frist für die Neubestätigung (L5, bewusst keine). Die Prozent-Schwelle rechnet mit `IConfirmedDevices.Count`; solange das
+  Geräteverzeichnis fehlt, ist die Zahl unbekannt und es gilt nur „3 Fehler“.
 
 ## Bekannte Abweichungen von `AGENTS.md` Teil A
 

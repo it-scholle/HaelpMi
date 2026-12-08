@@ -25,6 +25,11 @@ internal sealed class FakeConfirmed : IConfirmedDevices
     public HashSet<Guid> Devices { get; } = [];
 
     public bool IsConfirmed(Guid deviceId) => All || Devices.Contains(deviceId);
+
+    /// <summary>Gesamtzahl für die Prozent-Schwelle; 0 = unbekannt, dann gilt nur „3 Fehler“.</summary>
+    public int Total { get; set; }
+
+    public int Count => Total;
 }
 
 /// <summary>Der Dienst auf einem PC, ersetzt durch die echten Prüfungen (<see cref="UpdateChecker"/>) ohne Pipe und Installer.</summary>
@@ -149,6 +154,7 @@ internal sealed class Node : IDisposable
     public Node(VerteilungKit kit, TestGeraet device, TestGeraet? adminKey, string name)
     {
         Kit = kit;
+        Name = name;
         Device = device;
         AdminKey = adminKey;
         Dir = Path.Combine(kit.Directory, name);
@@ -159,14 +165,14 @@ internal sealed class Node : IDisposable
         TrustSync = new TrustListSync(() => anchor, () => InstalledListBytes, Path.Combine(Dir, "liste.bin"), (b, _) => Service!.SubmitTrustListAsync(b, default), Audit);
         Approvals = new ApprovalStore(Path.Combine(Dir, "freigabe.json"), TrustSync.CurrentList, () => Device.Id, Audit);
         Packages = new PackageStore(Path.Combine(Dir, "pakete"), kit.Update.Keys);
-        Halt = new WaveHalt(Path.Combine(Dir, "halt.json"), Audit);
+        Halt = new WaveHalt(Path.Combine(Dir, "halt.json"), Audit, kit.Clock);
         Reports = new ReportBook(Path.Combine(Dir, "meldungen.json"), TrustSync.CurrentList, kit.Confirmed);
         var deviceSigner = new UmschlagErsteller(anchor, device);
         ReportSigner = new ReportSigner(deviceSigner, () => device.Ausweis);
         Answerer = new FreshnessAnswerer(deviceSigner, () => device.Ausweis, () => device.Fingerabdruck, Approvals, Sync, Halt, Audit);
         if (adminKey is not null)
         {
-            Issuer = new ApprovalIssuer(new UmschlagErsteller(anchor, adminKey), () => adminKey.Ausweis, TrustSync.CurrentList, Approvals, () => InstalledVersion, Audit);
+            Issuer = new ApprovalIssuer(new UmschlagErsteller(anchor, adminKey), () => adminKey.Ausweis, TrustSync.CurrentList, Approvals, () => InstalledVersion, Audit, () => Name, kit.Clock);
         }
 
         ServiceState = new ServiceStateStore(Path.Combine(Dir, "dienst.json"));
@@ -179,6 +185,8 @@ internal sealed class Node : IDisposable
     }
 
     public VerteilungKit Kit { get; }
+
+    public string Name { get; }
 
     public TestGeraet Device { get; }
 

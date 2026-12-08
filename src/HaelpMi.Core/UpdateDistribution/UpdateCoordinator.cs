@@ -205,7 +205,7 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         {
             await RefreshReportsAsync(ct);
             switch (WavePolicy.Decide(
-                d.Self, d.Confirmed.IsConfirmed(d.Self), d.ActiveConfirmedDevices(), d.Reports.Reports(), version, current.ContentSha256, current.Approval.Epoch, current.Approval.Number))
+                d.Self, d.Confirmed.IsConfirmed(d.Self), d.ActiveConfirmedDevices(), d.Reports.Reports(), version, current.ContentSha256, current.Approval.Epoch, current.Approval.Number, d.Confirmed.Count))
             {
                 case WaveDecision.Halted:
                     d.Audit.Record("update.distribution.halted-seen", version, "Dieser PC aktualisiert nicht");

@@ -1,13 +1,13 @@
 # Entwurf der Oberfläche: Bereich „Updates“ im Dashboard (AP 7)
 
-**Status: zur Abnahme durch Hannes (Runde 2, überarbeitet nach dem Persona-Test vom 08.12.2026).** Das Ticket #324 verlangt, dass die
+**Status: zur Abnahme durch Hannes (Runde 2, überarbeitet nach dem Persona-Test vom 08.12.2026). Hannes prüft nur noch die UI-Texte; die Logik-Lücken L1–L5 sind entschieden (Abschnitt „Lücken in der Logik“).** Das Ticket #324 verlangt, dass die
 Oberfläche vorher als Mockup abgenommen wird. Gebaut ist bisher nur die Logik (`docs/wissen/update-verteilung.md`); die Fenster unten werden
 erst nach „Hannes hat freigegeben“ umgesetzt. Alle Bausteine kommen aus dem Design-System (`design/KATALOG.md`), nichts davon wird neu
 gestaltet. Aufbau und Regeln folgen dem Entwurf für AP 4 (`docs/wissen/mockup-signierte-konfiguration.md`); wo dort schon etwas festgelegt
 ist (Wortliste, Prüfnummer, Kontakt-Hinweis), gilt es hier unverändert.
 
-Stellen, an denen die Oberfläche etwas zeigen will, was die Logik heute noch nicht liefert, sind mit **[Lücke L1 …]** markiert und unten
-unter „Lücken in der Logik“ aufgeführt.
+Stellen, an denen die Oberfläche etwas zeigt, was früher in der Logik fehlte, sind mit **[L1 …]** markiert; unten unter „Lücken in der Logik“
+steht, wie jede Lücke geschlossen oder entschieden wurde.
 
 ## Einleitung (steht ganz oben im Bereich, kurz und mit Beispiel)
 
@@ -94,7 +94,6 @@ jeder Aufgabe.
 │  PC          Raum      Software   Update                               │
 │  PC-0815     Empfang   1.0.1      ✔ aktuell                            │
 │  PC-0922     Büro 12   1.0.0      ⏳ wartet                             │
-│  PC-0555     Büro 4    1.0.0      ⏳ verschoben, es läuft ein Alarm     │
 │  PC-0107     Lager 3   1.0.0      ! fehlgeschlagen  [ Lösung ansehen ] │
 │  PC-0311     Archiv    1.0.0      ⏳ ausgeschaltet                      │
 │                                                                        │
@@ -120,8 +119,8 @@ jeder Aufgabe.
   betreibt.“); der Screenreader liest den Grund mit.
 - **Zustände der Spalte „Update“:**
   - ✔ *aktuell*: Der PC hat das freigegebene Update.
-  - ⏳ *wartet*: Der PC ist noch nicht an der Reihe.
-  - ⏳ *verschoben, es läuft ein Alarm*: Der PC aktualisiert sich erst nach dem Alarm. Hier ist nichts zu tun. **[Lücke L3]**
+  - ⏳ *wartet*: Der PC ist noch nicht an der Reihe oder aktualisiert sich erst nach einem laufenden Alarm. Hier ist nichts zu tun. Ein eigener
+    Zustand „verschoben, es läuft ein Alarm“ ist in 1.0 bewusst nicht vorgesehen (**[L3]**, Folgeticket für 1.1).
   - ⏳ *ausgeschaltet*: Der PC hat sich seit der Freigabe nicht gemeldet und aktualisiert sich nach dem nächsten Anmelden von selbst.
   - ! *fehlgeschlagen* mit „Lösung ansehen“ (Abschnitt 7).
   - ■ *angehalten*: Die Verteilung ist angehalten, der PC bekommt nichts mehr.
@@ -129,7 +128,7 @@ jeder Aufgabe.
 - Ist **keine Freigabe für alle PCs** erteilt, steht statt der Spalte „Update“: „Keine Verteilung aktiv.“
 - **Wer und wann:** Bei Freigabe und Stopp steht direkt im Bereich eine Zeile: „Freigegeben von PC-0815 (Empfang) am 08.12.2026 um 11:50.“
   bzw. „Angehalten von PC-0922 (Büro 12) am 08.12.2026 um 12:10.“ Bei automatischem Anhalten: „Angehalten von selbst am … um …
-  (3 PCs ohne Erfolg).“ **[Lücke L2]**
+  (3 PCs ohne Erfolg).“ **[L2]** Name und Uhrzeit stehen in der signierten Freigabe bzw. im Stopp; beim automatischen Anhalten merkt sie der PC lokal.
 - Auf PCs ohne Admin-Rechte fehlen alle Knöpfe; die Tabelle ist nur Anzeige.
 - **Technische Details (für die IT):** Nummer der Freigabe und Stand der Sicherheitsliste, die letzte Meldung je PC mit Fehlercode,
   Prüfnummer der PCs mit Admin-Rechten, die Update-Dateien dieses PCs (Größe, Prüfsumme), [ Kopieren ].
@@ -238,9 +237,10 @@ Erst bedienbar, wenn dieser PC das Update erfolgreich betreibt. Vor dem Knopf si
 ```
 
 - Der Fokus startet auf „Nichts ändern“. Der Knopf ist nie vorausgewählt.
-- **Laufzeit und Fehler dieses PCs** stehen immer in diesem Dialog. Läuft das Update erst seit weniger als dem Mindestzeitraum
-  (Vorschlag: 1 Stunde, einstellbar im Code), steht „⏳ erst seit 12 Minuten“ und der Knopf bleibt ausgegraut mit dem Satz „Erst möglich,
-  wenn das Update seit 1 Stunde fehlerfrei läuft.“ Das ist keine Umgehung, sondern der Zustand von Schritt 3. **[Lücke L4]**
+- **Laufzeit und Fehler dieses PCs** stehen immer in diesem Dialog („Läuft seit 12 Minuten, 0 Fehler seit dem Start“). Läuft das Update erst
+  seit weniger als 30 Minuten, ist die Laufzeit unbekannt oder gab es Fehler seit dem Start, steht darüber ein Hinweis: „⏳ Wir empfehlen,
+  mindestens 30 Minuten fehlerfreien Betrieb abzuwarten, bevor Sie für alle freigeben.“ Der Knopf bleibt **bedienbar**: Die 30 Minuten sind
+  nur ein Rat, kein Zwang (bewusst nur Hinweis). Erzwungen wird nur, dass dieser PC das Update betreibt (Schritt 2). **[L4]**
 - **Zahlen (einheitlich):** „23 PCs“ = alle bekannten PCs. „Bestätigt“ = vom Admin als zugehörig bestätigt (AP 4); bis AP 4 gemerged ist,
   gelten alle PCs als bestätigt. Die Stopp-Schwelle (3 Fehler oder 10 %) bezieht sich auf die bestätigten PCs.
 - Mit Zwischenstand steht zusätzlich: „Sehr alte PCs bekommen erst 1.0.0 und danach 1.0.1.“
@@ -271,7 +271,7 @@ Tabelle als Warnung, wenn ein PC fehlschlägt.
 
 - Fokus auf „Verteilung anhalten“ (sicherer Standard). Anhalten geht jederzeit, auch wenn das Dashboard länger offen war.
 - **Automatisch angehalten** (3 Fehler oder 10 % der PCs): Über dem Bereich steht dauerhaft, nicht wegklickbar: „■ Die Verteilung wurde von
-  selbst angehalten, weil das Update bei 3 PCs nicht geklappt hat. Der Alarm funktioniert auf allen PCs. Kein weiterer PC wird
+  selbst angehalten, weil das Update bei 3 PCs nicht geklappt hat (die Zahl ist die tatsächliche, bei kleinen Installationen auch 1 oder 2). Der Alarm funktioniert auf allen PCs. Kein weiterer PC wird
   aktualisiert.“ Darunter die Zeile „Angehalten von selbst am … um …“ (Abschnitt 1).
   - Das automatische Anhalten geschieht auf den PCs sofort und braucht **keine** Bestätigung. Der Admin macht den Stopp mit dem Knopf
     „Anhalten für alle PCs bestätigen“ zusätzlich für alle PCs verbindlich (auch für ausgeschaltete); dazu steht ein Satz: „Dann bekommt
@@ -311,7 +311,7 @@ bestätigt.
 
 - Dieser Hinweis steht oben im Bereich „Updates“ als „Was jetzt zu tun ist“, solange eine Neubestätigung offen ist.
 - Bestätigt der Admin nicht, passiert nichts Schlimmes: Der Alarm läuft, bereits aktualisierte PCs behalten das Update, die anderen
-  warten. **[Lücke L5: Die Logik kennt keine Frist und keine Erinnerung an andere Admin-PCs; offen, ob eine Frist gewollt ist, Entscheidung 7.]**
+  warten. **[L5: bewusst keine Frist und keine Erinnerung an andere Admin-PCs, Entscheidung 7.]**
 - Eine **angehaltene** Verteilung wird nie automatisch neu bestätigt; der Knopf fehlt dann und es gilt Abschnitt 5.
 
 ## 7. Stand je PC mit Lösungsweg
@@ -375,7 +375,7 @@ beginnt das Update beim nächsten Anmelden nach der Wartezeit.
   weitere Frage aktualisiert.“ Nach dem letzten „Später“ beginnt das Update nach Ablauf der Stunde ohne weiteres Fenster; ein Alarm
   schiebt es immer auf.
 - Die Frist steht in der Erinnerung („Erinnerung um 14:05“). Ein Klick auf „Später“ wird nicht protokolliert, nur das Ergebnis des Updates.
-- Läuft ein Alarm: kein Fenster; das Update beginnt danach. Der Admin sieht den PC dann als „verschoben, es läuft ein Alarm“ (Abschnitt 1).
+- Läuft ein Alarm: kein Fenster; das Update beginnt danach. Der Admin sieht den PC bis dahin als „wartet“ (Abschnitt 1).
   Der Screenreader liest den Hinweis beim Erscheinen vor.
 - Nach dem Update (nach dem Neustart des Programms): eine unaufdringliche Meldung unten rechts: „HälpMi wurde auf 1.0.1 aktualisiert.“
   Bei einem Rückweg: „Die Aktualisierung hat nicht geklappt. Der alte Stand ist wieder da; der Alarm funktioniert. Ihre IT sieht den
@@ -440,8 +440,8 @@ Sind mehrere PCs mit Admin-Rechten eingerichtet, gleichen sie beim Start ihren S
 ```
 
 - „Neu freigeben …“ führt zu Abschnitt 4; die neue Freigabe löst den Widerspruch auf (siehe Logik: `ApprovalStore.Offer`). Fokus auf
-  „Später entscheiden“. Beide Admin-PCs zeigen dieselbe Meldung, bis eine neue Freigabe gilt. **[Lücke L2: Name und Uhrzeit beider Freigaben
-  kommen heute nicht mit der Freigabe mit.]**
+  „Später entscheiden“. Beide Admin-PCs zeigen dieselbe Meldung, bis eine neue Freigabe gilt. **[L2: Name und Uhrzeit beider Freigaben
+  stehen in der jeweiligen signierten Freigabe.]**
 - Wird ein PC mit Admin-Rechten ersetzt, holt der neue den Stand der anderen automatisch, bevor er etwas bestätigt. Solange kein anderer
   PC mit Admin-Rechten erreichbar ist, steht dort: „Dieser PC gleicht gerade seinen Stand ab. Der Alarm funktioniert unverändert.
   Schalten Sie einen weiteren PC mit Admin-Rechten ein.“
@@ -454,18 +454,18 @@ Sind mehrere PCs mit Admin-Rechten eingerichtet, gleichen sie beim Start ihren S
 | PC aktualisiert nicht, weil die Verteilung angehalten ist | „Der Alarm funktioniert unverändert. Die Verteilung ist angehalten. Dieser PC bleibt vorerst auf seinem Stand.“ | „Freigabe gestoppt oder angehalten (Nummer, Epoche).“ |
 | Update abgelehnt, weil die Freigabe nicht bestätigt werden konnte | „Der Alarm funktioniert unverändert. Das Update wurde nicht eingespielt, weil kein PC mit Admin-Rechten bestätigt hat, dass die Freigabe noch gilt. Es versucht es später erneut.“ | „Aktualitätsantwort fehlt oder abgelehnt.“ |
 
-## Lücken in der Logik (Hinweis, nicht Teil dieses Tickets, solange Hannes nichts anderes sagt)
+## Lücken in der Logik (entschieden und umgesetzt, Stand 08.12.2026)
 
-Die Oberfläche in diesem Entwurf zeigt Dinge, die die Logik heute nicht bereitstellt. Die Fenster lassen sich erst bauen, wenn entschieden ist,
-ob die Logik erweitert wird.
+Die Oberfläche zeigte fünf Dinge, die die Logik zunächst nicht lieferte. Der Product Owner hat entschieden; die Logik ist, wo gewollt, umgesetzt und
+getestet (`docs/wissen/update-verteilung.md`).
 
-| Nr. | Was die Oberfläche zeigt | Stand der Logik | Aufwand (Schätzung) |
-|---|---|---|---|
-| L1 | Stopp bei „3 Fehlern oder 10 % der PCs“ | `WavePolicy.MaxFailedDevices = 3`, nur Anzahl; `WaveHaltEvaluator` rechnet nur mit der Anzahl | klein: Schwelle mit Anzahl der bestätigten PCs aufrunden (23 PCs → 3), Evaluator und Tests anpassen; Entscheidung 6 |
-| L2 | Name des Admin-PCs und Uhrzeit bei Freigabe und Stopp | Die Freigabe (`ApprovalContent`) trägt Nummer und Epoche, keinen Namen und keinen Zeitpunkt; lokal gibt es den Eintrag im Protokoll (`UpdateAudit`) | mittel: Feld in die signierte Freigabe aufnehmen (Format ändert sich, alte PCs müssen es ignorieren können); Entscheidung 8 |
-| L3 | PC „verschoben, es läuft ein Alarm“ | `UpdateGate` kennt den Zustand lokal (`WaitForAlarmEnd`); er wird nicht gemeldet. Eine Meldung (`UpdateReport`) kennt nur Erfolg oder Fehlercode | mittel: neuer Meldungstyp oder -code „verschoben“, ohne Takt, nur bei Ereignis (Architekturprinzip kein Heartbeat); Entscheidung 8 |
-| L4 | Laufzeit und Fehlerzahl dieses PCs vor „Für alle PCs freigeben“; Mindestlaufzeit | Der Erfolg wird nach dem Selbsttest gemeldet; keine fortlaufende Laufzeit- und Fehlerzählung. `ApprovalIssuer` prüft nur, dass dieser PC die neueste Version betreibt | klein bis mittel: Startzeit des Updates lokal merken, Fehler aus dem Betriebs-Log zählen; Mindestlaufzeit einstellbar; Entscheidung 9 |
-| L5 | Frist und Erinnerung bei offener Neubestätigung | `ApprovalIssuer.NeedsResign` bleibt wahr, bis bestätigt wird; keine Frist | klein, wenn keine Frist gewollt ist (bleibt wie im Mockup); sonst mittel; Entscheidung 7 |
+| Nr. | Was die Oberfläche zeigt | Ergebnis |
+|---|---|---|
+| L1 | Stopp bei „3 Fehlern oder 10 % der PCs“ | **Umgesetzt.** `WavePolicy.HaltThreshold`: der kleinere Wert aus 3 und 10 % der bestätigten PCs, aufgerundet, mindestens 1 (bis 10 PCs: 1 Fehler, 11–20 PCs: 2, ab 21 PCs: 3). Dieselbe Rechnung im Wellenentscheid und im `WaveHaltEvaluator`. |
+| L2 | Name des Admin-PCs und Uhrzeit bei Freigabe und Stopp | **Umgesetzt.** `issuedBy` (Rechnername, höchstens 64 Zeichen, ohne Steuerzeichen) und `issuedAt` (UTC) stehen im signierten Inhalt jeder Freigabe, jedes Stopps und jeder Neubestätigung; sie gehören dem Signierenden, nicht dem ersten Freigebenden. Nur zur Anzeige. Automatisches Anhalten: `WaveHalt.Info` (Zeitpunkt, Version, Zahl der PCs). Angezeigt wird nur der Rechnername, nicht der Raum (Datensparsamkeit). |
+| L3 | PC „verschoben, es läuft ein Alarm“ | **Nicht in 1.0.** Der PC erscheint bis nach dem Alarm als „wartet“. Folgeticket für 1.1 vorgeschlagen (Meldung nur bei Ereignis, kein Heartbeat). |
+| L4 | Laufzeit und Fehlerzahl dieses PCs vor „Für alle PCs freigeben“ | **Umgesetzt, nur als Hinweis.** `OwnPcRunStatus.Build` rechnet lokal aus dem Ergebnis des Update-Dienstes (Zeitpunkt des Selbsttests) und den FEHLER-Einträgen des Betriebs-Logs seit dann (`BetriebsLogFehlerZaehler`); keine Netznachricht. Mindestlaufzeit `OwnPcRunStatus.MinimumRuntime` = 30 Minuten, kein Zwang. |
+| L5 | Frist und Erinnerung bei offener Neubestätigung | **Bewusst keine Frist.** Es bleibt wie im Entwurf: Der Alarm läuft, bereits aktualisierte PCs behalten das Update, die anderen warten. |
 
 ## Zuordnung zur Logik (für die Umsetzung nach der Abnahme)
 
@@ -481,7 +481,7 @@ ob die Logik erweitert wird.
 | Abschnitt 9 Sicherheitsliste | `TrustListSync.AcceptAsync` |
 | Abschnitt 10 Abgleich | `ApprovalReconciler`, `ApprovalStore.Offer` (Widerspruch) |
 
-## Entscheidungen, die Hannes treffen soll
+## Entscheidungen (1–5 offen für Hannes, 6–9 hat der PO entschieden)
 
 1. **Anzahl „Später“ und Dauer:** vorgeschlagen 3 Mal je 1 Stunde (einstellbar im Code). Danach beginnt das Update nach Ablauf ohne Frage.
 2. **Zwei Knöpfe zum Anhalten:** Das automatische Anhalten braucht keine Bestätigung; der Admin bestätigt es nur, damit auch ausgeschaltete PCs
@@ -491,14 +491,9 @@ ob die Logik erweitert wird.
    in der Logik (`WavePolicy`) und so zeigt es Abschnitt 4. Sie zählen für die Stopp-Schwelle nicht mit. Bis AP 4 gemerged ist, gelten alle PCs
    als bestätigt.
 5. **Kein Zeitfenster** (z. B. nur nachts): bewusst nicht enthalten (Ticket „Nicht enthalten“).
-6. **Stopp-Schwelle „3 Fehler oder 10 % der PCs“** (Lücke L1): Die Logik kann das heute nicht, nur „3 Fehler“. Vorschlag: umsetzen, weil bei
-   großen Installationen 3 Fehler zu spät wären (bei 100 PCs wären 10 PCs betroffen; bei 23 PCs ergibt 10 % ebenfalls 3). Aufwand klein. Ohne
-   Umsetzung steht im Mockup überall nur „3 Fehler“.
-7. **Frist für die Neubestätigung** (Lücke L5): Vorschlag keine Frist (Alarm unberührt, PCs warten). Alternative: nach 7 Tagen Hinweis an alle
-   Admin-PCs. Aufwand mittel.
-8. **Name, Uhrzeit und „verschoben“-Meldung** (Lücken L2, L3): Beides erweitert das Format der signierten Freigabe bzw. der Meldungen.
-   Vorschlag: einbauen, bevor AP 7 erstmals ausgeliefert wird (danach wäre es ein Formatwechsel). Ohne Umsetzung entfallen die Zeile „von PC … um …“
-   und der Zustand „verschoben“; der Admin sieht beides nur im Protokoll bzw. als „wartet“.
-9. **Mindestlaufzeit dieses PCs vor „Für alle PCs freigeben“** (Lücke L4): Vorschlag 1 Stunde, einstellbar. Alternative: nur anzeigen, nicht
-   erzwingen. Der Entwurf nimmt die erzwungene Variante an; „nur anzeigen“ widerspricht nicht dem Grundsatz „keine Umgehung“, ist aber weniger
-   sicher.
+6. **Stopp-Schwelle „3 Fehler oder 10 % der PCs“** (L1): PO hat entschieden, umgesetzt (Abschnitt „Lücken in der Logik“). Die Texte bleiben
+   „3 Fehler oder 10 % der PCs“. Bei wenigen PCs hält schon 1 Fehler an; die Texte nennen dann die tatsächliche Zahl („bei 1 PC nicht geklappt“).
+7. **Frist für die Neubestätigung** (L5): PO hat entschieden: bewusst keine Frist.
+8. **Name, Uhrzeit und „verschoben“-Meldung** (L2, L3): PO hat entschieden: Name und Uhrzeit sind umgesetzt; die „verschoben“-Meldung kommt nicht
+   in 1.0, der PC steht bis nach dem Alarm als „wartet“ in der Liste (Folgeticket 1.1).
+9. **Mindestlaufzeit dieses PCs vor „Für alle PCs freigeben“** (L4): PO hat entschieden: 30 Minuten, nur als Hinweis, kein Zwang.

@@ -5,12 +5,13 @@ Mockup entworfen (`docs/wissen/mockup-updates.md`) und noch nicht gebaut.
 
 ## Ablauf
 1. Admin liest Manifest und Update-Datei ein (`PackageStore.Import`, prüft Anbieter-Signatur und Hash).
-2. Freigabe zuerst nur für den eigenen PC (`ApprovalIssuer`, Umfang `ThisDevice`); für alle (`AllDevices`) erst, wenn der eigene PC die neueste Version betreibt. Jede Freigabe trägt Nummer (höchste + 1) und Epoche der Vertrauensliste.
+2. Freigabe zuerst nur für den eigenen PC (`ApprovalIssuer`, Umfang `ThisDevice`); für alle (`AllDevices`) erst, wenn der eigene PC die neueste Version betreibt. Jede Freigabe trägt Nummer (höchste + 1) und Epoche der Vertrauensliste. Dazu stehen im signierten Inhalt der Name des Admin-PCs (`issuedBy`) und die Uhrzeit (`issuedAt`, UTC); das gilt auch für Stopp und Neubestätigung, dort mit Name und Zeit des Signierenden. Beide Felder sind nur Anzeige, optional beim Lesen (ältere Freigaben ohne sie bleiben gültig, ältere PCs ignorieren sie) und streng geprüft: Name 1 bis 64 Zeichen ohne Steuerzeichen und ohne Leerraum am Rand, sonst lehnt die Prüfung die ganze Freigabe ab. Eine Änderung nach dem Signieren bricht die Signatur. Der Aussteller kürzt und bereinigt den Rechnernamen vorher selbst.
 3. Bekanntgabe per Boot-Call (neues optionales Feld `UpdateAnnouncement`: Epoche, Nummer, Stopp, Stand der Vertrauensliste). Kein Heartbeat; der Abruf passiert nur bei neuerem Stand.
 4. Jeder PC holt Freigabe, Vertrauensliste, Manifest und Paket **von einem Admin-PC** (TCP 51506). User-PCs betreiben keinen Listener und geben nichts weiter.
 5. Wellenregel (`WavePolicy`): Rang je PC aus SHA256(Freigabe-Hash:Geräte-ID); Breite = max(1, bereits erfolgreiche bestätigte Geräte). Erste Welle ein Gerät. Nur im Geräteverzeichnis bestätigte Geräte zählen.
-6. Halt nach 3 gescheiterten bestätigten Geräten (`WaveHaltEvaluator`, `WaveHalt`); gilt bis zu einer höheren Freigabenummer.
+6. Halt bei **3 gescheiterten bestätigten Geräten oder 10 % der bestätigten PCs, je nachdem, was zuerst eintritt** (`WavePolicy.HaltThreshold`, `WaveHaltEvaluator`, `WaveHalt`). Die Schwelle ist der kleinere Wert aus 3 und 10 % der bestätigten PCs, aufgerundet, mindestens 1 (bis 10 PCs: 1, 11 bis 20 PCs: 2, ab 21 PCs: 3). Grundlage ist die Zahl der Geräte im Geräteverzeichnis (`IConfirmedDevices.Count`); ist sie unbekannt (0), gilt nur „3“. Wellenentscheid und Evaluator rechnen gleich. Der Halt gilt bis zu einer höheren Freigabenummer; `WaveHalt.Info` liefert Zeitpunkt, Version und Zahl für die Anzeige „Angehalten von selbst am …“.
 7. Hinweis mit „Später“ (`UpdateGate`, 3 × 1 h), nie während eines Alarms; danach Jitter, dann Übergabe an den Dienst (`UpdateServiceLink`) mit Aktualitätsprüfung (Challenge, vom Admin-PC mit Geräteschlüssel signiert).
+8a. Vor „Für alle freigeben“ zeigt das Dashboard Laufzeit und Fehlerzahl des eigenen PCs (`OwnPcRunStatus.Build`): Laufzeit seit dem erfolgreichen Selbsttest des Update-Dienstes (`ServiceStatus.LastResult`), Fehler als FEHLER-Einträge im Betriebs-Log seit dann (`BetriebsLogFehlerZaehler`, liest alle Prozess-Logs und Archive). Alles lokal, keine Netznachricht. Empfohlene Mindestlaufzeit `OwnPcRunStatus.MinimumRuntime` = 30 Minuten; nur Hinweis (`ShouldWarn`), nie Zwang. Ist die Laufzeit unbekannt (z. B. von Hand installiert), gilt das als Hinweis, nicht als Sperre.
 8. Ergebnis geht einmalig als signierte Meldung (`UpdateReport`, Sequenz gegen Replay) an einen Admin-PC; das Dashboard zeigt es (`UpdateOverview`).
 
 ## Protokoll Port 51506
@@ -21,6 +22,10 @@ Rahmen wie die Pipe (2 Byte Art, 4 Byte Länge, max. 1 MiB, Paket in 64-KiB-Blö
 
 ## Firewall und Installer (für #346)
 Port **51506/TCP eingehend** muss auf PCs mit Admin-Rolle geöffnet sein. Die Regel ist programmbezogen (`HaelpMi.Agent.exe`) wie die bestehende Agent-Regel (`installer/HaelpMiGemeinsam.iss.inc`, `RunNetsh`); sie ist dort bereits ohne Portliste angelegt, eine zusätzliche Regel ist nur nötig, wenn der Installer sie portbezogen anlegt. User-PCs brauchen keine eingehende Regel. Installer-Änderungen werden hier nicht gemacht, sondern in #346 geprüft.
+
+## Bewusst nicht enthalten
+- Keine Frist und keine Erinnerung bei offener Neubestätigung nach einer neuen Epoche (PO-Entscheidung): PCs warten, der Alarm läuft.
+- Keine Meldung „wegen Alarm verschoben“ (PO-Entscheidung, nicht in 1.0): Der Admin sieht den PC als „wartet“. Folgeticket für 1.1.
 
 ## Offene Punkte
 - Verdrahtung im Agent (`App.xaml.cs`: Boot-Call-Provider, Event `PeerUpdateAnnouncementObserved`, Server-Start auf Admin-PCs, `UpdateCoordinator`) fehlt noch; sie wird mit der Oberfläche nach Abnahme des Mockups umgesetzt.

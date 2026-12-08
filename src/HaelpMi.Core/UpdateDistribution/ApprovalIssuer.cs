@@ -43,7 +43,9 @@ public sealed class ApprovalIssuer(
     Func<Vertrauensliste?> trustList,
     ApprovalStore store,
     Func<string> ownInstalledVersion,
-    IUpdateAudit audit)
+    IUpdateAudit audit,
+    Func<string> adminPcName,
+    TimeProvider clock)
 {
     /// <summary>Neue Freigabe. Für <see cref="ApprovalScope.AllDevices"/> muss der eigene PC schon die neueste Version betreiben.</summary>
     public IssueResult Issue(ApprovalRequest request)
@@ -59,7 +61,7 @@ public sealed class ApprovalIssuer(
         }
 
         var content = ApprovalContent.Serialize(
-            request.Scope, request.DeviceId, request.Packages, list.Epoche, NextNumber(), stopped: false, request.Distributors);
+            request.Scope, request.DeviceId, request.Packages, list.Epoche, NextNumber(), stopped: false, request.Distributors, IssuerName(), clock.GetUtcNow());
         return Sign(content, request.Packages.Count > 0 ? Describe(request.Packages) : "-", "update.approval.issued");
     }
 
@@ -77,7 +79,7 @@ public sealed class ApprovalIssuer(
         }
 
         return Sign(
-            ApprovalContent.From(current.Approval, current.Approval.Epoch, NextNumber(), stopped: true),
+            ApprovalContent.From(current.Approval, current.Approval.Epoch, NextNumber(), stopped: true, IssuerName(), clock.GetUtcNow()),
             ApprovalStore.Describe(current.Approval), "update.approval.stopped");
     }
 
@@ -95,11 +97,18 @@ public sealed class ApprovalIssuer(
         }
 
         return Sign(
-            ApprovalContent.From(outdated, list.Epoche, NextNumber(), stopped: false), ApprovalStore.Describe(outdated), "update.approval.resigned");
+            ApprovalContent.From(outdated, list.Epoche, NextNumber(), stopped: false, IssuerName(), clock.GetUtcNow()), ApprovalStore.Describe(outdated), "update.approval.resigned");
     }
 
     /// <summary>Ob die Freigabe nach einer neuen Epoche neu signiert werden muss (Hinweis im Dashboard).</summary>
     public bool NeedsResign => store.Outdated() is { Stopped: false };
+
+    /// <summary>Rechnername, gekürzt und von Steuerzeichen befreit; ein Name, den die Prüfung ablehnen würde, ließe die Freigabe scheitern.</summary>
+    private string IssuerName()
+    {
+        var name = new string([.. adminPcName().Where(c => !char.IsControl(c))]).Trim();
+        return name.Length == 0 ? "?" : name[..Math.Min(name.Length, UpdateApproval.MaxIssuerNameLength)].TrimEnd();
+    }
 
     private long NextNumber() => (store.Highest?.Nummer ?? 0) + 1;
 
