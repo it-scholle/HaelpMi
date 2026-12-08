@@ -38,7 +38,7 @@ public sealed class PipePeerTests : IDisposable
         }
 
         var users = rules.Single(r => r.IdentityReference.Value == "S-1-5-11");
-        Assert.Equal(PipeAccessRights.ReadWrite, users.PipeAccessRights);
+        Assert.Equal(PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize, users.PipeAccessRights);
         Assert.False(users.PipeAccessRights.HasFlag(PipeAccessRights.CreateNewInstance));
         Assert.Equal(4, rules.Count);
     }

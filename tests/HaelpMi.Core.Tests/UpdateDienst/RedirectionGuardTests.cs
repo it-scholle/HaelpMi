@@ -61,15 +61,15 @@ public sealed class RedirectionGuardTests : IDisposable
     }
 
     [Fact]
-    public void KindprozessErbtDenSchutz_NichtAutomatisch_DerAgentLaeuftAlsoOhneIhn()
+    public void KindprozessErbtDenSchutz_AlsoLaeuftDerVomHelferGestarteteAgentMitIhm()
     {
-        // Antwort auf die Frage aus AP 0: Der Helfer schaltet den Schutz für sich ein; ein von ihm gestarteter Prozess
-        // (der Agent in der Benutzersitzung) übernimmt ihn nicht von selbst. Der Agent wird dadurch weder geschützt noch gestört.
+        // Antwort auf die Frage aus AP 0 (im CI gemessen): Ein Prozess, den ein geschützter Prozess startet, übernimmt den Schutz.
+        // Ob der Agent dadurch gestört wird, prüft der E2E-Fall „Agent nach Update“ (Arbeitspaket 8).
         var output = Run(
             "[void][Guard]::Enable(); & \"$env:SystemRoot\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"{CHILD}\"",
             "Write-Output \"kind=$([Guard]::Read())\"");
 
-        Assert.Contains("kind=0", output);
+        Assert.Contains("kind=1", output);
     }
 
     [Fact]

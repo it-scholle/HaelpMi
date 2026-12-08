@@ -140,7 +140,12 @@ Dienst und Helfer schalten ihn beim Start selbst ein (`ProcessHardening.EnableRe
 zurück. Gelingt das nicht, verweigert der Dienst Updates (`RedirectionGuard` im Status). Der Helfer bricht dann ab. `DirectoryMirror` folgt
 außerdem selbst nie einer Umleitung und bricht ab, wenn es in Programm- oder Sicherungsordner eine gibt.
 
-**Vererbung an den Agent (Frage aus AP 0):** siehe „Entscheidungen“.
+**Vererbung an den Agent (Frage aus AP 0):** Gemessen im CI (`RedirectionGuardTests`): Ein Prozess, den ein geschützter Prozess startet,
+**übernimmt** den Schutz. Der vom Helfer in einer Sitzung gestartete Agent läuft also mit RedirectionGuard, ein per Autostart gestarteter
+nicht. Der Schutz blockiert nur das Folgen von Verzeichnis-Umleitungen (Junctions), die ein nicht erhöhter Nutzer angelegt hat; der Agent nutzt
+im Normalbetrieb keine, der Schutz wirkt für ihn eher zusätzlich. Dass der Agent dadurch nicht gestört wird, ist noch **nicht** am
+echten System gezeigt; der E2E-Fall „Agent nach Update“ (AP 8) prüft, dass er nach dem Helfer-Start Konfiguration lesen und Alarm senden
+kann, und mit einer Junction im Datenordner, dass er sie nicht folgt (Gegenprobe: ohne Junction läuft er).
 
 ## Audit-Protokoll
 
