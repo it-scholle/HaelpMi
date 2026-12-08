@@ -1,6 +1,9 @@
 # Entwurf der Oberfläche: Bereich „Updates“ im Dashboard (AP 7)
 
-**Status: zur Abnahme durch Hannes (Runde 2, überarbeitet nach dem Persona-Test vom 08.12.2026). Hannes prüft nur noch die UI-Texte; die Logik-Lücken L1–L5 sind entschieden (Abschnitt „Lücken in der Logik“).** Das Ticket #324 verlangt, dass die
+**So läuft ein Update: 1. Update-Paket einlesen, 2. erst diesen PC aktualisieren, 3. dann für alle PCs freigeben.**
+„Freigabe“ heißt: Sie erlauben die Version. „Verteilung“ heißt: Die PCs holen sie sich danach selbst. Beide Wörter stehen so in allen Texten.
+
+**Status: zur Abnahme durch Hannes (Runde 3, überarbeitet nach dem zweiten Kurztest vom 08.12.2026). Hannes entscheidet nur noch die UI-Fragen am Ende (Entscheidungen 1–6); die Logik-Lücken L1–L5 sind entschieden (Abschnitt „Lücken in der Logik“).** Das Ticket #324 verlangt, dass die
 Oberfläche vorher als Mockup abgenommen wird. Gebaut ist bisher nur die Logik (`docs/wissen/update-verteilung.md`); die Fenster unten werden
 erst nach „Hannes hat freigegeben“ umgesetzt. Alle Bausteine kommen aus dem Design-System (`design/KATALOG.md`), nichts davon wird neu
 gestaltet. Aufbau und Regeln folgen dem Entwurf für AP 4 (`docs/wissen/mockup-signierte-konfiguration.md`); wo dort schon etwas festgelegt
@@ -11,9 +14,10 @@ steht, wie jede Lücke geschlossen oder entschieden wurde.
 
 ## Einleitung (steht ganz oben im Bereich, kurz und mit Beispiel)
 
-> **So funktioniert es:** Ein Update ist eine neue Fassung von HälpMi (zum Beispiel 1.0.1). Sie wird zuerst nur auf *diesem* PC eingespielt.
-> Läuft dort alles, geben Sie sie **einmal für alle PCs frei**. Danach holen sich die PCs das Update selbst, einer nach dem anderen und nie
-> mitten in einem Alarm.
+> **So läuft ein Update:** 1. Update-Paket einlesen, 2. erst diesen PC aktualisieren, 3. dann für alle PCs freigeben.
+>
+> Ein Update ist eine neue Fassung von HälpMi (zum Beispiel 1.0.1). Mit der **Freigabe** erlauben Sie diese Fassung; bei der **Verteilung**
+> holen sich die PCs sie danach selbst, einer nach dem anderen und nie mitten in einem Alarm.
 >
 > **Der Alarm bleibt dabei immer in Betrieb.** Klappt es bei einem PC nicht, stellt er den alten Stand selbst wieder her.
 
@@ -29,27 +33,30 @@ Dieser Text steht als einklappbarer Hinweis („Was bedeutet das?“), beim erst
   | Version, Stand der Software | Update (Einleitung erklärt es); in Tabellen die Spalte „Software“ mit Kurzhilfe „Die Nummer zeigt, wie neu die Software ist.“ |
   | zugelassen | vom Admin bestätigt („Der Admin hat diesen PC als zugehörig bestätigt.“) |
   | Admin-Schlüssel, Freigabe signieren, Epoche, Nummer | bestätigen; „erneut bestätigen“ nach einer Sicherheitsänderung |
-  | Update-Paket, Manifest, Installer, Prüf-Datei, .manifest | Update-Datei und Begleit-Datei (Dateinamen stehen nur als Beispiel im Feld) |
+  | Update-Datei, Begleit-Datei, Manifest, Installer, Prüf-Datei, .manifest | **Update-Paket** (zwei Dateien, die zusammengehören; die Dateinamen stehen nur als Beispiel im Feld) |
+  | Freigeben und Verteilen durcheinander | **Freigabe** = Sie erlauben die Version. **Verteilung** = die PCs holen sie sich. |
   | Sicherheitsliste, Sperrliste, Vertrauensliste | Sicherheitsliste (immer mit dem Satz aus Abschnitt 9: „Das ist eine Liste des Anbieters, die sagt, welchen Geräten nicht mehr zu trauen ist. Sie müssen sie nie von Hand ändern.“) |
   | Sicherheitsänderung | „Der Anbieter hat die Sicherheitsliste geändert, zum Beispiel weil ein Admin-PC verloren ging.“ |
   | Welle, Rollout | nacheinander („Erste PCs zuerst“) |
   | Rollback, Rückweg | alter Stand wird wiederhergestellt |
+  | Fehler eines PCs (ohne Erklärung) | „Das Update hat bei diesem PC nicht geklappt.“ |
   | Aktualitätsprüfung, Challenge | (kommt in der Oberfläche nicht vor; nur unter „Technische Details“) |
-  | Verteiler, Admin-PC als Quelle | PC mit Admin-Rechten, von dem die PCs die Update-Datei holen |
+  | Verteiler, Admin-PC als Quelle | PC mit Admin-Rechten, von dem die PCs das Update-Paket holen |
 
 - **Zahlen nie unerklärt.** Jede Zahl steht mit ihrer Bedeutung („23 PCs insgesamt, 21 vom Admin bestätigt, 2 noch nicht“). Im ganzen
-  Bereich gelten dieselben Zahlen: 23 PCs, davon 21 bestätigt und 2 nicht bestätigt (siehe Abschnitt 4); „Anhalten bei 3 Fehlern oder
-  10 % der PCs“ immer in dieser Schreibweise.
+  Bereich gelten dieselben Zahlen: 23 PCs, davon 21 bestätigt und 2 nicht bestätigt (siehe Abschnitt 4); die Schwelle zum Anhalten
+  10 % der PCs“ steht in den Texten nie als Rechenformel; sie sagen „Wenn bei einem Teil der PCs das Update nicht klappt, hält die Verteilung
+  selbst an.“ und zeigen die Tabelle aus Abschnitt 4.
 - **Auswirkung auf den Alarm zuerst.** Jeder Dialog und jede Meldung nennt im ersten Satz, ob der Alarm weiter funktioniert, und danach,
   was sich für einen PC ändert (kurze Pause beim Einspielen, siehe Abschnitt 8).
 - **Knöpfe sagen, was danach passiert** („Lösung ansehen“, „Nur diesen PC aktualisieren“, „Für alle PCs freigeben“). Verboten sind „OK“,
   „Weiter“, „Stimmt“, „Was tun?“, „Abbrechen“ ohne Folge. Knöpfe mit Folgen für andere PCs nennen die Folge in einem Satz direkt darüber
   (z. B. Abschnitt 5).
 - **Sichere Standardknöpfe.** Der Fokus startet in jedem Dialog auf dem Knopf, der nichts ändert („Nichts ändern“, „Später entscheiden“,
-  „In 1 Stunde erinnern“), nie auf „Für alle PCs freigeben“. Ausnahme ist nur „Verteilung anhalten“ (Abschnitt 5): Dort ist das Anhalten
+  „In 1 Stunde erinnern“, beim letzten Mal „In 1 Stunde aktualisieren“, Abschnitt 8), nie auf „Für alle PCs freigeben“. Ausnahme ist nur „Verteilung anhalten“ (Abschnitt 5): Dort ist das Anhalten
   der sichere Weg und deshalb fokussiert.
 - **Keine Umgehungen.** Es gibt keinen Haken, keine Option und keinen Zusatzknopf, der einen Schritt überspringt: Für alle PCs kann erst
-  freigegeben werden, wenn dieser PC das Update erfolgreich betreibt; die Update-Datei wird nur angenommen, wenn sie vom Anbieter stammt
+  freigegeben werden, wenn dieser PC das Update erfolgreich betreibt (sonst ist der Knopf sichtbar ausgegraut, Abschnitt 4); das Update-Paket wird nur angenommen, wenn sie vom Anbieter stammt
   und vollständig ist; eine angehaltene Verteilung startet nur durch eine neue, bewusst bestätigte Freigabe.
 - **Nur PCs mit Admin-Rechten.** („Admin-Rechte“ heißt: Dieser PC ist der, an dem Einstellungen geändert werden.) Einlesen, Freigeben,
   Anhalten und Sicherheitsliste einlesen gehen nur dort, und nur im Windows-Konto, das bei der Installation als Admin bestätigt wurde. Auf
@@ -106,7 +113,7 @@ jeder Aufgabe.
 
   | Zustand | Text | Knopf |
   |---|---|---|
-  | Nichts eingelesen | „Lesen Sie das Update ein, das Sie vom Anbieter bekommen haben.“ | „Update-Dateien einlesen …“ |
+  | Nichts eingelesen | „Lesen Sie das Update-Paket ein, das Sie vom Installationspartner bekommen haben.“ | „Update-Paket einlesen …“ |
   | Eingelesen, dieser PC noch alt | „Spielen Sie das Update zuerst nur auf diesem PC ein.“ | „Nur diesen PC aktualisieren …“ |
   | Dieser PC läuft mit dem Update | „Das Update läuft auf diesem PC einwandfrei. Geben Sie es für alle PCs frei.“ | „Für alle PCs freigeben …“ |
   | Verteilung läuft | „Nichts zu tun. Die PCs aktualisieren sich nacheinander.“ | (keiner; „Verteilung anhalten …“ steht in der Tabelle darunter) |
@@ -121,56 +128,61 @@ jeder Aufgabe.
   - ✔ *aktuell*: Der PC hat das freigegebene Update.
   - ⏳ *wartet*: Der PC ist noch nicht an der Reihe oder aktualisiert sich erst nach einem laufenden Alarm. Hier ist nichts zu tun. Ein eigener
     Zustand „verschoben, es läuft ein Alarm“ ist in 1.0 bewusst nicht vorgesehen (**[L3]**, Folgeticket für 1.1).
-  - ⏳ *ausgeschaltet*: Der PC hat sich seit der Freigabe nicht gemeldet und aktualisiert sich nach dem nächsten Anmelden von selbst.
+  - ⏳ *ausgeschaltet*: Der PC hat sich seit der Freigabe nicht gemeldet. Er aktualisiert sich von selbst bei der **nächsten Anmeldung** (nach
+    der kurzen Wartezeit aus Abschnitt 8); bis dahin hält er die Verteilung nicht auf und muss nicht eingeschaltet werden.
   - ! *fehlgeschlagen* mit „Lösung ansehen“ (Abschnitt 7).
   - ■ *angehalten*: Die Verteilung ist angehalten, der PC bekommt nichts mehr.
-  - „PC nicht bestätigt“: Der Admin hat diesen PC noch nicht als zugehörig bestätigt (aus AP 4). Er kommt zuletzt dran (Abschnitt 4).
+  - „PC nicht bestätigt“: Der Admin hat diesen PC noch nicht als zugehörig bestätigt (aus AP 4). Er kommt zuletzt dran. **Was Sie tun:**
+    „PCs unter ‚Geräte‘ zulassen“ (Fenster „Geräte zulassen“ aus AP 4); danach gelten sie als bestätigt (Abschnitt 4).
 - Ist **keine Freigabe für alle PCs** erteilt, steht statt der Spalte „Update“: „Keine Verteilung aktiv.“
 - **Wer und wann:** Bei Freigabe und Stopp steht direkt im Bereich eine Zeile: „Freigegeben von PC-0815 (Empfang) am 08.12.2026 um 11:50.“
   bzw. „Angehalten von PC-0922 (Büro 12) am 08.12.2026 um 12:10.“ Bei automatischem Anhalten: „Angehalten von selbst am … um …
   (3 PCs ohne Erfolg).“ **[L2]** Name und Uhrzeit stehen in der signierten Freigabe bzw. im Stopp; beim automatischen Anhalten merkt sie der PC lokal.
 - Auf PCs ohne Admin-Rechte fehlen alle Knöpfe; die Tabelle ist nur Anzeige.
 - **Technische Details (für die IT):** Nummer der Freigabe und Stand der Sicherheitsliste, die letzte Meldung je PC mit Fehlercode,
-  Prüfnummer der PCs mit Admin-Rechten, die Update-Dateien dieses PCs (Größe, Prüfsumme), [ Kopieren ].
+  Prüfnummer der PCs mit Admin-Rechten, das Update-Paket dieses PCs (Größe, Prüfsumme), [ Kopieren ].
 
-## 2. Update-Datei einlesen
+## 2. Update-Paket einlesen
 
-Die zwei Dateien eines Updates (Update-Datei und Begleit-Datei) bekommt der Admin vom Anbieter, in der Regel per Download oder auf einem
-Datenträger. Der Dialog sagt das und nennt den Ansprechpartner.
+Ein **Update-Paket** besteht aus zwei Dateien, die zusammengehören. Der Admin bekommt es von seinem Installationspartner, in der Regel per
+Download oder auf einem Datenträger. Der Dialog sagt das als Text und nennt den Kontakt. Der Kontakt ist ein **Pflichtplatzhalter**: Er wird je
+Kunde im Install-Creator hinterlegt und **vor dem Release mit Ihrem Kontakt gefüllt** (offener Punkt im Ticket #324; ohne Kontakt gilt der Ersatztext
+aus „Hilfe holen“).
 
 ```
 ┌─ Update einlesen ──────────────────────────────────────────────────────┐
 │ Dabei ändert sich auf keinem PC etwas. Der Alarm funktioniert          │
 │ unverändert.                                                           │
 │                                                                        │
-│ Wählen Sie die zwei Dateien, die Sie vom Anbieter bekommen haben:      │
-│   Update-Datei:    [ HaelpMi-Update-1.0.1.exe       ] [ Auswählen … ]  │
-│   Begleit-Datei:   [ HaelpMi-Update-1.0.1.manifest  ] [ Auswählen … ]  │
+│ Das Update-Paket (2 Dateien, die zusammengehören) bekommen Sie von     │
+│ Ihrem Installationspartner. Wählen Sie beide Dateien:                  │
+│   Datei 1:   [ HaelpMi-Update-1.0.1.exe       ]    [ Auswählen … ]     │
+│   Datei 2:   [ HaelpMi-Update-1.0.1.manifest  ]    [ Auswählen … ]     │
 │                                                                        │
-│ Keine Dateien? Fragen Sie Ihre IT oder Ihren Installationspartner      │
-│ [Kontakt Installationspartner/Support].                                │
+│ Kein Update-Paket? Fragen Sie Ihre IT oder Ihren Installationspartner: │
+│ [PFLICHT-PLATZHALTER: Kontakt, wird vor dem Release gefüllt].          │
 │                                                                        │
 │ ▸ Technische Details (für die IT)                                      │
 │                                                                        │
-│  [ Nichts ändern ]                         [ Dieses Update einlesen ]  │
+│  [ Nichts ändern ]                         [ Update-Paket einlesen ]   │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
-- Nach der Auswahl prüft der PC beide Dateien (Ladeanzeige) und zeigt: „✔ Die Dateien stammen vom Anbieter und gehören zusammen (Update
-  1.0.1).“ Erst dann ist „Dieses Update einlesen“ bedienbar. Der Fokus startet auf „Nichts ändern“.
+- Nach der Auswahl prüft der PC beide Dateien (Ladeanzeige) und zeigt: „✔ Das Update-Paket stammt vom Anbieter und gehört zusammen (Update
+  1.0.1).“ Erst dann ist „Update-Paket einlesen“ bedienbar. Der Fokus startet auf „Nichts ändern“.
 - **Fehlerfälle (jede Meldung nennt zuerst den Alarm und einen Lösungsweg):**
 
   | Fall | Text für alle |
   |---|---|
-  | Dateien passen nicht zusammen | „Der Alarm funktioniert unverändert. Die beiden Dateien gehören nicht zum selben Update. Laden Sie beide noch einmal vom Anbieter herunter.“ |
+  | Dateien passen nicht zusammen | „Der Alarm funktioniert unverändert. Die beiden Dateien gehören nicht zum selben Update-Paket. Laden Sie beide noch einmal herunter oder fragen Sie Ihren Installationspartner.“ |
   | Datei stammt nicht vom Anbieter oder ist beschädigt | „Der Alarm funktioniert unverändert. Diese Datei wurde nicht angenommen, weil sie nicht vom Anbieter stammt oder beschädigt ist. Laden Sie sie noch einmal herunter. Klappt es wieder nicht, wenden Sie sich an Ihre IT (oder an den Support, Kontakt siehe oben).“ |
-  | Dieses Update ist schon eingelesen, aber anders | „Der Alarm funktioniert unverändert. Für dieses Update liegt schon eine andere Datei vor, es wurde nichts geändert. Wenden Sie sich an Ihre IT (oder an den Support).“ |
+  | Dieses Update ist schon eingelesen, aber anders | „Der Alarm funktioniert unverändert. Für dieses Update liegt schon ein anderes Update-Paket vor, es wurde nichts geändert. Wenden Sie sich an Ihre IT (oder an den Support).“ |
   | Speichern nicht möglich | „Der Alarm funktioniert unverändert. Die Dateien konnten nicht abgelegt werden (zu wenig Platz oder kein Zugriff). Schaffen Sie Platz oder wenden Sie sich an Ihre IT.“ |
 
   Technische Details nennen jeweils den Grund (z. B. „Signatur ungültig“, „Größe weicht ab“).
-- Brückenversion: Verlangt das Update eine ältere Fassung als Zwischenschritt, fragt der Dialog nach einer **dritten** Datei („Zwischenstand
-  1.0.0 – diese brauchen PCs, die noch sehr alt sind“) und zeigt, welche PCs betroffen sind. Ohne sie steht: „Sehr alte PCs bleiben auf ihrem
-  Stand, bis Sie die Zwischendatei einlesen. Der Alarm funktioniert dort weiter.“
+- Brückenversion: Verlangt das Update eine ältere Fassung als Zwischenschritt, fragt der Dialog nach einem **zweiten Update-Paket** („Zwischenstand
+  1.0.0 – das brauchen PCs, die noch sehr alt sind“) und zeigt, welche PCs betroffen sind. Ohne es steht: „Sehr alte PCs bleiben auf ihrem
+  Stand, bis Sie das Zwischenstand-Paket einlesen. Der Alarm funktioniert dort weiter.“
 
 ## 3. Zuerst nur dieser PC
 
@@ -202,7 +214,10 @@ Erscheint nach dem Einlesen als aktueller Schritt. Auf diesem PC wird das Update
 
 ## 4. Für alle PCs freigeben
 
-Erst bedienbar, wenn dieser PC das Update erfolgreich betreibt. Vor dem Knopf sieht der Admin, wie gut es auf diesem PC bisher lief.
+Das ist Schritt 3 von „So läuft ein Update“. **Wann der Knopf erscheint:** Der große Knopf „Für alle PCs freigeben“ ist nur bedienbar, wenn dieser
+PC das Update erfolgreich betreibt. Sonst steht er **sichtbar ausgegraut** da, mit dem Grund darunter („Erst möglich, wenn dieser PC das Update
+erfolgreich betreibt.“; der Screenreader liest ihn mit). Die 30 Minuten Mindestlaufzeit sind nur eine **Empfehlung** über dem Knopf, kein Zwang
+(Entscheidung 6). Vor dem Knopf sieht der Admin, wie gut es auf diesem PC bisher lief.
 
 ```
 ┌─ Für alle PCs freigeben ───────────────────────────────────────────────┐
@@ -214,40 +229,61 @@ Erst bedienbar, wenn dieser PC das Update erfolgreich betreibt. Vor dem Knopf si
 │   ✔ läuft seit 1 Std. 23 Min.   ✔ 0 Fehler                             │
 │   Mehr Zeit schadet nicht: Warten Sie, wenn Sie unsicher sind.         │
 │                                                                        │
-│ So geht es weiter:                                                     │
+│ So geht es weiter (die Verteilung):                                    │
 │   1. Zuerst bekommt ein einzelner PC das Update.                       │
 │   2. Erst wenn er Erfolg meldet, folgen weitere.                       │
-│   3. Bei 3 Fehlern oder bei 10 % der PCs (je nachdem, was zuerst       │
-│      eintritt) hält die Verteilung von selbst an.                      │
+│   3. Wenn bei einem Teil der PCs das Update nicht klappt, hält die     │
+│      Verteilung selbst an (Tabelle unten).                             │
 │   4. Zuletzt kommen die PCs dran, die der Admin noch nicht bestätigt   │
 │      hat.                                                              │
+│   Ausgeschaltete PCs aktualisieren sich bei der nächsten Anmeldung.    │
 │                                                                        │
 │ Betroffen: 23 PCs. 21 sind vom Admin bestätigt, 2 noch nicht. Die 2    │
 │ nicht bestätigten PCs werden zuletzt aktualisiert, nach allen          │
-│ bestätigten und erst nach dem ersten Erfolg.                           │
-│                                                                        │
-│ Nach dem Einspielen gibt es kein Zurückholen: Bei einem Problem        │
-│ verteilen Sie eine neue Fassung (Abschnitt 5).                         │
+│ bestätigten und erst nach dem ersten Erfolg. Zum Bestätigen: PCs      │
+│ unter „Geräte“ zulassen (Fenster aus AP 4).                            │
 │                                                                        │
 │ ▸ Technische Details (für die IT)                                      │
 │ Wird in der Liste aller Änderungen vermerkt (wer, wann, welches Update).│
 │                                                                        │
+│ ! Das lässt sich nicht zurückholen. Ein Fehler lässt sich nur mit      │
+│   einer neuen Version beheben.                                         │
 │  [ Nichts ändern ]              [ Update 1.0.1 für alle freigeben ]    │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
+- Der Hinweis „Das lässt sich nicht zurückholen“ steht **direkt über den Knöpfen**, nicht weiter oben. Wer wissen will, was dann geschieht, findet es
+  in Abschnitt 5 („neue Fassung statt Zurückholen“).
 - Der Fokus startet auf „Nichts ändern“. Der Knopf ist nie vorausgewählt.
+- **Wann hält die Verteilung selbst an?** „Wenn bei einem Teil der PCs das Update nicht klappt, hält die Verteilung selbst an.“ Wie viele PCs das
+  sein müssen, hängt von der Zahl der vom Admin bestätigten PCs ab; diese kleine Tabelle steht im Dialog hinter „Wann hält die Verteilung an?“
+  und in der Kurzhilfe (gilt in allen Texten):
+
+  | Bestätigte PCs | Die Verteilung hält an, wenn das Update bei … PCs nicht geklappt hat |
+  |---|---|
+  | 1 bis 10 | 1 PC |
+  | 11 bis 20 | 2 PCs |
+  | ab 21 | 3 PCs |
+
+  Beispiel: Bei 21 bestätigten PCs hält die Verteilung nach 3 PCs ohne Erfolg an. (Logik: `WavePolicy.HaltThreshold`, Stand 499cf8c.) Nicht
+  bestätigte PCs zählen hier nicht mit.
+- **Wie kommt ein PC mit Fehler wieder in die Verteilung?** Von selbst gar nicht: Ein PC, bei dem das Update nicht geklappt hat, versucht diese
+  Fassung nicht noch einmal (Abschnitt 7). Er bekommt erst die **nächste Fassung**: Sie lesen ein neues Update-Paket ein und geben wieder frei
+  (Schritte 1 bis 3).
+- **Wie lange brauchen ausgeschaltete PCs?** Bis zur nächsten Anmeldung am PC. Danach folgt die kurze Wartezeit und der Hinweis aus
+  Abschnitt 8. Sie halten die Verteilung nicht auf, und niemand muss sie extra einschalten.
 - **Laufzeit und Fehler dieses PCs** stehen immer in diesem Dialog („Läuft seit 12 Minuten, 0 Fehler seit dem Start“). Läuft das Update erst
   seit weniger als 30 Minuten, ist die Laufzeit unbekannt oder gab es Fehler seit dem Start, steht darüber ein Hinweis: „⏳ Wir empfehlen,
-  mindestens 30 Minuten fehlerfreien Betrieb abzuwarten, bevor Sie für alle freigeben.“ Der Knopf bleibt **bedienbar**: Die 30 Minuten sind
-  nur ein Rat, kein Zwang (bewusst nur Hinweis). Erzwungen wird nur, dass dieser PC das Update betreibt (Schritt 2). **[L4]**
-- **Zahlen (einheitlich):** „23 PCs“ = alle bekannten PCs. „Bestätigt“ = vom Admin als zugehörig bestätigt (AP 4); bis AP 4 gemerged ist,
-  gelten alle PCs als bestätigt. Die Stopp-Schwelle (3 Fehler oder 10 %) bezieht sich auf die bestätigten PCs.
+  mindestens 30 Minuten fehlerfreien Betrieb abzuwarten, bevor Sie für alle freigeben.“ Der Knopf bleibt **bedienbar**: Erzwungen wird nur, dass
+  dieser PC das Update betreibt (Schritt 2). **[L4, Entscheidung 6]**
+- **Zahlen (einheitlich):** „23 PCs“ = alle bekannten PCs. „Bestätigt“ = vom Admin als zugehörig bestätigt (AP 4). **Was ist zu tun?** Nicht
+  bestätigte PCs lassen Sie unter „Geräte“ zu (Fenster „Geräte zulassen“, Entwurf für AP 4); danach zählen sie als bestätigt. Bis AP 4 gemerged ist,
+  gelten alle PCs als bestätigt. Die Schwelle zum Anhalten bezieht sich auf die bestätigten PCs.
 - Mit Zwischenstand steht zusätzlich: „Sehr alte PCs bekommen erst 1.0.0 und danach 1.0.1.“
 - Schlägt das Bestätigen fehl: „✖ Die Freigabe wurde nicht gespeichert. Es wird nichts verteilt. Der Alarm funktioniert unverändert.
   Versuchen Sie es noch einmal; klappt es wieder nicht, wenden Sie sich an Ihre IT (oder den Support).“ Knöpfe: „Erneut versuchen“,
   „Nichts ändern“.
-- **Technische Details (für die IT):** Nummer der Freigabe, Prüfnummern der PCs, von denen die Update-Datei geholt wird, Prüfsumme der Dateien.
+- **Technische Details (für die IT):** Nummer der Freigabe, Prüfnummern der PCs, von denen das Update-Paket geholt wird, Prüfsumme der Dateien.
 
 ## 5. Verteilung anhalten, automatisch angehalten, neue Fassung statt Zurückholen
 
@@ -270,17 +306,18 @@ Tabelle als Warnung, wenn ein PC fehlschlägt.
 ```
 
 - Fokus auf „Verteilung anhalten“ (sicherer Standard). Anhalten geht jederzeit, auch wenn das Dashboard länger offen war.
-- **Automatisch angehalten** (3 Fehler oder 10 % der PCs): Über dem Bereich steht dauerhaft, nicht wegklickbar: „■ Die Verteilung wurde von
-  selbst angehalten, weil das Update bei 3 PCs nicht geklappt hat (die Zahl ist die tatsächliche, bei kleinen Installationen auch 1 oder 2). Der Alarm funktioniert auf allen PCs. Kein weiterer PC wird
-  aktualisiert.“ Darunter die Zeile „Angehalten von selbst am … um …“ (Abschnitt 1).
+- **Automatisch angehalten** (wenn bei einem Teil der PCs das Update nicht klappt, Tabelle in Abschnitt 4): Über dem Bereich steht dauerhaft, nicht wegklickbar: „■ Die Verteilung wurde von
+  selbst angehalten, weil das Update bei 3 PCs nicht geklappt hat. Der Alarm funktioniert auf allen PCs. Kein weiterer PC wird
+  aktualisiert.“ Die Zahl im Text ist immer die Zahl der PCs, bei denen es nicht geklappt hat; wie viele es sein müssen, steht in der
+  Tabelle aus Abschnitt 4 (bei wenigen PCs genügt 1). Darunter die Zeile „Angehalten von selbst am … um …“ (Abschnitt 1).
   - Das automatische Anhalten geschieht auf den PCs sofort und braucht **keine** Bestätigung. Der Admin macht den Stopp mit dem Knopf
     „Anhalten für alle PCs bestätigen“ zusätzlich für alle PCs verbindlich (auch für ausgeschaltete); dazu steht ein Satz: „Dann bekommt
     auch ein PC, der gerade ausgeschaltet ist, das Update nicht.“
   - Zweiter Knopf: „Neue Freigabe erteilen …“ führt zu Abschnitt 4 (erst erlaubt, wenn dieser PC das Update betreibt).
-- **Nach einem erfolgreichen Update gibt es kein Zurückholen.** Ein PC, der das Update hat, behält es. Wer das Update nicht mehr will,
-  verteilt eine **neue Fassung** (Update-Dateien vom Anbieter, Abschnitt 2). Dazu steht in diesem Abschnitt der Hinweis: „Ein
+- **Nach einem erfolgreichen Update gibt es kein Zurückholen** (derselbe Hinweis steht schon in Abschnitt 4 direkt über dem Knopf). Ein PC, der das Update hat, behält es. Wer das Update nicht mehr will,
+  verteilt eine **neue Fassung** (neues Update-Paket vom Installationspartner, Abschnitt 2). Dazu steht in diesem Abschnitt der Hinweis: „Ein
   eingespieltes Update lässt sich nicht zurückholen. Fragen Sie den Anbieter nach einer neuen Fassung. Die Verteilung selbst geht schnell:
-  Dateien einlesen, auf diesem PC einspielen, für alle freigeben (zusammen etwa 15 Minuten, dazu die Zeit, die die PCs nacheinander
+  Update-Paket einlesen, auf diesem PC einspielen, für alle freigeben (zusammen etwa 15 Minuten, dazu die Zeit, die die PCs nacheinander
   brauchen: etwa eine halbe Minute je PC, mehrere PCs gleichzeitig).“ Die Zeitangabe ist ein Richtwert und wird beim Fensterbau mit
   den gemessenen Werten ersetzt.
 
@@ -329,8 +366,8 @@ bestätigt.
 │                    das nicht, wenden Sie sich an Ihre IT oder an       │
 │                    [Kontakt Installationspartner/Support].             │
 │                                                                        │
-│ Dieser PC versucht dieses Update nicht noch einmal. Ein neuer          │
-│ Versuch geht erst mit einer neuen Fassung.                             │
+│ Dieser PC versucht dieses Update nicht noch einmal. Er kommt erst      │
+│ mit der nächsten Fassung wieder in die Verteilung.                     │
 │                                                                        │
 │ ▸ Technische Details (für die IT)                                      │
 │     Fehlercode: SelbsttestFehlgeschlagen    gemeldet am 08.12. 11:58   │
@@ -339,13 +376,17 @@ bestätigt.
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
+**Wie kommt der PC wieder in die Verteilung?** Von selbst nicht: Ein Neustart ändert daran nichts. Sobald Sie ein neues Update-Paket einlesen und
+freigeben (Abschnitt 4), bekommt er die neue Fassung wie alle anderen PCs. Auch ohne diese neue Fassung läuft HälpMi auf dem PC weiter, mit dem
+alten Stand.
+
 Die Texte je Fehler stehen fest im Code (`UpdateFailureAdvice`), die Technik nur im Code-Feld:
 
 | Fehlercode (nur unter „Technische Details“) | Text für alle |
 |---|---|
 | `SelbsttestFehlgeschlagen`, `AgentStartFehlgeschlagen`, `DienstStartFehlgeschlagen` | „Das Update wurde eingespielt, aber das Programm startete danach nicht richtig. Der alte Stand ist wieder da; der Alarm funktioniert. Starten Sie den PC neu …“ |
 | `InstallerZeitueberschreitung` | „Das Update dauerte zu lange. Der alte Stand ist wieder da; der Alarm funktioniert. Prüfen Sie, ob der PC ausgelastet ist oder ein Virenscanner das Update bremst …“ |
-| `PaketVeraendert` | „Die Update-Datei auf diesem PC war beschädigt. Es wurde nichts verändert. Die Datei wird beim nächsten Versuch neu geholt …“ |
+| `PaketVeraendert` | „Das Update-Paket auf diesem PC war beschädigt. Es wurde nichts verändert. Die Datei wird beim nächsten Versuch neu geholt …“ |
 | `InstallationUnterbrochen`, `RueckwegUnterbrochen` | „Das Update wurde unterbrochen, zum Beispiel durch Ausschalten. Der alte Stand ist wieder da. Lassen Sie den PC eingeschaltet …“ |
 | `InstallerExit…` und alles Unbekannte | „Das Update meldete einen Fehler. Der alte Stand ist wieder da; der Alarm funktioniert. Wenden Sie sich an Ihre IT …“ |
 
@@ -362,7 +403,7 @@ beginnt das Update beim nächsten Anmelden nach der Wartezeit.
 │ kurz beendet und neu gestartet (etwa eine halbe Minute). In dieser     │
 │ Zeit kann dieser PC keinen Alarm auslösen und keinen empfangen.        │
 │                                                                        │
-│ Danach läuft alles wie vorher. Sie können noch 2 Mal „Später“ wählen. │
+│ Danach läuft alles wie vorher. Sie können noch 3 Mal „Später“ wählen. │
 │                                                                        │
 │  [ In 1 Stunde erinnern ]               [ Jetzt aktualisieren ]        │
 └────────────────────────────────────────────────────────────────────────┘
@@ -371,9 +412,12 @@ beginnt das Update beim nächsten Anmelden nach der Wartezeit.
 - **Was „Jetzt aktualisieren“ auslöst:** Es gibt keine weitere Rückfrage. HälpMi beendet sich, das Update wird eingespielt (etwa eine halbe
   Minute ohne Alarm), HälpMi startet von selbst neu und meldet unten rechts „HälpMi wurde aktualisiert.“ Das steht so im Fenster
   (zweiter Absatz) und nicht erst danach.
-- Der Fokus startet auf „In 1 Stunde erinnern“. Beim **letzten** „Später“ ändert sich der Text: „Das ist das letzte Mal. Danach wird ohne
-  weitere Frage aktualisiert.“ Nach dem letzten „Später“ beginnt das Update nach Ablauf der Stunde ohne weiteres Fenster; ein Alarm
-  schiebt es immer auf.
+- **„Später“ gibt es genau 3 Mal, jedes Mal für 1 Stunde** (`UpdateGateOptions.MaxPostponements` = 3, `PostponeFor` = 1 Stunde; einstellbar im
+  Code). Das Fenster zählt herunter: beim ersten Erscheinen „noch 3 Mal“, dann „noch 2 Mal“, dann „noch 1 Mal“.
+- **Die Warnung vor dem Ende kommt genau einmal:** Beim dritten Erscheinen steht statt der Zahl „Das ist das letzte Mal. Wenn Sie jetzt
+  ‚Später‘ wählen, beginnt das Update in 1 Stunde ohne weitere Frage.“; der Knopf heißt dann „In 1 Stunde aktualisieren“. Nach dieser letzten
+  Stunde beginnt das Update **ohne weiteres Fenster**; ein Alarm schiebt es immer auf.
+- Der Fokus startet auf „In 1 Stunde erinnern“ (sicherer Standard).
 - Die Frist steht in der Erinnerung („Erinnerung um 14:05“). Ein Klick auf „Später“ wird nicht protokolliert, nur das Ergebnis des Updates.
 - Läuft ein Alarm: kein Fenster; das Update beginnt danach. Der Admin sieht den PC bis dahin als „wartet“ (Abschnitt 1).
   Der Screenreader liest den Hinweis beim Erscheinen vor.
@@ -461,7 +505,7 @@ getestet (`docs/wissen/update-verteilung.md`).
 
 | Nr. | Was die Oberfläche zeigt | Ergebnis |
 |---|---|---|
-| L1 | Stopp bei „3 Fehlern oder 10 % der PCs“ | **Umgesetzt.** `WavePolicy.HaltThreshold`: der kleinere Wert aus 3 und 10 % der bestätigten PCs, aufgerundet, mindestens 1 (bis 10 PCs: 1 Fehler, 11–20 PCs: 2, ab 21 PCs: 3). Dieselbe Rechnung im Wellenentscheid und im `WaveHaltEvaluator`. |
+| L1 | Stopp, wenn bei einem Teil der PCs das Update nicht klappt | **Umgesetzt.** `WavePolicy.HaltThreshold`: der kleinere Wert aus 3 und 10 % der bestätigten PCs, aufgerundet, mindestens 1 (bis 10 PCs: 1 Fehler, 11–20 PCs: 2, ab 21 PCs: 3). Dieselbe Rechnung im Wellenentscheid und im `WaveHaltEvaluator`. |
 | L2 | Name des Admin-PCs und Uhrzeit bei Freigabe und Stopp | **Umgesetzt.** `issuedBy` (Rechnername, höchstens 64 Zeichen, ohne Steuerzeichen) und `issuedAt` (UTC) stehen im signierten Inhalt jeder Freigabe, jedes Stopps und jeder Neubestätigung; sie gehören dem Signierenden, nicht dem ersten Freigebenden. Nur zur Anzeige. Automatisches Anhalten: `WaveHalt.Info` (Zeitpunkt, Version, Zahl der PCs). Angezeigt wird nur der Rechnername, nicht der Raum (Datensparsamkeit). |
 | L3 | PC „verschoben, es läuft ein Alarm“ | **Nicht in 1.0.** Der PC erscheint bis nach dem Alarm als „wartet“. Folgeticket für 1.1 vorgeschlagen (Meldung nur bei Ereignis, kein Heartbeat). |
 | L4 | Laufzeit und Fehlerzahl dieses PCs vor „Für alle PCs freigeben“ | **Umgesetzt, nur als Hinweis.** `OwnPcRunStatus.Build` rechnet lokal aus dem Ergebnis des Update-Dienstes (Zeitpunkt des Selbsttests) und den FEHLER-Einträgen des Betriebs-Logs seit dann (`BetriebsLogFehlerZaehler`); keine Netznachricht. Mindestlaufzeit `OwnPcRunStatus.MinimumRuntime` = 30 Minuten, kein Zwang. |
@@ -481,19 +525,32 @@ getestet (`docs/wissen/update-verteilung.md`).
 | Abschnitt 9 Sicherheitsliste | `TrustListSync.AcceptAsync` |
 | Abschnitt 10 Abgleich | `ApprovalReconciler`, `ApprovalStore.Offer` (Widerspruch) |
 
-## Entscheidungen (1–5 offen für Hannes, 6–9 hat der PO entschieden)
+## Entscheidungen für Hannes (nur UI, 1–6) und bereits Entschiedenes
 
-1. **Anzahl „Später“ und Dauer:** vorgeschlagen 3 Mal je 1 Stunde (einstellbar im Code). Danach beginnt das Update nach Ablauf ohne Frage.
+Nur die Fragen 1 bis 6 sind offen; jede hat eine Empfehlung. Alles darunter hat der Product Owner schon entschieden.
+
+1. **Anzahl „Später“ und Dauer:** 3 Mal je 1 Stunde (so im Code, einstellbar). Danach beginnt das Update nach Ablauf ohne Frage; einmal vorher
+   („Das ist das letzte Mal“) wird gewarnt (Abschnitt 8). **Empfehlung: einverstanden.**
 2. **Zwei Knöpfe zum Anhalten:** Das automatische Anhalten braucht keine Bestätigung; der Admin bestätigt es nur, damit auch ausgeschaltete PCs
-   es erfahren (Abschnitt 5). Reicht das so, oder soll das Bestätigen entfallen?
-3. **„Später“ wird nicht protokolliert** (Datenschutz, kein Nutzerverhalten). Einverstanden?
-4. **Nicht bestätigte PCs** (aus AP 4) werden **zuletzt** aktualisiert: nach allen bestätigten PCs und erst nach dem ersten Erfolg. So ist es
-   in der Logik (`WavePolicy`) und so zeigt es Abschnitt 4. Sie zählen für die Stopp-Schwelle nicht mit. Bis AP 4 gemerged ist, gelten alle PCs
-   als bestätigt.
-5. **Kein Zeitfenster** (z. B. nur nachts): bewusst nicht enthalten (Ticket „Nicht enthalten“).
-6. **Stopp-Schwelle „3 Fehler oder 10 % der PCs“** (L1): PO hat entschieden, umgesetzt (Abschnitt „Lücken in der Logik“). Die Texte bleiben
-   „3 Fehler oder 10 % der PCs“. Bei wenigen PCs hält schon 1 Fehler an; die Texte nennen dann die tatsächliche Zahl („bei 1 PC nicht geklappt“).
-7. **Frist für die Neubestätigung** (L5): PO hat entschieden: bewusst keine Frist.
-8. **Name, Uhrzeit und „verschoben“-Meldung** (L2, L3): PO hat entschieden: Name und Uhrzeit sind umgesetzt; die „verschoben“-Meldung kommt nicht
-   in 1.0, der PC steht bis nach dem Alarm als „wartet“ in der Liste (Folgeticket 1.1).
-9. **Mindestlaufzeit dieses PCs vor „Für alle PCs freigeben“** (L4): PO hat entschieden: 30 Minuten, nur als Hinweis, kein Zwang.
+   es erfahren (Abschnitt 5). **Empfehlung: so lassen.** Ohne die Bestätigung bekäme ein ausgeschalteter PC das Update beim Anmelden doch noch.
+3. **„Später“ wird nicht protokolliert** (Datenschutz, kein Nutzerverhalten). **Empfehlung: einverstanden.**
+4. **Nicht bestätigte PCs** (aus AP 4) werden **zuletzt** aktualisiert und zählen für die Anhalte-Schwelle nicht mit (Logik: `WavePolicy`).
+   Gefragt ist nur der Text in Abschnitt 4 mit dem Hinweis „Geräte zulassen“. **Empfehlung: einverstanden.**
+5. **Kein Zeitfenster** (z. B. nur nachts): bewusst nicht enthalten (Ticket „Nicht enthalten“). **Empfehlung: so lassen**, ein Zeitfenster wäre ein
+   eigenes Ticket.
+6. **Knopf „Für alle PCs freigeben“ erst nach 30 Minuten?** Der Auftrag der Leitstelle: Knopf nur bedienbar, wenn dieser PC erfolgreich
+   aktualisiert wurde **und** die Mindestlaufzeit vergangen ist. Das passt **nicht** zur Logik und zur Entscheidung des PO („nur Hinweis, kein
+   Zwang“): `ApprovalIssuer` verlangt nur die neueste Version; `ShouldWarn` ist auch bei unbekannter Laufzeit (zum Beispiel von Hand installiert)
+   oder bei einem Fehler im Log wahr, der Knopf bliebe dann dauerhaft gesperrt. Deshalb steht die Mindestlaufzeit in diesem Entwurf als
+   **Empfehlung** über dem Knopf (Abschnitt 4); gesperrt ist der Knopf nur, solange dieser PC das Update nicht erfolgreich betreibt.
+   **Empfehlung: Hinweis beibehalten.** Wer eine Sperre will, entscheidet das hier; dann ändert der PO seine Entscheidung 9, und Logik und Tests
+   werden ergänzt (auch für den Fall „Laufzeit unbekannt“).
+
+**Bereits entschieden (zur Information, nicht mehr offen):**
+
+- **Stopp-Schwelle** (L1): entschieden und umgesetzt, 1 / 2 / 3 PCs je nach Zahl der bestätigten PCs (Tabelle in Abschnitt 4). Die Texte nennen
+  die tatsächliche Zahl der PCs, bei denen es nicht geklappt hat.
+- **Frist für die Neubestätigung** (L5): entschieden, bewusst keine Frist.
+- **Name, Uhrzeit und „verschoben“-Meldung** (L2, L3): Name und Uhrzeit umgesetzt; „verschoben“ kommt nicht in 1.0, der PC steht bis nach dem Alarm als
+  „wartet“ in der Liste (Folgeticket 1.1).
+- **Mindestlaufzeit dieses PCs** (L4): 30 Minuten, nur als Hinweis (siehe Entscheidung 6).
