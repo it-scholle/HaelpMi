@@ -35,6 +35,7 @@ public partial class GeraetATests
             }
 
             var befunde = new List<string>();
+            string? diagnose = null;
             using (var app = new HaelpMiApp())
             {
                 // Beim Start "läuft in 0 Tag(en) ab"; schließen, damit der spätere Hinweis eindeutig neu ist.
@@ -64,7 +65,8 @@ public partial class GeraetATests
                     () => $"Produktbefund: A zeigt bis 60 s nach dem Lizenzablauf ({ablauf:O}) ohne Neustart keinen Hinweis 'Lizenz seit … abgelaufen' (zuletzt '{text}')."));
                 if (befunde.Count > befundeVorher)
                 {
-                    _ausgabe.WriteLine($"T17: Hinweis blieb aus, Diagnose sofort gesichert unter {Artefakte.SammleSofort(nameof(T17_Regression181_AblaufOhneNeustartErkannt), app)}");
+                    diagnose = Artefakte.SammleSofort(nameof(T17_Regression181_AblaufOhneNeustartErkannt), app);
+                    _ausgabe.WriteLine($"T17: Hinweis blieb aus, Diagnose sofort gesichert unter {diagnose}");
                 }
 
                 _ausgabe.WriteLine($"T17: Hinweis nach dem Ablauf '{text}'");
@@ -80,7 +82,12 @@ public partial class GeraetATests
             }
 
             Rendezvous.Signal("t17-a-fertig");
-            var meldungB = (await Rendezvous.WaitForAsync("t17-b-fertig", SchrittTimeout + (ablauf - DateTime.UtcNow))).Trim();
+            if (diagnose is not null)
+            {
+                Artefakte.SammleProzesse(diagnose);
+            }
+
+            var meldungB = (await Rendezvous.WaitForAsync("t17-b-fertig", SchrittTimeout + DiagnoseReserve + (ablauf - DateTime.UtcNow))).Trim();
             _ausgabe.WriteLine($"T17: B meldet '{meldungB}'");
 
             await Lizenz.WechselnAsync("nachher", "a", () => Lizenz.Einspielen(Lizenz.Gueltig), SchrittTimeout, "t17");
