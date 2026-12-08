@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\src\HaelpMi.InstallCreator\Kundendaten\*.cs" LinkBase="InstallCreator\Kundendaten" />
+    <Compile Include="..\..\src\HaelpMi.InstallCreator\Updates\UpdateSignierschluessel.cs" LinkBase="InstallCreator\Updates" />
     <Compile Include="..\..\src\HaelpMi.InstallCreator\Licensing\*.cs" LinkBase="InstallCreator\Licensing" />
     <Compile Include="..\..\src\HaelpMi.InstallCreator\*Entry.cs" LinkBase="InstallCreator" />
     <Compile Include="..\..\src\HaelpMi.InstallCreator\Controls\LicenseTier.cs" LinkBase="InstallCreator\Controls" />

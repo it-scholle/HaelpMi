@@ -226,7 +226,7 @@ $adminVor = Schluessel $adminName
 $code = AlsSystem '10a-update' $UpdateInstaller @()
 Pruefe ($code -eq 0) "Update als SYSTEM beendet mit Exit-Code $code"
 Pruefe ((Get-ItemProperty $uninstall).DisplayVersion -eq '99.0.0') 'Version unter „Installierte Apps“ ist die des Updates'
-Pruefe ((Get-ItemProperty $uninstall).DisplayName -eq $anzeigename) 'Name unter „Installierte Apps“ unverändert'
+Pruefe ((Get-ItemProperty $uninstall).DisplayName -eq $anzeigename) "Name unter „Installierte Apps“ unverändert (vorher '$anzeigename', jetzt '$((Get-ItemProperty $uninstall).DisplayName)')"
 Pruefe ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}_is1' -ErrorAction SilentlyContinue).DisplayVersion -eq '99.0.0') 'Version auch unter dem Schlüssel für 0.46.1'
 Pruefe ((Get-FileHash "$app\deployment.json").Hash -eq $unveraendert.Deployment) 'deployment.json (Rolle, Kundengruppe, Kundenwurzel) unverändert'
 Pruefe ((Get-FileHash "$app\installed-by.json").Hash -eq $unveraendert.InstalledBy) 'installed-by.json (Konto) unverändert'

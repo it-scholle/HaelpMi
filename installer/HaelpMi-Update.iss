@@ -73,9 +73,15 @@ Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\{#Altst
 [Code]
 #include "HaelpMiGemeinsam.iss.inc"
 
+var
+  BisherigerName: String;
+
+// Inno schreibt den Eintrag unter „Installierte Apps“ erst beim Installieren und überschreibt dabei den alten; deshalb wird der
+// bisherige Name schon in InitializeSetup gemerkt.
 function AnzeigeName(Param: String): String;
 begin
-  if not RegQueryStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#MyAppGuid}_is1', 'DisplayName', Result) or (Result = '') then
+  Result := BisherigerName;
+  if Result = '' then
     Result := '{#MyAppName}';
 end;
 
@@ -92,6 +98,8 @@ var
   Installiert: String;
 begin
   Result := False;
+  if not RegQueryStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#MyAppGuid}_is1', 'DisplayName', BisherigerName) then
+    BisherigerName := '';
   Installiert := GetInstalledVersion();
   if Installiert = '' then
     Abbruch('HälpMi ist auf diesem PC nicht installiert. Das Update aktualisiert nur eine vorhandene Installation. Bitte den Installer von HälpMi verwenden.')
