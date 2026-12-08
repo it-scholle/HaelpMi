@@ -136,13 +136,13 @@ public sealed class BaudatenTests : IDisposable
 
         await BereitstellenAsync(bau =>
         {
-            var user = IsccArgumente.User(_kreis, auftrag, bau, "ziel");
+            var user = IsccArgumente.User(_kreis, auftrag, bau);
             var admin = IsccArgumente.Admin(_kreis, auftrag, bau, "ziel");
 
             Assert.Contains($"/DBaudaten={bau.User}", user);
             Assert.Contains($"/DBaudaten={bau.Admin}", admin);
             Assert.Contains("/FHaelpMi-Setup-Admin-Test-TG-1-2", admin);
-            string[] erlaubt = ["/DCustomerGroupId", "/DCustomerNumber", "/DIsTestInstaller", "/DLicensePublicKeyHex", "/DBaudaten", "/Oziel"];
+            string[] erlaubt = ["/DCustomerGroupId", "/DCustomerNumber", "/DIsTestInstaller", "/DLicensePublicKeyHex", "/DBaudaten", "/Oziel", $"/O{bau.Admin}"];
             Assert.All(user.Concat(admin), a => Assert.True(a.StartsWith("/FHaelpMi-", StringComparison.Ordinal) || erlaubt.Contains(a.Split('=')[0]), a));
             Assert.DoesNotContain(Passwort, string.Join(' ', user.Concat(admin)));
             return Task.FromResult(true);

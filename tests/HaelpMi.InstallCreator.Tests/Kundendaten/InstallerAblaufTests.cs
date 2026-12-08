@@ -182,4 +182,49 @@ public sealed class InstallerAblaufTests : IDisposable
         Assert.False(kompiliert);
         Assert.Empty(Directory.GetFileSystemEntries(_temp));
     }
+
+    /// <summary>Etwa eine Rücksicherung von Vaultwarden: Der nächste Build bekäme eine andere Kundenwurzel.</summary>
+    [Fact]
+    public async Task Erstellen_GibtNichtsHeraus_WennDieSchluesselInzwischenNichtMehrImTresorStehen()
+    {
+        var rechner = await TestRechner.AnmeldenAsync(_server);
+        var anderer = await TestRechner.AnmeldenAsync(_server);
+
+        await Assert.ThrowsAsync<TresorException>(() => ErstellenAsync(rechner, Auftrag(), async (_, ordner) =>
+        {
+            await anderer.Speicher.LadenAsync();
+            await anderer.Speicher.AendernAsync(d =>
+            {
+                d.Produktiv.Vertrauen.Clear();
+                return true;
+            });
+            return await Bauen(ordner);
+        }));
+
+        Assert.Empty(Directory.GetFileSystemEntries(_ausgabe));
+        Assert.Empty((await TestRechner.AnmeldenAsync(_server)).Speicher.Daten.Produktiv.Builds);
+    }
+
+    [Fact]
+    public async Task ZweiRechner_ErzeugenFuerEinenBestandskundenNurEineKundenwurzel()
+    {
+        var a = await TestRechner.AnmeldenAsync(_server);
+        var kunde = await a.KundeAnlegenAsync(10001, "Musterwerk");
+        await a.Speicher.AendernAsync(d =>
+        {
+            d.Produktiv.Vertrauen.Clear();
+            return true;
+        });
+        var b = await TestRechner.AnmeldenAsync(_server);
+        Task<Kundenkreis> Sichern(TestRechner rechner) => rechner.Speicher.AendernAsync(
+            d => d.KundenkreisSichern(false, 10001, "Musterwerk", kunde.CustomerGroupId, DateTime.Now));
+        Kundenkreis? vonB = null;
+        a.Bw.VorAendern = async () => vonB = await Sichern(b);
+
+        var vonA = await Sichern(a);
+
+        Assert.Equal(vonB!.Beitritt.Kundenwurzel, vonA.Beitritt.Kundenwurzel);
+        Assert.Equal(vonB.Beitritt.Admin.Privat, vonA.Beitritt.Admin.Privat);
+        Assert.Single((await TestRechner.AnmeldenAsync(_server)).Speicher.Daten.Produktiv.Vertrauen);
+    }
 }

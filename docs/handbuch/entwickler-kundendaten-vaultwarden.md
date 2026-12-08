@@ -117,7 +117,13 @@ meldet „neuere Format“. Aktualisiere deshalb alle Rechner, auf denen du Inst
 
 Die geheime Kundenwurzel verlässt Vaultwarden nur in den Arbeitsspeicher. Die Beitrittsschlüssel und das Passwort
 liegen während des Kompilierens kurz als Dateien im Temp-Ordner, nur für dich lesbar. Das Programm löscht sie danach,
-auch nach einem Fehler. Nach einem Absturz oder Stromausfall holt es das beim nächsten Start nach.
+auch nach einem Fehler. Nach einem Absturz oder Stromausfall holt es das beim nächsten Start nach. Auf dem
+Datenträger können gelöschte Dateien trotzdem Reste hinterlassen. Baue deshalb nur auf einem Rechner mit
+verschlüsseltem Laufwerk (BitLocker).
+
+**Vorsicht beim Zurückspielen einer Sicherung:** Ist sie älter als der erste Installer mit Kundenwurzel, fehlt die
+Kundenwurzel danach. Der nächste Build erzeugt eine neue, und die schon ausgelieferten Installer dieses Kunden passen
+nicht mehr dazu. Verteile dann an alle Geräte des Kunden neue Installer.
 
 Meldet das Programm „beschädigt“, lade die Kundendaten neu. Hilft das nicht, stelle Vaultwarden aus der Sicherung
 wieder her.

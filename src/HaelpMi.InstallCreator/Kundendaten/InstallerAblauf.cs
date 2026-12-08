@@ -52,7 +52,7 @@ internal static class InstallerAblauf
             var datum = DateTime.Now;
             await speicher.AendernAsync(d =>
             {
-                d.BuildEintragen(auftrag.IstTest, kreis.CustomerGroupId, auftrag.ProgrammVersion, datum);
+                d.BuildEintragen(auftrag.IstTest, kreis, auftrag.ProgrammVersion, datum);
                 return true;
             });
 

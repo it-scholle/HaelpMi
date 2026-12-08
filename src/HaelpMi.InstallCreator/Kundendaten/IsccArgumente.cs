@@ -10,8 +10,8 @@ internal static class IsccArgumente
 {
     public const string UserInstallerName = "HaelpMi-User-Setup";
 
-    public static List<string> User(Kundenkreis kreis, InstallerAuftrag auftrag, Bauordner bau, string ausgabe) =>
-        [.. Gemeinsam(kreis, auftrag, bau.User, ausgabe), $"/F{UserInstallerName}"];
+    public static List<string> User(Kundenkreis kreis, InstallerAuftrag auftrag, Bauordner bau) =>
+        [.. Gemeinsam(kreis, auftrag, bau.User, bau.Admin), $"/F{UserInstallerName}"];
 
     public static List<string> Admin(Kundenkreis kreis, InstallerAuftrag auftrag, Bauordner bau, string ausgabe)
     {

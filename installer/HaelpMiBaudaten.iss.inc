@@ -45,6 +45,13 @@
   #endif
 #endif
 
+#ifdef AdminPasswort
+[Setup]
+Password={#AdminPasswort}
+; Ohne Encryption prüft Inno das Passwort nur, der Beitrittsschlüssel Admin läge lesbar in der Datei.
+Encryption=yes
+#endif
+
 #ifdef Baudaten
 [Files]
 Source: "{#Baudaten}\kundenwurzel.cer"; Flags: dontcopy

@@ -122,9 +122,18 @@ internal sealed class KundenDaten
     }
 
     /// <inheritdoc cref="LizenzEintragen"/>
-    public void BuildEintragen(bool istTest, Guid customerGroupId, string version, DateTime datum)
+    /// <exception cref="TresorException">Die eingebauten Schlüssel stehen nicht mehr im Tresor, z. B. nach einer Rücksicherung.</exception>
+    public void BuildEintragen(bool istTest, Kundenkreis kreis, string version, DateTime datum)
     {
         var bereich = Bereich(istTest);
+        var customerGroupId = kreis.CustomerGroupId;
+        var wurzel = Convert.ToBase64String(kreis.Beitritt.Kundenwurzel);
+        if (bereich.Schluesselpaar(customerGroupId)?.PublicKeyHex != kreis.PublicKeyHex
+            || !bereich.Vertrauen.Any(v => v.CustomerGroupId == customerGroupId && v.Wurzel.Zertifikat == wurzel))
+        {
+            throw new TresorException(
+                "Die Schlüssel dieses Kunden im Tresor wurden während des Bauens geändert. Bitte die Kundendaten neu laden und den Installer noch einmal erstellen.");
+        }
         if (bereich.Builds.Any(b => b.CustomerGroupId == customerGroupId && b.Datum == datum))
         {
             return;

@@ -197,12 +197,12 @@ public class InstallerSkriptTests
     [Fact]
     public void AdminInstaller_IstMitPasswortImmerVerschluesselt()
     {
-        var zeilen = File.ReadAllLines(Path.Combine(InstallerOrdner, "HaelpMi-Admin.iss"))
+        var zeilen = File.ReadAllLines(Path.Combine(InstallerOrdner, "HaelpMiBaudaten.iss.inc"))
             .Select(z => z.Trim()).Where(z => z.Length > 0 && !z.StartsWith(';')).ToList();
         var start = zeilen.IndexOf("#ifdef AdminPasswort");
-        Assert.True(start >= 0, "#ifdef AdminPasswort fehlt in HaelpMi-Admin.iss.");
+        Assert.True(start >= 0, "#ifdef AdminPasswort fehlt in HaelpMiBaudaten.iss.inc.");
 
-        Assert.Equal(["Password={#AdminPasswort}", "Encryption=yes", "#endif"], zeilen.Skip(start + 1).Take(3));
+        Assert.Equal(["[Setup]", "Password={#AdminPasswort}", "Encryption=yes", "#endif"], zeilen.Skip(start + 1).Take(4));
     }
 
     /// <summary>

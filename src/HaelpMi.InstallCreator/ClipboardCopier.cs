@@ -43,14 +43,15 @@ internal static class ClipboardCopier
     private const int VerifyAttempts = 5;
     private const int VerifyDelayMs = 100;
 
-    public static Task<(bool Success, int ErrorCode)> TryCopyAsync(string text)
+    /// <param name="vertraulich">Nicht in den Zwischenablageverlauf von Windows und nicht auf andere Geräte übernehmen.</param>
+    public static Task<(bool Success, int ErrorCode)> TryCopyAsync(string text, bool vertraulich = false)
     {
         var completion = new TaskCompletionSource<(bool Success, int ErrorCode)>();
 
         var worker = new System.Threading.Thread(() =>
         {
             var outcome = new CopyOutcome();
-            RunCopy(text, outcome);
+            RunCopy(text, vertraulich, outcome);
             completion.TrySetResult((outcome.Success, outcome.ErrorCode));
         })
         { IsBackground = true };
@@ -66,11 +67,22 @@ internal static class ClipboardCopier
         return completion.Task;
     }
 
-    private static void RunCopy(string text, CopyOutcome outcome)
+    internal static System.Windows.Forms.DataObject Inhalt(string text, bool vertraulich)
+    {
+        var inhalt = new System.Windows.Forms.DataObject(text);
+        if (vertraulich)
+        {
+            // Windows wertet nur aus, dass dieses Format vorhanden ist.
+            inhalt.SetData("ExcludeClipboardContentFromMonitorProcessing", new System.IO.MemoryStream(new byte[4]));
+        }
+        return inhalt;
+    }
+
+    private static void RunCopy(string text, bool vertraulich, CopyOutcome outcome)
     {
         try
         {
-            System.Windows.Forms.Clipboard.SetDataObject(text, copy: true, retryTimes: SetDataRetryTimes, retryDelay: SetDataRetryDelayMs);
+            System.Windows.Forms.Clipboard.SetDataObject(Inhalt(text, vertraulich), copy: true, retryTimes: SetDataRetryTimes, retryDelay: SetDataRetryDelayMs);
             outcome.Success = true;
         }
         catch (System.Runtime.InteropServices.ExternalException ex)

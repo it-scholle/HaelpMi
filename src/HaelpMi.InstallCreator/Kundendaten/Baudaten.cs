@@ -6,7 +6,8 @@ using System.Security.Principal;
 namespace HaelpMi.InstallCreator.Kundendaten;
 
 /// <param name="User">Ordner mit den Dateien für den User-Installer.</param>
-/// <param name="Admin">Ordner mit den Dateien für den Admin-Installer, einschließlich Passwort.</param>
+/// <param name="Admin">Ordner mit den Dateien für den Admin-Installer, einschließlich Passwort. Hierhin kommt auch der
+/// fertige User-Installer, den der Admin-Installer einbettet: Er enthält den Beitrittsschlüssel User.</param>
 internal sealed record Bauordner(string User, string Admin);
 
 /// <summary>

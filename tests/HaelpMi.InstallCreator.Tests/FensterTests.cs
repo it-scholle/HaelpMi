@@ -24,7 +24,7 @@ public class FensterTests
         var kreis = await rechner.KundeAnlegenAsync(10001, "Musterwerk");
         await rechner.Speicher.AendernAsync(d =>
         {
-            d.BuildEintragen(false, kreis.CustomerGroupId, "1.0.0", DateTime.Now);
+            d.BuildEintragen(false, kreis, "1.0.0", DateTime.Now);
             return true;
         });
 

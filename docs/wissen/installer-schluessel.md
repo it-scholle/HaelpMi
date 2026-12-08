@@ -39,6 +39,6 @@ Schlüssel dürfen deshalb nie als `#define` oder im `[Code]` stehen.
 ## Beim Bauen
 
 `Baudaten.cs` schreibt die Dateien in zwei Ordner (User, Admin) unter `%TEMP%\haelpmi-bau-…`, nur für die angemeldete
-Person lesbar, und löscht sie nach dem Kompilieren. ISCC bekommt nur den Ordner (`/DBaudaten=…`); Passwort und
+Person lesbar, und löscht sie nach dem Kompilieren. Auch der fertige User-Installer liegt bis zum Einbetten dort. ISCC bekommt nur den Ordner (`/DBaudaten=…`); Passwort und
 Schlüssel stehen nie auf der Kommandozeile. Die Prüfungen in `installer/HaelpMiBaudaten.iss.inc` testet die CI mit
 `ci/installer-baudaten-pruefen.ps1`.

@@ -44,7 +44,7 @@ Möglichkeiten für die Ablage in einem Tresor-Eintrag:
   einem Konflikt lädt das Programm neu und wendet die Änderung erneut an (höchstens drei Versuche).
 - Beim Bauen: erst Kunde und Schlüssel sichern, dann kompilieren, dann den Build eintragen, dann den
   Installer in den Ausgabeordner legen. Scheitert das Speichern, gibt es keinen Installer. Der
-  Zwischenstand `installer/UserInstallerPayload` wird nach dem Bauen gelöscht.
+  Zwischenstand wird nach dem Bauen gelöscht (Ablage: `docs/wissen/installer-schluessel.md`).
 - `bw` legt Anmeldung und verschlüsselte Tresor-Kopie immer in einer Datei (`data.json`) ab. Der
   Install-Creator hält deren Inhalt im Arbeitsspeicher, legt die Datei nur für die Dauer eines Befehls in
   einen eigenen Temp-Ordner und löscht ihn danach. Reste eines Absturzes löscht der

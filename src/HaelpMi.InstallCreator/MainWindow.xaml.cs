@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private CustomerListItem? _selectedLicenseCustomer;
     private bool _installerWirdGebaut;
     private bool _schliessenNachAbbruch;
+    private bool _buildWirdEingetragen;
     private Process? _buildProzess;
     private string _vorgeschlageneNummer = string.Empty;
     private string _letztesPasswort = string.Empty;
@@ -76,7 +77,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_installerWirdGebaut && System.Windows.MessageBox.Show(
+        if (_installerWirdGebaut && !_buildWirdEingetragen && System.Windows.MessageBox.Show(
                 "Es wird gerade ein Installer erstellt. Beim Schließen wird das abgebrochen. Trotzdem schließen?",
                 "HälpMi Install-Creator", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
         {
@@ -86,7 +87,14 @@ public partial class MainWindow : Window
 
         // Erst aufräumen lassen: BuildAdminButton_Click schließt das Fenster, sobald der Zwischenstand gelöscht ist.
         // Erneut prüfen, weil der Build während der Rückfrage fertig geworden sein kann.
-        if (_installerWirdGebaut)
+        if (_buildWirdEingetragen)
+        {
+            // Sonst läge der Installer fertig im Ausgabeordner, ohne dass jemand sein Passwort gesehen hat.
+            e.Cancel = true;
+            System.Windows.MessageBox.Show("Der Installer ist fertig und wird gerade eingetragen. Bitte einen Moment warten und dann das Passwort kopieren.",
+                "HälpMi Install-Creator", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        else if (_installerWirdGebaut)
         {
             e.Cancel = true;
             _schliessenNachAbbruch = true;
@@ -152,7 +160,7 @@ public partial class MainWindow : Window
         // Knopf während des Wartens deaktivieren, damit kein Doppelklick zwei Versuche
         // gegeneinander laufen lässt.
         CopyPasswordButton.IsEnabled = false;
-        var (success, errorCode) = await ClipboardCopier.TryCopyAsync(_letztesPasswort);
+        var (success, errorCode) = await ClipboardCopier.TryCopyAsync(_letztesPasswort, vertraulich: true);
         CopyPasswordButton.IsEnabled = true;
 
         if (success)
@@ -219,6 +227,7 @@ public partial class MainWindow : Window
         }
         finally
         {
+            _buildWirdEingetragen = false;
             SetBusy(false);
             if (_schliessenNachAbbruch)
             {
@@ -324,6 +333,11 @@ public partial class MainWindow : Window
             return;
         }
 
+        foreach (var rest in await Baudaten.ResteLoeschenAsync(Path.GetTempPath()))
+        {
+            Log($"Achtung: Geheime Schlüssel eines abgebrochenen Builds ließen sich nicht löschen. Bitte den Ordner von Hand löschen: {rest}");
+        }
+
         Log("Kundendaten werden in Vaultwarden gesichert ...");
         var outputDir = Path.Combine(installerDir, "Output");
         var auftrag = new InstallerAuftrag(isTestInstaller, customerNumber, customerNameOrTestLabel, bekannterKreis, ProgrammVersionLesen(installerDir));
@@ -376,39 +390,16 @@ public partial class MainWindow : Window
         // Kundenrechner live nachgebaut (siehe HaelpMiCommon.iss.inc-Kommentar), sondern
         // hier EINMALIG fertig kompiliert und danach als bereits fertige Datei in den
         // Admin-Installer eingebettet - Reihenfolge ist deshalb zwingend User vor Admin.
-        var userPayloadDir = Path.Combine(installerDir, "UserInstallerPayload");
-        if (Directory.Exists(userPayloadDir))
-        {
-            Directory.Delete(userPayloadDir, recursive: true);
-        }
-        Directory.CreateDirectory(userPayloadDir);
-        try
-        {
-            return await InstallerPaarKompilierenAsync(kreis, auftrag, bau, isccPath, installerDir, userPayloadDir, zwischenordner);
-        }
-        finally
-        {
-            // Enthält den Beitrittsschlüssel für User-Geräte und steckt fertig im Admin-Installer.
-            if (!await KurzlebigerOrdner.LoeschenAsync(userPayloadDir))
-            {
-                Log($"Hinweis: Der Zwischenstand ließ sich nicht löschen. Bitte von Hand löschen: {userPayloadDir}");
-            }
-        }
-    }
-
-    private async Task<bool> InstallerPaarKompilierenAsync(
-        Kundenkreis kreis, InstallerAuftrag auftrag, Bauordner bau, string isccPath, string installerDir, string userPayloadDir, string zwischenordner)
-    {
         var userScriptPath = Path.Combine(installerDir, "HaelpMi.iss");
         var adminScriptPath = Path.Combine(installerDir, "HaelpMi-Admin.iss");
         Log("Schritt 2/3: User-Installer wird kompiliert (für die Einbettung in den Admin-Installer)...");
-        var userExitCode = await RunIsccAsync(isccPath, installerDir, userScriptPath, IsccArgumente.User(kreis, auftrag, bau, userPayloadDir));
+        var userExitCode = await RunIsccAsync(isccPath, installerDir, userScriptPath, IsccArgumente.User(kreis, auftrag, bau));
         if (userExitCode != 0)
         {
             Log($"User-Installer-Kompilierung fehlgeschlagen (ISCC-Exitcode {userExitCode}) - Admin-Installer wird nicht gebaut.");
             return false;
         }
-        var userInstaller = Path.Combine(userPayloadDir, IsccArgumente.UserInstallerName + ".exe");
+        var userInstaller = Path.Combine(bau.Admin, IsccArgumente.UserInstallerName + ".exe");
         if (!File.Exists(userInstaller))
         {
             Log($"Fehler: User-Installer-Kompilierung meldete Erfolg, aber {userInstaller} fehlt.");
@@ -423,6 +414,11 @@ public partial class MainWindow : Window
             Log($"Admin-Installer-Erstellung fehlgeschlagen (ISCC-Exitcode {adminExitCode}).");
             return false;
         }
+        if (_schliessenNachAbbruch)
+        {
+            return false;
+        }
+        _buildWirdEingetragen = true;
         Log("Build wird in Vaultwarden eingetragen ...");
         return true;
     }

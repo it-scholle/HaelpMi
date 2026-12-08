@@ -43,8 +43,4 @@ SetupIconFile=..\design\icons\haelpmi_icon.ico
 SetupLogging=yes
 ; Siehe HaelpMi.iss für die ausführliche Begründung - identisches Vorgehen hier.
 CloseApplications=no
-#ifdef AdminPasswort
-Password={#AdminPasswort}
-; Ohne Encryption prüft Inno das Passwort nur, der Beitrittsschlüssel Admin läge lesbar in der Datei.
-Encryption=yes
-#endif
+; Password und Encryption stehen in HaelpMiBaudaten.iss.inc.

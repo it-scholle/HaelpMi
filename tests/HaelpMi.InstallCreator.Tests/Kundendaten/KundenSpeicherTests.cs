@@ -164,8 +164,8 @@ public class KundenSpeicherTests
     public void BuildEintragen_VerweistAufDieNeuesteLizenz_UndTraegtNichtsDoppeltEin()
     {
         var daten = new KundenDaten();
-        var kreis = daten.KundenkreisSichern(false, 10001, "Musterwerk", null, DateTime.Now).CustomerGroupId;
-        var alt = new LicenseRegistryEntry(Guid.NewGuid(), kreis, LicenseTier.S, 25, new DateTime(2026, 1, 1), new DateTime(2027, 1, 1), "alt");
+        var kreis = daten.KundenkreisSichern(false, 10001, "Musterwerk", null, DateTime.Now);
+        var alt = new LicenseRegistryEntry(Guid.NewGuid(), kreis.CustomerGroupId, LicenseTier.S, 25, new DateTime(2026, 1, 1), new DateTime(2027, 1, 1), "alt");
         var neu = alt with { LizenzId = Guid.NewGuid(), ErstelltAm = new DateTime(2026, 6, 1) };
         daten.LizenzEintragen(false, neu);
         daten.LizenzEintragen(false, alt);
@@ -176,7 +176,7 @@ public class KundenSpeicherTests
         daten.BuildEintragen(false, kreis, "1.0.0", datum);
 
         Assert.Equal(2, daten.Produktiv.Lizenzen.Count);
-        Assert.Equal(new InstallerBuild(kreis, "1.0.0", datum, neu.LizenzId), Assert.Single(daten.Produktiv.Builds));
+        Assert.Equal(new InstallerBuild(kreis.CustomerGroupId, "1.0.0", datum, neu.LizenzId), Assert.Single(daten.Produktiv.Builds));
     }
 
     [Theory]
