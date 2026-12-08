@@ -124,6 +124,8 @@ function PruefeUpdateOrdner([string] $Wo) {
     $erlaubt = 'S-1-5-18', 'S-1-5-32-544'
     $fremde = @(@(Get-Item -LiteralPath $updateOrdner -Force) + @(Get-ChildItem -LiteralPath $updateOrdner -Recurse -Force) | ForEach-Object {
             $acl = Get-Acl -LiteralPath $_.FullName
+            $systemDarf = @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.IdentityReference.Value -eq 'S-1-5-18' -and $_.AccessControlType -eq 'Allow' }).Count -gt 0
+            if (-not $systemDarf) { "$($_.FullName): SYSTEM hat keinen Zugriff" }
             if ($erlaubt -notcontains $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value) { "$($_.FullName): Besitzer" }
             foreach ($r in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
                 if ($erlaubt -notcontains $r.IdentityReference.Value) { "$($_.FullName): $($r.IdentityReference.Value)" }

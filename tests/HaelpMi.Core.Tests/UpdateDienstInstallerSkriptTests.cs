@@ -68,7 +68,7 @@ public class UpdateDienstInstallerSkriptTests
     [Fact]
     public void OrdnerDesDienstesGehoertNurSystemUndAdministratoren()
     {
-        var schuetzen = Prozedur(Inc("HaelpMiGemeinsam.iss.inc"), "procedure SchuetzeUpdateDatenordner();");
+        var schuetzen = Prozedur(Inc("HaelpMiGemeinsam.iss.inc"), "function SchuetzeUpdateDatenordner(): Boolean;");
         Assert.Contains("/inheritance:r", schuetzen);
         Assert.Contains("*S-1-5-18:(OI)(CI)F", schuetzen);
         Assert.Contains("*S-1-5-32-544:(OI)(CI)F", schuetzen);

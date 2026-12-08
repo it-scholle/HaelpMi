@@ -271,20 +271,24 @@ end;
 
 // Nur SYSTEM und Administratoren: Der Dienst verweigert Updates, wenn andere in diesem Ordner schreiben dürfen. Bleibt vorhandener
 // Inhalt (Zähler, Anker, Journal) erhalten, nimmt er die neuen Rechte durch die Vererbung mit.
-procedure SchuetzeUpdateDatenordner();
+function SchuetzeUpdateDatenordner(): Boolean;
 var
   Ordner: String;
 begin
   Ordner := UpdateDatenordner();
   if not DirExists(Ordner) then
     ForceDirectories(Ordner);
-  RunSystemTool('icacls.exe', '"' + Ordner + '" /setowner *S-1-5-32-544 /T /L /Q', 'Besitzer des Update-Ordners setzen');
+  Result := RunSystemTool('icacls.exe', '"' + Ordner + '" /setowner *S-1-5-32-544 /T /L /Q', 'Besitzer des Update-Ordners setzen') = 0;
   // Erst alles unterhalb auf die Vererbung zurücksetzen: /grant:r ersetzt nur die genannten Konten, ein von Hand gesetzter Eintrag für andere
   // bliebe sonst stehen. Danach die Rechte nur am Ordner setzen und vererben lassen; ein /T beim Entziehen der Vererbung ließe Dateien
-  // ohne Rechte zurück (der Dienst könnte seine eigenen Dateien nicht mehr lesen).
-  RunSystemTool('icacls.exe', '"' + Ordner + '" /reset /T /L /Q', 'Rechte des Update-Ordners zurücksetzen');
-  RunSystemTool('icacls.exe', '"' + Ordner + '" /inheritance:r /Q', 'Vererbung des Update-Ordners trennen');
-  RunSystemTool('icacls.exe', '"' + Ordner + '" /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F /Q', 'Rechte des Update-Ordners setzen');
+  // ohne Rechte zurück (der Dienst könnte seine eigenen Dateien nicht mehr lesen). Erst gewähren, dann die Vererbung trennen: Scheitert
+  // der zweite Schritt, hat SYSTEM trotzdem Zugriff.
+  if RunSystemTool('icacls.exe', '"' + Ordner + '" /reset /T /L /Q', 'Rechte des Update-Ordners zurücksetzen') <> 0 then
+    Result := False;
+  if RunSystemTool('icacls.exe', '"' + Ordner + '" /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F /Q', 'Rechte des Update-Ordners setzen') <> 0 then
+    Result := False;
+  if RunSystemTool('icacls.exe', '"' + Ordner + '" /inheritance:r /Q', 'Vererbung des Update-Ordners trennen') <> 0 then
+    Result := False;
 end;
 
 // Legt den Dienst an oder gleicht einen vorhandenen an (Pfad, Startart, Konto); beides ist wiederholbar. Ein "sc"-Argument
@@ -302,7 +306,11 @@ begin
     Exit;
   end;
 
-  SchuetzeUpdateDatenordner();
+  if not SchuetzeUpdateDatenordner() then
+  begin
+    Log('FEHLER: Die Rechte von ' + UpdateDatenordner() + ' ließen sich nicht setzen.');
+    Exit;
+  end;
 
   if UpdateDienstVorhanden() then
     Aktion := 'config'
