@@ -144,6 +144,7 @@ KeineBeitrittsschluessel
 Remove-Item "$app\ausweise.json", "$app\vertrauensliste.bin"
 foreach ($name in $geraeteName, $adminName) { [Security.Cryptography.CngKey]::Open($name, $anbieter, $maschine).Delete() }
 $alteAngaben = Get-Content "$app\deployment.json" -Raw | ConvertFrom-Json
+$alteAngaben.Role = 1
 Set-Content "$app\deployment.json" -Encoding utf8NoBOM -Value ($alteAngaben | Select-Object CustomerGroupId, CustomerNumber, Role, IsTestInstaller, LicensePublicKeyHex | ConvertTo-Json)
 Set-Content "$app\installed-by.json" -Encoding utf8NoBOM -Value "{`r`n  `"InstallingUserName`": `"hm-größe`"`r`n}"
 $bestand = (Get-FileHash "$daten\bestand.txt").Hash
