@@ -52,6 +52,7 @@ public sealed class UpdateServiceHandler(
     TrustListStore trustList,
     ServiceAuditLog audit,
     string serviceVersion,
+    Func<string> installedVersion,
     Func<string?> blockReason,
     HandlerLimits limits,
     TimeProvider clock)
@@ -115,7 +116,7 @@ public sealed class UpdateServiceHandler(
         var list = trustList.Current();
         var status = new ServiceStatus(
             serviceVersion,
-            device().Properties.InstallierteVersion,
+            installedVersion(),
             journal.Load()?.Phase.ToString(),
             list?.Nummer ?? 0,
             list?.Epoche ?? 0,

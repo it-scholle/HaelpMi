@@ -5,7 +5,7 @@ using Microsoft.Win32;
 namespace HaelpMi.Core.UpdateService.Windows;
 
 /// <summary>Sichert und stellt den Deinstallations-Eintrag („Installierte Apps“) wieder her. Der Installer ändert ihn bei jedem Update.</summary>
-public sealed class RegistryBackup(string backupFile, string subKey)
+public sealed class RegistryBackup(string backupFile, string subKey, RegistryHive hive = RegistryHive.LocalMachine)
 {
     public const string UninstallRoot = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
 
@@ -14,7 +14,7 @@ public sealed class RegistryBackup(string backupFile, string subKey)
 
     public void Save()
     {
-        using var key = OpenBase().OpenSubKey(subKey);
+        using var key = OpenBase(hive).OpenSubKey(subKey);
         var values = key is null
             ? []
             : key.GetValueNames().Select(name => new Value(name, key.GetValueKind(name), Serialize(key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames), key.GetValueKind(name)))).ToList();
@@ -28,7 +28,7 @@ public sealed class RegistryBackup(string backupFile, string subKey)
             throw new InvalidDataException("Die Sicherung des Registry-Eintrags fehlt.");
         }
 
-        using var root = OpenBase();
+        using var root = OpenBase(hive);
         if (!backup.Existed)
         {
             root.DeleteSubKeyTree(subKey, throwOnMissingSubKey: false);
@@ -49,11 +49,11 @@ public sealed class RegistryBackup(string backupFile, string subKey)
 
     public static string? ReadDisplayVersion()
     {
-        using var key = OpenBase().OpenSubKey(AppUninstallKey);
+        using var key = OpenBase(RegistryHive.LocalMachine).OpenSubKey(AppUninstallKey);
         return key?.GetValue("DisplayVersion") as string;
     }
 
-    private static RegistryKey OpenBase() => RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+    private static RegistryKey OpenBase(RegistryHive hive) => RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
 
     private static string Serialize(object? value, RegistryValueKind kind) => kind switch
     {
