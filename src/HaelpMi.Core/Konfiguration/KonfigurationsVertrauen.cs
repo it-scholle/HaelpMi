@@ -16,19 +16,39 @@ public sealed class KonfigurationsVertrauen
     private static readonly object Sperre = new();
     private static KonfigurationsVertrauen? _aktuell;
     private static bool _aktuellGeladen;
+    private static long _gesperrtSeit;
+    private static readonly TimeSpan GesperrtWiederholung = TimeSpan.FromSeconds(15);
 
     private readonly ISchluesselablage _schluessel;
     private readonly Func<Schluesselzweck, Ausweis?> _ausweise;
-    private (string Pfad, long Zeit, long Laenge, Pruefergebnis<AngenommeneKonfiguration> Ergebnis)? _zwischenspeicher;
+    private readonly object _zwischenspeicherSperre = new();
+    private Zwischenspeicher? _zwischenspeicher;
+
+    private sealed record Zwischenspeicher(string Pfad, long Zeit, long Laenge, Pruefergebnis<AngenommeneKonfiguration> Ergebnis);
 
     public KonfigurationsVertrauen(Vertrauensliste liste, ISchluesselablage schluessel, Func<Schluesselzweck, Ausweis?> ausweise)
     {
-        Liste = liste;
+        _liste = liste;
         _schluessel = schluessel;
         _ausweise = ausweise;
     }
 
-    public Vertrauensliste Liste { get; }
+    internal KonfigurationsVertrauen()
+    {
+        _schluessel = null!;
+        _ausweise = _ => null;
+        _liste = null;
+    }
+
+    private readonly Vertrauensliste? _liste;
+
+    public Vertrauensliste Liste => _liste ?? throw new InvalidOperationException("Die Vertrauensdaten dieser Installation sind nicht ladbar.");
+
+    /// <summary>
+    /// <c>true</c>, wenn die Installation eine Kundenwurzel hat, ihre Vertrauensliste aber fehlt oder nicht gilt. Das Gerät lehnt
+    /// dann alles ab, statt auf den unsignierten Stand von 0.46.1 zurückzufallen.
+    /// </summary>
+    public bool Gesperrt => _liste is null;
 
     /// <summary>
     /// Die Vertrauensdaten dieser Installation (Kundenwurzel aus <c>deployment.json</c>, Vertrauensliste und Ausweise im
@@ -41,10 +61,11 @@ public sealed class KonfigurationsVertrauen
         {
             lock (Sperre)
             {
-                if (!_aktuellGeladen)
+                if (!_aktuellGeladen || (_aktuell is { Gesperrt: true } && Environment.TickCount64 - _gesperrtSeit > GesperrtWiederholung.TotalMilliseconds))
                 {
                     _aktuell = LadeInstallation();
                     _aktuellGeladen = true;
+                    _gesperrtSeit = Environment.TickCount64;
                 }
 
                 return _aktuell;
@@ -59,6 +80,7 @@ public sealed class KonfigurationsVertrauen
         {
             var (vorher, geladen) = (_aktuell, _aktuellGeladen);
             (_aktuell, _aktuellGeladen) = (vertrauen, true);
+            _gesperrtSeit = Environment.TickCount64;
             return new Zuruecksetzen(() =>
             {
                 lock (Sperre)
@@ -73,6 +95,11 @@ public sealed class KonfigurationsVertrauen
     /// <param name="bekannt">Die geltende Konfiguration dieses PCs, falls schon eine signierte vorliegt.</param>
     public Pruefergebnis<AngenommeneKonfiguration> PruefeEmpfangene(ReadOnlyMemory<byte> umschlag, AngenommeneKonfiguration? bekannt)
     {
+        if (Gesperrt)
+        {
+            return Ablehnungsgrund.Gestoppt;
+        }
+
         var geprueft = UmschlagPruefer.Pruefe(umschlag, UmschlagArt.Konfiguration, Liste, bekannt?.Verzeichnis);
         if (!geprueft.Gueltig)
         {
@@ -94,6 +121,11 @@ public sealed class KonfigurationsVertrauen
     /// <returns><c>null</c>, wenn es noch keine signierte Konfiguration gibt; sonst die Konfiguration oder der Grund der Ablehnung.</returns>
     public Pruefergebnis<AngenommeneKonfiguration>? LadeGespeicherte()
     {
+        if (Gesperrt)
+        {
+            return Ablehnungsgrund.Gestoppt;
+        }
+
         var pfad = AppPaths.SignedConfigFilePath;
         if (!File.Exists(pfad))
         {
@@ -101,7 +133,13 @@ public sealed class KonfigurationsVertrauen
         }
 
         var datei = new FileInfo(pfad);
-        if (_zwischenspeicher is { } z && z.Pfad == pfad && z.Zeit == datei.LastWriteTimeUtc.Ticks && z.Laenge == datei.Length)
+        Zwischenspeicher? z;
+        lock (_zwischenspeicherSperre)
+        {
+            z = _zwischenspeicher;
+        }
+
+        if (z is not null && z.Pfad == pfad && z.Zeit == datei.LastWriteTimeUtc.Ticks && z.Laenge == datei.Length)
         {
             return z.Ergebnis;
         }
@@ -111,7 +149,10 @@ public sealed class KonfigurationsVertrauen
         var ergebnis = geprueft.Gueltig
             ? Auswerten(bytes, geprueft.Wert, geprueft.Wert.UnterzeichnerGesperrt)
             : (Pruefergebnis<AngenommeneKonfiguration>)geprueft.Grund.Value;
-        _zwischenspeicher = (pfad, datei.LastWriteTimeUtc.Ticks, datei.Length, ergebnis);
+        lock (_zwischenspeicherSperre)
+        {
+            _zwischenspeicher = new Zwischenspeicher(pfad, datei.LastWriteTimeUtc.Ticks, datei.Length, ergebnis);
+        }
         if (!ergebnis.Gueltig)
         {
             BetriebsLog.Warnung(
@@ -151,6 +192,11 @@ public sealed class KonfigurationsVertrauen
     /// <exception cref="CryptographicException">Kein nutzbarer Admin-Schlüssel oder Admin-Ausweis; der Text nennt den Lösungsweg.</exception>
     public AngenommeneKonfiguration Signiere(SharedConfig konfiguration, DateTimeOffset zeitpunkt, AngenommeneKonfiguration? bekannt)
     {
+        if (Gesperrt)
+        {
+            throw new CryptographicException("Die Vertrauensliste dieser Installation fehlt oder gilt nicht. Den Installer erneut ausführen (Reparatur).");
+        }
+
         var ausweis = _ausweise(Schluesselzweck.Admin)
             ?? throw new CryptographicException(
                 "Dieser PC hat keinen Admin-Ausweis und kann keine Konfiguration signieren. Den Admin-Installer erneut ausführen (Reparatur).");
@@ -174,6 +220,11 @@ public sealed class KonfigurationsVertrauen
     /// </summary>
     public Pruefergebnis<AbmeldungInhalt> PruefeAbmeldung(ReadOnlyMemory<byte> umschlag, Geraeteverzeichnis? verzeichnis)
     {
+        if (Gesperrt)
+        {
+            return Ablehnungsgrund.Gestoppt;
+        }
+
         var geprueft = UmschlagPruefer.Pruefe(umschlag, UmschlagArt.Abmeldung, Liste, verzeichnis);
         if (!geprueft.Gueltig)
         {
@@ -195,6 +246,11 @@ public sealed class KonfigurationsVertrauen
     /// <exception cref="CryptographicException">Kein nutzbarer Geräteschlüssel oder -ausweis.</exception>
     public byte[] SigniereAbmeldung(Guid geraeteId, DateTimeOffset zeitpunkt)
     {
+        if (Gesperrt)
+        {
+            throw new CryptographicException("Die Vertrauensliste dieser Installation fehlt oder gilt nicht. Den Installer erneut ausführen (Reparatur).");
+        }
+
         var ausweis = _ausweise(Schluesselzweck.Geraet)
             ?? throw new CryptographicException("Dieser PC hat keinen Geräteausweis und kann sich nicht signiert abmelden.");
         var inhalt = AbmeldungInhalt.Schreibe(new AbmeldungInhalt { GeraeteId = geraeteId, Zeitpunkt = zeitpunkt });
@@ -209,6 +265,7 @@ public sealed class KonfigurationsVertrauen
     /// ob das Gerät bestätigt ist.
     /// </summary>
     public (Guid GeraeteId, Fingerabdruck Fingerabdruck)? PruefeFremdenAusweis(Ausweis ausweis) =>
+        Gesperrt ? null :
         AusweisPruefer.Pruefe(ausweis, Liste.Anker) is { Rolle: Role.User } geprueft
         && Liste.PruefeSperre(geprueft, verzeichnis: null) is null
             ? (geprueft.GeraeteId, geprueft.Fingerabdruck)
@@ -244,23 +301,49 @@ public sealed class KonfigurationsVertrauen
 
     private static KonfigurationsVertrauen? LadeInstallation()
     {
-        try
-        {
-            var installation = DeploymentInfoStore.Load();
-            var anker = installation.LadeVertrauensanker();
-            var ablage = new Ausweisablage(AppContext.BaseDirectory);
-            if (anker is null || ablage.LadeVertrauensliste() is not { } bytes)
-            {
-                return null;
-            }
-
-            var liste = Vertrauensliste.Pruefe(bytes, anker, null);
-            return liste.Gueltig ? new KonfigurationsVertrauen(liste.Wert, new WindowsSchluesselverwaltung(), ablage.Lade) : null;
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or FormatException or CryptographicException)
+        // Ohne deployment.json (Entwicklungs- und Testumgebungen) gibt es keine Kundenwurzel; eine vorhandene, aber unlesbare
+        // Datei sperrt das Gerät dagegen.
+        if (!File.Exists(AppPaths.DeploymentInfoFilePath))
         {
             return null;
         }
+
+        Vertrauensanker? anker;
+        try
+        {
+            anker = DeploymentInfoStore.Load().LadeVertrauensanker();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or FormatException or CryptographicException)
+        {
+            // Ob eine Kundenwurzel eingebettet ist, ist unklar: im Zweifel gesperrt, nie zurück auf 0.46.1.
+            BetriebsLog.Warnung("Konfiguration", $"deployment.json ist nicht lesbar ({ex.GetType().Name}). Dieser PC lehnt signierte Angaben ab, bis die Installation repariert ist (Installer erneut ausführen).");
+            return new KonfigurationsVertrauen();
+        }
+
+        if (anker is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var ablage = new Ausweisablage(AppContext.BaseDirectory);
+            if (ablage.LadeVertrauensliste() is { } bytes)
+            {
+                var liste = Vertrauensliste.Pruefe(bytes, anker, null);
+                if (liste.Gueltig)
+                {
+                    return new KonfigurationsVertrauen(liste.Wert, new WindowsSchluesselverwaltung(), ablage.Lade);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or FormatException or CryptographicException)
+        {
+            BetriebsLog.Warnung("Konfiguration", $"Die Vertrauensliste ist nicht ladbar ({ex.GetType().Name}).");
+        }
+
+        BetriebsLog.Warnung("Konfiguration", "Die Vertrauensliste fehlt oder gilt nicht. Dieser PC lehnt signierte Angaben ab, bis die Installation repariert ist (Installer erneut ausführen).");
+        return new KonfigurationsVertrauen();
     }
 
     private sealed class Zuruecksetzen(Action aktion) : IDisposable

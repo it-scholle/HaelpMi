@@ -309,6 +309,42 @@ public sealed class SignierteKonfigurationTests : IDisposable
     }
 
     [Fact]
+    public void UnlesbareVertrauensdaten_SperrenDasGeraet_StattAufDenAltenStandZurueckzufallen()
+    {
+        var gesperrt = new KonfigurationsVertrauen();
+        using var _ = KonfigurationsVertrauen.UseForTests(gesperrt);
+        JsonFileStore.Save(AppPaths.SharedConfigFilePath, new SharedConfig { ConfigVersion = 50 });
+
+        Assert.True(gesperrt.Gesperrt);
+        Assert.Equal(Ablehnungsgrund.Gestoppt, gesperrt.PruefeEmpfangene(VomAdmin(5), null).Grund);
+        Assert.Equal(Ablehnungsgrund.Gestoppt, gesperrt.LadeGespeicherte()!.Grund);
+        Assert.Throws<CryptographicException>(() => gesperrt.Signiere(new SharedConfig { ConfigVersion = 1 }, T0, null));
+        Assert.Equal(0, new SharedConfigStore().LoadOrCreate().ConfigVersion);
+        Assert.Throws<InvalidOperationException>(() => new SharedConfigStore().Save(new SharedConfig { ConfigVersion = 1 }));
+        // Gegenprobe: mit gültigen Vertrauensdaten wird dieselbe Konfiguration angenommen.
+        Assert.Null(Vertrauen().PruefeEmpfangene(VomAdmin(5), null).Grund);
+    }
+
+    [Theory]
+    [InlineData("pflicht")]
+    [InlineData("konfiguration")]
+    [InlineData("konfiguration.deviceDirectory")]
+    [InlineData("konfiguration.deviceStatus")]
+    [InlineData("konfiguration.alarmProfiles")]
+    public void SignierterInhaltMitNull_WirdAbgelehnt_StattAbzustuerzen(string pfad)
+    {
+        var knoten = System.Text.Json.Nodes.JsonNode.Parse(Inhalt(3))!.AsObject();
+        var teile = pfad.Split('.');
+        var ziel = teile.Length == 1 ? knoten : knoten[teile[0]]!.AsObject();
+        ziel[teile[^1]] = null;
+        var umschlag = _kunde.Signiere(UmschlagArt.Konfiguration, _admin, knoten.ToJsonString());
+
+        var ergebnis = Vertrauen().PruefeEmpfangene(umschlag, null);
+
+        Assert.False(ergebnis.Gueltig);
+    }
+
+    [Fact]
     public void MitKundenwurzel_VerweigertSpeichernOhneSignatur()
     {
         using var _ = KonfigurationsVertrauen.UseForTests(Vertrauen());

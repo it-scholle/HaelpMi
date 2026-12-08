@@ -488,6 +488,55 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
         Assert.Equal(LicenseOverride.ForceDisabled, new DeviceStore().Load().Single(d => d.DeviceId == _geraetB.Id).LicenseOverride);
     }
 
+    [Fact]
+    public async Task ErsteSignatur_VonUnsignierterKonfiguration_BrauchtDieBestaetigungDesAdmins()
+    {
+        var ich = _admin.Id;
+        new SettingsStore().Save(new OwnSettings { DeviceId = ich, CustomerGroupId = _kundengruppe });
+        JsonFileStore.Save(AppPaths.SharedConfigFilePath, new SharedConfig
+        {
+            ConfigVersion = 3,
+            AlarmProfiles = { new AlarmProfile { Id = Guid.NewGuid(), Name = "Eingeschleust" } },
+        });
+        await using var dienst = new ConfigSyncService(() => Identitaet(_kundengruppe, ich), () => []);
+        Task Veroeffentliche() => dienst.PublishAsync(c => c, EditScopeKind.Profile, Guid.NewGuid(), "x", "", "");
+
+        Assert.NotNull(ConfigSyncService.ErsteSignaturZusammenfassung());
+        await Assert.ThrowsAsync<System.Security.Cryptography.CryptographicException>(Veroeffentliche);
+        Assert.False(SharedConfigStore.HatSignierte);
+
+        ConfigSyncService.BestaetigeErsteSignatur();
+        await Veroeffentliche();
+
+        Assert.True(SharedConfigStore.HatSignierte);
+        Assert.Null(ConfigSyncService.ErsteSignaturZusammenfassung());
+    }
+
+    [Fact]
+    public async Task AufgezeichneteAbmeldung_AusserhalbDerFrist_WirdAbgelehnt()
+    {
+        var empfaenger = await StarteEmpfaenger();
+        await using var _ = empfaenger.Dienst;
+        new SettingsStore().Save(new OwnSettings { DeviceId = empfaenger.Id, CustomerGroupId = _kundengruppe });
+        new SharedConfigStore().Speichere(_vertrauen.PruefeEmpfangene(AdminKonfiguration(4, c => GeraeteDaten.Bestaetige(c, _geraetB.Id, _geraetB.Fingerabdruck)), null).Wert!);
+        var selbst = new List<KnownDeviceSummary>
+        {
+            new(_geraetB.Id, "PC-B", "B", "Raum", "1", Role.User, "", 0, null, LicenseOverride.None, null, true, DateTimeOffset.UtcNow),
+        };
+        var alt = DateTimeOffset.UtcNow - DiscoveryService.AbmeldungMaxAbweichung - TimeSpan.FromMinutes(5);
+        var abmeldung = Convert.ToBase64String(_vertrauen.SigniereAbmeldung(_geraetB.Id, alt));
+
+        await Sende(empfaenger.Port, Ankuendigung(_geraetB.Id, Role.User, selbst, abmeldung));
+        await WarteAufNaechsteMeldung(empfaenger);
+
+        Assert.False(new DeviceStore().Load().Single(d => d.DeviceId == _geraetB.Id).Removed);
+        // Gegenprobe: dieselbe Abmeldung mit frischem Zeitpunkt wirkt.
+        var frisch = Convert.ToBase64String(_vertrauen.SigniereAbmeldung(_geraetB.Id, DateTimeOffset.UtcNow));
+        await Sende(empfaenger.Port, Ankuendigung(_geraetB.Id, Role.User, selbst, frisch));
+        await WarteAufNaechsteMeldung(empfaenger);
+        Assert.True(new DeviceStore().Load().Single(d => d.DeviceId == _geraetB.Id).Removed);
+    }
+
     private sealed class Ablage(TestGeraet admin, TestGeraet geraet) : ISchluesselablage
     {
         public System.Security.Cryptography.ECDsa Oeffne(Schluesselzweck zweck) => (zweck == Schluesselzweck.Admin ? admin : geraet).Oeffne(zweck);

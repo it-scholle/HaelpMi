@@ -54,7 +54,11 @@ public sealed class KonfigurationsInhalt
             return Ablehnungsgrund.InhaltUngueltig;
         }
 
-        if (inhalt is null)
+        // Ein JSON-null überschreibt die Vorgabe der Eigenschaft, daher hier prüfen statt später abzustürzen.
+        if (inhalt is null || inhalt.Pflicht is null || inhalt.Konfiguration is null
+            || inhalt.Konfiguration.DeviceDirectory is null || inhalt.Konfiguration.DeviceStatus is null
+            || inhalt.Konfiguration.DeviceGroups is null || inhalt.Konfiguration.AlarmProfiles is null
+            || inhalt.Konfiguration.DeviceAssignments is null || inhalt.Konfiguration.UpdateRollout is null)
         {
             return Ablehnungsgrund.InhaltUngueltig;
         }

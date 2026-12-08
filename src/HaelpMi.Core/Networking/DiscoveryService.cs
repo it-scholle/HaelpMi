@@ -502,6 +502,14 @@ public sealed class DiscoveryService : IAsyncDisposable
             return;
         }
 
+        // Die Abmeldung hat keine Nonce und der Boot-Call ist im Klartext mitlesbar: ohne Frist ließe sie sich nach einer
+        // Neuinstallation des Geräts erneut einspielen und es als „deinstalliert“ markieren.
+        if ((DateTimeOffset.UtcNow - ergebnis.Wert.Zeitpunkt).Duration() > AbmeldungMaxAbweichung)
+        {
+            _audit?.Invoke($"discovery: Abmeldung von device={message.DeviceId} abgelehnt (Zeitpunkt außerhalb der Frist)");
+            return;
+        }
+
         if (devices.FirstOrDefault(d => d.DeviceId == message.DeviceId) is { } eintrag
             && (eintrag.RemovedSetAtUtc is null || ergebnis.Wert.Zeitpunkt > eintrag.RemovedSetAtUtc))
         {
@@ -522,6 +530,9 @@ public sealed class DiscoveryService : IAsyncDisposable
             _removedDeviceStore.Save(removedDevices);
         }
     }
+
+    /// <summary>Wie weit der Zeitpunkt einer signierten Abmeldung von der eigenen Uhr abweichen darf (Uhrenabweichung plus Übertragung).</summary>
+    public static TimeSpan AbmeldungMaxAbweichung { get; } = TimeSpan.FromMinutes(10);
 
     private string? SigniereAbmeldung(Guid deviceId, DateTimeOffset zeitpunkt)
     {

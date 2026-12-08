@@ -451,6 +451,30 @@ public partial class App : System.Windows.Application
         // Konfiguration. Der bisherige Weg (Geräteliste und Gossip) läuft für 0.46.1 zusätzlich weiter.
         void VeroeffentlicheGeraetedaten(Func<SharedConfig, SharedConfig> aendere) => _ = VeroeffentlicheGeraetedatenAsync(aendere);
 
+        // Vor der ersten Signatur sieht der Admin, was er beglaubigt: Die unsignierte Konfiguration stammt aus der 0.46.1-Zeit,
+        // in der jedes Nutzergerät sie verteilen konnte.
+        bool ErsteSignaturFreigegeben()
+        {
+            if (ConfigSyncService.ErsteSignaturZusammenfassung() is not { } zusammenfassung)
+            {
+                return true;
+            }
+
+            var antwort = MessageBox.Show(
+                $"Auf diesem PC liegt eine bisher unsignierte Konfiguration: {zusammenfassung}.\n\n" +
+                "Wenn Sie fortfahren, wird sie von diesem Admin-PC signiert und gilt danach auf allen Geräten dieses Kunden. " +
+                "Sie stammt aus der Zeit vor den signierten Konfigurationen und kann von jedem damaligen Gerät verändert worden sein.\n\n" +
+                "Prüfen Sie Gruppen und Alarm-Profile im Dashboard, bevor Sie bestätigen. Jetzt signieren?",
+                "HälpMi - Erste Signatur", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            if (antwort != MessageBoxResult.Yes)
+            {
+                return false;
+            }
+
+            ConfigSyncService.BestaetigeErsteSignatur();
+            return true;
+        }
+
         async Task VeroeffentlicheGeraetedatenAsync(Func<SharedConfig, SharedConfig> aendere)
         {
             if (KonfigurationsVertrauen.Aktuell is null)
@@ -460,6 +484,11 @@ public partial class App : System.Windows.Application
 
             try
             {
+                if (!await Dispatcher.InvokeAsync(ErsteSignaturFreigegeben))
+                {
+                    return;
+                }
+
                 await _configSync!.PublishDeviceDataAsync(aendere);
                 NotifyLocalAgentOfConfigChange();
             }
@@ -502,6 +531,11 @@ public partial class App : System.Windows.Application
             {
                 try
                 {
+                    if (!ErsteSignaturFreigegeben())
+                    {
+                        return sharedConfigStore.LoadOrCreate();
+                    }
+
                     var updated = await _configSync.PublishAsync(mutate, scopeKind, scopeId, field, oldValue, newValue);
                     _editLock.TouchActivity(scopeKind, scopeId); // Abschnitt 5: Auto-Freigabe erst nach 10 Min. OHNE Edit-Aktivität
                     NotifyLocalAgentOfConfigChange();

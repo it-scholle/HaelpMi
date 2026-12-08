@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Models;
@@ -160,15 +161,57 @@ public sealed class ConfigSyncService : IAsyncDisposable
     /// </summary>
     public static bool ErsteSignaturAusstehend => KonfigurationsVertrauen.Aktuell is not null && !SharedConfigStore.HatSignierte;
 
+    private static volatile bool _ersteSignaturBestaetigt;
+
+    /// <summary>Das Dashboard setzt dies, nachdem der Admin die Zusammenfassung aus <see cref="ErsteSignaturZusammenfassung"/> bestätigt hat.</summary>
+    public static void BestaetigeErsteSignatur() => _ersteSignaturBestaetigt = true;
+
+    /// <summary>
+    /// Zusammenfassung der unsignierten Konfiguration, die die nächste Veröffentlichung zum ersten Mal signieren würde;
+    /// <c>null</c>, wenn nichts zu bestätigen ist (schon signiert, keine Kundenwurzel, nichts Eigenes enthalten oder schon bestätigt).
+    /// </summary>
+    public static string? ErsteSignaturZusammenfassung()
+    {
+        if (!ErsteSignaturAusstehend || _ersteSignaturBestaetigt)
+        {
+            return null;
+        }
+
+        var alt = JsonFileStore.Load<SharedConfig>(AppPaths.SharedConfigFilePath);
+        if (alt is null)
+        {
+            return null;
+        }
+
+        var gruppen = alt.DeviceGroups.Count(g => g.Id != AppConstants.AllDevicesGroupId);
+        var inhalt = gruppen + alt.AlarmProfiles.Count + alt.DeviceAssignments.Count + alt.DeviceStatus.Count + alt.DeviceDirectory.Count;
+        return inhalt == 0
+            ? null
+            : $"{gruppen} Gruppen, {alt.AlarmProfiles.Count} Alarm-Profile, {alt.DeviceAssignments.Count} Zuordnungen";
+    }
+
     private SharedConfig Speichere(Func<SharedConfig, SharedConfig> mutate, out string previousSnapshotJson)
     {
         var vertrauen = KonfigurationsVertrauen.Aktuell;
+        if (vertrauen is not null && ErsteSignaturZusammenfassung() is { } unbestaetigt)
+        {
+            throw new CryptographicException(
+                $"Auf diesem PC liegt eine unsignierte Konfiguration ({unbestaetigt}), die noch nie von einem Admin bestätigt wurde. " +
+                "Im Dashboard die Zusammenfassung prüfen und bestätigen; sie stammt eventuell von einem Altgerät.");
+        }
+
         var bekannt = vertrauen is null ? null : _configStore.LadeSigniert();
         var current = _configStore.LoadOrCreate();
         previousSnapshotJson = System.Text.Json.JsonSerializer.Serialize(current);
 
         var updated = mutate(current);
-        updated.ConfigVersion = (int)Math.Max(current.ConfigVersion, bekannt?.Stand.Zaehler ?? 0) + 1;
+        var hoechster = Math.Max(current.ConfigVersion, bekannt?.Stand.Zaehler ?? 0);
+        if (hoechster >= int.MaxValue - 1)
+        {
+            throw new CryptographicException("Der Konfigurationszähler ist ausgeschöpft. Die Epoche der Vertrauensliste erhöhen (Install-Creator), dann zählt die Konfiguration neu.");
+        }
+
+        updated.ConfigVersion = (int)hoechster + 1;
         if (vertrauen is null)
         {
             _configStore.Save(updated);

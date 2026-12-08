@@ -79,7 +79,20 @@ Installationen ohne Kundenwurzel (Test-Installer, die direkt mit ISCC gebaut wur
 Zwei Konfigurationen mit gleichem Zähler: höhere Epoche gewinnt, dann der spätere signierte Zeitpunkt, dann die größere
 Geräte-ID des Unterzeichners. Die Entscheidung hängt nie an der PC-Uhr.
 
+## Fail-closed und erste Signatur
+
+- Hat die Installation eine Kundenwurzel, ist aber `deployment.json` unlesbar oder die Vertrauensliste fehlt oder gilt nicht, ist das Gerät
+  gesperrt: Es lehnt alle signierten Angaben ab und fällt nie auf den Stand von 0.46.1 zurück (Warnung im Betriebs-Log). Der Zustand wird
+  alle 15 s neu geprüft. Fehlt `deployment.json` ganz, gilt das als Umgebung ohne Kundenwurzel.
+- Die erste Signatur einer bisher unsignierten Konfiguration (aus der 0.46.1-Zeit oder lokal geschrieben) verlangt im Dashboard eine
+  Bestätigung mit Zusammenfassung; ohne sie wirft die Veröffentlichung eine Meldung mit Lösungsweg. Das deckt auch den Fall ab, dass jemand
+  `shared-config.signiert` löscht und damit den Rückfall auf die Anzeigekopie erzwingt.
+- Eine signierte Abmeldung gilt nur, wenn ihr Zeitpunkt höchstens 10 Minuten von der eigenen Uhr abweicht (kein Wiedereinspielen nach einer Neuinstallation).
+
 ## Bekannte Grenzen
 
 - Lokale Nutzer können eine ältere, gültig signierte Konfiguration zurücklegen. Der nächste Abgleich ersetzt sie (Plan, Abschnitt A).
 - Signierte Alarme und Boot-Calls folgen mit AP 10 und 11. Bis dahin kann ein Gerät weiter falsche Alarme senden.
+- Zwei Prozesse (Agent und Dashboard) schreiben die Datei ohne gemeinsame Sperre; ein Rollback-Fenster bis zum nächsten Abgleich ist möglich. Zwei Admins, die gleichzeitig Gerätestatus veröffentlichen, entscheiden über die Gleichstandregel; der Verlierer wiederholt seine Änderung.
+- Die Admin-Peers für die Bearbeitungssperre stammen weiter aus der unsignierten Rolle (Anzeige); ein Nutzergerät kann Sperren verzögern, aber nichts signieren (AP 10/11).
+- Eine unsignierte UDP-Ankündigung kann einen Abruf (bis 2 MiB) bei dem genannten Gerät auslösen; ein Limit je Peer folgt gesondert.
