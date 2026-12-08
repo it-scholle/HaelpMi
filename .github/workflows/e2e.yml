@@ -256,7 +256,8 @@ jobs:
           & $env:ISCC @gemeinsam "/O$q\installer\UserInstallerPayload" /FHaelpMi-User-Setup "$q\installer\HaelpMi.iss"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if (-not (Test-Path "$q\installer\UserInstallerPayload\HaelpMi-User-Setup.exe")) { throw 'User-Installer fehlt in installer\UserInstallerPayload, der Admin-Installer würde ohne ihn scheitern.' }
-          & $env:ISCC @gemeinsam "/O$PWD\e2e-installer\admin" /FHaelpMi-Admin-Setup "$q\installer\HaelpMi-Admin.iss"
+          # Ohne Schlüssel und Passwort, bis die Testfälle das Passwort eingeben können.
+          & $env:ISCC @gemeinsam /DTestOhnePasswort "/O$PWD\e2e-installer\admin" /FHaelpMi-Admin-Setup "$q\installer\HaelpMi-Admin.iss"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path e2e-installer/user | Out-Null
           Copy-Item "$q\installer\UserInstallerPayload\HaelpMi-User-Setup.exe" e2e-installer/user/

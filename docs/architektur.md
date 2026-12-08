@@ -42,7 +42,7 @@ mit Windows-Rechten zu tun haben; ein Windows-Standardnutzer kann App-Admin sein
 | `HaelpMi.Agent` | WinExe (WPF + WinForms-Tray) | Hintergrundprozess: Listener, Sender, Hotkeys, Tray |
 | `HaelpMi.Config` | WinExe (WPF) | Konfigurationsfenster bzw. Admin-Dashboard, separater Prozess |
 | `HaelpMi.Notify` | WinExe (WinForms, ohne ProjectReference) | Zeigt den neutralen Wartungshinweis (Titel und Text als Argumente) und beendet sich |
-| `HaelpMi.InstallCreator` | WinExe (WPF, Entwickler-Tool) | Baut pro Kunde den Admin-Installer (ruft `ISCC.exe`), erzeugt Kunden-/Gruppen-ID, Installer-Passwort, Lizenzdateien. Bewusst ohne Referenz auf Core/UI |
+| `HaelpMi.InstallCreator` | WinExe (WPF, Entwickler-Tool) | Baut pro Kunde den Admin-Installer (ruft `ISCC.exe`), erzeugt Kunden-/Gruppen-ID, Kundenwurzel, Beitrittsschlüssel, Vertrauensliste, Installer-Passwort und Lizenzdateien. Bewusst ohne Referenz auf Core/UI |
 | `HaelpMi.UpdateService` | Windows-Dienst (Worker, LocalSystem) | Install/Test/Swap/Deinstall bei Auto-Updates, nur per lokaler Named Pipe |
 | `HaelpMi.UpdateSigner` | CLI-Tool | Erzeugt das Update-Schlüsselpaar, signiert Update-Pakete; läuft nie beim Kunden |
 
@@ -152,8 +152,8 @@ Getrennte Schlüssel, nie verwechseln oder zusammenlegen (Regeln: `AGENTS.md` Te
 |---|---|---|
 | 1 | Kunden-Lizenzsignatur (Ed25519) | im Install-Creator erzeugt und signiert |
 | 2 | Update-Signatur (Ed25519, eigener Schlüssel) | implementiert, auf `release-1.0-MVP` inaktiv; eingebetteten Public Key vor Reaktivierung prüfen |
-| 3 | Installer-Passwort pro Kunde | kein Schlüsselpaar, optionales Inno-Setup-Passwort |
-| 4 | Kundenwurzel, Beitritts-, Geräte- und Admin-Schlüssel (ECDSA P-256) | Prüfkern in `HaelpMi.Core/Vertrauen`, noch von keinem Programmteil genutzt; Formate: `docs/wissen/vertrauenskern.md` |
+| 3 | Passwort des Admin-Installers | kein Schlüsselpaar; Pflicht, je Build zufällig erzeugt und nirgends gespeichert; verschlüsselt die Dateien im Installer |
+| 4 | Kundenwurzel, Beitritts-, Geräte- und Admin-Schlüssel (ECDSA P-256) | Kundenwurzel und Beitrittsschlüssel erzeugt der Install-Creator (geheime Wurzel nur im Tresor, Beitrittsschlüssel im Installer: `docs/wissen/installer-schluessel.md`). Prüfkern in `HaelpMi.Core/Vertrauen`, noch von keinem Programmteil genutzt; Formate: `docs/wissen/vertrauenskern.md` |
 
 ## Externe Abhängigkeiten
 

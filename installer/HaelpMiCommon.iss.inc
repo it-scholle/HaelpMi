@@ -50,14 +50,8 @@
   #define LicensePublicKeyHex "0000000000000000000000000000000000000000000000000000000000000000"
 #endif
 
-; Optionales Installer-Passwort (kein Schlüsselpaar - siehe CLAUDE.md Lizenz & Secrets,
-; Punkt 3): schützt nur den Installer selbst vor versehentlichem/unbefugtem Ausführen,
-; keine Kryptografie. Leer = kein Passwortschutz (siehe Password=-Zeile im jeweiligen
-; [Setup]-Abschnitt); der Install-Creator setzt es per /DInstallerPassword=... nie zentral
-; gespeichert, nur transient für diesen ISCC-Aufruf.
-#ifndef InstallerPassword
-  #define InstallerPassword ""
-#endif
+; Beitrittsschlüssel, Vertrauensliste und Passwort des Admin-Installers.
+#include "HaelpMiBaudaten.iss.inc"
 
 [Languages]
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"

@@ -11,7 +11,7 @@ siehe_auch: [entwickler-bauen-und-installieren]
 
 # Kundendaten in Vaultwarden
 
-Der Install-Creator speichert Kunden, Lizenzen, Signaturschlüssel und die Liste der gebauten Installer
+Der Install-Creator speichert Kunden, Lizenzen, Signaturschlüssel, Kundenwurzeln mit Beitrittsschlüsseln und die Liste der gebauten Installer
 ausschließlich in deinem Vaultwarden. Vorhandene Schlüssel liest er von dort und verwendet sie weiter,
 neue hinterlegt er sofort dort. Auf dem Rechner bleibt davon nichts, auch keine verschlüsselte Kopie.
 
@@ -106,6 +106,21 @@ Prüfung fehlerfrei war. Gelöscht werden nur die Dateien im ausgewählten Ordne
 
 Auf SSDs und USB-Sticks können trotz Überschreiben Reste bleiben. Sicher ist nur ein verschlüsseltes
 Laufwerk (BitLocker).
+
+## Kundenwurzel und Beitrittsschlüssel
+Beim nächsten Installer für einen Kunden erzeugt das Programm einmalig dessen Kundenwurzel, zwei Beitrittsschlüssel
+(User und Admin) und die Vertrauensliste und speichert sie in Vaultwarden. Danach verwendet es sie immer wieder.
+Kundengruppe und Lizenzschlüssel eines Bestandskunden bleiben gleich. Du musst dafür nichts tun.
+
+Ab dann speichert das Programm im Format 2. Ein älterer Install-Creator kann den Bestand nicht mehr öffnen und
+meldet „neuere Format“. Aktualisiere deshalb alle Rechner, auf denen du Installer baust.
+
+Die geheime Kundenwurzel verlässt Vaultwarden nur in den Arbeitsspeicher. Die Beitrittsschlüssel und das Passwort
+liegen während des Kompilierens kurz als Dateien im Temp-Ordner, nur für dich lesbar. Das Programm löscht sie danach,
+auch nach einem Fehler. Nach einem Absturz oder Stromausfall holt es das beim nächsten Start nach.
+
+Meldet das Programm „beschädigt“, lade die Kundendaten neu. Hilft das nicht, stelle Vaultwarden aus der Sicherung
+wieder her.
 
 ## Im Alltag
 - Jede Änderung wird sofort gespeichert. Einen Speichern-Knopf gibt es nicht.

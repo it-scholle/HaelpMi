@@ -52,51 +52,8 @@
                                FontWeight="SemiBold" TextWrapping="Wrap" FontSize="12" />
                     <TextBox x:Name="CustomerNumberBox" Margin="0,6,0,16" />
 
-                    <TextBlock Text="Admin-Installer-Passwort (Pflicht außer bei Test-Installer)" FontWeight="SemiBold" FontSize="12" />
-                    <Grid Margin="0,6,0,4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <!-- Bugfix 06.08.2026 (Fehlerbericht "Kopieren wirft immer noch einen
-                             Error", zweite Runde): PasswordBox UND ein normales TextBox liegen
-                             übereinander in derselben Zelle, per Häkchen umgeschaltet - der
-                             bisherige Fallback-Text ("Passwort manuell markieren/kopieren")
-                             war schlicht nicht umsetzbar, WPFs PasswordBox blockt Strg+C
-                             absichtlich (Schutz gegen Mitlesen). Mit "anzeigen" gibt es jetzt
-                             einen echten Weg, das Passwort notfalls von Hand zu kopieren, wenn
-                             die automatische Zwischenablage (wieder) an hartnäckiger
-                             VM-Synchronisation scheitert. -->
-                        <PasswordBox Grid.Column="0" x:Name="PasswordBox" Margin="0,0,8,0" PasswordChanged="PasswordBox_PasswordChanged" />
-                        <TextBox Grid.Column="0" x:Name="PasswordRevealBox" Margin="0,0,8,0" Visibility="Collapsed" TextChanged="PasswordRevealBox_TextChanged" />
-                        <!-- Nutzerwunsch 09.08.2026: die drei Buttons werden Icon-only (siehe
-                             haelpmi-icon-button-preference-Notiz) - gezeichnete Vektorformen statt
-                             Text, aus demselben Grund wie beim "+"/"-" im Admin-Dashboard
-                             (NewProfileButton/DeleteProfileIconButton): Font-Metriken/Emoji-
-                             Glyphen sind in schmalen Buttons nicht zuverlässig genug, ein
-                             gezeichnetes Icon dagegen immer scharf und größenunabhängig.
-                             Width/Height=32, Padding=0: gleiches Muster wie dort. -->
-                        <Button Grid.Column="1" x:Name="RevealPasswordToggle" Width="32" Height="32" Padding="0" Margin="0,0,8,0"
-                                ToolTip="Passwort anzeigen (zum manuellen Markieren/Kopieren, falls die Zwischenablage nicht mitmacht)"
-                                AutomationProperties.Name="Passwort anzeigen" Click="RevealPasswordToggle_Click">
-                            <Grid Width="16" Height="16">
-                                <!-- Auge geöffnet: Standardzustand (Passwort verborgen), Klick zeigt es an. -->
-                                <ContentControl x:Name="EyeOpenIcon" Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.Eye}" Width="16" Height="16" Foreground="{StaticResource TextPrimaryBrush}" />
-                                <!-- Auge durchgestrichen: Passwort ist sichtbar, Klick verbirgt es wieder. -->
-                                <ContentControl x:Name="EyeClosedIcon" Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.EyeOff}" Width="16" Height="16" Foreground="{StaticResource TextPrimaryBrush}" Visibility="Collapsed" />
-                            </Grid>
-                        </Button>
-                        <Button Grid.Column="2" x:Name="GeneratePasswordButton" Width="32" Height="32" Padding="0" Margin="0,0,8,0"
-                                ToolTip="Zufälliges Passwort generieren" AutomationProperties.Name="Passwort generieren" Click="GeneratePasswordButton_Click">
-                            <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.Dices}" Width="16" Height="16" Foreground="{StaticResource TextPrimaryBrush}" />
-                        </Button>
-                        <Button Grid.Column="3" x:Name="CopyPasswordButton" Width="32" Height="32" Padding="0"
-                                ToolTip="Passwort in die Zwischenablage kopieren" AutomationProperties.Name="Passwort kopieren" Click="CopyPasswordButton_Click">
-                            <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.Copy}" Width="16" Height="16" Foreground="{StaticResource TextPrimaryBrush}" />
-                        </Button>
-                    </Grid>
+                    <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap"
+                               Text="Das Passwort für den Admin-Installer erzeugt das Programm. Es erscheint nach dem Erstellen hier unten." />
                 </StackPanel>
             </Border>
 
@@ -114,6 +71,29 @@
                     <TextBlock Text="Admin-Installer erstellt" FontWeight="SemiBold" FontSize="13" />
                     <TextBlock x:Name="LastBuildFileText" Foreground="{StaticResource TextSecondaryBrush}"
                                FontSize="11" TextWrapping="Wrap" Margin="0,4,0,12" />
+                    <TextBlock Text="Passwort für diesen Installer" FontWeight="SemiBold" FontSize="12" />
+                    <Grid Margin="0,6,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0" x:Name="LastBuildPasswordBox" IsReadOnly="True" FontFamily="Consolas" Margin="0,0,8,0"
+                                 AutomationProperties.Name="Passwort für diesen Installer" />
+                        <Button Grid.Column="1" x:Name="RevealPasswordToggle" Width="32" Height="32" Padding="0" Margin="0,0,8,0"
+                                ToolTip="Passwort anzeigen" AutomationProperties.Name="Passwort anzeigen" Click="RevealPasswordToggle_Click">
+                            <Grid Width="16" Height="16">
+                                <ContentControl x:Name="EyeOpenIcon" Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.Eye}" Width="16" Height="16" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <ContentControl x:Name="EyeClosedIcon" Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.EyeOff}" Width="16" Height="16" Foreground="{StaticResource TextPrimaryBrush}" Visibility="Collapsed" />
+                            </Grid>
+                        </Button>
+                        <Button Grid.Column="2" x:Name="CopyPasswordButton" Width="32" Height="32" Padding="0"
+                                ToolTip="Passwort in die Zwischenablage kopieren" AutomationProperties.Name="Passwort kopieren" Click="CopyPasswordButton_Click">
+                            <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.Copy}" Width="16" Height="16" Foreground="{StaticResource TextPrimaryBrush}" />
+                        </Button>
+                    </Grid>
+                    <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"
+                               Text="Bitte jetzt kopieren und getrennt vom Installer weitergeben. Es wird nirgends gespeichert; geht es verloren, hilft nur ein neuer Installer." />
                     <Button x:Name="LastBuildShowButton" Content="Anzeigen" HorizontalAlignment="Left"
                             Padding="14,6" Click="LastBuildShowButton_Click" />
                 </StackPanel>

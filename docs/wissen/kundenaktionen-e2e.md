@@ -34,7 +34,7 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | I11 | Deinstallation über Startmenü „HälpMi entfernen“, Rückfrage „Einstellungen entfernen?“ → Nein: Programm, Aufgabe und Startmenü weg, `settings.json` bleibt | beide | T32 (B; Skript gemeinsam) | Kundenweg |
 | I12 | Neuinstallation nach I11 per Doppelklick: Raum-Seite übersprungen, Geräte-ID gleich | beide | T32 (B; Skript gemeinsam) | Kundenweg |
 | I13 | Deinstallation wie I11, Rückfrage → Ja: alles entfernt (Programm, Daten, Aufgabe, Firewall-Regeln); ebenso über den Hinweis „Jetzt deinstallieren“ | beide | T32 (B, danach Neuinstallation mit Raum-Seite), T37 (C) | Kundenweg |
-| I14 | Installer mit Kundenpasswort (optional) | beide | – | Lücke: braucht eine eigene Installer-Variante im Build-Job (Entscheidung offen) |
+| I14 | Admin-Installer mit Passwort (Pflicht; der User-Installer hat keines) | Admin | – | Lücke: E2E baut den Admin-Installer mit `/DTestOhnePasswort`, bis die Testfälle das Passwort eingeben (#320) |
 | I15 | Autostart bei Windows-Anmeldung | beide | T1 prüft die Aufgabe, die Tests starten sie per `schtasks /Run` | Ausnahme: eine echte Ab-/Anmeldung trennt die Runner-Sitzung; Handtest 9e |
 | I16 | UAC-Abfrage beim Start des Installers | beide | – | Ausnahme: auf den Test-VMs erhöht Windows ohne Abfrage (`ConsentPromptBehaviorAdmin=0`), die Abfrage läuft auf dem sicheren Desktop und ist nicht automatisierbar |
 | I17 | Admin-Setup über eine User-Installation per Doppelklick (Rollenwechsel): Geräte-ID und Raum bleiben, Haken, Tray, Startmenü und Einstellungsfenster öffnen das Dashboard | Admin | T38 (A) | Kundenweg |

@@ -33,11 +33,12 @@ public partial class App : System.Windows.Application
             CrashLogger.Log("DispatcherUnhandledException", args.Exception);
             // Ein Entwickler-Werkzeug, das mitten in einer Kunden-Auslieferung wegstirbt,
             // ist schlimmer als eines, das nach einem geloggten Fehler einfach weiterläuft -
-            // eingetragener Kundenname/Passwort im Fenster bleiben so erhalten.
+            // eingetragener Kundenname und Passwort des letzten Installers bleiben so erhalten.
             args.Handled = true;
         };
 
-        _ = Task.Run(BwResteLoeschenAsync);
+        _ = Task.Run(() => ResteLoeschenAsync("Reste der Bitwarden-CLI löschen", () => BwProzess.ResteLoeschenAsync(Path.GetTempPath(), BwResteMindestalter)));
+        _ = Task.Run(() => ResteLoeschenAsync("Schlüsseldateien eines abgebrochenen Builds löschen", () => Baudaten.ResteLoeschenAsync(Path.GetTempPath())));
 
         try
         {
@@ -69,11 +70,11 @@ public partial class App : System.Windows.Application
         }
     }
 
-    private static async Task BwResteLoeschenAsync()
+    private static async Task ResteLoeschenAsync(string vorgang, Func<Task<List<string>>> loeschen)
     {
         try
         {
-            var geblieben = await BwProzess.ResteLoeschenAsync(Path.GetTempPath(), BwResteMindestalter);
+            var geblieben = await loeschen();
             if (geblieben.Count > 0)
             {
                 throw new InvalidOperationException($"Nicht gelöscht: {string.Join(", ", geblieben)}");
@@ -81,7 +82,7 @@ public partial class App : System.Windows.Application
         }
         catch (Exception ex)
         {
-            CrashLogger.Log("Reste der Bitwarden-CLI löschen", ex);
+            CrashLogger.Log(vorgang, ex);
         }
     }
 

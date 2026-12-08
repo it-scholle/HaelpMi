@@ -180,9 +180,13 @@ public class KundenSpeicherTests
     }
 
     [Theory]
-    [InlineData("""{"Version":2,"Produktiv":{},"Test":{}}""", "neuere Format 2")]
+    [InlineData("""{"Version":3,"Produktiv":{},"Test":{}}""", "neuere Format 3")]
     [InlineData("""{"Version":1,"Produktiv":null,"Test":{}}""", "beschädigt")]
     [InlineData("""{"Version":1,"Produktiv":{"Kunden":null},"Test":{}}""", "beschädigt")]
+    [InlineData("""{"Version":0,"Produktiv":{},"Test":{}}""", "beschädigt")]
+    [InlineData("""{"Version":2,"Produktiv":{"Vertrauen":null},"Test":{}}""", "beschädigt")]
+    [InlineData("""{"Version":2,"Produktiv":{"Vertrauen":[null]},"Test":{}}""", "beschädigt")]
+    [InlineData("""{"Version":2,"Produktiv":{"Vertrauen":[{"Wurzel":null}]},"Test":{}}""", "beschädigt")]
     [InlineData("""{"Geheim":""", "beschädigt")]
     [InlineData("", "beschädigt")]
     public void AusJson_LehntUnlesbareStaendeAb_OhneInhaltPreiszugeben(string json, string erwartet)

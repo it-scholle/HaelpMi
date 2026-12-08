@@ -51,8 +51,8 @@ Icons sind Dekoration. Ein Button, der nur ein Icon zeigt, braucht `AutomationPr
 | `icons/lucide/minus.svg` | `Icon.Minus` | löschen (mit Rückgängig) | „Alarm-Profil löschen“ | Rechteck | „Alarm-Profil löschen“ |
 | `icons/lucide/power.svg` | `Icon.Power` | als deinstalliert markieren | Geräteliste im Admin-Dashboard | Ellipse + Linie | „Als deinstalliert markieren“ |
 | `icons/lucide/eye.svg` | `Icon.Eye` | Passwort anzeigen | Install-Creator | zwei Ellipsen | „Passwort anzeigen“ |
-| `icons/lucide/eye-off.svg` | `Icon.EyeOff` | Passwort verbergen | Install-Creator | Ellipsen + Linie | „Passwort anzeigen“ (Umschalter) |
-| `icons/lucide/dices.svg` | `Icon.Dices` | zufällig erzeugen | Install-Creator, „Passwort generieren“ | zwei Rahmen mit Punkten | „Passwort generieren“ |
+| `icons/lucide/eye-off.svg` | `Icon.EyeOff` | Passwort verbergen | Install-Creator | Ellipsen + Linie | „Passwort verbergen“ (Umschalter) |
+| `icons/lucide/dices.svg` | `Icon.Dices` | zufällig erzeugen | derzeit nicht verwendet | zwei Rahmen mit Punkten | „Passwort generieren“ |
 | `icons/lucide/copy.svg` | `Icon.Copy` | in die Zwischenablage kopieren | Install-Creator, „Passwort kopieren“ | zwei Rahmen | „Passwort kopieren“ |
 
 ## Farben (`xaml/Design.xaml`)

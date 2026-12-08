@@ -84,7 +84,7 @@ public sealed class VaultwardenTests(VaultwardenServer server) : IClassFixture<V
         var zweiterRechner = await AnmeldenAsync(konto);
         Kundenkreis? gebaut = null;
         var installer = await InstallerAblauf.ErstellenAsync(zweiterRechner.Speicher,
-            new InstallerAuftrag(false, 10007, Kundenname, altesPaar.CustomerGroupId, "1.0.0"), ausgabe, (kreis, ordner) =>
+            new InstallerAuftrag(false, 10007, Kundenname, altesPaar.CustomerGroupId, "1.0.0"), ausgabe, zweiterRechner.Temp, _ => Task.FromResult(true), (kreis, _, ordner) =>
             {
                 gebaut = kreis;
                 return Bauen(ordner);
@@ -106,7 +106,7 @@ public sealed class VaultwardenTests(VaultwardenServer server) : IClassFixture<V
         Assert.Equal(alteLizenz.LizenzId, Assert.Single(imTresor.Builds).LizenzId);
 
         // Von den Rechnern bleibt nur der Installer; nach dem Abmelden geht nichts mehr.
-        Assert.Equal([installer!], Directory.GetFiles(_wurzel, "*", SearchOption.AllDirectories));
+        Assert.Equal([installer!.Pfad], Directory.GetFiles(_wurzel, "*", SearchOption.AllDirectories));
         Assert.Empty(Directory.GetFileSystemEntries(zweiterRechner.Temp));
         await Assert.ThrowsAsync<TresorException>(() => zweiterRechner.Speicher.LadenAsync());
     }
@@ -186,7 +186,7 @@ public sealed class VaultwardenTests(VaultwardenServer server) : IClassFixture<V
 
         try
         {
-            await Assert.ThrowsAsync<TresorException>(() => InstallerAblauf.ErstellenAsync(rechner.Speicher, auftrag, ausgabe, async (kreis, ordner) =>
+            await Assert.ThrowsAsync<TresorException>(() => InstallerAblauf.ErstellenAsync(rechner.Speicher, auftrag, ausgabe, rechner.Temp, _ => Task.FromResult(true), async (kreis, _, ordner) =>
             {
                 ersterVersuch = kreis;
                 await server.AusschaltenAsync();
@@ -195,7 +195,7 @@ public sealed class VaultwardenTests(VaultwardenServer server) : IClassFixture<V
             Assert.Empty(Directory.GetFileSystemEntries(ausgabe));
 
             var kompiliert = false;
-            await Assert.ThrowsAsync<TresorException>(() => InstallerAblauf.ErstellenAsync(rechner.Speicher, auftrag, ausgabe, (_, ordner) =>
+            await Assert.ThrowsAsync<TresorException>(() => InstallerAblauf.ErstellenAsync(rechner.Speicher, auftrag, ausgabe, rechner.Temp, _ => Task.FromResult(true), (_, _, ordner) =>
             {
                 kompiliert = true;
                 return Bauen(ordner);
@@ -210,13 +210,14 @@ public sealed class VaultwardenTests(VaultwardenServer server) : IClassFixture<V
         }
 
         Kundenkreis? zweiterVersuch = null;
-        var installer = await InstallerAblauf.ErstellenAsync(rechner.Speicher, auftrag, ausgabe, (kreis, ordner) =>
+        var installer = await InstallerAblauf.ErstellenAsync(rechner.Speicher, auftrag, ausgabe, rechner.Temp, _ => Task.FromResult(true), (kreis, _, ordner) =>
         {
             zweiterVersuch = kreis;
             return Bauen(ordner);
         });
-        Assert.Equal(Path.Combine(ausgabe, Dateiname), installer);
+        Assert.Equal(Path.Combine(ausgabe, Dateiname), installer!.Pfad);
         Assert.Equal((ersterVersuch!.CustomerGroupId, ersterVersuch.PublicKeyHex), (zweiterVersuch!.CustomerGroupId, zweiterVersuch.PublicKeyHex));
+        Assert.Equal(ersterVersuch.Beitritt.Kundenwurzel, zweiterVersuch.Beitritt.Kundenwurzel);
         Assert.Single((await AnmeldenAsync(konto)).Speicher.Daten.Produktiv.Builds);
     }
 
