@@ -5,13 +5,14 @@ namespace HaelpMi.InstallCreator.Tests;
 public class ClipboardCopierTests
 {
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Vertrauliches_BleibtAusDemZwischenablageverlauf(bool vertraulich)
+    [InlineData("erfunden", true)]
+    [InlineData("erfunden", false)]
+    [InlineData("", false)]
+    public void Vertrauliches_BleibtAusDemZwischenablageverlauf(string text, bool vertraulich)
     {
-        var inhalt = ClipboardCopier.Inhalt("erfunden", vertraulich);
+        var inhalt = ClipboardCopier.Inhalt(text, vertraulich);
 
-        Assert.Equal("erfunden", inhalt.GetText());
+        Assert.Equal(text, inhalt.GetText());
         Assert.Equal(vertraulich, inhalt.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing"));
     }
 }

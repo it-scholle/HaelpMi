@@ -70,7 +70,8 @@ internal static class ClipboardCopier
     internal static System.Windows.Forms.DataObject Inhalt(string text, bool vertraulich)
     {
         var inhalt = new System.Windows.Forms.DataObject();
-        inhalt.SetText(text);
+        // Nicht SetText: Das wirft bei leerem Text, und eine Ausnahme auf dem Kopier-Thread beendet das Programm.
+        inhalt.SetData(System.Windows.Forms.DataFormats.UnicodeText, text);
         if (vertraulich)
         {
             // Windows wertet nur aus, dass dieses Format vorhanden ist.

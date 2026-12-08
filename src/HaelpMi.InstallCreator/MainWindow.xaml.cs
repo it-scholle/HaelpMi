@@ -77,6 +77,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        var wurdeGebaut = _installerWirdGebaut;
         if (_installerWirdGebaut && !_buildWirdEingetragen && System.Windows.MessageBox.Show(
                 "Es wird gerade ein Installer erstellt. Beim Schließen wird das abgebrochen. Trotzdem schließen?",
                 "HälpMi Install-Creator", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
@@ -100,6 +101,12 @@ public partial class MainWindow : Window
             _schliessenNachAbbruch = true;
             Log("Wird abgebrochen. Das Fenster schließt sich gleich ...");
             BuildProzessBeenden();
+        }
+        else if (wurdeGebaut)
+        {
+            e.Cancel = true;
+            System.Windows.MessageBox.Show("Der Build ist inzwischen beendet. Das Programm bleibt offen, damit du das Passwort kopieren oder die Meldungen lesen kannst.",
+                "HälpMi Install-Creator", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         else if (_speicher.Beschaeftigt)
         {
@@ -899,6 +906,12 @@ public partial class MainWindow : Window
     {
         if (((System.Windows.FrameworkElement)sender).DataContext is LicenseHistoryItem item)
         {
+            if (string.IsNullOrEmpty(item.KeyText))
+            {
+                System.Windows.MessageBox.Show("Zu dieser alten Lizenz ist kein Schlüsseltext gespeichert. Bitte eine neue Lizenz erstellen.",
+                    "HälpMi Install-Creator", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
             await CopyLicenseKeyTextWithFeedback(item.KeyText, sender as System.Windows.Controls.Primitives.ButtonBase);
         }
     }
