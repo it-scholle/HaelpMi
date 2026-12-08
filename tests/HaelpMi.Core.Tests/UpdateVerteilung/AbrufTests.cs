@@ -87,7 +87,17 @@ public sealed class AbrufTests : IDisposable
             await client.ConnectAsync(_admin.Endpoint.Address, _admin.Endpoint.Port);
             await using var stream = client.GetStream();
             await stream.WriteAsync(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 1, 2, 3 }, Ct);
-            Assert.Equal(0, await stream.ReadAsync(new byte[16], Ct));
+            // Unter Windows kommt statt des Verbindungsendes ein Zurücksetzen der Verbindung; beides heißt „abgelehnt“.
+            var answered = 0;
+            try
+            {
+                answered = await stream.ReadAsync(new byte[16], Ct);
+            }
+            catch (IOException)
+            {
+            }
+
+            Assert.Equal(0, answered);
         }
 
         Assert.True((await _user.Client.GetApprovalAsync(_admin.Endpoint, Ct)).Ok);
