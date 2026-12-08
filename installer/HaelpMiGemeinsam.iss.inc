@@ -279,9 +279,12 @@ begin
   if not DirExists(Ordner) then
     ForceDirectories(Ordner);
   RunSystemTool('icacls.exe', '"' + Ordner + '" /setowner *S-1-5-32-544 /T /L /Q', 'Besitzer des Update-Ordners setzen');
-  // Erst zurücksetzen: /grant:r ersetzt nur die genannten Konten, ein von Hand gesetzter Eintrag für andere bliebe sonst stehen.
+  // Erst alles unterhalb auf die Vererbung zurücksetzen: /grant:r ersetzt nur die genannten Konten, ein von Hand gesetzter Eintrag für andere
+  // bliebe sonst stehen. Danach die Rechte nur am Ordner setzen und vererben lassen; ein /T beim Entziehen der Vererbung ließe Dateien
+  // ohne Rechte zurück (der Dienst könnte seine eigenen Dateien nicht mehr lesen).
   RunSystemTool('icacls.exe', '"' + Ordner + '" /reset /T /L /Q', 'Rechte des Update-Ordners zurücksetzen');
-  RunSystemTool('icacls.exe', '"' + Ordner + '" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F /T /L /Q', 'Rechte des Update-Ordners setzen');
+  RunSystemTool('icacls.exe', '"' + Ordner + '" /inheritance:r /Q', 'Vererbung des Update-Ordners trennen');
+  RunSystemTool('icacls.exe', '"' + Ordner + '" /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F /Q', 'Rechte des Update-Ordners setzen');
 end;
 
 // Legt den Dienst an oder gleicht einen vorhandenen an (Pfad, Startart, Konto); beides ist wiederholbar. Ein "sc"-Argument
