@@ -51,8 +51,14 @@ Stand: 2026-12-08
 - InstallCreator (#319, AP 2): Kundenwurzel, Beitrittsschlüssel und Vertrauensliste je Kundengruppe im Tresor (Schema 2),
   Schlüssel in den Installern, Pflichtpasswort für den Admin-Installer.
 - Schlüssel und Ausweise bei der Installation (#320, AP 3): Jeder PC bekommt einen eigenen Schlüssel und Ausweis, der Admin-Schlüssel gehört dem im
-  Installer bestätigten Windows-Konto, der Installationsordner ist fest. Signiert wird damit noch nichts (AP 4). Offen: Sammel-E2E
+  Installer bestätigten Windows-Konto, der Installationsordner ist fest. Signiert wird damit noch nichts (AP 4, siehe unten). Offen: Sammel-E2E
   (T41, T42 noch nie gelaufen) und der Handtest mit fremdem Administrator (Alpha-Testplan). `docs/wissen/installer-schluessel.md`.
+- Signierte Konfiguration mit Deaktivierung (#321, AP 4, #15): Konfiguration, Gerätestatus und Geräteverzeichnis gelten nur mit der
+  Signatur eines Admin-Geräts; geprüft beim Empfang und beim Laden von der Platte, Replay- und Konfliktregel (#184),
+  signierte Abmeldung bei der Deinstallation, gemischter Betrieb mit 0.46.1. `docs/wissen/signierte-konfiguration.md`.
+  Offen: Oberfläche (Erste Signatur, Bestätigung neuer Geräte) wartet auf die Abnahme des Mockups
+  `docs/wissen/mockup-signierte-konfiguration.md`; Sammel-E2E (T43 ff. noch nie gelaufen); Zählung bestätigter Geräte in den
+  Update-Wellen baut AP 7 (#324) ein. Rolle `Role` ist weiter Selbstauskunft in Boot-Calls und Lizenzkontingent (AP 11).
 - E2E deckt die Kundenaktionen über den Kundenweg ab (#259): Installation, Reparatur, Update vom
   Kundenstand 0.46.1, Downgrade, Deinstallation über das Startmenü, Tray, Einstellungen und die
   Dashboard-Aktionen laufen per Doppelklick bzw. Klick (T1, T28 bis T40). Inventar mit Abdeckung,

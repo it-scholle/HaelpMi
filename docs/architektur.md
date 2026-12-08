@@ -98,6 +98,11 @@ Kein Save-Button: bei Blur eines gültig ausgefüllten Pflichtfelds wird gespeic
 (51503) und laden sie im laufenden Prozess neu (Hot-Reload). Jede Änderung landet in der
 Änderungshistorie mit Undo.
 
+Auf Installationen mit Kundenwurzel (ab 1.0) gilt nur eine signierte Konfiguration: Das Admin-Gerät signiert sie mit seinem
+Admin-Schlüssel, jedes Gerät prüft beim Empfang und bei jedem Laden von der Platte (`shared-config.signiert`). Gerätestatus
+(Deaktivierung, „deinstalliert“, „gelöscht“) und das Geräteverzeichnis stehen in der Konfiguration; Gossip und unsignierte
+Boot-Calls ändern sie dort nicht mehr. Ablauf, Formate und gemischter Betrieb mit 0.46.1: `docs/wissen/signierte-konfiguration.md`.
+
 ### Zwei Admins gleichzeitig
 Beim Öffnen einer Gruppe/eines Alarm-Profils sendet das Dashboard "will editieren" (51504) an alle
 erreichbaren Admin-Geräte im Kreis. Granularität pro Datensatz. Bei Millisekunden-Gleichstand
@@ -156,7 +161,7 @@ Getrennte Schlüssel, nie verwechseln oder zusammenlegen (Regeln: `AGENTS.md` Te
 | 1 | Kunden-Lizenzsignatur (Ed25519) | im Install-Creator erzeugt und signiert |
 | 2 | Update-Signatur (Ed25519, eigener Schlüssel) | implementiert, auf `release-1.0-MVP` inaktiv; eingebetteten Public Key vor Reaktivierung prüfen |
 | 3 | Passwort des Admin-Installers | kein Schlüsselpaar; Pflicht, je Build zufällig erzeugt und nirgends gespeichert; verschlüsselt die Dateien im Installer |
-| 4 | Kundenwurzel, Beitritts-, Geräte- und Admin-Schlüssel (ECDSA P-256) | Kundenwurzel und Beitrittsschlüssel erzeugt der Install-Creator (geheime Wurzel nur im Tresor, Beitrittsschlüssel im Installer: `docs/wissen/installer-schluessel.md`). Prüfkern in `HaelpMi.Core/Vertrauen`, noch von keinem Programmteil genutzt; Formate: `docs/wissen/vertrauenskern.md` |
+| 4 | Kundenwurzel, Beitritts-, Geräte- und Admin-Schlüssel (ECDSA P-256) | Kundenwurzel und Beitrittsschlüssel erzeugt der Install-Creator (geheime Wurzel nur im Tresor, Beitrittsschlüssel im Installer: `docs/wissen/installer-schluessel.md`). Prüfkern in `HaelpMi.Core/Vertrauen`; genutzt für Konfiguration, Gerätestatus und Abmeldung (`docs/wissen/signierte-konfiguration.md`), noch nicht für Alarme und Updates; Formate: `docs/wissen/vertrauenskern.md` |
 
 ## Externe Abhängigkeiten
 
