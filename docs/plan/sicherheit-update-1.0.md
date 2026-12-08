@@ -138,7 +138,7 @@ Längenangabe. Regeln:
 
 | Gefahr | Schutz |
 |---|---|
-| Alte Konfiguration erneut gesendet | signierter Zähler; nur ein höherer Stand gilt. Bei Gleichstand entscheiden signierter Zeitpunkt und Geräte-ID (löst #184) |
+| Alte Konfiguration erneut gesendet | signierter Stand (Epoche, Zähler), auch in Ankündigung und Boot-Call (Epoche 0 = unsigniert); nur ein höherer Stand gilt. Bei Gleichstand entscheiden signierter Zeitpunkt und Geräte-ID (löst #184) |
 | Alte Update-Freigabe erneut gesendet | Vergleich nach (Epoche, Nummer); der Dienst merkt sich den höchsten Stand an einer nur für SYSTEM beschreibbaren Stelle. Bei Gleichstand gewinnt „gestoppt“. Zusätzlich Aktualitätsprüfung beim Admin-Gerät, die auch frisch installierte PCs schützt (siehe C, Schritt 7, mit Restrisiko) |
 | Downgrade | Version steht im signierten Manifest und muss höher sein als die installierte |
 | Gefälschte Admin-Rolle | Rechte nur über den Admin-Ausweis, das Feld `Role` dient nur noch der Anzeige |

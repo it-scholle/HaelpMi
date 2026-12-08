@@ -79,6 +79,15 @@ Installationen ohne Kundenwurzel (Test-Installer, die direkt mit ISCC gebaut wur
 Zwei Konfigurationen mit gleichem Zähler: höhere Epoche gewinnt, dann der spätere signierte Zeitpunkt, dann die größere
 Geräte-ID des Unterzeichners. Die Entscheidung hängt nie an der PC-Uhr.
 
+## Stand im Netz: (Epoche, Zähler)
+
+Ob ein Gerät eine Konfiguration abruft, entscheidet der Vergleich von (Epoche, Zähler), erst die Epoche, dann der Zähler. Dafür tragen
+die UDP-Ankündigung (`Epoche`) und der Boot-Call (`ConfigEpoche`) die Epoche der übernommenen signierten Konfiguration; lokal steht sie in
+`settings.json` (`AppliedConfigEpoche`). Fehlt das Feld (0.46.1) oder ist es 0, gilt die Konfiguration als unsigniert und verliert gegen
+jede signierte, egal wie groß ihre Version ist. Ein 0.46.1-Gerät mit riesiger Version kann den Admin deshalb weder zu Abrufen verleiten
+noch ausbremsen. Der Zähler beginnt bei einer neuen Epoche nicht von vorn, damit 0.46.1-Geräte (reiner Zahlenvergleich) im gemischten
+Betrieb weiter nachziehen. Das ist eine Protokolländerung; Altgeräte ignorieren die neuen Felder.
+
 ## Fail-closed und erste Signatur
 
 - Hat die Installation eine Kundenwurzel, ist aber `deployment.json` unlesbar oder die Vertrauensliste fehlt oder gilt nicht, ist das Gerät
