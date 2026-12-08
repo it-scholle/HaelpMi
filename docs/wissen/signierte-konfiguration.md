@@ -1,0 +1,73 @@
+# Signierte Konfiguration (AP 4, #321, #15)
+
+Konfiguration, Gerätestatus (Deaktivierung, „deinstalliert“) und Geräteverzeichnis gelten nur noch, wenn ein Admin-Gerät
+dieses Kunden sie signiert hat. Grundlage: `sicherheit-update-1.0.md` (Abschnitt A, D) und `vertrauenskern.md`.
+
+## Was signiert wird
+
+Umschlag der Art 1 (Konfiguration). Der Inhalt ist JSON (`KonfigurationsInhalt`):
+
+| Feld | Bedeutung |
+|---|---|
+| `zeitpunkt` | Zeitpunkt der Signatur laut Admin-Gerät. Entscheidet nur bei Gleichstand (#184), wird nie mit der eigenen Uhr verglichen |
+| `epoche` | Epoche der Vertrauensliste, mit der signiert wurde |
+| `konfiguration` | `SharedConfig` (Gruppen, Alarm-Profile, Zuordnungen, Update-Rollout). `ConfigVersion` ist der signierte Zähler |
+| `geraete` | Geräteverzeichnis: Geräte-ID → Fingerabdruck des Gerätezertifikats, nur von einem Admin bestätigte Geräte |
+| `status` | Gerätestatus: Geräte-ID → Lizenz-Override und „deinstalliert“, jeweils mit Zeitpunkt |
+
+Der Stand ist `(Epoche, Zähler, Zeitpunkt, Geräte-ID des Unterzeichners)` (`KonfigurationsStand`). Er steht im signierten Inhalt,
+nicht in der Ankündigung. Die Versionsnummer in Boot-Call und Ankündigung bleibt ein ungeprüfter Hinweis, der nur einen
+Abruf auslöst.
+
+## Wo geprüft wird
+
+| Stelle | Prüfung |
+|---|---|
+| Empfang (Abruf per TCP) | Umschlag prüfen (Größe, Rahmen, Ausweis, Signatur, Rolle Admin, Sperre), Inhalt lesen, Zähler gegen `ConfigVersion`, Stand gegen die geltende Konfiguration |
+| Laden von der Platte (`SharedConfigStore`) | derselbe Umschlag, Stand wird aus der Datei selbst gelesen, daher gilt eine alte Datei auch nach einem Neustart nicht als neuer |
+| Weitergabe | nur der Umschlag, unverändert; eine Konfiguration eines inzwischen gesperrten Admins bleibt in Betrieb, wird aber nicht weitergegeben |
+
+Die Datei heißt `shared-config.signiert`. Existiert sie, gilt `shared-config.json` nie wieder (kein Zurückfallen auf eine
+unsignierte Konfiguration). Ist sie beschädigt oder unsigniert, arbeitet das Gerät mit einer leeren Konfiguration weiter, schreibt
+eine Warnung ins Betriebs-Log und holt beim nächsten Abgleich die Konfiguration neu.
+
+Installationen ohne Kundenwurzel (Test-Installer, die direkt mit ISCC gebaut wurden) kennen keine Signaturen und verhalten sich wie
+0.46.1. Die Datei `deployment.json` liegt im Programmordner und ist für normale Nutzer nicht beschreibbar.
+
+## Gerätestatus
+
+- Gossip (`KnownDeviceSummary.Override`/`Removed`) und Selbstberichte werden auf Geräten mit Kundenwurzel nicht mehr übernommen.
+  `Role` dient nur noch der Anzeige.
+- Maßgeblich ist `status` der signierten Konfiguration. Beim Übernehmen schreibt der Empfänger ihn in seine Geräteliste und
+  meldet ihn für das eigene Gerät über dieselben Ereignisse wie bisher (`OwnLicenseOverrideObserved`, `OwnDeviceRemovedObserved`).
+- Für 0.46.1-Geräte sendet das Dashboard die Deaktivierung zusätzlich auf dem alten Weg.
+- Die signierte Selbstabmeldung bei der Deinstallation ist ein Umschlag der neuen Art 6 (`Abmeldung`), signiert mit dem
+  Geräteschlüssel. Sie wirkt nur, wenn das Gerät im Geräteverzeichnis bestätigt ist; sonst kann jeder mit dem User-Installer
+  eine fremde Geräte-ID abmelden.
+
+## Geräteverzeichnis und Bestätigung
+
+- Ein neues Gerät steht in der Liste als „nicht bestätigt“. Das Dashboard holt dessen Ausweis per TCP beim Gerät, prüft ihn und
+  zeigt Name, Raum und Fingerabdruck. Mit der Bestätigung trägt der Admin Geräte-ID und Fingerabdruck in `geraete` ein und
+  signiert neu.
+- Das Verzeichnis bestätigt nur Geräte der Rolle User. Ein Admin kann sich nicht selbst bestätigen.
+- Ein anderer Schlüssel für eine bestätigte Geräte-ID führt zur Ablehnung (Kern: `AndererSchluesselImVerzeichnis`).
+
+## Gemischter Betrieb mit 0.46.1
+
+| Richtung | Verhalten |
+|---|---|
+| Abruf 1.0 → 1.0 | Anfrage trägt `signiert: true`, Antwort enthält nur den Umschlag (`signierteKonfiguration`, Base64) |
+| Abruf 0.46.1 → 1.0 | Anfrage ohne Kennzeichen: Antwort enthält nur die alte Form (`config`, ohne `geraete` und `status`) |
+| Konfiguration 0.46.1 → 1.0 | wird ignoriert (Admin-PCs zuerst aktualisieren) |
+| größere Konfiguration | Der Umschlag darf bis etwa 1,4 MiB groß sein (Antwortzeile des Abrufs bis 2 MiB); Altgeräte lesen höchstens 8 KiB und verwerfen mehr ohne Meldung. Passt die alte Form nicht, warnt das Dashboard |
+
+## Konfliktregel (#184)
+
+Zwei Konfigurationen mit gleichem Zähler: höhere Epoche gewinnt, dann der spätere signierte Zeitpunkt, dann die größere
+Geräte-ID des Unterzeichners. Die Entscheidung hängt nie an der PC-Uhr.
+
+## Bekannte Grenzen
+
+- Lokale Nutzer können eine ältere, gültig signierte Konfiguration zurücklegen. Der nächste Abgleich ersetzt sie (Plan, Abschnitt A).
+- Signierte Alarme und Boot-Calls folgen mit AP 10 und 11. Bis dahin kann ein Gerät weiter falsche Alarme senden.
