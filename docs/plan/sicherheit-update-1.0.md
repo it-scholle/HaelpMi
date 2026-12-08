@@ -2,7 +2,7 @@
 
 - Stand: 2026-12-07, gelesen auf `develop` v0.48.6 (`9bd9b36`)
 - Status: beschlossen am 2026-12-07 durch den Repo-Owner (Vorgang v-bf37c0348d0f, Entscheidungen A/A/A, siehe
-  Abschnitt F). Noch nichts umgesetzt.
+  Abschnitt F). Umgesetzt: AP 1 (#318), noch ohne Wirkung im Produkt.
 - Machbarkeit unter Windows geprüft (AP 0, #317): `docs/plan/ap0-machbarkeit.md`. Die neun Änderungen daraus hat die
   Projektleitung am 2026-12-07 angenommen; sie sind hier eingearbeitet.
 - Auftrag: Auto-Update soll ab 1.0 so vorbereitet sein, dass künftig nur noch **ein** Admin-Gerät
@@ -118,10 +118,15 @@ ungeprüft. „Empfangen: 1 von 1“ ist bis dahin kein Beweis.
 
 Konfiguration, Freigabe, Aktualitätsantwort, Update-Meldung und Vertrauensliste nutzen dasselbe Format: die **Original-Bytes**
 des Inhalts, Art, Formatversion, Ausweis des Unterzeichners und Signatur. Signiert werden Art,
-Formatversion, Kundengruppen-ID und Inhalt gemeinsam, jedes Feld mit Längenangabe. Regeln:
+Formatversion, Kundengruppen-ID, Inhalt und Ausweis samt Zwischenstelle gemeinsam, jedes Feld mit
+Längenangabe. Regeln:
 
 - Erst Größe begrenzen, dann Signatur prüfen, erst danach den Inhalt auswerten.
 - Eine Freigabe kann nie als Konfiguration gelten und umgekehrt, weil die Art mitsigniert ist.
+- Niemand kann einer echten Nachricht einen anderen Absender anhängen, auch nicht mit einem
+  Beitrittsschlüssel, weil der Ausweis mitsigniert ist.
+- Größengrenzen je Art, Kennung der Rollen-Erweiterung, Sperren nach Schlüssel-Hash und das Verhalten des
+  Geräteverzeichnisses nach einer Admin-Sperre: `docs/wissen/vertrauenskern.md`.
 - Geprüft wird beim Empfang **und** beim Laden von der Platte, denn `%ProgramData%\HaelpMi` ist für
   normale Nutzer beschreibbar.
 - Unbekannte Formatversionen und unbekannte Pflichtangaben werden abgelehnt.
@@ -137,6 +142,7 @@ Formatversion, Kundengruppen-ID und Inhalt gemeinsam, jedes Feld mit Längenanga
 | Alte Update-Freigabe erneut gesendet | Vergleich nach (Epoche, Nummer); der Dienst merkt sich den höchsten Stand an einer nur für SYSTEM beschreibbaren Stelle. Bei Gleichstand gewinnt „gestoppt“. Zusätzlich Aktualitätsprüfung beim Admin-Gerät, die auch frisch installierte PCs schützt (siehe C, Schritt 7, mit Restrisiko) |
 | Downgrade | Version steht im signierten Manifest und muss höher sein als die installierte |
 | Gefälschte Admin-Rolle | Rechte nur über den Admin-Ausweis, das Feld `Role` dient nur noch der Anzeige |
+| Echter Nachricht wird ein anderer Absender-Ausweis angehängt | der Ausweis ist Teil der signierten Bytes |
 | Fremder Ausweis für eine bekannte Geräte-ID | es gilt der Schlüssel im Geräteverzeichnis; ein Wechsel braucht die Bestätigung eines Admins |
 | Admin-PC gestohlen oder Beitrittsschlüssel bekannt | **Vertrauensliste**, signiert von der Kundenwurzel: gesperrte Ausweise, gültige Epoche |
 | Falsch gehende PC-Uhr | keine Entscheidung hängt allein an der Uhr; Ausweise laufen nicht zeitgesteuert ab, sie werden gesperrt |
@@ -535,7 +541,7 @@ die erneuten Dauerläufe zu #136 (T10, T18, T19).
 **Unit-Tests** mit Wegwerfschlüsseln:
 
 - Umschlag: jedes Feld einzeln verändert, falsche Art, falsche Kundengruppe, fremde Wurzel, gesperrter
-  Ausweis, User-Ausweis signiert Konfiguration, übergroße und abgeschnittene Eingaben
+  Ausweis, getauschter Absender-Ausweis, User-Ausweis signiert Konfiguration, übergroße und abgeschnittene Eingaben
 - Ausweiskette: Zwischenstelle ohne Rollen-Erweiterung, Kette mit zwei Gliedern, Geräteausweis mit `CA=true`, anders
   benannte fremde Wurzel im Windows-Speicher
 - Sperre: Ausweis eines gesperrten Ausstellers mit selbst signiertem Verzeichnis wird abgelehnt; letzte
