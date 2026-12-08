@@ -246,16 +246,33 @@ public sealed class UpdateServiceHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Begrenzung_ZuvieleVersuche_WerdenAbgewiesen_DannWiederErlaubt()
+    public async Task Begrenzung_Muell_VerbrauchtDenZaehlerNicht_GueltigeVorpruefungenSchon()
     {
-        var handler = Handler(new HandlerLimits { MaxInstallAttempts = 2 });
+        var handler = Handler(new HandlerLimits { MaxInstallAttempts = 1 });
 
-        Assert.Equal(RejectionKind.Invalid, Kind(await Talk(handler, FrameType.Install, Protocol.Join(new byte[1], new byte[1]))));
-        Assert.Equal(RejectionKind.Invalid, Kind(await Talk(handler, FrameType.Install, Protocol.Join(new byte[1], new byte[1]))));
-        Assert.Equal(RejectionKind.TooOften, Kind(await Talk(handler, FrameType.Install, Protocol.Join(new byte[1], new byte[1]))));
+        // Müll scheitert vor dem Zähler: Ein lokaler Nutzer kann so niemanden aussperren.
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.Equal(RejectionKind.Invalid, Kind(await Talk(handler, FrameType.Install, Protocol.Join(new byte[1], new byte[1]))));
+        }
+
+        Assert.Equal(FrameType.Ok, (await Install(handler)).Type);
+        _kit.State.RecordApproval(new HaelpMi.Core.Vertrauen.FreigabeStand(1, 1, false));
+        Assert.Equal(RejectionKind.TooOften, Kind(await Install(handler)));
 
         _kit.Clock.Advance(TimeSpan.FromMinutes(11));
-        Assert.Equal(RejectionKind.Invalid, Kind(await Talk(handler, FrameType.Install, Protocol.Join(new byte[1], new byte[1]))));
+        Assert.Equal(RejectionKind.Busy, Kind(await Install(handler)));
+    }
+
+    [Fact]
+    public async Task StilleVerbindung_HaeltDenPlatzNurKurz()
+    {
+        var handler = Handler(new HandlerLimits { FirstFrameTimeout = TimeSpan.FromMilliseconds(200) });
+        var (_, server) = DuplexStream.Create();
+
+        var finished = handler.HandleAsync(server, new ClientInfo(4711), CancellationToken.None);
+
+        Assert.Same(finished, await Task.WhenAny(finished, Task.Delay(TimeSpan.FromSeconds(5))));
     }
 
     [Fact]

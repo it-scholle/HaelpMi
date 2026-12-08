@@ -13,6 +13,9 @@ public sealed class HandlerLimits
 
     public TimeSpan ReadTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>Wer nach dem Verbinden nichts sendet, hält den Platz nur kurz; sonst ließen sich alle Plätze mit stillen Verbindungen besetzen.</summary>
+    public TimeSpan FirstFrameTimeout { get; init; } = TimeSpan.FromSeconds(5);
+
     /// <summary>So lange darf der Agent für die Aktualitätsantwort eines Admin-PCs brauchen (Netzwerkweg).</summary>
     public TimeSpan ChallengeWait { get; init; } = TimeSpan.FromSeconds(60);
 
@@ -60,13 +63,12 @@ public sealed class UpdateServiceHandler(
     private const string Module = "UpdateService";
     private readonly SemaphoreSlim _installGate = new(1, 1);
     private readonly AttemptLimiter _installLimiter = new(clock, limits.MaxInstallAttempts, limits.AttemptWindow);
-    private readonly AttemptLimiter _trustLimiter = new(clock, limits.MaxInstallAttempts * 4, limits.AttemptWindow);
 
     public async Task HandleAsync(Stream stream, ClientInfo client, CancellationToken ct)
     {
         try
         {
-            var first = await ReadAsync(stream, 256 * 1024, limits.ReadTimeout, ct);
+            var first = await ReadAsync(stream, 256 * 1024, limits.FirstFrameTimeout, ct);
             if (first is not { } frame)
             {
                 return;
@@ -131,12 +133,7 @@ public sealed class UpdateServiceHandler(
 
     private async Task HandleTrustListAsync(Stream stream, byte[] payload, CancellationToken ct)
     {
-        if (!_trustLimiter.TryAcquire())
-        {
-            await RejectAsync(stream, RejectionKind.TooOften, ct);
-            return;
-        }
-
+        // Ohne Zähler: Eine Ablehnung kostet nur eine Signaturprüfung, eine Annahme ändert bei gleicher Liste nichts. Ein Zähler würde jedem lokalen Nutzer erlauben, die Verteilung einer Sperre auszusperren.
         if (trustList.Submit(payload) is { } reason)
         {
             audit.Append(Module, "trustlist.rejected", "-", "-", "-", reason.ToString());
@@ -178,12 +175,6 @@ public sealed class UpdateServiceHandler(
             return;
         }
 
-        if (!_installLimiter.TryAcquire())
-        {
-            await RejectAsync(stream, RejectionKind.TooOften, ct);
-            return;
-        }
-
         if (!_installGate.Wait(0, CancellationToken.None))
         {
             await RejectAsync(stream, RejectionKind.Busy, ct);
@@ -204,6 +195,13 @@ public sealed class UpdateServiceHandler(
             if (!pre.Accepted || pre.Manifest!.Groesse > limits.MaxPackageBytes || pre.Manifest.Groesse < 1)
             {
                 await RejectAsync(stream, RejectionKind.Invalid, ct);
+                return;
+            }
+
+            // Erst ab hier zählt ein Versuch: Müll scheitert vorher und darf den Zähler nicht verbrauchen.
+            if (!_installLimiter.TryAcquire())
+            {
+                await RejectAsync(stream, RejectionKind.TooOften, ct);
                 return;
             }
 

@@ -12,7 +12,7 @@ namespace HaelpMi.UpdateService;
 /// </summary>
 public sealed class UpdateServiceWorker : BackgroundService
 {
-    private const int MaxInstances = 8;
+    private const int MaxInstances = 32;
     private static readonly TimeSpan ConnectionTimeout = TimeSpan.FromMinutes(15);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -25,9 +25,11 @@ public sealed class UpdateServiceWorker : BackgroundService
         var trustList = composition.CreateTrustListStore(anchor);
         var clock = TimeProvider.System;
         var environment = new WindowsUpdateEnvironment(paths, () => null);
+        var preparer = new UpdatePreparer(paths, environment, composition.Journal, composition.Audit);
+        preparer.DiscardStalePreparation();
         var handler = new UpdateServiceHandler(
             composition.CreateChecker(trustList, anchor, clock),
-            new UpdatePreparer(paths, environment, composition.Journal, composition.Audit),
+            preparer,
             paths,
             () => composition.ReadDevice(anchor),
             composition.State,
@@ -74,14 +76,9 @@ public sealed class UpdateServiceWorker : BackgroundService
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                if (first)
-                {
-                    // Der Name ist schon belegt, bevor der Dienst läuft: Das ist ein möglicher Angriff. Nicht mit einem fremden Server arbeiten.
-                    composition.Log.Error("Pipe", "Der Pipe-Name ist belegt. Der Dienst beendet sich.", ex);
-                    throw;
-                }
-
-                composition.Log.Error("Pipe", "Die Pipe ließ sich nicht erstellen.", ex);
+                // Ist der Name schon belegt, bevor der Dienst läuft, könnte ein Fremder ihn besetzt halten. Der Dienst arbeitet nie mit einem
+                // fremden Server, bleibt aber am Leben und versucht es weiter, damit ein Update oder Rückweg nicht am Start scheitert.
+                composition.Log.Error("Pipe", first ? "Der Pipe-Name ist belegt. Der Dienst wartet." : "Die Pipe ließ sich nicht erstellen.", ex);
                 await Task.Delay(TimeSpan.FromSeconds(1), stop);
                 continue;
             }

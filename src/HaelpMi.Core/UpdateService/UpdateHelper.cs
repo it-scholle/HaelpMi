@@ -10,7 +10,7 @@ public enum HelperOutcome
     Succeeded,
     RolledBack,
 
-    /// <summary>Der Rückweg selbst ist gescheitert. Das Journal bleibt, der nächste Start versucht es erneut.</summary>
+    /// <summary>Der Rückweg ist nach mehreren Versuchen gescheitert. Das Journal bleibt, die Aufgabe ist entfernt; der Status nennt das Ergebnis, ein Admin muss reparieren.</summary>
     RollbackFailed,
 }
 

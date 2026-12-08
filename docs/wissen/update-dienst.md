@@ -50,10 +50,12 @@ hat höchstens 128 KiB. Der Dienst nimmt **keine Pfade, Argumente oder Versionsn
 
 Die Pipe (`PipePeer.CreateSecurity`): SYSTEM und Administratoren voll, angemeldete Nutzer lesen und schreiben, **Zugriff über das Netz
 ausdrücklich verweigert** (Deny vor Allow), niemand außer SYSTEM und Administratoren darf Instanzen anlegen. Die erste Instanz trägt
-`FirstPipeInstance`: Ist der Name schon belegt, beendet sich der Dienst, statt neben einem fremden Server zu laufen. Bis zu 8 Verbindungen
-gleichzeitig, 30 s Lese-Zeitlimit je Rahmen, 15 min je Verbindung. Der Agent prüft vor jeder Nachricht, dass am anderen Ende SYSTEM läuft.
-Die Prozess-ID des Clients stammt vom Betriebssystem (`GetNamedPipeClientProcessId`). Höchstens 6 Installationsversuche je 10 min,
-immer nur ein Update gleichzeitig.
+`FirstPipeInstance`: Ist der Name schon belegt, beendet sich der Dienst, statt neben einem fremden Server zu laufen. Bis zu 32 Verbindungen
+gleichzeitig, 5 s bis zum ersten Rahmen, 30 s Lese-Zeitlimit je weiterem Rahmen, 15 min je Verbindung. Der Agent prüft vor jeder Nachricht, dass am anderen Ende SYSTEM läuft.
+Die Prozess-ID des Clients stammt vom Betriebssystem (`GetNamedPipeClientProcessId`). Höchstens 6 Installationsversuche je 10 min, gezählt erst nach bestandener Vorprüfung (Müll verbraucht den Zähler nicht);
+für Vertrauenslisten gibt es keinen Zähler. Immer nur ein Update gleichzeitig. Ist der Pipe-Name beim Start schon belegt, wartet der Dienst und
+versucht es weiter, statt sich zu beenden; er arbeitet nie mit einem fremden Server. Ein Journal der Stufe „vorbereitet“ (Absturz in der
+Sicherung) verwirft der Dienst beim Start.
 
 ## Prüfkette (`UpdateChecker`, Schritt 7 des Plans)
 
@@ -179,6 +181,24 @@ Von der Projektleitung vertretbar selbst getroffen (Auftrag zu #323), hier und i
 8. **Alte Befehle des Dienstes entfallen** (`Install` mit Pfad, `StartTest`, `ConfirmSwap`, `Rollback`). Der Swap-Code (`UpdateOrchestrator`,
    `SwapDirectoryMover`, `UpdateServiceIpcClient`) bleibt als stillgelegter Code im Repo, ohne Verbindung zum neuen Dienst, bis Arbeitspaket 7
    ihn ersetzt. Er ist nirgends aufgerufen.
+
+## Ergebnis des Sicherheitsreviews (frische Instanz)
+
+Keine Rechteausweitung und keine Umgehung der Prüfkette gefunden. Behoben: hängendes Journal nach Absturz in der Vorbereitung, Zähler vor der
+Prüfung (Aussperren durch lokale Nutzer), Besetzen aller Pipe-Plätze durch stille Verbindungen, Beenden des Dienstes bei besetztem Pipe-Namen,
+irreführender Kommentar zum fehlgeschlagenen Rückweg. Bewusst offen (mittel/leicht), nicht Teil dieses Pakets:
+
+- Der Helfer fragt den Dienst im Selbsttest über die öffentliche Pipe; ein Nutzer, der Plätze besetzt, kann einen Selbsttest scheitern lassen.
+  Abgemildert durch kurze Wartezeit und mehr Plätze; Vorschlag für AP 7: Selbsttest-Abfrage ohne Pipe, und einen Fehlschlag durch
+  Nichterreichbarkeit nicht als „Version gescheitert“ vermerken.
+- `FailedVersions` ist pro Gerät dauerhaft; eine neue Freigabe hebt es nicht auf (AP 7: Aufheben mit höherer Freigabenummer).
+- Endzustand „Rückweg gescheitert“: Journal bleibt, der Status zeigt es; die Behebung ist die Reparatur-Installation (Admin).
+- Langsames Hochladen mit gültigen öffentlichen Unterlagen kann den Platz für ein Update bis 15 min blockieren (Gesamtdauer begrenzen: AP 7).
+- Audit-Protokoll: kein Größenlimit, Kette nicht prozessübergreifend gesperrt (Dienst und Helfer), Hash des letzten Eintrags wird je
+  Eintrag neu gelesen.
+- Paket und Sicherung werden nicht aufgeräumt (Platz, später); `blockReason` wird nur beim Start berechnet.
+- Der Rückweg stellt nur Programmordner und Registry-Eintrag her; ändert ein Paket Dienst-Konfiguration, Aufgaben oder Firewall, bleibt das stehen.
+- `ConnectAsync` setzt keine Impersonation-Stufe `Identification`; RedirectionGuard unter Windows 10 ist nicht geprüft (Windows 11 vorausgesetzt).
 
 ## Offen
 

@@ -18,6 +18,20 @@ public sealed class UpdatePreparer(UpdateServicePaths paths, IUpdateEnvironment 
     /// <summary>Für Sicherung, Paket und Installer-Protokoll; Plan: großzügig, weil alte PCs langsam sind.</summary>
     public const int SpaceFactor = 3;
 
+    /// <summary>
+    /// Beim Start des Dienstes: Ein Journal, das noch auf „vorbereitet“ steht, stammt aus einem Absturz während der Sicherung. Am Programmordner
+    /// ist nichts verändert, und ohne diese Bereinigung wäre jedes weitere Update dauerhaft „beschäftigt“.
+    /// </summary>
+    public void DiscardStalePreparation()
+    {
+        if (journal.Load() is { Phase: UpdatePhase.Prepared } stale)
+        {
+            env.RemoveResumeTask();
+            journal.Delete();
+            audit.Append("UpdateService", "update.prepare.discarded", stale.Version, stale.FromVersion, stale.FromVersion, "Abgebrochen");
+        }
+    }
+
     /// <exception cref="PreparationException">Es läuft schon ein Update, der Platz reicht nicht oder die Sicherung scheitert. Der Programmordner ist dann unverändert.</exception>
     public void Prepare(UpdateJob job)
     {

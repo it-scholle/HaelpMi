@@ -363,6 +363,27 @@ public sealed class UpdatePreparerTests : IDisposable
     private UpdatePreparer Preparer() => new(_kit.Paths, _env, _journal, _kit.Audit);
 
     [Fact]
+    public void Dienststart_VerwirftEinVorbereitetesJournal_NachAbsturzInDerSicherung()
+    {
+        _journal.Save(new UpdateJournalData { Phase = UpdatePhase.Prepared, Version = "1.0.1", FromVersion = "0.48.28" });
+
+        Preparer().DiscardStalePreparation();
+
+        Assert.Null(_journal.Load());
+        Preparer().Prepare(Job);
+    }
+
+    [Fact]
+    public void Dienststart_LaesstEinJournalNachDerSicherungStehen_DerHelferBrauchtEs()
+    {
+        _journal.Save(new UpdateJournalData { Phase = UpdatePhase.BackedUp, Version = "1.0.1", FromVersion = "0.48.28" });
+
+        Preparer().DiscardStalePreparation();
+
+        Assert.Equal(UpdatePhase.BackedUp, _journal.Load()!.Phase);
+    }
+
+    [Fact]
     public void Vorbereitung_SichertAlleSitzungenMitAgent_AuchGetrennte_UndStartetDenHelfer()
     {
         Preparer().Prepare(Job);
