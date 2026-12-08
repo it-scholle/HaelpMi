@@ -7,8 +7,8 @@ namespace HaelpMi.E2E.Tests;
 
 public partial class GeraetATests
 {
-    /// <summary>Nach T27, vor T38: A bekommt eine neue Geräte-ID. Gegenstück: GeraetBTests.T42_Migration_VomKundenstand_AdminZuerst.</summary>
-    [Fact, TestPriority(175), Trait("Bereich", "Migration"), Trait("Teil", ZweiGeraete.Teil)]
+    /// <summary>Letzter Test auf A, nach T38 (ein Kundenstand-Umstieg davor ließ T38 an einer Firewall-Abfrage für HaelpMi.Config scheitern): A bekommt eine neue Geräte-ID. Gegenstück: GeraetBTests.T42_Migration_VomKundenstand_AdminZuerst.</summary>
+    [Fact, TestPriority(185), Trait("Bereich", "Migration"), Trait("Teil", ZweiGeraete.Teil)]
     public Task T42_Migration_VomKundenstand_AdminZuerst() =>
         Artefakte.SichereAsync(nameof(T42_Migration_VomKundenstand_AdminZuerst), async () =>
         {
