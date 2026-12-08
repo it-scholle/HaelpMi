@@ -25,14 +25,14 @@ public sealed class Ausweiseinrichtung(ISchluesselverwaltung schluessel, Ausweis
         try
         {
             var istAdmin = installation.Role == Role.Admin;
-            if (istAdmin)
+            try
             {
-                schluessel.StelleBereit(Schluesselzweck.Admin,
-                    kontoSid ?? throw new EinrichtungsException($"Das Windows-Konto für das Dashboard fehlt. {ErneutInstallieren}"));
+                BegrenzeAdminschluessel(istAdmin, kontoSid);
             }
-            else
+            catch
             {
-                schluessel.Entferne(Schluesselzweck.Admin);
+                Beitrittsdaten.LoescheGeheime(beitrittsordner);
+                throw;
             }
 
             using var daten = Beitrittsdaten.LiesUndLoesche(beitrittsordner, istAdmin);
@@ -73,6 +73,20 @@ public sealed class Ausweiseinrichtung(ISchluesselverwaltung schluessel, Ausweis
         if (fehler.Count > 0)
         {
             throw new AggregateException(fehler);
+        }
+    }
+
+    /// <summary>Danach kann nur noch das bestätigte Konto den Admin-Schlüssel nutzen, auf einem User-PC gibt es ihn nicht mehr.</summary>
+    private void BegrenzeAdminschluessel(bool istAdmin, string? kontoSid)
+    {
+        if (istAdmin)
+        {
+            schluessel.StelleBereit(Schluesselzweck.Admin,
+                kontoSid ?? throw new EinrichtungsException($"Das Windows-Konto für das Dashboard fehlt. {ErneutInstallieren}"));
+        }
+        else
+        {
+            schluessel.Entferne(Schluesselzweck.Admin);
         }
     }
 

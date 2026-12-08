@@ -39,10 +39,15 @@ internal sealed class Beitrittsdaten : IDisposable
         }
         finally
         {
-            foreach (var datei in Directory.EnumerateFiles(ordner, "*.p8"))
-            {
-                File.Delete(datei);
-            }
+            LoescheGeheime(ordner);
+        }
+    }
+
+    public static void LoescheGeheime(string ordner)
+    {
+        foreach (var datei in Directory.EnumerateFiles(ordner, "*.p8"))
+        {
+            File.Delete(datei);
         }
     }
 
