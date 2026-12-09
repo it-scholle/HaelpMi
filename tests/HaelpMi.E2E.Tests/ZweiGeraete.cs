@@ -227,8 +227,8 @@ internal static class ZweiGeraete
         var dienst = new ConfigSyncService(() => LiveIdentityFactory.Create(settings.Load(), deployment), new DeviceStore().Load);
         try
         {
-            // Der Agent ist beendet; ohne eigenen Port würde der Dienst den Agent-Port belegen und dessen Start blockieren.
-            dienst.Start(FreierPort());
+            // Kein Start(): Der Testprozess öffnet keine Sockets (sonst fragt die Windows-Firewall nach „testhost“ und verdeckt die
+            // Oberfläche). Die Ankündigung übernimmt der Agent beim Start; ohne Socket sendet der Dienst nichts.
             dienst.PublishDeviceDataAsync(c =>
             {
                 c.AlarmProfiles = profile.ToList();
@@ -241,20 +241,6 @@ internal static class ZweiGeraete
         finally
         {
             dienst.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        }
-    }
-
-    private static int FreierPort()
-    {
-        var lauscher = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
-        lauscher.Start();
-        try
-        {
-            return ((System.Net.IPEndPoint)lauscher.LocalEndpoint).Port;
-        }
-        finally
-        {
-            lauscher.Stop();
         }
     }
 
