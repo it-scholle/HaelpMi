@@ -161,6 +161,19 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
     }
 
     [Fact]
+    public async Task EinAlsDeinstalliertMarkiertesGeraet_RuftMitKundenwurzelDieSignierteKonfigurationWeiterAb()
+    {
+        var ich = Guid.NewGuid();
+        new SettingsStore().Save(new OwnSettings { DeviceId = ich, CustomerGroupId = _kundengruppe, Removed = true });
+
+        // Nur die vom Admin signierte Konfiguration kann die Markierung wieder aufheben.
+        var (angewendet, _) = await RufeAb(AdminKonfiguration(7), 7, ich);
+
+        Assert.Equal(7, Assert.Single(angewendet).ConfigVersion);
+        Assert.Equal(7, new SettingsStore().Load().AppliedConfigVersion);
+    }
+
+    [Fact]
     public async Task ReplayEinerAltenKonfiguration_WirdAufEinemLaufendenPcAbgelehnt()
     {
         var ich = Guid.NewGuid();
