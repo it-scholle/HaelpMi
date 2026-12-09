@@ -292,11 +292,13 @@ internal static class Dashboardwege
 
         await KlickeZeilenKnopfAsync(seite, c, "Als deinstalliert markieren");
         await WarteBisAsync(() => LiesGeraete().FirstOrDefault(d => d.DeviceId == c)?.Removed == true, SpeicherTimeout, "C ist nach dem Klick nicht als deinstalliert markiert.");
+        await WarteAufSigniertenStatusAsync(c, s => s.Removed, "C als deinstalliert markiert");
         Rendezvous.Signal("t37-markiert");
         await Rendezvous.WaitForAsync("t37-c-hinweis-da", ZweiGeraete.SchrittTimeout);
 
         await KlickeZeilenKnopfAsync(seite, c, "Als deinstalliert markieren");
         await WarteBisAsync(() => LiesGeraete().FirstOrDefault(d => d.DeviceId == c)?.Removed == false, SpeicherTimeout, "Markierung von C lässt sich nicht aufheben.");
+        await WarteAufSigniertenStatusAsync(c, s => !s.Removed, "Markierung von C aufgehoben");
         Rendezvous.Signal("t37-aufgehoben");
         await Rendezvous.WaitForAsync("t37-c-hinweis-weg", ZweiGeraete.SchrittTimeout);
 
@@ -306,6 +308,7 @@ internal static class Dashboardwege
 
         await KlickeZeilenKnopfAsync(seite, c, "Gerät löschen");
         await WarteBisAsync(() => LiesGeraete().All(d => d.DeviceId != c), SpeicherTimeout, "C steht nach „Gerät löschen“ noch in devices.json.");
+        await WarteAufSigniertenStatusAsync(c, s => s.DeletedAtUtc is not null, "C gelöscht");
         BeendeKonfiguration();
     }
 

@@ -259,6 +259,22 @@ internal static class ZweiGeraete
     /// <summary>Config-Sync nach dem Agent-Start des Admin-Geräts: Boot-Call, Ankündigung, Abruf, Prüfung.</summary>
     public static readonly TimeSpan KonfigSyncTimeout = TimeSpan.FromSeconds(120);
 
+    /// <summary>
+    /// Wartet, bis die Änderung eines Gerätestatus in der signierten Konfiguration dieses Admin-Geräts steht. Das Dashboard
+    /// speichert die Anzeige sofort in devices.json, signiert und verteilt aber danach; wer das Dashboard vorher schließt,
+    /// verliert die Änderung für alle anderen Geräte.
+    /// </summary>
+    public static Task WarteAufSigniertenStatusAsync(Guid geraet, Func<DeviceStatus, bool> erfuellt, string was) =>
+        HaelpMiApp.WarteBisAsync(
+            () => LiesConfig()?.DeviceStatus.TryGetValue(geraet, out var status) == true && erfuellt(status),
+            TimeSpan.FromSeconds(30),
+            () => $"Die signierte Konfiguration von A enthält nach 30 s nicht: {was} (Version {LiesConfig()?.ConfigVersion}, Gerät {geraet}).");
+
+    /// <param name="aktiv"><c>true</c> nach dem Aktivieren (kein ForceDisabled), <c>false</c> nach dem Deaktivieren.</param>
+    public static Task WarteAufSigniertenStatusAsync(Guid geraet, bool aktiv) =>
+        WarteAufSigniertenStatusAsync(geraet, s => (s.LicenseOverride != LicenseOverride.ForceDisabled) == aktiv,
+            aktiv ? "Gerät aktiv" : "Gerät deaktiviert");
+
     /// <summary>Ohne gültige Lizenz gilt für User-Geräte Kontingent 0 (LicenseLimitGuard), B könnte weder senden noch empfangen.</summary>
     private static void PruefeLizenz()
     {

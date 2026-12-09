@@ -34,6 +34,7 @@ public partial class GeraetATests
             schalter.Click();
             await WarteBisAsync(() => UeberschreibungVon(b) == LicenseOverride.ForceDisabled, TimeSpan.FromSeconds(10),
                 () => $"devices.json: B hat nach dem Deaktivieren LicenseOverride={UeberschreibungVon(b)} statt ForceDisabled.");
+            await WarteAufSigniertenStatusAsync(b, aktiv: false);
             // Erst weiter, wenn B die Deaktivierung übernommen hat: sonst stünde B auch ohne jeden Gossip schon auf None.
             Rendezvous.Signal("t16-a-aus");
             await Rendezvous.WaitForAsync("t16-b-aus", SchrittTimeout);
@@ -42,6 +43,7 @@ public partial class GeraetATests
             (await GeraeteSchalterAsync(seite, b)).Click();
             await WarteBisAsync(() => UeberschreibungVon(b) is { } wert && wert != LicenseOverride.ForceDisabled, TimeSpan.FromSeconds(10),
                 () => $"devices.json: B hat nach dem Aktivieren LicenseOverride={UeberschreibungVon(b)}.");
+            await WarteAufSigniertenStatusAsync(b, aktiv: true);
             var nachher = UeberschreibungVon(b);
             _ausgabe.WriteLine($"T16: LicenseOverride von B nach dem Aktivieren: {nachher}");
             BeendeKonfiguration();

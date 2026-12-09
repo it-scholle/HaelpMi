@@ -437,16 +437,18 @@ public sealed class ConfigSyncService : IAsyncDisposable
     {
         var settings = _settingsStore.Load();
 
+        var signiert = KonfigurationsVertrauen.Aktuell;
+
         // Issue #61-Nachtrag ("Löschen deaktiviert nicht wirklich"): ein per Geräte-Tab
         // gelöschtes Gerät bekommt keine Config-Updates mehr, egal wie sie ausgelöst
         // wurden (dedizierter Broadcast oder Boot-Call-Nachzieh-Pull) - siehe
         // DiscoveryService.OwnDeviceRemovedObserved für den Lernpfad.
-        if (settings.Removed)
+        // Mit Kundenwurzel braucht auch ein markiertes Gerät die signierte Konfiguration: Nur sie kann die Markierung wieder aufheben,
+        // der Gossip dafür gilt dort nicht mehr.
+        if (settings.Removed && signiert is null)
         {
             return;
         }
-
-        var signiert = KonfigurationsVertrauen.Aktuell;
 
         // Eine beschädigte oder gefälschte signierte Datei zählt als „nichts angewendet“, damit der nächste Abgleich sie ersetzt.
         var signierteBeschaedigt = signiert is not null && SharedConfigStore.HatSignierte && _configStore.LadeSigniert() is null;
