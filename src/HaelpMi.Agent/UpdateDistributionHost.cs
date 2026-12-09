@@ -1,0 +1,391 @@
+using System.Net;
+using HaelpMi.Core.Diagnostics;
+using HaelpMi.Core.Ipc;
+using HaelpMi.Core.Models;
+using HaelpMi.Core.Networking.Protocol;
+using HaelpMi.Core.Storage;
+using HaelpMi.Core.UpdateArea;
+using HaelpMi.Core.UpdateDistribution;
+using HaelpMi.Core.UpdateService;
+using HaelpMi.Core.Updates;
+using HaelpMi.Core.Vertrauen;
+using HaelpMi.UI.Windows;
+
+namespace HaelpMi.Agent;
+
+/// <summary>Was der Host vom Agent braucht. Alles andere baut er selbst aus den festen Orten des Programms.</summary>
+internal sealed class UpdateDistributionHostDeps
+{
+    public required DeploymentInfo Deployment { get; init; }
+    public required Func<OwnSettings> Settings { get; init; }
+    public required Func<IReadOnlyList<DeviceEntry>> Devices { get; init; }
+    public required Func<bool> AlarmActive { get; init; }
+    public required Action<string> Audit { get; init; }
+    public required Func<string> InstalledVersion { get; init; }
+
+    /// <summary>Stößt einen Boot-Call an, der den neuen Stand der Freigabe bekannt gibt.</summary>
+    public required Action Announce { get; init; }
+
+    /// <summary>Führt etwas auf dem Oberflächen-Thread aus.</summary>
+    public required Action<Action> RunOnUi { get; init; }
+
+    /// <summary>Der Kontakt des Installationspartners, falls hinterlegt.</summary>
+    public Func<string?> SupportContact { get; init; } = () => null;
+}
+
+/// <summary>
+/// Setzt die Update-Verteilung (AP 7) im Agent zusammen: Freigabe, Ablage, Meldungen, Abruf von Admin-PCs, Hinweisfenster und den
+/// Dienst für den Reiter „Updates“. Läuft nur in Installationen mit Kundenwurzel; ohne sie gibt es keine Freigaben, und alles
+/// bleibt beim manuellen Update. Hängt an Ereignissen (Start, Boot-Call eines Peers, Ende eines Alarms), nie an einem Takt.
+/// </summary>
+internal sealed class UpdateDistributionHost : IAsyncDisposable
+{
+    private const string FolderName = "update";
+    private readonly UpdateDistributionHostDeps _d;
+    private readonly Vertrauensanker _anchor;
+    private readonly string _folder;
+    private readonly CancellationTokenSource _cts = new();
+    private readonly Dictionary<Guid, string> _peerVersions = [];
+    private readonly object _versionsLock = new();
+    private readonly ReconcileState _sync = new();
+    private readonly UpdateDistributionServer _server;
+    private readonly ApprovalReconciler _reconciler;
+    private readonly DistributionClient _client;
+    private Timer? _recheck;
+    private int _noticeOpen;
+
+    public UpdateCoordinator Coordinator { get; }
+
+    public UpdateAreaService Area { get; }
+
+    public ApprovalStore Approvals { get; }
+
+    private UpdateDistributionHost(UpdateDistributionHostDeps deps, Vertrauensanker anchor)
+    {
+        _d = deps;
+        _anchor = anchor;
+        _folder = Path.Combine(AppPaths.RootFolder, FolderName);
+        Directory.CreateDirectory(_folder);
+        var self = deps.Settings().DeviceId;
+        var audit = new DelegateUpdateAudit(deps.Audit);
+        var storage = new WindowsSchluesselverwaltung();
+        var ausweise = new Ausweisablage(AppContext.BaseDirectory);
+        Ausweis? Device() => ausweise.Lade(Schluesselzweck.Geraet);
+        Ausweis? Admin() => DashboardMayAdminister() ? ausweise.Lade(Schluesselzweck.Admin) : null;
+        var signer = new UmschlagErsteller(anchor, storage);
+
+        var service = new UpdateServiceLink(new UpdateServiceClient());
+        Trust = new TrustListSync(
+            () => anchor, () => ausweise.LadeVertrauensliste(), Path.Combine(_folder, "trustlist.bin"),
+            (bytes, ct) => service.SubmitTrustListAsync(bytes, ct), audit);
+        Approvals = new ApprovalStore(Path.Combine(_folder, "approval.json"), Trust.CurrentList, () => self, audit);
+        Packages = new PackageStore(Path.Combine(_folder, "packages"), Anbieterschluesselsatz.Eingebaut);
+        var halt = new WaveHalt(Path.Combine(_folder, "halt.json"), audit);
+        Confirmed = new DeviceListConfirmedDevices(() => [.. _d.Devices().Where(d => !d.Removed).Select(d => d.DeviceId).Append(self)]);
+        Reports = new ReportBook(Path.Combine(_folder, "reports.json"), Trust.CurrentList, Confirmed);
+        var reportSigner = new ReportSigner(signer, Device);
+        _client = new DistributionClient(() => (deps.Deployment.CustomerGroupId, self));
+        var gate = new UpdateGate(deps.AlarmActive, TimeProvider.System, new UpdateGateOptions(), Path.Combine(_folder, "gate.json"));
+        var isAdminPc = deps.Deployment.Role == Role.Admin;
+        var answerer = new FreshnessAnswerer(signer, Device, () => Device() is { } passport ? AusweisPruefer.Pruefe(passport, anchor)?.Fingerabdruck : null, Approvals, _sync, halt, audit);
+
+        Coordinator = new UpdateCoordinator(new UpdateCoordinatorDeps
+        {
+            Self = self,
+            Device = () => new UpdateGeraet(UpdateGeraet.AktuelleArchitektur(), deps.Deployment.IsTestInstaller, deps.InstalledVersion()),
+            ProviderKeys = Anbieterschluesselsatz.Eingebaut,
+            Approvals = Approvals,
+            Packages = Packages,
+            Reports = Reports,
+            ReportSigner = reportSigner,
+            TrustList = Trust,
+            Client = _client,
+            AdminPeers = AdminPeers,
+            ActiveConfirmedDevices = ActiveConfirmed,
+            Confirmed = Confirmed,
+            Gate = gate,
+            Service = service,
+            LocalAnswerer = isAdminPc ? answerer : null,
+            RequestNotice = RequestNotice,
+            ScheduleRecheck = ScheduleRecheck,
+            Delay = Task.Delay,
+            StateFile = Path.Combine(_folder, "state.json"),
+            Clock = TimeProvider.System,
+            Audit = audit,
+        });
+        Gate = gate;
+        _reconciler = new ApprovalReconciler(_client, Approvals, _sync, audit);
+        _server = new UpdateDistributionServer(new DistributionServerOptions
+        {
+            CustomerGroup = deps.Deployment.CustomerGroupId,
+            IsAdminDevice = () => isAdminPc && ausweise.Lade(Schluesselzweck.Admin) is not null,
+            Approvals = Approvals,
+            Packages = Packages,
+            Answerer = answerer,
+            Reports = Reports,
+            Halt = halt,
+            TrustList = Trust.CurrentBytes,
+            Audit = audit,
+        });
+
+        var issuer = new ApprovalIssuer(
+            signer, Admin, Trust.CurrentList, Approvals, deps.InstalledVersion, audit, () => Environment.MachineName, TimeProvider.System);
+        Area = new UpdateAreaService(new UpdateAreaDeps
+        {
+            Self = self,
+            IsAdminPc = () => isAdminPc,
+            CanAdminister = () => Admin() is not null,
+            Approvals = Approvals,
+            Issuer = issuer,
+            Packages = Packages,
+            ProviderKeys = Anbieterschluesselsatz.Eingebaut,
+            TrustList = Trust,
+            Reports = Reports,
+            Halt = halt,
+            Confirmed = Confirmed,
+            Service = service,
+            Devices = BuildDeviceViews,
+            OwnName = () => deps.Settings().ComputerName is { Length: > 0 } name ? name : Environment.MachineName,
+            OwnRoom = () => deps.Settings().RoomName,
+            InstalledVersion = deps.InstalledVersion,
+            OwnRun = BuildOwnRun,
+            Distributors = () => Device() is { } passport && AusweisPruefer.Pruefe(passport, anchor) is { } checkedPassport ? [checkedPassport.Fingerabdruck] : [],
+            StartOwnUpdate = StartOwnUpdateAsync,
+            Announce = deps.Announce,
+            AdminPcCount = () => isAdminPc ? 1 + AdminPeers().Count : 0,
+            Synced = () => _sync.IsSynced || !isAdminPc,
+            SupportContact = deps.SupportContact,
+        });
+    }
+
+    public TrustListSync Trust { get; }
+
+    public PackageStore Packages { get; }
+
+    public ReportBook Reports { get; }
+
+    public IConfirmedDevices Confirmed { get; }
+
+    public UpdateGate Gate { get; }
+
+    /// <summary>
+    /// Baut den Host, wenn diese Installation eine Kundenwurzel hat.
+    /// </summary>
+    /// <returns><c>null</c> ohne Kundenwurzel: Dann bleibt es beim manuellen Update.</returns>
+    public static UpdateDistributionHost? TryCreate(UpdateDistributionHostDeps deps)
+    {
+        if (deps.Deployment.LadeVertrauensanker() is not { } anchor)
+        {
+            BetriebsLog.Info("Update", "Keine Kundenwurzel: Updates bleiben manuell, keine Verteilung.");
+            return null;
+        }
+
+        return new UpdateDistributionHost(deps, anchor);
+    }
+
+    private bool DashboardMayAdminister() => _d.Deployment.Role == Role.Admin && HaelpMi.Core.Runtime.DashboardAccessGuard.CurrentUserMayOpenDashboard(_d.Deployment);
+
+    // ------------------------------------------------------------------ Start und Ereignisse
+
+    /// <summary>Beim Start: Port öffnen (nur Admin-PCs), mit den anderen Admin-PCs abgleichen, dann prüfen, ob ein Update ansteht.</summary>
+    public async Task StartAsync()
+    {
+        try
+        {
+            if (_d.Deployment.Role == Role.Admin)
+            {
+                _server.Start(AppConstants.UpdatePackageTcpPort);
+                await ReconcileAsync();
+            }
+
+            await Coordinator.StartAsync(_cts.Token);
+        }
+        catch (Exception ex)
+        {
+            BetriebsLog.Fehler("Update", "Start der Update-Verteilung fehlgeschlagen. Der Alarm ist nicht betroffen.", ex);
+        }
+    }
+
+    /// <summary>Wird mit dem Boot-Call eines Peers aufgerufen.</summary>
+    public async Task OnAnnouncementAsync(PeerUpdateAnnouncementInfo peer)
+    {
+        try
+        {
+            await Coordinator.OnAnnouncementAsync(peer.Announcement, _cts.Token);
+        }
+        catch (Exception ex) when (!_cts.IsCancellationRequested)
+        {
+            BetriebsLog.Fehler("Update", "Freigabe eines anderen PCs konnte nicht verarbeitet werden.", ex);
+        }
+    }
+
+    public async Task OnAlarmEndedAsync()
+    {
+        try
+        {
+            await Coordinator.OnAlarmEnded(_cts.Token);
+        }
+        catch (Exception ex) when (!_cts.IsCancellationRequested)
+        {
+            BetriebsLog.Fehler("Update", "Update nach dem Ende eines Alarms konnte nicht fortgesetzt werden.", ex);
+        }
+    }
+
+    public void OnPeerVersionObserved(Guid deviceId, string version)
+    {
+        lock (_versionsLock)
+        {
+            _peerVersions[deviceId] = version;
+        }
+    }
+
+    /// <summary>Der Stand für den Boot-Call; <c>null</c>, solange es weder Freigabe noch Sicherheitsliste gibt.</summary>
+    public UpdateAnnouncement? Announcement()
+    {
+        var highest = Approvals.Highest;
+        var list = Trust.CurrentList();
+        return highest is null && list is null
+            ? null
+            : new UpdateAnnouncement(highest?.Epoche ?? 0, highest?.Nummer ?? 0, highest?.Gestoppt ?? false, list?.Nummer ?? 0);
+    }
+
+    private async Task ReconcileAsync()
+    {
+        var endpoints = AdminPeers().Select(p => p.Endpoint).ToList();
+        await _reconciler.ReconcileAsync(endpoints, _cts.Token);
+    }
+
+    // ------------------------------------------------------------------ Geräte
+
+    private IReadOnlyList<PeerCandidate> AdminPeers()
+    {
+        var self = _d.Settings().DeviceId;
+        var peers = new List<PeerCandidate>();
+        foreach (var device in _d.Devices().Where(d => d.Role == Role.Admin && !d.Removed && d.DeviceId != self))
+        {
+            if (IPAddress.TryParse(device.IpAddress, out var address))
+            {
+                peers.Add(new PeerCandidate(device.DeviceId, new PeerEndpoint(address, AppConstants.UpdatePackageTcpPort)));
+            }
+        }
+
+        return peers;
+    }
+
+    private IReadOnlyList<Guid> ActiveConfirmed()
+    {
+        var self = _d.Settings().DeviceId;
+        var since = Approvals.Current()?.Approval.IssuedAt ?? DateTimeOffset.UtcNow.AddDays(-1);
+        return [.. _d.Devices().Where(d => !d.Removed && d.DeviceId != self && d.LastSeenUtc >= since && Confirmed.IsConfirmed(d.DeviceId)).Select(d => d.DeviceId)];
+    }
+
+    private IReadOnlyList<DeviceView> BuildDeviceViews()
+    {
+        var self = _d.Settings().DeviceId;
+        var since = Approvals.Current()?.Approval.IssuedAt ?? DateTimeOffset.UtcNow.AddDays(-1);
+        // ANNAHME: Ein Peer, der schon einen Boot-Call geschickt hat, aber nie als „andere Version“ gemeldet wurde
+        // (DiscoveryService meldet nur Abweichungen), hat dieselbe Version wie dieser PC (docs/STATUS.md, Offene Annahmen).
+        string? VersionOf(Guid id, DateTimeOffset lastSeen)
+        {
+            lock (_versionsLock)
+            {
+                return _peerVersions.TryGetValue(id, out var known) ? known : lastSeen == default ? null : _d.InstalledVersion();
+            }
+        }
+
+        return
+        [
+            .. _d.Devices().Where(d => !d.Removed && d.DeviceId != self).Select(d => new DeviceView(
+                d.DeviceId,
+                string.IsNullOrWhiteSpace(d.ComputerName) ? d.DeviceId.ToString("D")[..8] : d.ComputerName,
+                string.IsNullOrWhiteSpace(d.RoomName) ? d.RoomNumber : d.RoomName,
+                VersionOf(d.DeviceId, d.LastSeenUtc),
+                Confirmed.IsConfirmed(d.DeviceId),
+                d.LastSeenUtc >= since)),
+        ];
+    }
+
+    private OwnPcRunStatus BuildOwnRun()
+    {
+        var version = _d.InstalledVersion();
+        try
+        {
+            var status = new UpdateServiceClient().GetStatusAsync().GetAwaiter().GetResult();
+            return OwnPcRunStatus.Build(version, status?.LastResult, DateTimeOffset.UtcNow, since => BetriebsLogFehlerZaehler.Zaehle(AppPaths.RootFolder, since));
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException)
+        {
+            return OwnPcRunStatus.Build(version, null, DateTimeOffset.UtcNow, _ => 0);
+        }
+    }
+
+    // ------------------------------------------------------------------ Hinweis, Wiederholung, eigenes Update
+
+    private void RequestNotice(string version)
+    {
+        if (Interlocked.Exchange(ref _noticeOpen, 1) == 1)
+        {
+            return;
+        }
+
+        _d.RunOnUi(() =>
+        {
+            var model = UpdateNoticeModel.Build(NoticePostponementsLeft(version));
+            var window = new UpdateNoticeWindow(model, DateTimeOffset.UtcNow);
+            window.Closed += (_, _) =>
+            {
+                Interlocked.Exchange(ref _noticeOpen, 0);
+                _ = AnswerNoticeAsync(version, window.Choice != UpdateNoticeChoice.UpdateNow);
+            };
+            window.Show();
+        });
+    }
+
+    private int NoticePostponementsLeft(string version) => Gate.Decide(version).PostponementsLeft is var left and > 0 ? left : 1;
+
+    private async Task AnswerNoticeAsync(string version, bool later)
+    {
+        try
+        {
+            await Coordinator.OnNoticeAnsweredAsync(version, later, _cts.Token);
+        }
+        catch (Exception ex) when (!_cts.IsCancellationRequested)
+        {
+            BetriebsLog.Fehler("Update", "Antwort auf den Update-Hinweis konnte nicht verarbeitet werden.", ex);
+        }
+    }
+
+    private void ScheduleRecheck(TimeSpan after)
+    {
+        var old = Interlocked.Exchange(ref _recheck, new Timer(
+            _ => _ = RunQuietlyAsync(), null, after < TimeSpan.Zero ? TimeSpan.Zero : after, Timeout.InfiniteTimeSpan));
+        old?.Dispose();
+    }
+
+    private async Task RunQuietlyAsync()
+    {
+        try
+        {
+            await Coordinator.RunAsync(_cts.Token);
+        }
+        catch (Exception ex) when (!_cts.IsCancellationRequested)
+        {
+            BetriebsLog.Fehler("Update", "Erneute Prüfung des Updates fehlgeschlagen. Der Alarm ist nicht betroffen.", ex);
+        }
+    }
+
+    /// <summary>„Nur diesen PC aktualisieren“: Der Admin hat es gerade selbst ausgelöst, deshalb ohne Hinweisfenster.</summary>
+    private Task<RunResult> StartOwnUpdateAsync(string version, CancellationToken ct)
+    {
+        Gate.Accept(version);
+        return Coordinator.RunAsync(ct);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _cts.CancelAsync();
+        _recheck?.Dispose();
+        await _server.DisposeAsync();
+        _cts.Dispose();
+    }
+}

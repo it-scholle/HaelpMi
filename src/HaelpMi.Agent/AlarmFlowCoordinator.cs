@@ -38,6 +38,25 @@ public sealed class AlarmFlowCoordinator
     private readonly LicenseLimitGuard _licenseLimitGuard;
     private readonly ReceivedAlarmSessions<AlarmPopupWindow> _receivedSessions = new(AppConstants.AlarmAutoCloseAfterLastSignal);
 
+    private int _activeAlarms;
+
+    /// <summary>Auf diesem PC läuft gerade ein Alarm (empfangenes Fenster offen oder eigene Sitzung aktiv). Updates warten darauf.</summary>
+    public bool IsAlarmActive => Volatile.Read(ref _activeAlarms) > 0;
+
+    /// <summary>Der letzte laufende Alarm auf diesem PC ist zu Ende; kann auf einem beliebigen Thread kommen.</summary>
+    public event EventHandler? AlarmEnded;
+
+    private void AlarmStarted() => Interlocked.Increment(ref _activeAlarms);
+
+    private void AlarmFinished()
+    {
+        if (Interlocked.Decrement(ref _activeAlarms) <= 0)
+        {
+            Interlocked.Exchange(ref _activeAlarms, 0);
+            AlarmEnded?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     /// <summary>Löst den neutralen Wartungshinweis nach einem Alarm ohne erreichbare Empfänger aus.</summary>
     public MaintenanceHintScheduler MaintenanceHint { get; } = new(AppConstants.NoRecipientsMaintenanceHintDelay);
 
@@ -164,7 +183,12 @@ public sealed class AlarmFlowCoordinator
             BetriebsLog.Debug(LogModul, $"UI-Thread übernimmt, {MsSeitEmpfang(args)} ms nach dem Empfang.", vorgangsId: vorgangsId);
             popup.ContentRendered += (_, _) => BetriebsLog.Debug(LogModul, $"Popup sichtbar, {MsSeitEmpfang(args)} ms nach dem Empfang.", vorgangsId: vorgangsId);
             popup.OnMyWayRequested += (_, _) => _ = ReportOnMyWayAsync(request, args);
-            popup.Closed += (_, _) => _receivedSessions.PopupClosed(request.AlarmSessionId, popup.IsCloseAllowed);
+            popup.Closed += (_, _) =>
+            {
+                _receivedSessions.PopupClosed(request.AlarmSessionId, popup.IsCloseAllowed);
+                AlarmFinished();
+            };
+            AlarmStarted();
 
             _receivedSessions.PopupShown(request.AlarmSessionId, popup);
             popup.Show();
@@ -316,8 +340,9 @@ public sealed class AlarmFlowCoordinator
         _ = RunSessionAsync(session);
     }
 
-    private static async Task RunSessionAsync(RepeatingAlarmSession session)
+    private async Task RunSessionAsync(RepeatingAlarmSession session)
     {
+        AlarmStarted();
         try
         {
             await session.RunAsync();
@@ -325,6 +350,7 @@ public sealed class AlarmFlowCoordinator
         finally
         {
             session.Dispose();
+            AlarmFinished();
         }
     }
 
