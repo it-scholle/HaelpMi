@@ -39,6 +39,29 @@ public sealed class TrustListSync(
 
     public byte[]? CurrentBytes() => Current()?.Bytes;
 
+    /// <summary>Prüft eine Liste, ohne sie zu übernehmen (Vorschau im Dashboard, bevor „Liste einlesen“ bedienbar wird).</summary>
+    public TrustListResult Check(ReadOnlyMemory<byte> bytes)
+    {
+        if (anchor() is not { } trustAnchor)
+        {
+            return new TrustListResult(TrustListOutcome.Rejected, Ablehnungsgrund.AusweisUngueltig, false, 0, 0);
+        }
+
+        lock (_lock)
+        {
+            var known = Load();
+            var checkedList = Vertrauensliste.Pruefe(bytes, trustAnchor, known?.List);
+            if (!checkedList.Gueltig)
+            {
+                return new TrustListResult(TrustListOutcome.Rejected, checkedList.Grund, false, known?.List.Nummer ?? 0, known?.List.Epoche ?? 0);
+            }
+
+            var unchanged = ReferenceEquals(checkedList.Wert, known?.List);
+            return new TrustListResult(
+                unchanged ? TrustListOutcome.Unchanged : TrustListOutcome.Accepted, null, false, checkedList.Wert.Nummer, checkedList.Wert.Epoche);
+        }
+    }
+
     public async Task<TrustListResult> AcceptAsync(ReadOnlyMemory<byte> bytes, CancellationToken ct)
     {
         if (anchor() is not { } trustAnchor)

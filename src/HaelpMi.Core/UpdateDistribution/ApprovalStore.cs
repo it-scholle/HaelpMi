@@ -39,6 +39,9 @@ public sealed class ApprovalStore(string file, Func<Vertrauensliste?> trustList,
     private readonly object _lock = new();
     private readonly IUpdateAudit _audit = audit ?? NullUpdateAudit.Instance;
 
+    /// <summary>Zwei gleich alte, verschiedene Freigaben sind aufeinandergetroffen (gespeicherte, abgelehnte); nur für die Anzeige.</summary>
+    public event Action<UpdateApproval, UpdateApproval>? Conflicted;
+
     /// <summary>Höchster je angenommener Stand, auch wenn die Freigabe selbst inzwischen nicht mehr gilt.</summary>
     public FreigabeStand? Highest
     {
@@ -110,7 +113,9 @@ public sealed class ApprovalStore(string file, Func<Vertrauensliste?> trustList,
 
                     conflict = true;
                     _audit.Record("update.approval.conflict", Describe(verified.Approval), "GleicherStandAndererInhalt");
-                    if (string.CompareOrdinal(Convert.ToHexStringLower(verified.ContentSha256), current.ContentSha256) >= 0)
+                    var losesToCurrent = string.CompareOrdinal(Convert.ToHexStringLower(verified.ContentSha256), current.ContentSha256) >= 0;
+                    Conflicted?.Invoke(losesToCurrent ? current.Approval : verified.Approval, losesToCurrent ? verified.Approval : current.Approval);
+                    if (losesToCurrent)
                     {
                         return new OfferResult(OfferOutcome.Unchanged, Conflict: true);
                     }

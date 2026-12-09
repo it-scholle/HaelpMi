@@ -54,44 +54,65 @@ public sealed class PackageStore(string folder, Anbieterschluesselsatz providerK
     }
 
     /// <summary>
-    /// Liest Manifest und Installer eines Pakets ein (Dashboard, Admin-PC). Beides muss zusammenpassen und echt sein; sonst wird
-    /// nichts abgelegt. Dieselbe Version mit anderem Inhalt wird nie überschrieben.
+    /// Prüft Manifest und Installer, ohne etwas abzulegen (Dashboard, Admin-PC): Beides muss zusammenpassen und echt sein, und
+    /// dieselbe Version mit anderem Inhalt wird nie angenommen.
     /// </summary>
+    public ImportResult Check(string manifestFile, string packageFile)
+    {
+        try
+        {
+            return CheckBytes(File.ReadAllBytes(manifestFile), packageFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new ImportResult(null, ImportFailure.Io);
+        }
+    }
+
+    private ImportResult CheckBytes(byte[] manifestBytes, string packageFile)
+    {
+        var authentic = UpdateManifestPruefer.PruefeEchtheit(manifestBytes, providerKeys);
+        if (!authentic.Gueltig)
+        {
+            return new ImportResult(null, ImportFailure.ManifestInvalid, authentic.Grund);
+        }
+
+        var manifest = authentic.Manifest!;
+        if (!UpdateApproval.IsVersion(manifest.Version))
+        {
+            return new ImportResult(null, ImportFailure.ManifestInvalid, UpdateAblehnung.VersionUngueltig);
+        }
+
+        using (var package = File.OpenRead(packageFile))
+        {
+            if (!UpdateManifestPruefer.PruefePaket(manifest, package).Gueltig)
+            {
+                return new ImportResult(null, ImportFailure.PackageDoesNotMatch, UpdateAblehnung.PaketVeraendert);
+            }
+        }
+
+        return Has(manifest.Version) && !ReadManifest(manifest.Version)!.AsSpan().SequenceEqual(manifestBytes)
+            ? new ImportResult(null, ImportFailure.AlreadyImportedDifferently)
+            : new ImportResult(manifest, null);
+    }
+
+    /// <summary>Liest Manifest und Installer eines Pakets ein (Dashboard, Admin-PC); geprüft wird wie in <see cref="Check"/>.</summary>
     public ImportResult Import(string manifestFile, string packageFile)
     {
         try
         {
             var manifestBytes = File.ReadAllBytes(manifestFile);
-            var authentic = UpdateManifestPruefer.PruefeEchtheit(manifestBytes, providerKeys);
-            if (!authentic.Gueltig)
+            var checkedPackage = CheckBytes(manifestBytes, packageFile);
+            if (!checkedPackage.Success)
             {
-                return new ImportResult(null, ImportFailure.ManifestInvalid, authentic.Grund);
+                return checkedPackage;
             }
 
-            var manifest = authentic.Manifest!;
-            if (!UpdateApproval.IsVersion(manifest.Version))
-            {
-                return new ImportResult(null, ImportFailure.ManifestInvalid, UpdateAblehnung.VersionUngueltig);
-            }
-
-            using (var package = File.OpenRead(packageFile))
-            {
-                if (!UpdateManifestPruefer.PruefePaket(manifest, package).Gueltig)
-                {
-                    return new ImportResult(null, ImportFailure.PackageDoesNotMatch, UpdateAblehnung.PaketVeraendert);
-                }
-            }
-
-            var target = FolderFor(manifest.Version);
-            if (Has(manifest.Version) && !ReadManifest(manifest.Version)!.AsSpan().SequenceEqual(manifestBytes))
-            {
-                return new ImportResult(null, ImportFailure.AlreadyImportedDifferently);
-            }
-
+            var target = FolderFor(checkedPackage.Manifest!.Version);
             Directory.CreateDirectory(target);
             Copy(packageFile, Path.Combine(target, PackageName));
             File.WriteAllBytes(Path.Combine(target, ManifestName), manifestBytes);
-            return new ImportResult(manifest, null);
+            return checkedPackage;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
