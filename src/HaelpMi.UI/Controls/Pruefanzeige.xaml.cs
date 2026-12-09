@@ -37,6 +37,13 @@ public partial class Pruefanzeige : UserControl
         }
     }
 
+    /// <summary>Zeigt nur den Umschalter (Sammelzulassung: die Wörter stehen dort je Gerät in der Liste).</summary>
+    public bool NurUmschalter
+    {
+        get => Rahmen.Visibility != Visibility.Visible;
+        set => Rahmen.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     public Fingerabdruck? Fingerabdruck
     {
         get => _fingerabdruck;

@@ -1,0 +1,48 @@
+<Window x:Class="HaelpMi.UI.Windows.NeuesGeraetWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Neues Gerät zulassen" Width="560" SizeToContent="Height" MaxHeight="760"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        AutomationProperties.Name="Neues Gerät zulassen">
+    <!-- Zweite Rückfrage von „Neues Gerät zulassen …“ (Mockup Abschnitt 4): Haken ohne Vorauswahl, Fokus auf dem sicheren Knopf. -->
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/HaelpMi.UI;component/Styles/ModernStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,20,24,18">
+            <Border x:Name="FehlerRahmen" Visibility="Collapsed" BorderBrush="{StaticResource DangerBrush}" BorderThickness="2" CornerRadius="8"
+                    Padding="10,8" Margin="0,0,0,12" Background="{StaticResource CardBackgroundBrush}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="✖" Foreground="{StaticResource DangerBrush}" FontWeight="Bold" Margin="0,0,8,0" AutomationProperties.Name="Fehler" />
+                    <TextBlock x:Name="FehlerText" TextWrapping="Wrap" MaxWidth="460" />
+                </StackPanel>
+            </Border>
+            <TextBlock x:Name="KopfText" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock x:Name="SorgfaltText" TextWrapping="Wrap" Margin="0,6,0,0" />
+            <TextBlock x:Name="AltWoerter" Margin="0,12,0,0" TextWrapping="Wrap" />
+            <TextBlock x:Name="AltNummer" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" />
+            <TextBlock x:Name="NeuWoerter" Margin="0,8,0,0" TextWrapping="Wrap" />
+            <TextBlock x:Name="NeuNummer" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" />
+            <CheckBox x:Name="Haken" Margin="0,14,0,0" Checked="Haken_Changed" Unchecked="Haken_Changed">
+                <TextBlock x:Name="HakenText" TextWrapping="Wrap" />
+            </CheckBox>
+            <TextBlock x:Name="GrundText" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+            <Expander Header="Technische Details (für die IT)" Margin="0,10,0,0" AutomationProperties.Name="Technische Details (für die IT)">
+                <TextBlock x:Name="TechnikText" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
+            </Expander>
+            <TextBlock x:Name="ProtokollText" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,10,0,0" />
+            <Grid Margin="0,14,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="SpaeterKnopf" Grid.Column="0" HorizontalAlignment="Left" Padding="14,7" IsDefault="True" IsCancel="True" Click="SpaeterKnopf_Click" />
+                <Button x:Name="ZulassenKnopf" Grid.Column="1" Padding="14,7" Style="{StaticResource AccentButtonStyle}" Click="ZulassenKnopf_Click" />
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</Window>
