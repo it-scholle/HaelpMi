@@ -1,7 +1,8 @@
 [UninstallRun]
 ; Deinstallation für Admin- und User-Installer; der Update-Installer bindet dieselbe Datei ein. Jede Installation über eine
 ; vorhandene ersetzt deren Deinstallations-Code: Fehlt er, bleiben Datenordner, Schlüssel und Autostart-Aufgabe zurück.
-; Braucht MyAppVersion, MyAgentExeName, MyConfigExeName, MyNotifyExeName, AgentFirewallRule und ConfigFirewallRule.
+; Braucht MyAppVersion, MyAgentExeName, MyConfigExeName, MyNotifyExeName, AgentFirewallRule, ConfigFirewallRule und die Update-Dienst-Namen
+; sowie die Bausteine aus HaelpMiGemeinsam.iss.inc.
 
 ; Mirror of EnsureFirewallRules, run in reverse on uninstall - a stale allow-rule
 ; for a program that's no longer installed is exactly the kind of leftover Pflichtenheft
@@ -94,6 +95,10 @@ begin
       LogUninstallDiagnostics('WARNUNG: {app}\versions existiert noch - deutet auf ein unterbrochenes Update hin (siehe UpdateServiceWorker-Kommentar).');
     if DirExists(ExpandConstant('{app}\_previous')) then
       LogUninstallDiagnostics('WARNUNG: {app}\_previous existiert noch - deutet auf einen unterbrochenen Swap hin.');
+
+    // Zuerst den Dienst: Er könnte Agents neu starten und hält seine Programmdatei gesperrt. Entfernt auch den Ordner mit Anker,
+    // Zähler und Sicherung (die Sicherung enthält eine vollständige alte Programmversion).
+    EntferneUpdateDienst();
 
     // Issue #61-Nachtrag (Nutzerwunsch 08.09.2026 "der Admin sollte im besten Fall auch
     // gar nicht händisch deaktivieren müssen"): meldet die eigene Deinstallation aktiv ans

@@ -131,9 +131,13 @@ internal static class Installation
         var aufgabe = Prozess.Ausfuehren("schtasks.exe", $"/Query /TN \"{AutostartRegistrar.TaskName}\"");
         Assert.True(aufgabe.ExitCode == 0, $"Geplante Aufgabe '{AutostartRegistrar.TaskName}' fehlt: {aufgabe.Ausgabe}");
 
-        // Der Update-Dienst wird auf diesem Stand absichtlich nicht angelegt ([Run] in HaelpMiCommon.iss.inc).
-        var dienst = Prozess.Ausfuehren("sc.exe", "query HaelpMiUpdateService");
-        Assert.True(dienst.ExitCode != 0, "HaelpMiUpdateService ist registriert, laut Installer-Skript sollte es ihn nicht geben.");
+        // Ab v0.48.32 legt der Installer den Update-Dienst an (#346; geprüft unten, Marke T1D); ältere Stände nicht.
+        var hatUpdateDienst = Altstand.Pruefen("T1", Altstand.UpdateDienst);
+        if (!hatUpdateDienst)
+        {
+            var dienst = Prozess.Ausfuehren("sc.exe", "query HaelpMiUpdateService");
+            Assert.True(dienst.ExitCode != 0, "HaelpMiUpdateService ist registriert, laut Installer-Skript sollte es ihn nicht geben.");
+        }
 
         // Die postinstall-Einträge starten Agent und Konfiguration mit dem Token des Installers, je nach Aufrufer
         // erhöht oder in einer fremden Sitzung. Der Test braucht den Agent rechtelos in der eigenen Sitzung, wie nach einer Anmeldung.
@@ -211,6 +215,27 @@ internal static class Installation
         {
             MitMarke(Altstand.BetriebsLog, PruefeBetriebsLog);
         }
+
+        if (hatUpdateDienst)
+        {
+            MitMarke(Altstand.UpdateDienst, PruefeUpdateDienst);
+        }
+    }
+
+    /// <summary>
+    /// Auch ein User-PC braucht den Update-Dienst (#346): als SYSTEM, automatischer Start, Ordner HaelpMi-Update nur für SYSTEM und
+    /// Administratoren. Ob er läuft, prüft T1 bewusst nicht: Der Installer wartet den Start nicht ab (auf den Test-VMs scheitert er mit
+    /// Fehler 1053), und die Rendezvous-Folgetests dürfen nicht davon abhängen. Das Zusammenspiel mit dem Agent (Update-Ablauf) prüft der Sammel-E2E von #325.
+    /// </summary>
+    private static void PruefeUpdateDienst()
+    {
+        var ausgabe = Prozess.PowerShell(
+            "$d = Get-CimInstance Win32_Service | Where-Object { $_.Name -eq 'HaelpMiUpdateService' }; " +
+            "if ($null -eq $d) { 'Dienst fehlt'; return }; " +
+            "$ordner = Join-Path $env:ProgramFiles 'HaelpMi-Update'; " +
+            "$fremde = @(if (Test-Path $ordner) { (Get-Acl $ordner).Access | Where-Object { @('NT AUTHORITY\\SYSTEM', 'BUILTIN\\Administrators') -notcontains $_.IdentityReference.Value } | ForEach-Object { $_.IdentityReference.Value } }); " +
+            "'{0}|{1}|{2}|{3}' -f $d.StartName, $d.StartMode, (Test-Path $ordner), $fremde.Count");
+        Assert.Equal("LocalSystem|Auto|True|0", ausgabe);
     }
 
     /// <summary>Setzt die Fehlerbild-Marke des Merkmals vor jede Assert-Meldung, damit ein Negativtest z. B. mit T1R nur diesen Grund zählt.</summary>

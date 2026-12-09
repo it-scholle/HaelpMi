@@ -61,10 +61,13 @@ Stand: 2026-12-08
   Offen: Installer-Skripte und CI-Lebenszyklus (Update, Deinstallation als SYSTEM) sind erst in der CI und im Sammel-E2E erprobt.
 - Update-Dienst mit Selbsttest und Rückweg (#323, AP 6): Dienst (nur lokale Pipe), Prüfkette (Anbieter-Signatur, Admin-Freigabe,
   Paket-Hash, Aktualitäts-Challenge), Sicherung, Helfer mit Journal, Selbsttest, Rückweg und Wiederanlauf nach Neustart, Agent-Start in
-  jeder Sitzung, RedirectionGuard. Logik in `HaelpMi.Core/UpdateService`, Tests „UpdateDienst“. **Nicht fertig verdrahtet:** Kein Installer
-  legt den Dienst oder den Ordner `HaelpMi-Update` an (eigenes Ticket vorgeschlagen); Abruf, Freigabe und Wellen folgen in AP 7; E2E-Fälle ab
+  jeder Sitzung, RedirectionGuard. Logik in `HaelpMi.Core/UpdateService`, Tests „UpdateDienst“. **Nicht fertig verdrahtet:** Abruf, Freigabe und Wellen folgen in AP 7; E2E-Fälle ab
   T43 und der Handtest „Benutzer wechseln“ in AP 8. RedirectionGuard wird an den vom Helfer gestarteten Agent vererbt (im CI gemessen).
   `docs/wissen/update-dienst.md`.
+- Update-Dienst im Installer (#346): Admin- und User-Installer legen Dienst `HaelpMiUpdateService` (SYSTEM, Autostart, Wiederanlauf) und den Ordner
+  `Programme\HaelpMi-Update` (nur SYSTEM und Administratoren) an, die Deinstallation entfernt beides samt Aufgabe `HaelpMiUpdateResume`. Der
+  Dienst gehört zur Nutzlast. Lebenszyklus (neu, Reparatur, Upgrade von 0.46.1 und 0.48.x, Update als SYSTEM, Deinstallation) prüft die CI, T1 im
+  E2E die Einrichtung (`[T1D]`, nicht den Lauf). Der Installer wartet den Dienststart nicht ab; scheitert er (Fehler 1053 auf den Test-VMs), steht nur eine Warnung im Setup-Log. Offen: Der Dienst kann in der CI nur starten, nicht ein Update ausführen (AP 7, AP 8/#325).
 - E2E deckt die Kundenaktionen über den Kundenweg ab (#259): Installation, Reparatur, Update vom
   Kundenstand 0.46.1, Downgrade, Deinstallation über das Startmenü, Tray, Einstellungen und die
   Dashboard-Aktionen laufen per Doppelklick bzw. Klick (T1, T28 bis T40). Inventar mit Abdeckung,

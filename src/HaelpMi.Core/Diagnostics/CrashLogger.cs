@@ -17,8 +17,15 @@ namespace HaelpMi.Core.Diagnostics;
 /// </summary>
 public static class CrashLogger
 {
-    public static void InstallProcessWideHooks(string processName)
+    private static string? _folderOverride;
+
+    /// <param name="folder">
+    /// Ordner für crash.log; Standard ist der Datenordner. Der Update-Dienst läuft als SYSTEM und darf dort nie schreiben
+    /// (normale Nutzer können den Datenordner umleiten), er gibt deshalb seinen geschützten Ordner an.
+    /// </param>
+    public static void InstallProcessWideHooks(string processName, string? folder = null)
     {
+        _folderOverride = folder;
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
             if (e.ExceptionObject is Exception ex)
@@ -39,7 +46,7 @@ public static class CrashLogger
         try
         {
             BetriebsLog.Fehler(source, $"Ausnahme in {processName} (auch in crash.log).", ex);
-            var dir = AppPaths.RootFolder;
+            var dir = _folderOverride ?? AppPaths.RootFolder;
             Directory.CreateDirectory(dir);
             var entry = $"{DateTimeOffset.UtcNow:O}\t{processName}\t{source}\t{ex}{Environment.NewLine}{new string('-', 40)}{Environment.NewLine}";
             File.AppendAllText(Path.Combine(dir, "crash.log"), entry);

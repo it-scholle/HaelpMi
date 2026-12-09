@@ -20,3 +20,10 @@
 ; Programmregel den Firewall-Dialog, auch wenn Portregeln den Verkehr schon erlauben würden.
 #define AgentFirewallRule "HälpMi Agent"
 #define ConfigFirewallRule "HälpMi Konfiguration"
+
+; Update-Dienst (docs/wissen/update-dienst.md). Die Namen müssen zu UpdateServicePaths.cs passen; ein Test vergleicht sie.
+#define UpdateServiceName "HaelpMiUpdateService"
+#define UpdateServiceExeName "HaelpMi.UpdateService.exe"
+#define UpdateServiceDisplayName "HaelpMi Update-Dienst"
+#define UpdateDataFolderName "HaelpMi-Update"
+#define UpdateResumeTaskName "HaelpMiUpdateResume"

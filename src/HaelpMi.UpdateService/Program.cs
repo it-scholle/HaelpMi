@@ -3,7 +3,7 @@ using HaelpMi.UpdateService;
 using Microsoft.Extensions.Hosting;
 
 // Läuft als SYSTEM: Ein unbehandelter Fehler legt sonst die Update-Prüfung lahm, ohne dass eine Spur bleibt.
-CrashLogger.InstallProcessWideHooks(nameof(HaelpMi.UpdateService));
+CrashLogger.InstallProcessWideHooks(nameof(HaelpMi.UpdateService), HaelpMi.Core.UpdateService.UpdateServicePaths.ForThisMachine().DataFolder);
 
 if (args.Contains("--helper"))
 {

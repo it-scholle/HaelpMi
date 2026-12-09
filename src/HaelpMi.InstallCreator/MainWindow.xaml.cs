@@ -435,16 +435,13 @@ public partial class MainWindow : Window
     // lokales Testen, siehe docs/handbuch/entwickler-bauen-und-installieren.md) - hier laufen sie automatisch vor
     // jedem Install-Creator-Build mit.
     //
-    // Nutzerwunsch 20.08.2026 ("die 16 soll das Update-Ei und die Update-Pipeline komplett
-    // ignorieren, nur manueller Installer und manuelle Updates"): HaelpMi.UpdateService
-    // wird auf diesem Vorstellungsversion-Branch bewusst nicht mehr publiziert/eingebettet
-    // - kein Windows-Dienst, keine automatische Update-Verteilung (siehe auch
-    // HaelpMiCommon.iss.inc [Run] und HaelpMi.Agent/App.xaml.cs StartBackgroundServices).
+    // Der Update-Dienst gehört zur Nutzlast: Admin- und User-Installer legen ihn an (installer/HaelpMiGemeinsam.iss.inc).
     private static readonly string[] PayloadProjects =
     {
         Path.Combine("src", "HaelpMi.Agent", "HaelpMi.Agent.csproj"),
         Path.Combine("src", "HaelpMi.Config", "HaelpMi.Config.csproj"),
         Path.Combine("src", "HaelpMi.Notify", "HaelpMi.Notify.csproj"),
+        Path.Combine("src", "HaelpMi.UpdateService", "HaelpMi.UpdateService.csproj"),
     };
 
     /// <param name="istTest">Nur Kunden-Installer verlangen echte Anbieterschlüssel im Programm (Release-Gate, Ticket #123).</param>
