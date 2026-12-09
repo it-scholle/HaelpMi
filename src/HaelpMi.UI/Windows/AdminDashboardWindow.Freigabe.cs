@@ -79,7 +79,7 @@ public partial class AdminDashboardWindow
 
         var sammel = kannZulassen && GeraeteFreigabe.SammelzulassungAngeboten(offen);
         SammelzulassungKnopf.Visibility = sammel ? Visibility.Visible : Visibility.Collapsed;
-        SammelzulassungKnopf.Content = FreigabeTexte.SammelKnopf(offen);
+        Knopftext.Setze(SammelzulassungKnopf, FreigabeTexte.SammelKnopf(offen));
         var sammelHinweis = kannZulassen ? GeraeteFreigabe.SammelHinweis(offen) : null;
         SammelHinweisText.Text = sammelHinweis ?? string.Empty;
         SammelHinweisText.Visibility = sammelHinweis is null ? Visibility.Collapsed : Visibility.Visible;
@@ -155,8 +155,16 @@ public partial class AdminDashboardWindow
         RefreshDevicesTab();
     }
 
+    private bool _freigabeLaeuft;
+
     private async void FreigabeAktion_Click(object sender, RoutedEventArgs e)
     {
+        if (_freigabeLaeuft)
+        {
+            return;
+        }
+
+        _freigabeLaeuft = true;
         if (sender is not Button { Tag: Guid geraeteId } || _context.LoadDevices().FirstOrDefault(d => d.DeviceId == geraeteId) is not { } geraet)
         {
             return;
@@ -184,6 +192,7 @@ public partial class AdminDashboardWindow
         finally
         {
             Mouse.OverrideCursor = null;
+            _freigabeLaeuft = false;
         }
 
         RefreshDevicesTab();
@@ -210,7 +219,10 @@ public partial class AdminDashboardWindow
         }
 
         var dialog = new ZulassenDialog(GeraeteAnzeige.Aus(geraet), gemeldet);
-        new ZulassenWindow(dialog, _context.FuehreZulassungAus, _context.LadeAnsicht(), _context.SpeichereAnsicht, _context.SupportKontakt) { Owner = this }.ShowDialog();
+        if (new ZulassenWindow(dialog, _context.FuehreZulassungAus, _context.LadeAnsicht(), _context.SpeichereAnsicht, _context.SupportKontakt) { Owner = this }.ShowDialog() == true)
+        {
+            _gemeldet[geraet.DeviceId] = gemeldet;
+        }
     }
 
     private async Task WiederZulassenAsync(DeviceEntry geraet)
@@ -226,7 +238,10 @@ public partial class AdminDashboardWindow
             .LastOrDefault(e => e.DeviceId == geraet.DeviceId && e.Action == DeviceApprovalAction.Block);
         var von = sperre is null ? null : string.IsNullOrWhiteSpace(sperre.ActorUser) ? sperre.ActorDeviceName : sperre.ActorUser;
         var dialog = new WiederZulassenDialog(GeraeteAnzeige.Aus(geraet), gemeldet, beimSperren, status?.BlockedSetAtUtc, von);
-        new ZulassenWindow(dialog, _context.FuehreZulassungAus, _context.LadeAnsicht(), _context.SpeichereAnsicht, _context.SupportKontakt) { Owner = this }.ShowDialog();
+        if (new ZulassenWindow(dialog, _context.FuehreZulassungAus, _context.LadeAnsicht(), _context.SpeichereAnsicht, _context.SupportKontakt) { Owner = this }.ShowDialog() == true)
+        {
+            _gemeldet[geraet.DeviceId] = gemeldet;
+        }
     }
 
     private async Task WarnungAnsehenAsync(DeviceEntry geraet)
@@ -245,6 +260,12 @@ public partial class AdminDashboardWindow
 
     private async void SammelzulassungKnopf_Click(object sender, RoutedEventArgs e)
     {
+        if (_freigabeLaeuft)
+        {
+            return;
+        }
+
+        _freigabeLaeuft = true;
         try
         {
             var offene = _context.LoadDevices()
@@ -277,6 +298,7 @@ public partial class AdminDashboardWindow
         finally
         {
             Mouse.OverrideCursor = null;
+            _freigabeLaeuft = false;
         }
 
         RefreshDevicesTab();

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using HaelpMi.Core.Konfiguration;
+using HaelpMi.UI.Helpers;
 using HaelpMi.Core.Vertrauen;
 
 namespace HaelpMi.UI.Windows;
@@ -36,13 +37,14 @@ public partial class SammelzulassungWindow : Window
         SorgfaltText.Text = FreigabeTexte.Sorgfalt;
         KennenSieText.Text = FreigabeTexte.KennenSieDiesePcs;
         ProtokollText.Text = FreigabeTexte.Protokollzeile;
-        SpaeterKnopf.Content = FreigabeTexte.SpaeterEntscheiden;
+        Knopftext.Setze(SpaeterKnopf, FreigabeTexte.SpaeterEntscheiden);
         Umschalter.Ansicht = ansicht;
         Umschalter.NurUmschalter = true;
 
         ZeigeListe();
         Nummern.ItemsSource = dialog.Geraete.Select(g => new { g.Geraet.Name, Nummer = Pruefdarstellung.VollGruppiert(g.Gemeldet) }).ToList();
         Aktualisiere();
+        Closing += (_, e) => e.Cancel = _dialog.Laeuft;
         Loaded += (_, _) =>
         {
             SpaeterKnopf.Focus();
@@ -90,7 +92,7 @@ public partial class SammelzulassungWindow : Window
         AutomationProperties.SetHelpText(ZulassenKnopf, _dialog.ZulassenGrund ?? string.Empty);
         GrundText.Text = _dialog.ZulassenGrund ?? string.Empty;
         GrundText.Visibility = _dialog.ZulassenGrund is null ? Visibility.Collapsed : Visibility.Visible;
-        ZulassenKnopf.Content = _dialog.Fehler is null ? _dialog.ZulassenKnopf : FreigabeTexte.SammelErneutKnopf(_offen.Select(o => o.Geraetename).ToList());
+        Knopftext.Setze(ZulassenKnopf, _dialog.Fehler is null ? _dialog.ZulassenKnopf : FreigabeTexte.SammelErneutKnopf(_offen.Select(o => o.Geraetename).ToList()));
         FehlerRahmen.Visibility = _dialog.Fehler is null ? Visibility.Collapsed : Visibility.Visible;
         FehlerText.Text = _dialog.Fehler ?? string.Empty;
         AutomationProperties.SetLiveSetting(FehlerText, AutomationLiveSetting.Assertive);
@@ -116,7 +118,7 @@ public partial class SammelzulassungWindow : Window
                 _zugelassen.Add(anfrage.Geraetename);
                 _offen.Remove(anfrage);
             }
-            catch (Exception ex) when (ex is GeraeteZulassungException or CryptographicException)
+            catch (Exception ex)
             {
                 fehlgeschlagen.Add(anfrage);
             }

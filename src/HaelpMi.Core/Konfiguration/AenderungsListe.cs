@@ -44,10 +44,10 @@ public static class AenderungsListe
 
     private static string Details(GeraeteProtokollZeile z)
     {
-        var text = $"Prüfwörter: {Woerter(z.Pruefnummer)} · Prüfnummer: {z.Pruefnummer}";
+        var text = $"Prüfwörter: {Woerter(z.Pruefnummer)} · Prüfnummer: {z.Pruefnummer.ToUpperInvariant()}";
         return z.VorherigePruefnummer is null
             ? text
-            : $"{text} · bisher: {Woerter(z.VorherigePruefnummer)} · Prüfnummer: {z.VorherigePruefnummer}";
+            : $"{text} · bisher: {Woerter(z.VorherigePruefnummer)} · Prüfnummer: {z.VorherigePruefnummer.ToUpperInvariant()}";
     }
 
     private static string Woerter(string gruppierteNummer) =>

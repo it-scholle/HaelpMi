@@ -52,6 +52,7 @@ public partial class GeraetVeraendertWindow : Window
                            "Die Prüfwörter sind aus der vollständigen Prüfnummer abgeleitet (Version v1).";
         ProtokollText.Text = FreigabeTexte.Protokollzeile;
         RueckfrageText.Text = dialog.Rueckfrage;
+        Closing += (_, e) => e.Cancel = _dialog.Laeuft;
         Loaded += (_, _) => SperrenKnopf.Focus();
     }
 
@@ -82,14 +83,14 @@ public partial class GeraetVeraendertWindow : Window
             Ergebnis = GeraetVeraendertErgebnis.Gesperrt;
             DialogResult = true;
         }
-        catch (Exception ex) when (ex is GeraeteZulassungException or CryptographicException)
+        catch (Exception ex)
         {
             _dialog.Fehler = FreigabeTexte.SperrenFehlgeschlagen(_dialog.Geraet.Name, _kontakt);
             FehlerText.Text = _dialog.Fehler;
             FehlerRahmen.Visibility = Visibility.Visible;
             AutomationProperties.SetLiveSetting(FehlerText, AutomationLiveSetting.Assertive);
             TechnikText.Text += " Fehlerursache: " + ex.Message;
-            JetztSperrenKnopf.Content = FreigabeTexte.ErneutVersuchen;
+            Knopftext.Setze(JetztSperrenKnopf, FreigabeTexte.ErneutVersuchen);
             JetztSperrenKnopf.IsEnabled = true;
         }
         finally

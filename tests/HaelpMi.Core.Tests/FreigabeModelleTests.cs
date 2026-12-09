@@ -144,6 +144,18 @@ public sealed class FreigabeModelleTests
     // --- Wieder zulassen ---
 
     [Fact]
+    public void WiederZulassen_OhneBekanntenSperrausweis_VerlangtDenHaken()
+    {
+        var dialog = new WiederZulassenDialog(Anzeige("PC-0311"), Fp('a'), null, Jetzt, "a.leiter");
+        dialog.Vergleich = PruefVergleich.Ja;
+
+        Assert.True(dialog.AusweisGeaendert);
+        Assert.False(dialog.ZulassenErlaubt);
+        dialog.NeuAufgesetztBestaetigt = true;
+        Assert.True(dialog.ZulassenErlaubt);
+    }
+
+    [Fact]
     public void WiederZulassen_BeiGleichemAusweis_ReichtJa()
     {
         var dialog = new WiederZulassenDialog(Anzeige("PC-0311"), Fp('a'), Fp('a'), Jetzt, "a.leiter");

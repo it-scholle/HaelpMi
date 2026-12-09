@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Automation;
 using HaelpMi.Core.Konfiguration;
+using HaelpMi.UI.Helpers;
 using HaelpMi.Core.Vertrauen;
 
 namespace HaelpMi.UI.Windows;
@@ -32,9 +33,10 @@ public partial class NeuesGeraetWindow : Window
         AutomationProperties.SetName(Haken, FreigabeTexte.NeuAufgesetztBestaetigung);
         TechnikText.Text = "Der Eintrag im Geräteverzeichnis wird durch die neue Prüfnummer ersetzt. Beide Prüfnummern stehen im Protokoll.";
         ProtokollText.Text = FreigabeTexte.Protokollzeile;
-        SpaeterKnopf.Content = FreigabeTexte.SpaeterEntscheiden;
-        ZulassenKnopf.Content = "Neues Gerät zulassen";
+        Knopftext.Setze(SpaeterKnopf, FreigabeTexte.SpaeterEntscheiden);
+        Knopftext.Setze(ZulassenKnopf, "Neues Gerät zulassen");
         Aktualisiere();
+        Closing += (_, e) => e.Cancel = _dialog.Laeuft;
         Loaded += (_, _) => SpaeterKnopf.Focus();
     }
 
@@ -72,11 +74,11 @@ public partial class NeuesGeraetWindow : Window
             await _ausfuehren(_dialog.Anfrage());
             DialogResult = true;
         }
-        catch (Exception ex) when (ex is GeraeteZulassungException or CryptographicException)
+        catch (Exception ex)
         {
             _dialog.Fehler = FreigabeTexte.ZulassenFehlgeschlagen(_dialog.Geraet.Name, _kontakt);
             TechnikText.Text += " Fehlerursache: " + ex.Message;
-            ZulassenKnopf.Content = FreigabeTexte.ErneutVersuchen;
+            Knopftext.Setze(ZulassenKnopf, FreigabeTexte.ErneutVersuchen);
         }
         finally
         {

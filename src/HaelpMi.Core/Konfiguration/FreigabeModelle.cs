@@ -168,7 +168,7 @@ public sealed class WiederZulassenDialog : VergleichsDialog
     public string? GesperrtVon { get; }
 
     /// <summary>Hat sich der Ausweis seit dem Sperren geändert, verlangt der Dialog zusätzlich die Bestätigung „neu aufgesetzt“.</summary>
-    public bool AusweisGeaendert => BeimSperrenGemeldet is { } vorher && vorher != Gemeldet;
+    public bool AusweisGeaendert => BeimSperrenGemeldet is not { } vorher || vorher != Gemeldet;
 
     public bool NeuAufgesetztBestaetigt { get; set; }
 

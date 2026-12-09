@@ -559,11 +559,13 @@
                                                 <TextBlock Text="{Binding Freigabe.Symbol}" FontWeight="Bold" Margin="0,0,6,0" VerticalAlignment="Center"
                                                            AutomationProperties.Name="{Binding Freigabe.SymbolName}" />
                                                 <TextBlock Text="{Binding Freigabe.Text}" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="{Binding Freigabe.Gewicht}" />
-                                                <Button Content="{Binding Freigabe.AktionText}" Tag="{Binding DeviceId}" Padding="8,3" FontSize="11" VerticalAlignment="Center"
+                                                <Button Tag="{Binding DeviceId}" Padding="8,3" FontSize="11" VerticalAlignment="Center"
                                                         Visibility="{Binding Freigabe.HatAktion, Converter={x:Static conv:BoolToVisibilityConverter.Instance}}"
                                                         Click="FreigabeAktion_Click"
                                                         AutomationProperties.AutomationId="{Binding DeviceId, StringFormat='FreigabeAktion_{0}'}"
-                                                        AutomationProperties.Name="{Binding Freigabe.AktionText}" />
+                                                        AutomationProperties.Name="{Binding Freigabe.AktionText}">
+                                                    <TextBlock Text="{Binding Freigabe.AktionText}" />
+                                                </Button>
                                             </StackPanel>
 
                                             <TextBox Grid.Column="4" Text="{Binding Note, Mode=TwoWay}" Tag="{Binding DeviceId}" Padding="4" FontSize="11"

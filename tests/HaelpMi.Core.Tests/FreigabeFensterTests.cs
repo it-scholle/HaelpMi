@@ -6,6 +6,7 @@ using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Vertrauen;
 using HaelpMi.UI.Controls;
+using HaelpMi.UI.Helpers;
 using HaelpMi.UI.Windows;
 using Xunit;
 
@@ -106,8 +107,8 @@ public sealed class FreigabeFensterTests
         var zulassen = Finde<Button>(fenster, "ZulassenKnopf");
         var spaeter = Finde<Button>(fenster, "SicherKnopf");
 
-        Assert.Equal("PC-0922 zulassen", zulassen.Content);
-        Assert.Equal(FreigabeTexte.SpaeterEntscheiden, spaeter.Content);
+        Assert.Equal("PC-0922 zulassen", Knopftext.Lies(zulassen));
+        Assert.Equal(FreigabeTexte.SpaeterEntscheiden, Knopftext.Lies(spaeter));
         Assert.True(spaeter.IsDefault);
         Assert.False(zulassen.IsDefault);
         Assert.False(zulassen.IsEnabled);
@@ -143,8 +144,8 @@ public sealed class FreigabeFensterTests
         var fenster = new ZulassenWindow(dialog, Nichts, PruefAnsicht.Woerter, _ => { }, null);
         var zulassen = Finde<Button>(fenster, "ZulassenKnopf");
 
-        Assert.Equal(FreigabeTexte.PcGesperrtLassen, Finde<Button>(fenster, "SicherKnopf").Content);
-        Assert.Equal("PC-0311 wieder zulassen", zulassen.Content);
+        Assert.Equal(FreigabeTexte.PcGesperrtLassen, Knopftext.Lies(Finde<Button>(fenster, "SicherKnopf")));
+        Assert.Equal("PC-0311 wieder zulassen", Knopftext.Lies(zulassen));
         Assert.Equal(Visibility.Visible, Finde<StackPanel>(fenster, "AusweisGeaendertBereich").Visibility);
 
         Finde<RadioButton>(fenster, "JaKnopf").IsChecked = true;
@@ -174,10 +175,10 @@ public sealed class FreigabeFensterTests
         var fenster = new GeraetVeraendertWindow(dialog, Nichts, PruefAnsicht.Woerter, _ => { }, null);
         var sperren = Finde<Button>(fenster, "SperrenKnopf");
 
-        Assert.Equal(FreigabeTexte.GeraetSperren, sperren.Content);
+        Assert.Equal(FreigabeTexte.GeraetSperren, Knopftext.Lies(sperren));
         Assert.True(sperren.IsDefault);
         Assert.False(Finde<Button>(fenster, "SpaeterKnopf").IsDefault);
-        Assert.Equal(FreigabeTexte.NeuesGeraetZulassen, Finde<Button>(fenster, "NeuesGeraetKnopf").Content);
+        Assert.Equal(FreigabeTexte.NeuesGeraetZulassen, Knopftext.Lies(Finde<Button>(fenster, "NeuesGeraetKnopf")));
         Assert.Equal(Pruefdarstellung.VollGruppiert(Fp('a')), Finde<TextBox>(fenster, "AlteNummer").Text);
         Assert.Equal(Pruefdarstellung.VollGruppiert(Fp('b')), Finde<TextBox>(fenster, "NeueNummer").Text);
         Assert.Contains(Pruefdarstellung.Woerter(Fp('a'))[0], Finde<TextBlock>(fenster, "ZugelassenWar").Text);
@@ -218,7 +219,7 @@ public sealed class FreigabeFensterTests
         var fenster = new SammelzulassungWindow(dialog, Nichts, PruefAnsicht.Woerter, _ => { }, null);
 
         Assert.Equal("2 PCs zulassen", fenster.Title);
-        Assert.Equal("Diese 2 PCs zulassen", Finde<Button>(fenster, "ZulassenKnopf").Content);
+        Assert.Equal("Diese 2 PCs zulassen", Knopftext.Lies(Finde<Button>(fenster, "ZulassenKnopf")));
         Assert.True(Finde<Button>(fenster, "SpaeterKnopf").IsDefault);
         Assert.False(Finde<Button>(fenster, "ZulassenKnopf").IsEnabled);
         Assert.Equal(2, ((System.Collections.IEnumerable)Finde<ItemsControl>(fenster, "Liste").ItemsSource).Cast<object>().Count());

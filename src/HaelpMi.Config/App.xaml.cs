@@ -667,7 +667,7 @@ public partial class App : System.Windows.Application
                 if (!await Dispatcher.InvokeAsync(ErsteSignaturFreigegeben))
                 {
                     throw new System.Security.Cryptography.CryptographicException(
-                        "Die vorhandenen Einstellungen sind noch nicht bestätigt. Bitte zuerst „Diese Einstellungen übernehmen“ wählen, zum Beispiel über eine Änderung im Dashboard.");
+                        "Nichts wurde zugelassen: Die vorhandenen Einstellungen sind noch nicht bestätigt. Bitte erneut versuchen und „Diese Einstellungen übernehmen“ wählen.");
                 }
 
                 await _configSync.PublishDeviceApprovalAsync(anfrage);

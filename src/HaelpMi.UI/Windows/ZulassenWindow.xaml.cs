@@ -49,9 +49,9 @@ public partial class ZulassenWindow : Window
         ProtokollText.Text = FreigabeTexte.Protokollzeile;
         KennenSieText.Text = FreigabeTexte.KennenSieDiesenPc;
         AmPcText.Text = FreigabeTexte.AmPcStehenDiePruefwoerter;
-        JaKnopf.Content = FreigabeTexte.VergleichJa;
-        NeinKnopf.Content = FreigabeTexte.VergleichNein;
-        NichtSehenKnopf.Content = FreigabeTexte.VergleichNichtSehen;
+        Knopftext.Setze(JaKnopf, FreigabeTexte.VergleichJa);
+        Knopftext.Setze(NeinKnopf, FreigabeTexte.VergleichNein);
+        Knopftext.Setze(NichtSehenKnopf, FreigabeTexte.VergleichNichtSehen);
         AdresseHilfeText.Text = FreigabeTexte.PcAdresseHilfe;
         SorgfaltText.Text = FreigabeTexte.Sorgfalt;
 
@@ -63,8 +63,8 @@ public partial class ZulassenWindow : Window
                 "Mit der Zulassung zählt er bei Updates mit und kann sich bei der Deinstallation selbst abmelden.";
             LesenSieVorText.Text = FreigabeTexte.LesenSieVor;
             FuelleDaten(zulassen.Geraet, vollstaendig: true);
-            SicherKnopf.Content = FreigabeTexte.SpaeterEntscheiden;
-            ZulassenKnopf.Content = zulassen.ZulassenKnopf;
+            Knopftext.Setze(SicherKnopf, FreigabeTexte.SpaeterEntscheiden);
+            Knopftext.Setze(ZulassenKnopf, zulassen.ZulassenKnopf);
         }
         else if (dialog is WiederZulassenDialog wieder)
         {
@@ -73,13 +73,17 @@ public partial class ZulassenWindow : Window
                 "Solange der PC gesperrt ist, bekommt er keine Alarme und keine Einstellungen. Wenn Sie ihn wieder zulassen, bekommt er beides wieder.";
             LesenSieVorText.Text = FreigabeTexte.LesenSieVorWiederZulassen;
             FuelleDaten(wieder.Geraet, vollstaendig: false);
-            SicherKnopf.Content = FreigabeTexte.PcGesperrtLassen;
-            ZulassenKnopf.Content = wieder.ZulassenKnopf;
-            if (wieder.AusweisGeaendert && wieder.BeimSperrenGemeldet is { } vorher)
+            Knopftext.Setze(SicherKnopf, FreigabeTexte.PcGesperrtLassen);
+            Knopftext.Setze(ZulassenKnopf, wieder.ZulassenKnopf);
+            if (wieder.AusweisGeaendert)
             {
                 AusweisGeaendertBereich.Visibility = Visibility.Visible;
-                AltePruefwoerter.Text = $"Bei der Sperre: {Pruefdarstellung.Text(vorher, PruefAnsicht.Woerter)}";
-                AltePruefnummer.Text = Pruefdarstellung.VollGruppiert(vorher);
+                if (wieder.BeimSperrenGemeldet is { } vorher)
+                {
+                    AltePruefwoerter.Text = $"Bei der Sperre: {Pruefdarstellung.Text(vorher, PruefAnsicht.Woerter)}";
+                    AltePruefnummer.Text = Pruefdarstellung.VollGruppiert(vorher);
+                }
+
                 NeuePruefwoerter.Text = $"Jetzt gemeldet: {Pruefdarstellung.Text(wieder.Gemeldet, PruefAnsicht.Woerter)}";
                 NeuePruefnummer.Text = Pruefdarstellung.VollGruppiert(wieder.Gemeldet);
                 NeuAufgesetztText.Text = FreigabeTexte.NeuAufgesetztBestaetigung;
@@ -88,6 +92,7 @@ public partial class ZulassenWindow : Window
         }
 
         Aktualisiere();
+        Closing += (_, e) => e.Cancel = _dialog.Laeuft;
         Loaded += (_, _) => SicherKnopf.Focus();
     }
 
@@ -133,7 +138,7 @@ public partial class ZulassenWindow : Window
 
         if (_fehlgeschlagen)
         {
-            ZulassenKnopf.Content = FreigabeTexte.ErneutVersuchen;
+            Knopftext.Setze(ZulassenKnopf, FreigabeTexte.ErneutVersuchen);
         }
 
         var fehler = _dialog.Fehler;
@@ -190,7 +195,7 @@ public partial class ZulassenWindow : Window
             await _ausfuehren(anfrage);
             DialogResult = true;
         }
-        catch (Exception ex) when (ex is GeraeteZulassungException or CryptographicException)
+        catch (Exception ex)
         {
             _fehlgeschlagen = true;
             _dialog.Laeuft = false;

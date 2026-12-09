@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using HaelpMi.Core.Konfiguration;
+using HaelpMi.UI.Helpers;
 
 namespace HaelpMi.UI.Windows;
 
@@ -30,8 +31,8 @@ public partial class ErstbestaetigungWindow : Window
             "Ein Dialog kommt nur wieder, wenn dieser PC gesperrt wird oder eine neue Epoche der Vertrauensliste beginnt. " +
             "Die Bestätigung gilt nur für diesen PC; geht er verloren oder wird er neu aufgesetzt, führt man den Admin-Installer erneut aus (Reparatur).";
         ProtokollText.Text = FreigabeTexte.Protokollzeile;
-        NichtsKnopf.Content = FreigabeTexte.NichtsAendern;
-        UebernehmenKnopf.Content = FreigabeTexte.EinstellungenUebernehmen;
+        Knopftext.Setze(NichtsKnopf, FreigabeTexte.NichtsAendern);
+        Knopftext.Setze(UebernehmenKnopf, FreigabeTexte.EinstellungenUebernehmen);
 
         foreach (var liste in Enum.GetValues<ErstbestaetigungListe>())
         {
