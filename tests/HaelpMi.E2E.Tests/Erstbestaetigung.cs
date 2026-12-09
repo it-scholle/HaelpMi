@@ -22,7 +22,40 @@ internal static class Erstbestaetigung
     /// <summary>Wie oft die Rückfrage bestätigt wurde (Nachweis in T45).</summary>
     public static int Bestaetigt { get; private set; }
 
-    public static void BestaetigeFallsOffen()
+    private static int _gestartet;
+
+    /// <summary>
+    /// Startet einmal einen Hintergrund-Thread, der die Rückfrage laufend bestätigt. Die Rückfrage erscheint in jedem neu gestarteten
+    /// Dashboard-Prozess und erst bei der ersten Aktion; ein Test, der nach dem Klick nicht wartet (etwa auf devices.json), würde sie
+    /// sonst nie bestätigen, und die Änderung bliebe unsigniert und unverteilt.
+    /// </summary>
+    public static void StarteHintergrundBestaetigung()
+    {
+        if (Interlocked.Exchange(ref _gestartet, 1) == 1)
+        {
+            return;
+        }
+
+        new Thread(() =>
+        {
+            while (true)
+            {
+                try
+                {
+                    BestaetigeFallsOffen();
+                }
+                catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException or TimeoutException)
+                {
+                    // Fenster verschwindet gerade oder UIA antwortet nicht; der nächste Durchlauf versucht es erneut.
+                }
+
+                Thread.Sleep(Mindestabstand);
+            }
+        })
+        { IsBackground = true, Name = "Erstbestaetigung" }.Start();
+    }
+
+    private static void BestaetigeFallsOffen()
     {
         if (DateTime.UtcNow - _letzte < Mindestabstand || !Prozess.LaeuftInEigenerSitzung(KonfigProzess))
         {
