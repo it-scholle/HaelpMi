@@ -65,14 +65,14 @@ public partial class UpdateImportWindow : Window
         HelpText.Visibility = update ? Visibility.Visible : Visibility.Collapsed;
         AuditText.Text = update ? "" : UpdateTexts.Get("Audit.TrustList");
         AuditText.Visibility = update ? Visibility.Collapsed : Visibility.Visible;
-        TechnicalExpander.Header = UpdateTexts.Get("Technical.Title");
+        UpdateLabels.SetHeader(TechnicalExpander, UpdateTexts.Get("Technical.Title"));
         AutomationProperties.SetName(TechnicalBox, UpdateTexts.Get("Technical.Title"));
         AutomationProperties.SetName(BusyBar, UpdateTexts.Get("Import.Checking"));
 
-        CancelButton.Content = UpdateTexts.Get("Btn.Nothing");
+        UpdateLabels.Set(CancelButton, UpdateTexts.Get("Btn.Nothing"));
         AutomationProperties.SetName(CancelButton, UpdateTexts.Get("Btn.Nothing"));
-        PrimaryButton.Content = UpdateTexts.Get(update ? "Btn.Import" : "Btn.ImportList");
-        AutomationProperties.SetName(PrimaryButton, PrimaryButton.Content.ToString()!);
+        UpdateLabels.Set(PrimaryButton, UpdateTexts.Get(update ? "Btn.Import" : "Btn.ImportList"));
+        AutomationProperties.SetName(PrimaryButton, UpdateTexts.Get(update ? "Btn.Import" : "Btn.ImportList"));
 
         if (update)
         {
@@ -90,7 +90,7 @@ public partial class UpdateImportWindow : Window
         var label = UpdateTexts.Get(labelKey);
         var pathText = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
         var row = new FileRow { Label = label, Example = exampleKey is null ? null : UpdateTexts.Get(exampleKey), Filter = filter, PathText = pathText };
-        var button = new Button { Content = UpdateTexts.Get("Btn.Choose"), Padding = new Thickness(12, 4, 12, 4) };
+        var button = new Button { Content = new TextBlock { Text = UpdateTexts.Get("Btn.Choose") }, Padding = new Thickness(12, 4, 12, 4) };
         AutomationProperties.SetName(button, UpdateTexts.Get("Btn.Choose") + ": " + label);
         button.Click += async (_, _) => await ChooseAsync(row);
 
@@ -294,7 +294,7 @@ public partial class UpdateImportWindow : Window
             {
                 // Die Liste ist eingelesen; nur die Übergabe an den Dienst steht aus. Weiter geht es nur mit Schließen.
                 Reply = reply;
-                CancelButton.Content = UpdateTexts.Get("Btn.Close");
+                UpdateLabels.Set(CancelButton, UpdateTexts.Get("Btn.Close"));
                 AutomationProperties.SetName(CancelButton, UpdateTexts.Get("Btn.Close"));
                 return;
             }

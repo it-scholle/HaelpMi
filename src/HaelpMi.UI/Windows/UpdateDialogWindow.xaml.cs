@@ -58,12 +58,12 @@ public partial class UpdateDialogWindow : Window
                 lines.Children.Add(new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
             }
 
-            SectionPanel.Children.Add(new Expander { Header = section.Title, IsExpanded = section.Expanded, Content = lines, Margin = new Thickness(0, 0, 0, 6) });
+            SectionPanel.Children.Add(new Expander { Header = new TextBlock { Text = section.Title }, IsExpanded = section.Expanded, Content = lines, Margin = new Thickness(0, 0, 0, 6) });
         }
 
         if (dialog.Technical is { Count: > 0 } technical)
         {
-            TechnicalExpander.Header = UpdateTexts.Get("Technical.Title");
+            UpdateLabels.SetHeader(TechnicalExpander, UpdateTexts.Get("Technical.Title"));
             TechnicalBox.Text = string.Join(Environment.NewLine, technical);
             AutomationProperties.SetName(TechnicalBox, UpdateTexts.Get("Technical.Title"));
             CopyButtonText.Text = UpdateTexts.Get("Technical.Copy");
@@ -76,7 +76,7 @@ public partial class UpdateDialogWindow : Window
 
         foreach (var button in dialog.Buttons)
         {
-            var control = new Button { Content = button.Text, Padding = new Thickness(16, 7, 16, 7), Margin = new Thickness(0, 0, 8, 0), Tag = button };
+            var control = new Button { Content = new TextBlock { Text = button.Text }, Padding = new Thickness(16, 7, 16, 7), Margin = new Thickness(0, 0, 8, 0), Tag = button };
             AutomationProperties.SetName(control, button.Text);
             if (button.IsAction)
             {

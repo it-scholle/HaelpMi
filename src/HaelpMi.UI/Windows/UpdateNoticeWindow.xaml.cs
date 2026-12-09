@@ -5,6 +5,8 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using HaelpMi.Core.UpdateArea;
 
+using HaelpMi.UI.Helpers;
+
 namespace HaelpMi.UI.Windows;
 
 public enum UpdateNoticeChoice
@@ -45,8 +47,8 @@ public partial class UpdateNoticeWindow : Window
         TitleText.Text = model.Title;
         LeadText.Text = model.Lead;
         CountdownText.Text = model.CountdownLine;
-        RemindButton.Content = model.Remind.Text;
-        UpdateNowButton.Content = model.UpdateNow.Text;
+        UpdateLabels.Set(RemindButton, model.Remind.Text);
+        UpdateLabels.Set(UpdateNowButton, model.UpdateNow.Text);
         AutomationProperties.SetName(this, model.Title);
         AutomationProperties.SetName(RemindButton, model.Remind.Text);
         AutomationProperties.SetName(UpdateNowButton, model.UpdateNow.Text);
