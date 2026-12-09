@@ -220,6 +220,8 @@ dass Dienst und Ordner nach der Installation stehen.
 
 ## Offen
 
+- **Erster Dienststart auf den E2E-VMs (#346):** Windows meldet beim Start über den Installer Fehler 1053 („antwortete nicht rechtzeitig“, 30 s), auf VM A beim ersten und zweiten Versuch, auf VM C bei allen dreien. Als Konsolenprogramm startet dieselbe Datei binnen Sekunden; auf dem CI-Runner läuft der Dienst sofort. Ursache nicht belegt (Verdacht: Prüfung der neuen, unsignierten Datei durch Windows Defender/SmartScreen ohne Internet). Der Installer versucht den Start dreimal und schreibt Zustand, Ereignisse und einen 20-s-Probelauf ins Setup-Log. Entscheidung offen: Start nicht abwarten und nur warnen, oder Ursache auf den VMs klären.
+
 - Die Wirkung gegen eine echte Umleitung des Datenordners, Stromausfall (VM hart aus), zwei Sitzungen und der Angriff „lokaler Nutzer spricht
   den Dienst über das Netz an“ brauchen den Sammel-E2E (AP 8). Vorgesehene Fälle (Nummern ab T43, T41 und T42 sind vergeben): defektes, echt
   signiertes Paket; Stromausfall während der Installation; zwei Sitzungen auf einem PC (eine getrennt); lokaler Nutzer spricht den Dienst direkt
