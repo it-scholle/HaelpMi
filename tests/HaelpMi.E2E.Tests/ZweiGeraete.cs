@@ -1,6 +1,10 @@
+using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Licensing;
 using HaelpMi.Core.Models;
+using HaelpMi.Core.Networking;
+using HaelpMi.Core.Runtime;
 using HaelpMi.Core.Storage;
+using HaelpMi.Core.Vertrauen;
 using Xunit;
 
 namespace HaelpMi.E2E.Tests;
@@ -118,29 +122,63 @@ internal static class ZweiGeraete
     }
 
     /// <summary>
-    /// Agent stoppen, auf A und B identische shared-config.json mit einem Profil A→B
-    /// (Schwelle 1, <see cref="AlarmHotkey"/>) schreiben, Agent über den Autostart neu starten.
+    /// Agent stoppen, Profil A→B (Schwelle 1, <see cref="AlarmHotkey"/>) auf alle beteiligten Geräte bringen, Agent neu starten.
+    /// Siehe <see cref="BereiteAlarmprofilVorAsync(Guid, IReadOnlyList{Guid}, int, int, string, bool)"/>.
     /// </summary>
-    /// <param name="version">
-    /// ConfigVersion der geschriebenen Datei. Muss über der AppliedConfigVersion beider Geräte liegen,
-    /// sobald vorher schon Config-Sync lief, sonst gilt die Datei bei einem späteren Abgleich als veraltet.
-    /// </param>
-    public static Task BereiteAlarmprofilVorAsync(Guid sender, Guid empfaenger, int version = 1000) =>
-        BereiteAlarmprofilVorAsync(sender, new[] { empfaenger }, version, 1, "E2E-Alarm A an B");
+    /// <param name="version">Nur bei <paramref name="vorErsterSignatur"/> die ConfigVersion der geschriebenen Datei.</param>
+    public static Task BereiteAlarmprofilVorAsync(Guid sender, Guid empfaenger, int version = 1000, bool vorErsterSignatur = false) =>
+        BereiteAlarmprofilVorAsync(sender, new[] { empfaenger }, version, 1, "E2E-Alarm A an B", vorErsterSignatur);
 
     /// <summary>
-    /// Wie <see cref="BereiteAlarmprofilVorAsync(Guid, Guid, int)"/>, aber mit mehreren Empfängern; jedes
-    /// beteiligte Gerät ruft es mit denselben Werten auf.
+    /// Wie <see cref="BereiteAlarmprofilVorAsync(Guid, Guid, int, bool)"/>, aber mit mehreren Empfängern; jedes beteiligte Gerät ruft es mit
+    /// denselben Werten auf.
+    /// Nach der Zulassung (T47) gilt nur noch die signierte Konfiguration: Das Admin-Gerät signiert die Profile mit seinem echten
+    /// Admin-Schlüssel (Kern-Weg von Dashboard und Agent), alle anderen Geräte holen sie per Config-Sync und warten darauf.
+    /// Nichts davon umgeht die Signaturprüfung; die Konfiguration anderer Geräte wird nie von Hand geschrieben.
     /// </summary>
     /// <param name="schwelle">ResponseThreshold: Anzahl "Bin unterwegs", ab der die Alarmfenster schließbar werden.</param>
-    public static async Task BereiteAlarmprofilVorAsync(Guid sender, IReadOnlyList<Guid> empfaenger, int version, int schwelle, string text)
+    /// <param name="vorErsterSignatur">
+    /// Nur für den Altbestand vor der ersten Signatur (T5, Kundenstand 0.46.1 in T42): jedes Gerät schreibt dieselbe unsignierte
+    /// shared-config.json mit <paramref name="version"/>. Die Erstbestätigung in T47 übernimmt sie später.
+    /// </param>
+    public static async Task BereiteAlarmprofilVorAsync(
+        Guid sender, IReadOnlyList<Guid> empfaenger, int version, int schwelle, string text, bool vorErsterSignatur = false)
     {
         PruefeLizenz();
         HaelpMiApp.BeendeAlles();
-        VerwirfSignierteKonfiguration();
+        var profile = BaueProfile(sender, empfaenger, schwelle, text);
 
-        var config = new SharedConfig { ConfigVersion = version };
-        config.AlarmProfiles.Add(new AlarmProfile
+        if (vorErsterSignatur)
+        {
+            Assert.False(SharedConfigStore.HatSignierte,
+                "Vorbedingung fehlt: Es gibt schon eine signierte Konfiguration, eine unsignierte würde ignoriert (nur vor T47 und nach Neuinstallation).");
+            var config = new SharedConfig { ConfigVersion = version };
+            config.AlarmProfiles.AddRange(profile);
+            new SharedConfigStore().Save(config);
+            await HaelpMiApp.StarteAgentAsync();
+            await Task.Delay(AgentAnlaufzeit);
+            return;
+        }
+
+        Assert.True(SharedConfigStore.HatSignierte,
+            "Vorbedingung fehlt: Auf diesem Gerät gibt es keine signierte Konfiguration. T47 (Erstbestätigung und Sammelzulassung) lief nicht oder scheiterte.");
+        if (SignierendesGeraet())
+        {
+            VeroeffentlicheSigniert(profile);
+            await HaelpMiApp.StarteAgentAsync();
+        }
+        else
+        {
+            await HaelpMiApp.StarteAgentAsync();
+            await WarteAufProfileAsync(profile);
+        }
+
+        await Task.Delay(AgentAnlaufzeit);
+    }
+
+    private static List<AlarmProfile> BaueProfile(Guid sender, IReadOnlyList<Guid> empfaenger, int schwelle, string text) =>
+    [
+        new AlarmProfile
         {
             Id = ProfilId,
             Name = "E2E-Alarm",
@@ -155,33 +193,85 @@ internal static class ZweiGeraete
                     Recipients = empfaenger.Select(id => new EntityRef(EntityKind.Device, id)).ToList(),
                 },
             },
-        });
-        new SharedConfigStore().Save(config);
+        },
+    ];
 
-        await HaelpMiApp.StarteAgentAsync();
-        await Task.Delay(AgentAnlaufzeit);
+    private static DeploymentInfo LadeDeployment() =>
+        JsonFileStore.Load<DeploymentInfo>(Path.Combine(E2EUmgebung.ProgrammOrdner, "deployment.json"))
+        ?? throw new InvalidOperationException($"deployment.json fehlt in {E2EUmgebung.ProgrammOrdner}.");
+
+    private static bool SignierendesGeraet() => LadeDeployment().Role == Role.Admin;
+
+    /// <summary>Die Vertrauensdaten der Installation, wie Agent und Dashboard sie laden; das Test-Programm liegt nicht im Programmordner.</summary>
+    private static KonfigurationsVertrauen LadeVertrauen(DeploymentInfo deployment)
+    {
+        var anker = deployment.LadeVertrauensanker()
+            ?? throw new InvalidOperationException("deployment.json enthält keine Kundenwurzel: Die Installation kennt keine Signaturen.");
+        var ablage = new Ausweisablage(E2EUmgebung.ProgrammOrdner);
+        var bytes = ablage.LadeVertrauensliste()
+            ?? throw new InvalidOperationException($"vertrauensliste.bin fehlt in {E2EUmgebung.ProgrammOrdner}.");
+        var liste = Vertrauensliste.Pruefe(bytes, anker, null);
+        Assert.True(liste.Gueltig, "Die Vertrauensliste der Installation gilt nicht.");
+        return new KonfigurationsVertrauen(liste.Wert, new WindowsSchluesselverwaltung(), ablage.Lade);
     }
 
     /// <summary>
-    /// Mit Kundenwurzel gilt nach der ersten signierten Speicherung (Dashboard-Tests T6 ff.) nur noch die signierte Datei;
-    /// eine hier geschriebene shared-config.json würde ignoriert. Der Test setzt deshalb den Zustand vor der ersten
-    /// Signatur wieder her. Der Agent ist beendet, die Datei also nicht in Benutzung.
+    /// Signiert die Profile als Admin-Gerät (Agent ist beendet, die Datei also nicht in Benutzung). Alles außer Profilen, Gruppen,
+    /// Zuordnungen und Rollout bleibt: Geräteverzeichnis, Gerätestatus und Zulassungsprotokoll sind das Vertrauen dieses Laufs.
     /// </summary>
-    private static void VerwirfSignierteKonfiguration()
+    private static void VeroeffentlicheSigniert(List<AlarmProfile> profile)
     {
-        for (var versuch = 0; ; versuch++)
+        var deployment = LadeDeployment();
+        using var vertrauen = KonfigurationsVertrauen.UseForTests(LadeVertrauen(deployment));
+        var settings = new SettingsStore();
+        var dienst = new ConfigSyncService(() => LiveIdentityFactory.Create(settings.Load(), deployment), new DeviceStore().Load);
+        try
         {
-            try
+            // Der Agent ist beendet; ohne eigenen Port würde der Dienst den Agent-Port belegen und dessen Start blockieren.
+            dienst.Start(FreierPort());
+            dienst.PublishDeviceDataAsync(c =>
             {
-                File.Delete(AppPaths.SignedConfigFilePath);
-                return;
-            }
-            catch (IOException) when (versuch < 20)
-            {
-                Thread.Sleep(250);
-            }
+                c.AlarmProfiles = profile.ToList();
+                c.DeviceGroups = c.DeviceGroups.Where(g => g.Id == AppConstants.AllDevicesGroupId).ToList();
+                c.DeviceAssignments = new();
+                c.UpdateRollout = new();
+                return c;
+            }).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            dienst.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
     }
+
+    private static int FreierPort()
+    {
+        var lauscher = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        lauscher.Start();
+        try
+        {
+            return ((System.Net.IPEndPoint)lauscher.LocalEndpoint).Port;
+        }
+        finally
+        {
+            lauscher.Stop();
+        }
+    }
+
+    private static string ProfilSchluessel(IEnumerable<AlarmProfile>? profile) =>
+        System.Text.Json.JsonSerializer.Serialize(profile ?? Array.Empty<AlarmProfile>());
+
+    /// <summary>Wartet, bis die per Config-Sync übernommene Konfiguration dieses Geräts genau diese Profile enthält.</summary>
+    private static Task WarteAufProfileAsync(List<AlarmProfile> profile)
+    {
+        var erwartet = ProfilSchluessel(profile);
+        return HaelpMiApp.WarteBisAsync(() => ProfilSchluessel(LiesConfig()?.AlarmProfiles) == erwartet, KonfigSyncTimeout,
+            () => $"Die signierte Konfiguration von A mit dem Test-Profil ist nach {KonfigSyncTimeout} nicht angekommen " +
+                  $"(übernommene Version laut settings.json: {LiesEinstellungen()?.AppliedConfigVersion}; A signiert vor dem Start seines Agents, siehe netzwerk.txt).");
+    }
+
+    /// <summary>Config-Sync nach dem Agent-Start des Admin-Geräts: Boot-Call, Ankündigung, Abruf, Prüfung.</summary>
+    public static readonly TimeSpan KonfigSyncTimeout = TimeSpan.FromSeconds(120);
 
     /// <summary>Ohne gültige Lizenz gilt für User-Geräte Kontingent 0 (LicenseLimitGuard), B könnte weder senden noch empfangen.</summary>
     private static void PruefeLizenz()

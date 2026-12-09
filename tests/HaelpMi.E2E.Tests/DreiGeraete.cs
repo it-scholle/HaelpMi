@@ -10,7 +10,7 @@ internal static class DreiGeraete
     /// <summary>Wert des Traits "Teil"; der Workflow filtert diese Tests per "Teil!=DreiGeraete" heraus, wenn a, b oder c fehlt.</summary>
     public const string Teil = "DreiGeraete";
 
-    /// <summary>Über T5 (1000), unter dem, was das Dashboard ab T6 daraus hochzählt, und unter T10 (5000).</summary>
+    /// <summary>Nur noch Kennung des Aufrufs: Seit T47 zählt der Signierer die Version selbst hoch.</summary>
     public const int ConfigVersion = 1100;
 
     /// <summary>T18: über T12, unter dem, was das Dashboard ab T6 daraus hochzählt, und unter T10 (5000).</summary>

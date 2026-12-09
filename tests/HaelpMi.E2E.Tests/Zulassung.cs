@@ -1,0 +1,74 @@
+using FlaUI.Core.AutomationElements;
+using HaelpMi.Core.Storage;
+using Xunit;
+using static HaelpMi.E2E.Tests.HaelpMiApp;
+using static HaelpMi.E2E.Tests.ZweiGeraete;
+
+namespace HaelpMi.E2E.Tests;
+
+/// <summary>
+/// T47: Der Kundenweg des Vertrauensmodells (#321), einmal je Lauf. Der Admin (A) bestätigt im Dashboard die vorhandenen Einstellungen
+/// und lässt B (und C) mit „Alle zulassen“ zu; B und C übernehmen die signierte Konfiguration per Config-Sync. Ab hier gilt in diesem
+/// Lauf nur noch die signierte Konfiguration, die Zulassung bleibt bis zum Ende bestehen.
+/// </summary>
+internal static class Zulassung
+{
+    public const string Praefix = "t47";
+
+    public const string MarkeFertig = "t47-a-zugelassen";
+
+    /// <summary>Teil der Lösung für Läufe ohne C: A prüft die Marke von C, ohne zu warten (C setzt sie in T1, lange vor T47).</summary>
+    private const string MarkeCInstalliert = "c-installiert";
+
+    private static readonly TimeSpan FensterTimeout = TimeSpan.FromSeconds(90);
+
+    /// <summary>Erstbestätigung und „Alle zulassen“ im Dashboard von A.</summary>
+    public static async Task ZulasseUeberDashboardAsync()
+    {
+        var erwartet = new List<Guid> { await DeviceIdDerGegenseiteAsync("b") };
+        if (Rendezvous.Existiert(MarkeCInstalliert))
+        {
+            erwartet.Add(await DeviceIdDerGegenseiteAsync("c"));
+        }
+
+        foreach (var id in erwartet)
+        {
+            await WarteAufGeraetAsync(id, DiscoveryTimeout);
+        }
+
+        using var app = new HaelpMiApp();
+        await app.SchliesseSenderBannerAsync();
+        var seite = DashboardSeite.Oeffne(app);
+        seite.WaehleTabPerId("DevicesTabItem");
+
+        // Der Knopf erscheint, sobald das Dashboard die neuen PCs als „noch nicht zugelassen“ erkannt hat.
+        await WarteBisAsync(() => seite.Fenster.FindFirstDescendant(cf => cf.ByAutomationId("SammelzulassungButton")) is { IsEnabled: true },
+            TimeSpan.FromSeconds(60), $"Der Knopf „Alle zulassen“ erscheint im Geräte-Reiter nicht ({erwartet.Count} PC(s) erwartet).");
+        seite.Element("SammelzulassungButton").AsButton().Invoke();
+
+        var sammel = app.WarteAuf(() => app.FindeFensterMitKind(KonfigProzess, "SammelzulassungZulassenButton"), "Fenster der Sammelzulassung", FensterTimeout);
+        await WarteBisAsync(() => Element(sammel, "SammelzulassungZulassenButton").IsEnabled, TimeSpan.FromSeconds(20),
+            "Der Knopf zum Zulassen bleibt gesperrt, obwohl die Liste im Fenster der Sammelzulassung ganz zu sehen ist.");
+        Element(sammel, "SammelzulassungZulassenButton").AsButton().Invoke();
+
+        // Das Zulassen verlangt zuerst die Erstbestätigung der vorhandenen Einstellungen.
+        await Erstbestaetigung.BestaetigeAsync(app, FensterTimeout);
+
+        await WarteBisAsync(() => app.FindeFensterMitKind(KonfigProzess, "SammelzulassungZulassenButton") is null, TimeSpan.FromSeconds(60),
+            "Das Fenster der Sammelzulassung schließt sich nicht.");
+        await WarteBisAsync(() => erwartet.All(id => LiesConfig()?.DeviceDirectory.ContainsKey(id) == true), TimeSpan.FromSeconds(30),
+            () => $"Nicht alle PCs stehen nach „Alle zulassen“ im Geräteverzeichnis (erwartet: {erwartet.Count}, vorhanden: {LiesConfig()?.DeviceDirectory.Count}).");
+        BeendeKonfiguration();
+        Assert.True(SharedConfigStore.HatSignierte, "shared-config.signiert fehlt nach der Zulassung.");
+    }
+
+    /// <summary>B und C: warten, bis die Zulassung von A als signierte Konfiguration angekommen ist.</summary>
+    public static async Task WarteAufZulassungAsync()
+    {
+        await Rendezvous.WaitForAsync(MarkeFertig, TimeSpan.FromMinutes(10));
+        var ich = EigeneDeviceId();
+        await WarteBisAsync(() => LiesConfig()?.DeviceDirectory.ContainsKey(ich) == true, KonfigSyncTimeout,
+            () => $"Die signierte Konfiguration mit der Zulassung dieses PCs ist nach {KonfigSyncTimeout} nicht angekommen " +
+                  $"(übernommene Version laut settings.json: {LiesEinstellungen()?.AppliedConfigVersion}, siehe netzwerk.txt).");
+    }
+}

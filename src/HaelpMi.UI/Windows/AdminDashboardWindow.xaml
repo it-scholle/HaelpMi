@@ -480,7 +480,7 @@
                         </Border>
                         <TextBlock x:Name="NurAdminHinweis" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{StaticResource TextSecondaryBrush}" />
                         <WrapPanel Margin="0,0,0,8">
-                            <Button x:Name="SammelzulassungKnopf" Visibility="Collapsed" Padding="12,6" Margin="0,0,10,0" Click="SammelzulassungKnopf_Click" />
+                            <Button x:Name="SammelzulassungKnopf" AutomationProperties.AutomationId="SammelzulassungButton" Visibility="Collapsed" Padding="12,6" Margin="0,0,10,0" Click="SammelzulassungKnopf_Click" />
                             <TextBlock x:Name="SammelHinweisText" Visibility="Collapsed" TextWrapping="Wrap" VerticalAlignment="Center" />
                         </WrapPanel>
                         <TextBlock x:Name="PendingLicenseInfoText" Visibility="Collapsed" Margin="0,0,0,6" FontSize="12"

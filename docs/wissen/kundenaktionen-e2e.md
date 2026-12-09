@@ -98,6 +98,7 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | D14 | Gerät „Als deinstalliert markieren“ und Markierung aufheben; das Gerät zeigt bzw. schließt „Jetzt deinstallieren“ | T37 (A markiert C) | Kundenweg |
 | D15 | Gerät löschen | T37 (A löscht C) | Kundenweg |
 | D16 | „User-Installer exportieren“, Hinweis „Ordner öffnen“ | T36 | Kundenweg |
+| D19 | Erstbestätigung der vorhandenen Einstellungen und „Alle zulassen“ (Sammelzulassung) im Geräte-Reiter | T47 | Kundenweg |
 | D17 | Reiter „Updates“ (Freigeben, Nächste Stufe, Stoppen, Rückgängig) | – | Ausnahme: Reiter ist ausgeblendet, Update-Pipeline inaktiv (AGENTS.md Teil B) |
 | D18 | Zwei Admins bearbeiten denselben Datensatz (Exklusiv-Edit-Lock) | – | Lücke: die Suite hat ein Admin-Gerät; Vorschlag: B als zweites Admin-Gerät in einem eigenen Lauf |
 | D19 | Schon vergebenes Kürzel im Tastenkürzel-Feld erneut drücken: kein Alarm, Kürzel bleibt eingetragen | T39 | Kundenweg |

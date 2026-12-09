@@ -73,8 +73,8 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Button x:Name="SpaeterKnopf" Grid.Column="0" HorizontalAlignment="Left" Padding="14,7" IsDefault="True" IsCancel="True" Click="SpaeterKnopf_Click" />
-            <Button x:Name="ZulassenKnopf" Grid.Column="1" Padding="14,7" Style="{StaticResource AccentButtonStyle}" Click="ZulassenKnopf_Click" />
+            <Button x:Name="SpaeterKnopf" AutomationProperties.AutomationId="SammelzulassungSpaeterButton" Grid.Column="0" HorizontalAlignment="Left" Padding="14,7" IsDefault="True" IsCancel="True" Click="SpaeterKnopf_Click" />
+            <Button x:Name="ZulassenKnopf" AutomationProperties.AutomationId="SammelzulassungZulassenButton" Grid.Column="1" Padding="14,7" Style="{StaticResource AccentButtonStyle}" Click="ZulassenKnopf_Click" />
         </Grid>
     </StackPanel>
 </Window>

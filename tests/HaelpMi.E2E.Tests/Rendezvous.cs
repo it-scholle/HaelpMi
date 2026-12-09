@@ -24,6 +24,9 @@ internal static partial class Rendezvous
         File.Move(temp, ziel, overwrite: true);
     }
 
+    /// <summary>Ob die Marke schon gesetzt ist; wartet nicht.</summary>
+    public static bool Existiert(string marke) => File.Exists(PfadFuer(marke));
+
     private static readonly HashSet<string> Abgeschlossen = [];
 
     /// <summary>Meldet der Gegenseite, dass der Test mit diesem Markenpräfix hier gescheitert ist; deren Warten auf "&lt;praefix&gt;-…" endet sofort.</summary>
