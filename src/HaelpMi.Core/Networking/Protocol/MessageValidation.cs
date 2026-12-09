@@ -25,6 +25,7 @@ internal static class MessageValidation
     // darunter (Base64Url eines festen Signatur-/Feldsatzes) - großzügige, aber endliche
     // Grenze, analog zu MaxKnownDevicesCount oben.
     private const int MaxLicenseKeyTextLength = 2000;
+    private const int MaxSignierteAbmeldungLength = 6000;
 
     public static bool IsPlausible(this BootCallMessage message) =>
         message.CustomerGroupId != Guid.Empty &&
@@ -40,7 +41,8 @@ internal static class MessageValidation
         (message.KnownDevices is null || IsPlausible(message.KnownDevices)) &&
         (message.PermanentlyRemovedDevices is null || IsPlausible(message.PermanentlyRemovedDevices)) &&
         (message.LicenseKeyText is null || message.LicenseKeyText.Length <= MaxLicenseKeyTextLength) &&
-        (message.PendingLicenseKeyText is null || message.PendingLicenseKeyText.Length <= MaxLicenseKeyTextLength);
+        (message.PendingLicenseKeyText is null || message.PendingLicenseKeyText.Length <= MaxLicenseKeyTextLength) &&
+        (message.SignierteAbmeldung is null || message.SignierteAbmeldung.Length <= MaxSignierteAbmeldungLength);
 
     private static bool IsPlausible(IReadOnlyList<KnownDeviceSummary> knownDevices) =>
         knownDevices.Count <= MaxKnownDevicesCount &&

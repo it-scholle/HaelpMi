@@ -1,0 +1,45 @@
+---
+id: admin-pcs-zulassen
+titel: PCs zulassen und sperren
+kapitel: Verwaltung
+reihenfolge: 20
+zielgruppe: admin
+ab_version: 1.0.0
+schlagworte: [zulassen, sperren, prüfwörter, erstbestätigung, gerät verändert]
+siehe_auch: [entwickler-alpha-testplan]
+---
+
+# PCs zulassen und sperren
+
+Im Dashboard unter „Geräte / Lizenz“ steht bei jedem PC in der Spalte „Zulassung“, ob er zugelassen ist. Der Alarm funktioniert auch auf
+PCs, die noch nicht zugelassen sind. Die Zulassung entscheidet nur, ob ein PC bei Updates mitzählt und sich bei der Deinstallation selbst
+abmelden kann. Zulassen und Sperren geht nur an einem PC mit Admin-Rechten.
+
+## Einstellungen zum ersten Mal bestätigen
+
+Beim ersten Speichern nach dem Update auf 1.0 fragt HälpMi einmalig, ob die vorhandenen Einstellungen in Ordnung sind. Klappen Sie jede der
+fünf Listen einmal auf und prüfen Sie die Namen. „Diese Einstellungen übernehmen“ wird erst danach bedienbar. Wenn Ihnen etwas nicht bekannt
+vorkommt, wählen Sie „Nichts ändern“ und fragen Ihre IT.
+
+## Einen PC zulassen
+
+1. Klicken Sie bei dem PC auf „<Name> zulassen …“.
+2. Lesen Sie der Person am PC die 6 Prüfwörter vor. Die Person öffnet dazu das HälpMi-Symbol unten rechts neben der Uhr und wählt „Info“.
+3. Stimmen die Wörter genau überein, wählen Sie „Ja, sie stimmt überein.“ und „<Name> zulassen“. Sonst wählen Sie „Später entscheiden“.
+
+Mit dem Umschalter „Wörter | Emojis | Zeichen“ ändern Sie die Darstellung. Wörter sind der Standard. Bis zu 5 offene PCs lassen sich mit
+„Alle angezeigten zulassen“ gemeinsam zulassen; dabei sehen Sie jeden PC mit seinen Prüfwörtern.
+
+## „Gerät hat sich verändert“
+
+Das passiert, wenn ein zugelassener PC einen anderen Ausweis zeigt, zum Beispiel nach einer Neuinstallation. Der Alarm läuft dort weiter,
+bis Sie handeln. Im Zweifel wählen Sie „Gerät sperren“: Der PC bekommt dann keine Alarme und keine Einstellungen mehr. Haben Sie geprüft, dass
+der PC neu aufgesetzt wurde, geht „Neues Gerät zulassen …“ mit einem zusätzlichen Haken.
+
+## Gesperrte PCs wieder zulassen
+
+Bei einem gesperrten PC steht „<Name> wieder zulassen …“. Es gelten dieselben Prüfungen wie beim Zulassen.
+
+## Liste aller Änderungen
+
+Der Reiter „Änderungen“ zeigt, wer wann was geändert hat, auch jedes Zulassen und Sperren mit Prüfwörtern und Prüfnummer des PCs.

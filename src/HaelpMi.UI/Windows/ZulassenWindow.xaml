@@ -1,0 +1,89 @@
+<Window x:Class="HaelpMi.UI.Windows.ZulassenWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="clr-namespace:HaelpMi.UI.Controls"
+        Width="540" SizeToContent="Height" MaxHeight="760"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False">
+    <!-- Dialog „PC zulassen“ (Mockup Abschnitt 3) und „Gesperrten PC wieder zulassen“ (Abschnitt 4a). Der sichere Knopf hat den Fokus;
+         das Zulassen ist nur nach „Ja, sie stimmt überein.“ bedienbar. -->
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/HaelpMi.UI;component/Styles/ModernStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,20,24,18">
+            <Border x:Name="FehlerRahmen" Visibility="Collapsed" BorderBrush="{StaticResource DangerBrush}" BorderThickness="2" CornerRadius="8"
+                    Padding="10,8" Margin="0,0,0,12" Background="{StaticResource CardBackgroundBrush}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="✖" Foreground="{StaticResource DangerBrush}" FontWeight="Bold" Margin="0,0,8,0" AutomationProperties.Name="Fehler" />
+                    <TextBlock x:Name="FehlerText" TextWrapping="Wrap" MaxWidth="440" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock x:Name="KopfText" TextWrapping="Wrap" FontWeight="SemiBold" />
+            <TextBlock x:Name="ErklaerungText" TextWrapping="Wrap" Margin="0,6,0,0" />
+            <TextBlock x:Name="SorgfaltText" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{StaticResource TextSecondaryBrush}" />
+
+            <TextBlock x:Name="KennenSieText" FontWeight="SemiBold" Margin="0,14,0,4" />
+            <Grid x:Name="Daten" Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="170" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+            </Grid>
+            <Button x:Name="AdresseHilfe" Content="Was ist die PC-Adresse im Netz?" HorizontalAlignment="Left" Padding="8,3" FontSize="11" Margin="0,0,0,8"
+                    Click="AdresseHilfe_Click" AutomationProperties.Name="Hilfe zur PC-Adresse im Netz" />
+            <TextBlock x:Name="AdresseHilfeText" Visibility="Collapsed" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8" Foreground="{StaticResource TextSecondaryBrush}" />
+
+            <StackPanel x:Name="AusweisGeaendertBereich" Visibility="Collapsed" Margin="0,4,0,8">
+                <TextBlock Text="Der Ausweis dieses PCs hat sich seit dem Sperren geändert." FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock x:Name="AltePruefwoerter" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <TextBlock x:Name="AltePruefnummer" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" />
+                <TextBlock x:Name="NeuePruefwoerter" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <TextBlock x:Name="NeuePruefnummer" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" />
+                <CheckBox x:Name="NeuAufgesetztBox" Margin="0,8,0,0" Checked="NeuAufgesetzt_Changed" Unchecked="NeuAufgesetzt_Changed">
+                    <TextBlock x:Name="NeuAufgesetztText" TextWrapping="Wrap" />
+                </CheckBox>
+            </StackPanel>
+
+            <TextBlock x:Name="PruefwoerterUeberschrift" Text="Prüfwörter:" FontWeight="SemiBold" Margin="0,4,0,4" />
+            <ctl:Pruefanzeige x:Name="Anzeige" AnsichtGeaendert="Anzeige_AnsichtGeaendert" />
+            <TextBlock x:Name="LesenSieVorText" TextWrapping="Wrap" Margin="0,8,0,0" />
+            <TextBlock x:Name="AmPcText" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+
+            <StackPanel x:Name="VergleichGruppe" Margin="0,8,0,0" AutomationProperties.Name="Stimmen die Prüfwörter überein?">
+                <RadioButton x:Name="JaKnopf" GroupName="Vergleich" Margin="0,2" Checked="Vergleich_Checked" />
+                <RadioButton x:Name="NeinKnopf" GroupName="Vergleich" Margin="0,2" Checked="Vergleich_Checked" />
+                <RadioButton x:Name="NichtSehenKnopf" GroupName="Vergleich" Margin="0,2" Checked="Vergleich_Checked" />
+            </StackPanel>
+            <TextBlock x:Name="VergleichHinweisText" TextWrapping="Wrap" Margin="0,6,0,0" FontWeight="SemiBold" Visibility="Collapsed" />
+
+            <Expander x:Name="TechnikBereich" Header="Technische Details (für die IT)" Margin="0,12,0,0"
+                      AutomationProperties.Name="Technische Details (für die IT)">
+                <StackPanel Margin="0,6,0,0">
+                    <TextBlock Text="Prüfnummer (vollständig):" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                    <TextBox x:Name="PruefnummerBox" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" Margin="0,4,0,6"
+                             AutomationProperties.Name="Prüfnummer, vollständig" />
+                    <Button x:Name="KopierenKnopf" Content="Kopieren" HorizontalAlignment="Left" Padding="12,5" Click="KopierenKnopf_Click"
+                            AutomationProperties.Name="Prüfnummer kopieren" />
+                    <TextBlock x:Name="KopierenRueckmeldung" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+                    <TextBlock x:Name="FehlerTechnik" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+                </StackPanel>
+            </Expander>
+
+            <TextBlock x:Name="ProtokollText" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,12,0,0" />
+
+            <Grid Margin="0,14,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="SicherKnopf" Grid.Column="0" HorizontalAlignment="Left" Padding="14,7" IsDefault="True" IsCancel="True" Click="SicherKnopf_Click" />
+                <Button x:Name="ZulassenKnopf" Grid.Column="1" Padding="14,7" Style="{StaticResource AccentButtonStyle}" Click="ZulassenKnopf_Click" />
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

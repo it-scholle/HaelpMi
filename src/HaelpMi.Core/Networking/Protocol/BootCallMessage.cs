@@ -64,6 +64,12 @@ public enum MessageKind
 /// Absender wegen eines Downgrades vorgemerkte, noch nicht aktive Lizenz - null, wenn der
 /// Absender selbst keine vorgemerkte Lizenz hat. Verteilt sich dieselbe Vormerkung
 /// gruppenweit an alle Geräte, die dadurch synchron zum selben Ablaufdatum wechseln.
+///
+/// <see cref="SignierteAbmeldung"/> (AP 4, #321): Umschlag der Art Abmeldung (Base64), mit dem Geräteschlüssel signiert,
+/// nur bei der Deinstallation. Geräte mit Kundenwurzel nehmen die Deinstallations-Meldung nur noch so an.
+///
+/// <see cref="ConfigEpoche"/> (AP 4, #321): Epoche der übernommenen signierten Konfiguration. Der Stand ist (Epoche, <see cref="ConfigVersion"/>);
+/// fehlt das Feld (0.46.1) oder ist es 0, gilt die Konfiguration als unsigniert und verliert gegen jede signierte.
 /// </summary>
 public sealed record BootCallMessage(
     MessageKind Kind,
@@ -84,4 +90,6 @@ public sealed record BootCallMessage(
     string? LicenseKeyText = null,
     DateTimeOffset LastInstalledAtUtc = default,
     IReadOnlyList<PermanentlyRemovedDeviceSummary>? PermanentlyRemovedDevices = null,
-    string? PendingLicenseKeyText = null);
+    string? PendingLicenseKeyText = null,
+    string? SignierteAbmeldung = null,
+    long ConfigEpoche = 0);

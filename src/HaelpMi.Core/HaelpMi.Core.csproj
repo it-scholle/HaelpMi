@@ -22,6 +22,10 @@
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.4.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Vertrauen\Pruefwoerter.v1.txt" LogicalName="HaelpMi.Core.Vertrauen.Pruefwoerter.v1.txt" />
+  </ItemGroup>
+
   <!-- Release-Gate (Ticket #123): Mit -p:HaelpMiRelease=true bricht der Build ab, solange die eingebauten Anbieterschlüssel
        Platzhalter sind. Der Install-Creator setzt das für jeden Kunden-Installer. Liest die Zeile als Text; ein Test
        (UpdateManifestTests.ReleaseGate_LiestDieZeileDerEingebautenSchluessel) hält ihre Schreibweise fest.

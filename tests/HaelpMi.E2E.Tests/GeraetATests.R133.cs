@@ -38,6 +38,7 @@ public partial class GeraetATests
             schalter.Click();
             await WarteBisAsync(() => UeberschreibungVon(b) == LicenseOverride.ForceDisabled, TimeSpan.FromSeconds(10),
                 () => $"devices.json: B hat nach dem Deaktivieren LicenseOverride={UeberschreibungVon(b)} statt ForceDisabled.");
+            await WarteAufSigniertenStatusAsync(b, aktiv: false);
             Rendezvous.Signal("t15-aus");
 
             var ende = DateTime.UtcNow + BannerBeobachtung;
@@ -62,6 +63,7 @@ public partial class GeraetATests
             (await GeraeteSchalterAsync(seite, b)).Click();
             await WarteBisAsync(() => UeberschreibungVon(b) is { } wert && wert != LicenseOverride.ForceDisabled, TimeSpan.FromSeconds(10),
                 () => $"devices.json: B hat nach dem Aktivieren LicenseOverride={UeberschreibungVon(b)}.");
+            await WarteAufSigniertenStatusAsync(b, aktiv: true);
             BeendeKonfiguration();
             Rendezvous.Signal("t15-an");
             await Rendezvous.WaitForAsync("t15-b-fertig", SchrittTimeout);

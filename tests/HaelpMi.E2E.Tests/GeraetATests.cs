@@ -90,7 +90,7 @@ public partial class GeraetATests
         {
             var a = ZweiGeraete.EigeneDeviceId();
             var b = await ZweiGeraete.DeviceIdDerGegenseiteAsync("b");
-            await ZweiGeraete.BereiteAlarmprofilVorAsync(a, b);
+            await ZweiGeraete.BereiteAlarmprofilVorAsync(a, b, vorErsterSignatur: true);
 
             var raumB = (await Rendezvous.WaitForAsync("b-bereit", ZweiGeraete.GegenseiteTimeout)).Trim();
             await ZweiGeraete.WarteAufGeraetAsync(b, ZweiGeraete.DiscoveryTimeout);

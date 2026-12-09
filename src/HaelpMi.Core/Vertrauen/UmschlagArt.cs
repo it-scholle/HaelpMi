@@ -8,4 +8,5 @@ public enum UmschlagArt : ushort
     Aktualitaetsantwort = 3,
     Updatemeldung = 4,
     Vertrauensliste = 5,
+    Abmeldung = 6,
 }

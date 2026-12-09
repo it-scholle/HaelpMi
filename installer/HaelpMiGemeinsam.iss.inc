@@ -279,6 +279,41 @@ begin
   Result := UpdateDienstZustandEnthaelt('STOPPED');
 end;
 
+// tasklist liefert auch ohne Treffer 0; findstr auf den Dateinamen unterscheidet. /NH unterdrückt die Kopfzeile.
+function UpdateDienstProzessLaeuft(): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := Exec(ExpandConstant('{sys}\cmd.exe'),
+    '/C ""' + ExpandConstant('{sys}\tasklist.exe') + '" /NH /FI "IMAGENAME eq {#UpdateServiceExeName}" | "' + ExpandConstant('{sys}\findstr.exe') + '" /I /C:"{#UpdateServiceExeName}""',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
+// Der Dienst meldet STOPPED, bevor sein Prozess beendet ist (nach Fehler 1053 kann der Prozess sogar weiterlaufen). Solange er läuft,
+// ist seine Datei gesperrt und Inno löscht sie nicht ("Einige Komponenten konnten nicht entfernt werden"). Erst abwarten, dann beenden.
+procedure SichereUpdateDienstProzessBeendet();
+var
+  I, ResultCode: Integer;
+begin
+  for I := 1 to 10 do
+  begin
+    if not UpdateDienstProzessLaeuft() then
+      Exit;
+    Sleep(500);
+  end;
+  Log('WARNUNG: Der Prozess des Update-Dienstes läuft nach dem Stoppen noch, er wird beendet.');
+  RunSystemTool('sc.exe', 'failure {#UpdateServiceName} reset= 0 actions= ""', 'Wiederanlauf des Update-Dienstes abschalten');
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM {#UpdateServiceExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Log(Format('taskkill (Dateiname) -> Rückgabecode %d', [ResultCode]));
+  for I := 1 to 20 do
+  begin
+    if not UpdateDienstProzessLaeuft() then
+      Exit;
+    Sleep(500);
+  end;
+  Log('WARNUNG: Der Prozess des Update-Dienstes lässt sich nicht beenden.');
+end;
+
 // Beendet den Dienstprozess, wenn der Dienst nicht stoppt (z. B. dauerhaft START_PENDING, Fehler 1053): sonst bliebe seine Datei
 // gesperrt und das Ersetzen bzw. Deinstallieren scheiterte. Der Wiederanlauf wird vorher abgeschaltet, sonst startete Windows den
 // Prozess nach 1 min wieder. Zuerst nur der Prozess dieses Dienstes (taskkill-Filter SERVICES); erst wenn der Dienst danach noch nicht
@@ -293,11 +328,15 @@ begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /FI "SERVICES eq {#UpdateServiceName}"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Log(Format('taskkill (Dienstfilter) -> Rückgabecode %d', [ResultCode]));
   if WarteBisDienstGestoppt(10) then
+  begin
+    SichereUpdateDienstProzessBeendet();
     Exit;
+  end;
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM {#UpdateServiceExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Log(Format('taskkill (Dateiname) -> Rückgabecode %d', [ResultCode]));
   if not WarteBisDienstGestoppt(10) then
     Log('WARNUNG: Der Update-Dienst ließ sich auch durch Beenden des Prozesses nicht stoppen.');
+  SichereUpdateDienstProzessBeendet();
 end;
 
 // Der Start wird nicht abgewartet (siehe RichteUpdateDienstEin), deshalb kann der Dienst hier noch START_PENDING sein und lässt sich
@@ -311,6 +350,7 @@ begin
   end;
   if UpdateDienstZustandEnthaelt('STOPPED') then
   begin
+    SichereUpdateDienstProzessBeendet();
     Log('Update-Dienst gestoppt');
     Exit;
   end;
@@ -321,6 +361,7 @@ begin
     RunSystemTool('sc.exe', 'stop {#UpdateServiceName}', 'Update-Dienst stoppen');
     if WarteBisDienstGestoppt(30) then
     begin
+      SichereUpdateDienstProzessBeendet();
       Log('Update-Dienst gestoppt');
       Exit;
     end;

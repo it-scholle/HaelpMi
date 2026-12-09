@@ -46,6 +46,12 @@ public sealed class OwnSettings
     /// <summary>The highest <see cref="SharedConfig.ConfigVersion"/> this device has applied so far.</summary>
     public int AppliedConfigVersion { get; set; }
 
+    /// <summary>
+    /// Epoche der zuletzt übernommenen signierten Konfiguration, 0 solange nur unsignierte galt. Der Stand einer Konfiguration ist
+    /// (Epoche, <see cref="AppliedConfigVersion"/>), lexikografisch verglichen.
+    /// </summary>
+    public long AppliedConfigEpoche { get; set; }
+
     /// <summary>False only until the Ersteinrichtung wizard has been completed once (Admin-role) or the first Config-Sync has been applied (User-role).</summary>
     public bool FirstRunCompleted { get; set; }
 
@@ -88,6 +94,15 @@ public sealed class OwnSettings
     public bool Removed { get; set; }
 
     public DateTimeOffset? RemovedSetAtUtc { get; set; }
+
+    /// <summary>
+    /// Ein Admin hat dieses Gerät gesperrt; aus der signierten Konfiguration übernommen. Solange <c>true</c>, sendet und empfängt das Gerät
+    /// keine Alarme. Anders als <see cref="Removed"/> hebt ein Wieder-Zulassen die Sperre auf, ohne dass neu installiert werden muss.
+    /// </summary>
+    public bool Blocked { get; set; }
+
+    /// <summary>Gewählte Darstellung der Prüfnummer (Wörter, Emojis, Zeichen); gilt in allen Fenstern dieses PCs.</summary>
+    public Vertrauen.PruefAnsicht PruefAnsicht { get; set; } = Vertrauen.PruefAnsicht.Woerter;
 
     /// <summary>
     /// Issue #61-Nachtrag (Nutzerwunsch 08.09.2026 "wird das Gerät neu installiert, wird

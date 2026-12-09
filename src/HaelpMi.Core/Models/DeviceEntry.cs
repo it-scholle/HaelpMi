@@ -126,6 +126,19 @@ public sealed class DeviceEntry
     /// <summary>Zeitpunkt der letzten Removed-Änderung (auf ODER ab) - null, solange nie gesetzt. Siehe <see cref="Removed"/>.</summary>
     public DateTimeOffset? RemovedSetAtUtc { get; set; }
 
+    /// <summary>
+    /// Ein Admin hat dieses Gerät gesperrt (aus der signierten Konfiguration übernommen, siehe GeraeteStatusUebernahme). Ein gesperrtes
+    /// Gerät bekommt keine Alarme (RecipientResolver.OnlyActive) und keine Einstellungen (Abruf wird abgewiesen). Auf Installationen
+    /// ohne Kundenwurzel bleibt es <c>false</c>.
+    /// </summary>
+    public bool Blocked { get; set; }
+
+    /// <summary>Zeitpunkt der letzten Änderung von <see cref="Blocked"/> (Sperren oder Wieder-Zulassen); <c>null</c>, solange nie gesetzt.</summary>
+    public DateTimeOffset? BlockedSetAtUtc { get; set; }
+
+    /// <summary>Stand der Software laut letzter Meldung des Geräts (z. B. „0.48.31“); leer, solange unbekannt. Reine Anzeige, nie Entscheidungsgrundlage.</summary>
+    public string ProgramVersion { get; set; } = string.Empty;
+
     /// <summary>Kopie mit anderer Adresse, z. B. für die nächste Welle einer laufenden Alarm-Session.</summary>
     public DeviceEntry WithAddress(string ipAddress, int tcpPort)
     {

@@ -7,6 +7,7 @@ using System.Windows;
 using HaelpMi.Core.Autostart;
 using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.Interop;
+using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Ipc;
 using HaelpMi.Core.Licensing;
 using HaelpMi.Core.Models;
@@ -822,7 +823,7 @@ public partial class App : System.Windows.Application
         // Aufrufer hier kein Unterschied, AlarmReceived feuert in beiden Rollen gleich.
         // Vor dem Boot-Call gestartet: Wer dieses Gerät per Boot-Call kennenlernt, soll es
         // sofort per Alarm erreichen können.
-        _listener = new AlarmChannel(BuildIdentity, _auditLog.Append, () => _coordinator!.IsOwnDeviceLicenseDisabled() || _coordinator!.IsOwnDeviceRemoved());
+        _listener = new AlarmChannel(BuildIdentity, _auditLog.Append, () => _coordinator!.IsOwnDeviceLicenseDisabled() || _coordinator!.IsOwnDeviceRemoved() || _coordinator!.IsOwnDeviceBlocked());
         _listener.AlarmReceived += (_, args) => _coordinator.HandleIncomingAlarmRequest(args);
         _listener.Start();
 
@@ -863,6 +864,11 @@ public partial class App : System.Windows.Application
 
         _configSync = new ConfigSyncService(BuildIdentity, _deviceStore.Load, _auditLog.Append);
         _configSync.SettingsApplied += (_, settings) => _settings = settings;
+
+        // AP 4 (#321): Auf Geräten mit Kundenwurzel kommen Deaktivierung und „deinstalliert“ nur noch aus der signierten
+        // Konfiguration, über dieselben Wege wie bisher der Gossip.
+        _configSync.OwnLicenseOverrideObserved += OnOwnLicenseOverrideObserved;
+        _configSync.OwnDeviceRemovedObserved += OnOwnDeviceRemoved;
         _configSync.ConfigApplied += (_, _) =>
         {
             RegisterHotkeysFromConfig();
@@ -1047,6 +1053,7 @@ public partial class App : System.Windows.Application
         // als Konfiguration/Dashboard braucht "Über mich" keinen eigenen Prozess
         // (HaelpMi.Config.exe), da der Agent HaelpMi.UI ohnehin schon referenziert.
         menu.Items.Add("Über HälpMi", null, (_, _) => new AboutWindow(_deployment).Show());
+        menu.Items.Add("Info", null, (_, _) => ZeigeInfo());
 
         _trayIcon = new System.Windows.Forms.NotifyIcon
         {
@@ -1056,6 +1063,29 @@ public partial class App : System.Windows.Application
             ContextMenuStrip = menu,
         };
         _trayIcon.DoubleClick += (_, _) => OpenConfigOrDashboard();
+    }
+
+    private InfoWindow? _infoWindow;
+
+    private void ZeigeInfo()
+    {
+        if (_infoWindow is not null)
+        {
+            _infoWindow.Activate();
+            return;
+        }
+
+        var fingerabdruck = KonfigurationsVertrauen.Aktuell?.EigenerFingerabdruck(Schluesselzweck.Geraet);
+        _infoWindow = new InfoWindow(
+            Environment.MachineName, fingerabdruck, _settingsStore.Load().PruefAnsicht,
+            ansicht =>
+            {
+                var settings = _settingsStore.Load();
+                settings.PruefAnsicht = ansicht;
+                _settingsStore.Save(settings);
+            });
+        _infoWindow.Closed += (_, _) => _infoWindow = null;
+        _infoWindow.Show();
     }
 
     // Startet HaelpMi.Config.exe genau wie der Start-Menü-Eintrag - öffnet je nach Rolle
@@ -1158,6 +1188,11 @@ public partial class App : System.Windows.Application
         if (_coordinator!.IsOwnDeviceRemoved())
         {
             return new IpcResponse(false, SelfTestFeedback.DeviceRemoved);
+        }
+
+        if (_coordinator!.IsOwnDeviceBlocked())
+        {
+            return new IpcResponse(false, SelfTestFeedback.DeviceBlocked);
         }
 
         var blockReason = _coordinator!.GetOwnLicenseBlockReason();

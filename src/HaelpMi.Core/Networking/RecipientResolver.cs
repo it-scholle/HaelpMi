@@ -19,12 +19,12 @@ public static class RecipientResolver
 {
     /// <summary>
     /// Geräte, die ein Alarm erreicht: weder gesperrt (manuell deaktiviert, über dem Lizenzkontingent, ohne Lizenz) noch
-    /// als deinstalliert markiert. Versand und Auswahl im Dashboard nutzen dieselbe Regel; Zuordnungen in gespeicherten
+    /// als deinstalliert markiert noch von einem Admin gesperrt. Versand und Auswahl im Dashboard nutzen dieselbe Regel; Zuordnungen in gespeicherten
     /// Profilen und Gruppen bleiben davon unberührt und gelten nach dem Aktivieren wieder.
     /// </summary>
     /// <param name="disabledDeviceIds">Siehe LicenseLimitGuard.GetDisabledDeviceIds.</param>
     public static List<DeviceEntry> OnlyActive(IEnumerable<DeviceEntry> devices, IReadOnlySet<Guid> disabledDeviceIds) =>
-        devices.Where(d => !d.Removed && !disabledDeviceIds.Contains(d.DeviceId)).ToList();
+        devices.Where(d => !d.Removed && !d.Blocked && !disabledDeviceIds.Contains(d.DeviceId)).ToList();
 
     /// <param name="excludeSender">
     /// Beim tatsächlichen Alarmversand (<c>true</c>) darf der Sender nie zu seinen eigenen
