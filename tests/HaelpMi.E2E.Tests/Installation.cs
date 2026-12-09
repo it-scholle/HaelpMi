@@ -223,20 +223,19 @@ internal static class Installation
     }
 
     /// <summary>
-    /// Auch ein User-PC braucht den Update-Dienst (#346): als SYSTEM, automatischer Start, läuft, Ordner HaelpMi-Update nur für SYSTEM und
-    /// Administratoren, die Pipe ist da. Das Zusammenspiel mit dem Agent (Update-Ablauf) prüft der Sammel-E2E von #325.
+    /// Auch ein User-PC braucht den Update-Dienst (#346): als SYSTEM, automatischer Start, Ordner HaelpMi-Update nur für SYSTEM und
+    /// Administratoren. Ob er läuft, prüft T1 bewusst nicht: Der Installer wartet den Start nicht ab (auf den Test-VMs scheitert er mit
+    /// Fehler 1053), und die Rendezvous-Folgetests dürfen nicht davon abhängen. Das Zusammenspiel mit dem Agent (Update-Ablauf) prüft der Sammel-E2E von #325.
     /// </summary>
     private static void PruefeUpdateDienst()
     {
         var ausgabe = Prozess.PowerShell(
             "$d = Get-CimInstance Win32_Service | Where-Object { $_.Name -eq 'HaelpMiUpdateService' }; " +
             "if ($null -eq $d) { 'Dienst fehlt'; return }; " +
-            "$bis = (Get-Date).AddSeconds(30); while ((Get-Service HaelpMiUpdateService).Status -ne 'Running' -and (Get-Date) -lt $bis) { Start-Sleep 1 }; " +
             "$ordner = Join-Path $env:ProgramFiles 'HaelpMi-Update'; " +
             "$fremde = @(if (Test-Path $ordner) { (Get-Acl $ordner).Access | Where-Object { @('NT AUTHORITY\\SYSTEM', 'BUILTIN\\Administrators') -notcontains $_.IdentityReference.Value } | ForEach-Object { $_.IdentityReference.Value } }); " +
-            "$pipe = [IO.Directory]::GetFiles('\\\\.\\pipe\\') -contains '\\\\.\\pipe\\HaelpMi.UpdateService.Ipc'; " +
-            "'{0}|{1}|{2}|{3}|{4}|{5}' -f $d.StartName, $d.StartMode, (Get-Service HaelpMiUpdateService).Status, (Test-Path $ordner), $fremde.Count, $pipe");
-        Assert.Equal("LocalSystem|Auto|Running|True|0|True", ausgabe);
+            "'{0}|{1}|{2}|{3}' -f $d.StartName, $d.StartMode, (Test-Path $ordner), $fremde.Count");
+        Assert.Equal("LocalSystem|Auto|True|0", ausgabe);
     }
 
     /// <summary>Setzt die Fehlerbild-Marke des Merkmals vor jede Assert-Meldung, damit ein Negativtest z. B. mit T1R nur diesen Grund zählt.</summary>

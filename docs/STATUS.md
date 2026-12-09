@@ -67,7 +67,7 @@ Stand: 2026-12-08
 - Update-Dienst im Installer (#346): Admin- und User-Installer legen Dienst `HaelpMiUpdateService` (SYSTEM, Autostart, Wiederanlauf) und den Ordner
   `Programme\HaelpMi-Update` (nur SYSTEM und Administratoren) an, die Deinstallation entfernt beides samt Aufgabe `HaelpMiUpdateResume`. Der
   Dienst gehört zur Nutzlast. Lebenszyklus (neu, Reparatur, Upgrade von 0.46.1 und 0.48.x, Update als SYSTEM, Deinstallation) prüft die CI, T1 im
-  E2E die Installation (`[T1D]`). Offen: Der Dienst kann in der CI nur starten, nicht ein Update ausführen (AP 7, AP 8/#325).
+  E2E die Einrichtung (`[T1D]`, nicht den Lauf). Der Installer wartet den Dienststart nicht ab; scheitert er (Fehler 1053 auf den Test-VMs), steht nur eine Warnung im Setup-Log. Offen: Der Dienst kann in der CI nur starten, nicht ein Update ausführen (AP 7, AP 8/#325).
 - E2E deckt die Kundenaktionen über den Kundenweg ab (#259): Installation, Reparatur, Update vom
   Kundenstand 0.46.1, Downgrade, Deinstallation über das Startmenü, Tray, Einstellungen und die
   Dashboard-Aktionen laufen per Doppelklick bzw. Klick (T1, T28 bis T40). Inventar mit Abdeckung,

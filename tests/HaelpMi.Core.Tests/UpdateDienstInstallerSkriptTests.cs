@@ -66,6 +66,19 @@ public class UpdateDienstInstallerSkriptTests
     }
 
     [Fact]
+    public void DerInstallerWartetDenDienststartNichtAb()
+    {
+        var einrichten = Prozedur(Inc("HaelpMiGemeinsam.iss.inc"), "function RichteUpdateDienstEin(): Boolean;");
+        Assert.Contains("ewNoWait", einrichten);
+        Assert.Contains("start {#UpdateServiceName}", einrichten);
+        Assert.DoesNotContain("Sleep(", einrichten);
+        Assert.DoesNotContain("UpdateDienstZustandEnthaelt", einrichten);
+        Assert.DoesNotContain("FEHLER: Der Update-Dienst läuft", einrichten);
+        // Ein nicht anlaufender Dienst ist nur eine Warnung im Log, nie ein Dialog.
+        Assert.Contains("Result := True;", einrichten.Split("start {#UpdateServiceName}")[1]);
+    }
+
+    [Fact]
     public void OrdnerDesDienstesGehoertNurSystemUndAdministratoren()
     {
         var schuetzen = Prozedur(Inc("HaelpMiGemeinsam.iss.inc"), "function SchuetzeUpdateDatenordner(): Boolean;");

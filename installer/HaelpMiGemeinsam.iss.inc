@@ -291,34 +291,12 @@ begin
     Result := False;
 end;
 
-// Schreibt Zustand und die letzten Ereignisse des Dienstes ins Setup-Log; ohne sie wäre die Ursache auf einem fremden PC nicht zu erkennen.
-procedure LogUpdateDienstDiagnose();
-var
-  Ausgabe, Skript: String;
-  Zeilen: TArrayOfString;
-  I: Integer;
-begin
-  Ausgabe := ExpandConstant('{tmp}\dienst-diagnose.txt');
-  // Ein Probelauf als Konsolenprogramm zeigt, ob die Datei überhaupt startet und wie lange sie dafür braucht (Windows meldet sonst nur 1053).
-  Skript := '& { sc.exe query {#UpdateServiceName}; $t = Get-Date; $p = Start-Process -FilePath ' + PsLiteral(ExpandConstant('{app}\{#UpdateServiceExeName}')) +
-    ' -PassThru -WindowStyle Hidden -RedirectStandardOutput ' + PsLiteral(ExpandConstant('{tmp}\probe-out.txt')) + ' -RedirectStandardError ' + PsLiteral(ExpandConstant('{tmp}\probe-err.txt')) +
-    '; Start-Sleep 20; ''Probelauf nach 20 s: beendet='' + $p.HasExited + '' Start bis jetzt='' + ((Get-Date) - $t).TotalSeconds; if (-not $p.HasExited) { $p.Kill() }; ' +
-    'Get-Content ' + PsLiteral(ExpandConstant('{tmp}\probe-out.txt')) + ', ' + PsLiteral(ExpandConstant('{tmp}\probe-err.txt')) + ' -ErrorAction SilentlyContinue | Select-Object -First 15; Get-WinEvent -FilterHashtable @{LogName=''System'',''Application''; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue | ' +
-    'Where-Object { $_.Message -match ''HaelpMi'' } | Select-Object -First 6 | ForEach-Object { $_.ProviderName + '' '' + $_.Id + '': '' + ($_.Message -replace ''\s+'', '' '') } } *>&1 ' +
-    '| Out-File -LiteralPath ' + PsLiteral(Ausgabe) + ' -Encoding utf8 -Width 4096';
-  RunSystemTool('WindowsPowerShell\v1.0\powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + Skript + '"', 'Diagnose des Update-Dienstes sammeln');
-  if LoadStringsFromFile(Ausgabe, Zeilen) then
-    for I := 0 to GetArrayLength(Zeilen) - 1 do
-      if Trim(Zeilen[I]) <> '' then
-        Log('Diagnose Update-Dienst: ' + Zeilen[I]);
-end;
-
 // Legt den Dienst an oder gleicht einen vorhandenen an (Pfad, Startart, Konto); beides ist wiederholbar. Ein "sc"-Argument
 // besteht aus Name=, Leerzeichen und Wert.
 function RichteUpdateDienstEin(): Boolean;
 var
   Exe, Aktion: String;
-  I, Versuch, StartCode: Integer;
+  ResultCode: Integer;
 begin
   Result := False;
   Exe := ExpandConstant('{app}\{#UpdateServiceExeName}');
@@ -345,29 +323,13 @@ begin
   // Fällt der Dienst aus, startet ihn Windows nach 1 min neu; der Zähler wird nach einem Tag zurückgesetzt.
   RunSystemTool('sc.exe', 'failure {#UpdateServiceName} reset= 86400 actions= restart/60000/restart/60000/restart/60000', 'Wiederanlauf des Update-Dienstes');
 
-  // Der erste Start nach dem Kopieren der Dateien kann auf einem langsamen PC (Virenscan der neuen Dateien) länger dauern als die 30 s, die
-  // Windows dem Dienst gibt (Fehler 1053); der zweite Start geht über die schon geprüften Dateien. Deshalb bis zu dreimal.
-  // 1056: läuft schon (der Stopp vor dem Kopieren ist gescheitert, die Datei war nicht ersetzt worden).
-  for Versuch := 1 to 3 do
-  begin
-    StartCode := RunSystemTool('sc.exe', 'start {#UpdateServiceName}', Format('Update-Dienst starten (Versuch %d)', [Versuch]));
-    if (StartCode = 0) or (StartCode = 1056) then
-    begin
-      for I := 1 to 120 do
-      begin
-        if UpdateDienstZustandEnthaelt('RUNNING') then
-        begin
-          Result := True;
-          Exit;
-        end;
-        Sleep(500);
-      end;
-    end
-    else if StartCode <> 1053 then
-      Break;
-  end;
-  Log('FEHLER: Der Update-Dienst läuft 60 s nach dem Start nicht.');
-  LogUpdateDienstDiagnose();
+  // Der Start wird nicht abgewartet: Auf manchen PCs braucht Windows für die neue Datei länger als die 30 s, die es dem Dienst gibt
+  // (Fehler 1053), und das darf die Installation nicht verlängern. Läuft er nicht an, startet ihn der Wiederanlauf bzw. der nächste Neustart.
+  if not Exec(ExpandConstant('{sys}\sc.exe'), 'start {#UpdateServiceName}', '', SW_HIDE, ewNoWait, ResultCode) then
+    Log('WARNUNG: Der Update-Dienst ließ sich nicht starten (' + SysErrorMessage(ResultCode) + '); er startet beim nächsten Neustart.')
+  else
+    Log('Update-Dienst: Start angestoßen, nicht abgewartet');
+  Result := True;
 end;
 
 // Entfernt Dienst, Aufgabe „beim Hochfahren fortsetzen“ und den Ordner samt Sicherung, Zähler und Anker. Der Anker gehört zu

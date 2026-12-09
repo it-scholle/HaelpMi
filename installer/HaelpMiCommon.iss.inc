@@ -577,14 +577,14 @@ begin
   RichteAusweiseEin();
 end;
 
-// Ein fehlender Update-Dienst verhindert nur automatische Updates, nie Alarme; deshalb bricht die Installation nicht ab.
+// Nur für ein gescheitertes Einrichten; ein Dienst, der nicht anläuft, ist nur eine Warnung im Setup-Log. Ein fehlender Update-Dienst verhindert nur automatische Updates, nie Alarme; deshalb bricht die Installation nicht ab.
 // Still (/SUPPRESSMSGBOXES) steht der Grund im Setup-Log.
 procedure MeldeUpdateDienstFehler();
 begin
-  Log('FEHLER: Der Update-Dienst ist nicht eingerichtet oder läuft nicht. HälpMi funktioniert, bekommt aber keine automatischen Updates.');
+  Log('FEHLER: Der Update-Dienst ist nicht eingerichtet. HälpMi funktioniert, bekommt aber keine automatischen Updates.');
   if WizardSilent() then
     Exit;
-  SuppressibleMsgBox('Der Update-Dienst von HälpMi konnte nicht gestartet werden. HälpMi funktioniert weiter, bekommt aber keine automatischen Updates.' + #13#10#13#10 +
+  SuppressibleMsgBox('Der Update-Dienst von HälpMi konnte nicht eingerichtet werden. HälpMi funktioniert weiter, bekommt aber keine automatischen Updates.' + #13#10#13#10 +
     'So geht es weiter: Diesen Installer noch einmal starten (Reparatur). Hilft das nicht, steht die Ursache im Setup-Log im Ordner %TEMP%.',
     mbError, MB_OK, IDOK);
 end;
