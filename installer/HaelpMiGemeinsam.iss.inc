@@ -203,3 +203,204 @@ begin
   RunIcacls('/setowner *S-1-5-32-544');
   RunIcacls('/reset');
 end;
+
+// --- Update-Dienst (docs/wissen/update-dienst.md) ---------------------------------------------------------------------------
+// Jeder PC braucht den Dienst, auch ein User-PC: Der Agent holt das Paket vom Admin-Gerät und reicht es dem lokalen Dienst, der es
+// prüft und über den Helfer installiert. Der Dienst läuft als SYSTEM und fasst den Datenordner der Geräteeinstellungen nie an.
+
+function UpdateDatenordner(): String;
+begin
+  Result := ExpandConstant('{autopf}\{#UpdateDataFolderName}');
+end;
+
+function RunSystemTool(const Programm, Parameter, Zweck: String): Integer;
+var
+  ResultCode: Integer;
+begin
+  if not Exec(ExpandConstant('{sys}\') + Programm, Parameter, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  begin
+    Log(Format('%s -> nicht gestartet: %s', [Zweck, SysErrorMessage(ResultCode)]));
+    ResultCode := -1;
+  end
+  else
+    Log(Format('%s -> Rückgabecode %d', [Zweck, ResultCode]));
+  Result := ResultCode;
+end;
+
+// sc.exe: Der Dienst existiert, wenn "sc query" 0 liefert (1060 = nicht installiert).
+function UpdateDienstVorhanden(): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := Exec(ExpandConstant('{sys}\sc.exe'), 'query {#UpdateServiceName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
+// findstr liefert 0, wenn die Zustandszeile eines der Wörter enthält (Leerzeichen = oder). Die Zustandsnamen sind in jeder Sprache englisch.
+function UpdateDienstZustandEnthaelt(const Woerter: String): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := Exec(ExpandConstant('{sys}\cmd.exe'),
+    '/C ""' + ExpandConstant('{sys}\sc.exe') + '" query {#UpdateServiceName} | "' + ExpandConstant('{sys}\findstr.exe') + '" /R "' + Woerter + '""',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
+// Wartet, bis ein Dienst im Zustand START_PENDING fertig gestartet ist (höchstens Sekunden * 1000 / 500 Runden). Gibt zurück, ob er
+// danach nicht mehr START_PENDING war.
+function WarteBisDienstGestartet(const Sekunden: Integer): Boolean;
+var
+  I: Integer;
+begin
+  for I := 1 to Sekunden * 2 do
+  begin
+    if not UpdateDienstZustandEnthaelt('START_PENDING') then
+    begin
+      Result := True;
+      Exit;
+    end;
+    Sleep(500);
+  end;
+  Result := not UpdateDienstZustandEnthaelt('START_PENDING');
+end;
+
+function WarteBisDienstGestoppt(const Sekunden: Integer): Boolean;
+var
+  I: Integer;
+begin
+  for I := 1 to Sekunden * 2 do
+  begin
+    if UpdateDienstZustandEnthaelt('STOPPED') then
+    begin
+      Result := True;
+      Exit;
+    end;
+    Sleep(500);
+  end;
+  Result := UpdateDienstZustandEnthaelt('STOPPED');
+end;
+
+// Beendet den Dienstprozess, wenn der Dienst nicht stoppt (z. B. dauerhaft START_PENDING, Fehler 1053): sonst bliebe seine Datei
+// gesperrt und das Ersetzen bzw. Deinstallieren scheiterte. Der Wiederanlauf wird vorher abgeschaltet, sonst startete Windows den
+// Prozess nach 1 min wieder. Zuerst nur der Prozess dieses Dienstes (taskkill-Filter SERVICES); erst wenn der Dienst danach noch nicht
+// STOPPED ist, der Prozess über seinen Dateinamen. Ein Helfer eines laufenden Updates heißt gleich, aber Update und Deinstallation
+// laufen nie gleichzeitig; bleibt die Datei gesperrt, wäre sie ohnehin nicht ersetzbar.
+procedure BeendeUpdateDienstProzess();
+var
+  ResultCode: Integer;
+begin
+  Log('Update-Dienst reagiert nicht, sein Prozess wird beendet.');
+  RunSystemTool('sc.exe', 'failure {#UpdateServiceName} reset= 0 actions= ""', 'Wiederanlauf des Update-Dienstes abschalten');
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /FI "SERVICES eq {#UpdateServiceName}"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Log(Format('taskkill (Dienstfilter) -> Rückgabecode %d', [ResultCode]));
+  if WarteBisDienstGestoppt(10) then
+    Exit;
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM {#UpdateServiceExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Log(Format('taskkill (Dateiname) -> Rückgabecode %d', [ResultCode]));
+  if not WarteBisDienstGestoppt(10) then
+    Log('WARNUNG: Der Update-Dienst ließ sich auch durch Beenden des Prozesses nicht stoppen.');
+end;
+
+// Der Start wird nicht abgewartet (siehe RichteUpdateDienstEin), deshalb kann der Dienst hier noch START_PENDING sein und lässt sich
+// dann nicht stoppen. Erst bis zu 40 s auf das Ende des Starts warten, dann stoppen (bis zu 30 s); danach den Prozess beenden.
+procedure StoppeUpdateDienst();
+begin
+  if not UpdateDienstVorhanden() then
+  begin
+    Log('Update-Dienst nicht installiert, nichts zu stoppen');
+    Exit;
+  end;
+  if UpdateDienstZustandEnthaelt('STOPPED') then
+  begin
+    Log('Update-Dienst gestoppt');
+    Exit;
+  end;
+  if not WarteBisDienstGestartet(40) then
+    Log('WARNUNG: Der Update-Dienst blieb länger als 40 s in START_PENDING.');
+  if not UpdateDienstZustandEnthaelt('START_PENDING') then
+  begin
+    RunSystemTool('sc.exe', 'stop {#UpdateServiceName}', 'Update-Dienst stoppen');
+    if WarteBisDienstGestoppt(30) then
+    begin
+      Log('Update-Dienst gestoppt');
+      Exit;
+    end;
+    Log('WARNUNG: Der Update-Dienst ließ sich nicht binnen 30 s stoppen.');
+  end;
+  BeendeUpdateDienstProzess();
+end;
+
+// Nur SYSTEM und Administratoren: Der Dienst verweigert Updates, wenn andere in diesem Ordner schreiben dürfen. Bleibt vorhandener
+// Inhalt (Zähler, Anker, Journal) erhalten, nimmt er die neuen Rechte durch die Vererbung mit.
+function SchuetzeUpdateDatenordner(): Boolean;
+var
+  Ordner: String;
+begin
+  Ordner := UpdateDatenordner();
+  if not DirExists(Ordner) then
+    ForceDirectories(Ordner);
+  Result := RunSystemTool('icacls.exe', '"' + Ordner + '" /setowner *S-1-5-32-544 /T /L /Q', 'Besitzer des Update-Ordners setzen') = 0;
+  // Erst alles unterhalb auf die Vererbung zurücksetzen: /grant:r ersetzt nur die genannten Konten, ein von Hand gesetzter Eintrag für andere
+  // bliebe sonst stehen. Danach die Rechte nur am Ordner setzen und vererben lassen; ein /T beim Entziehen der Vererbung ließe Dateien
+  // ohne Rechte zurück (der Dienst könnte seine eigenen Dateien nicht mehr lesen). Erst gewähren, dann die Vererbung trennen: Scheitert
+  // der zweite Schritt, hat SYSTEM trotzdem Zugriff.
+  if RunSystemTool('icacls.exe', '"' + Ordner + '" /reset /T /L /Q', 'Rechte des Update-Ordners zurücksetzen') <> 0 then
+    Result := False;
+  if RunSystemTool('icacls.exe', '"' + Ordner + '" /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F /Q', 'Rechte des Update-Ordners setzen') <> 0 then
+    Result := False;
+  if RunSystemTool('icacls.exe', '"' + Ordner + '" /inheritance:r /Q', 'Vererbung des Update-Ordners trennen') <> 0 then
+    Result := False;
+end;
+
+// Legt den Dienst an oder gleicht einen vorhandenen an (Pfad, Startart, Konto); beides ist wiederholbar. Ein "sc"-Argument
+// besteht aus Name=, Leerzeichen und Wert.
+function RichteUpdateDienstEin(): Boolean;
+var
+  Exe, Aktion: String;
+  ResultCode: Integer;
+begin
+  Result := False;
+  Exe := ExpandConstant('{app}\{#UpdateServiceExeName}');
+  if not FileExists(Exe) then
+  begin
+    Log('FEHLER: ' + Exe + ' fehlt, der Update-Dienst kann nicht eingerichtet werden.');
+    Exit;
+  end;
+
+  if not SchuetzeUpdateDatenordner() then
+  begin
+    Log('FEHLER: Die Rechte von ' + UpdateDatenordner() + ' ließen sich nicht setzen.');
+    Exit;
+  end;
+
+  if UpdateDienstVorhanden() then
+    Aktion := 'config'
+  else
+    Aktion := 'create';
+  if RunSystemTool('sc.exe', Aktion + ' {#UpdateServiceName} binPath= "\"' + Exe + '\"" start= auto obj= LocalSystem DisplayName= "{#UpdateServiceDisplayName}"',
+    'Update-Dienst einrichten (' + Aktion + ')') <> 0 then
+    Exit;
+  RunSystemTool('sc.exe', 'description {#UpdateServiceName} "Prueft und installiert signierte HaelpMi-Updates. Nimmt nur lokale Anfragen an."', 'Beschreibung des Update-Dienstes');
+  // Fällt der Dienst aus, startet ihn Windows nach 1 min neu; der Zähler wird nach einem Tag zurückgesetzt.
+  RunSystemTool('sc.exe', 'failure {#UpdateServiceName} reset= 86400 actions= restart/60000/restart/60000/restart/60000', 'Wiederanlauf des Update-Dienstes');
+
+  // Der Start wird nicht abgewartet: Auf manchen PCs braucht Windows für die neue Datei länger als die 30 s, die es dem Dienst gibt
+  // (Fehler 1053), und das darf die Installation nicht verlängern. Läuft er nicht an, startet ihn der Wiederanlauf bzw. der nächste Neustart.
+  if not Exec(ExpandConstant('{sys}\sc.exe'), 'start {#UpdateServiceName}', '', SW_HIDE, ewNoWait, ResultCode) then
+    Log('WARNUNG: Der Update-Dienst ließ sich nicht starten (' + SysErrorMessage(ResultCode) + '); er startet beim nächsten Neustart.')
+  else
+    Log('Update-Dienst: Start angestoßen, nicht abgewartet');
+  Result := True;
+end;
+
+// Entfernt Dienst, Aufgabe „beim Hochfahren fortsetzen“ und den Ordner samt Sicherung, Zähler und Anker. Der Anker gehört zu
+// genau einer Kundengruppe und darf nicht in eine spätere Installation übergehen.
+procedure EntferneUpdateDienst();
+begin
+  StoppeUpdateDienst();
+  if UpdateDienstVorhanden() then
+    RunSystemTool('sc.exe', 'delete {#UpdateServiceName}', 'Update-Dienst entfernen');
+  RunSystemTool('schtasks.exe', '/Delete /TN "{#UpdateResumeTaskName}" /F', 'Fortsetzungs-Aufgabe des Updates entfernen');
+  if DirExists(UpdateDatenordner()) then
+    if not DelTree(UpdateDatenordner(), True, True, True) then
+      Log('WARNUNG: ' + UpdateDatenordner() + ' ließ sich nicht vollständig entfernen.');
+end;

@@ -200,12 +200,28 @@ irreführender Kommentar zum fehlgeschlagenen Rückweg. Bewusst offen (mittel/le
 - Der Rückweg stellt nur Programmordner und Registry-Eintrag her; ändert ein Paket Dienst-Konfiguration, Aufgaben oder Firewall, bleibt das stehen.
 - `ConnectAsync` setzt keine Impersonation-Stufe `Identification`; RedirectionGuard unter Windows 10 ist nicht geprüft (Windows 11 vorausgesetzt).
 
+## Installation (#346)
+
+Admin- **und** User-Installer richten den Dienst ein: Auch ein User-PC lässt sich nur über seinen lokalen Dienst aktualisieren (der Agent holt das Paket
+vom Admin-Gerät und reicht es dem Dienst; „User-PCs geben in 1.0 keine Pakete weiter“ betrifft nur das Weitergeben). Der Update-Installer
+richtet ihn nicht ein und hält ihn nicht an; das tut der Helfer.
+
+| Schritt | Wo | Was |
+|---|---|---|
+| Vor dem Kopieren | `CurStepChanged(ssInstall)` | `sc stop`, wartet bis zu 30 s. Nie über den Dateinamen beenden: Auch der Helfer eines laufenden Updates heißt so |
+| Nach den endgültigen Ordnerrechten | `CurStepChanged(ssPostInstall)` | Ordner `{autopf}\HaelpMi-Update`: Besitzer Administratoren, keine Vererbung, nur SYSTEM und Administratoren Vollzugriff (vorhandener Inhalt bleibt); `sc create` bzw. `sc config` (LocalSystem, Autostart), `sc failure` (Neustart nach 1 min), `sc start` ohne den Start abzuwarten (scheitert er, steht nur eine Warnung im Setup-Log, die Installation gilt als erfolgreich) |
+| Fehler beim Einrichten | `MeldeUpdateDienstFehler` | Installation bricht nicht ab (Alarme gehen vor), Meldung mit Lösungsweg und Eintrag im Setup-Log. Ein Dienst, der nur nicht anläuft, löst keine Meldung aus |
+| Deinstallation | `EntferneUpdateDienst` | Dienst anhalten und löschen, Aufgabe `HaelpMiUpdateResume` löschen, Ordner `HaelpMi-Update` samt Sicherung und Anker entfernen |
+
+Die Programmdatei liegt im Programmordner (Nutzlast des Install-Creators und der CI). Es gibt keine Firewall-Regel für den Dienst: Er spricht nie ins
+Netz. `%ProgramData%\HaelpMi` wird vom Installer-Teil des Dienstes nicht angefasst. Upgrade von 0.46.1 (weder Dienst noch Ordner) und von 0.48.x
+(Dienst vorhanden, wird gestoppt, ersetzt und neu eingerichtet) prüft der CI-Lauf „Installer-Lebenszyklus"; im E2E prüft T1 (Marke `[T1D]`),
+dass Dienst und Ordner nach der Installation eingerichtet sind, nicht dass der Dienst läuft.
+
 ## Offen
 
-- **Der Dienst wird noch von keinem Installer angelegt.** `HaelpMi.UpdateService` gehört nicht zur Nutzlast (`PayloadProjects` im
-  Install-Creator), und kein Installer legt `HaelpMiUpdateService` oder den Ordner `HaelpMi-Update` an; auch die Deinstallation räumt beides noch nicht auf.
-  Das gehört weder zu AP 3 noch zu AP 5 und ist in AP 6 nicht beauftragt. Vorschlag: eigenes Ticket vor AP 7 (Dienst und Ordner in
-  Admin- und User-Installer, Aufräumen in `HaelpMiDeinstallation.iss.inc`, `sc.exe failure`/Startart, Nutzlast um den Dienst erweitern).
+- **Dienststart auf den E2E-VMs (#346, Folgeticket):** Windows meldet beim Start Fehler 1053 („antwortete nicht rechtzeitig“, 30 s), auf VM C immer, auf VM A teils. Als Konsolenprogramm startet dieselbe Datei binnen Sekunden; auf dem CI-Runner läuft der Dienst sofort. Ursache nicht belegt (Verdacht: Prüfung der neuen, unsignierten Datei durch Windows Defender/SmartScreen ohne Internet). Entscheidung der Projektleitung: Der Installer wartet den Start nicht ab und warnt nur im Setup-Log; die Ursache klärt das Folgeticket (#352). Weil der Dienst dadurch beim Stoppen noch START_PENDING sein kann, wartet `StoppeUpdateDienst` bis zu 40 s auf das Ende des Starts, stoppt dann (bis zu 30 s) und beendet bei einem hängenden Dienst den Prozess (Wiederanlauf vorher abgeschaltet, zuerst `taskkill` mit Dienstfilter, danach über den Dateinamen); so bleibt die Datei bei Installation und Deinstallation nicht gesperrt. Im Code blockiert `OnStart` nicht: Der Host gibt die Steuerung sofort an Windows zurück, die Arbeit des Dienstes beginnt erst nach `Task.Yield()`; die 30 s laufen also vor dem Verbinden mit dem Dienststeuerungs-Manager (Prozessstart und Laden der Datei), nicht im Dienstcode.
+
 - Die Wirkung gegen eine echte Umleitung des Datenordners, Stromausfall (VM hart aus), zwei Sitzungen und der Angriff „lokaler Nutzer spricht
   den Dienst über das Netz an“ brauchen den Sammel-E2E (AP 8). Vorgesehene Fälle (Nummern ab T43, T41 und T42 sind vergeben): defektes, echt
   signiertes Paket; Stromausfall während der Installation; zwei Sitzungen auf einem PC (eine getrennt); lokaler Nutzer spricht den Dienst direkt

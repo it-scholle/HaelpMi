@@ -17,6 +17,10 @@ public sealed class UpdateServiceWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // Der Host meldet „läuft“ erst, wenn ExecuteAsync zum ersten Mal abgibt. Die Prüfung der Ordnerrechte weiter unten liest alle
+        // Dateien des Programmordners; auf einem langsamen PC dauerte der Start sonst länger als die 30 s, die Windows dem Dienst gibt.
+        await Task.Yield();
+
         var paths = UpdateServicePaths.ForThisMachine();
         var composition = new ServiceComposition(paths);
         var blockReason = Start(composition);

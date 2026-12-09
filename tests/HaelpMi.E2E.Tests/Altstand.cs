@@ -18,6 +18,9 @@ internal static class Altstand
     /// <summary>Betriebs-Log agent.log (#227).</summary>
     public static readonly Merkmal BetriebsLog = new("Betriebs-Log agent.log", new Version(0, 47, 35), "T1L");
 
+    /// <summary>Update-Dienst und Ordner HaelpMi-Update aus dem Installer (#346).</summary>
+    public static readonly Merkmal UpdateDienst = new("Update-Dienst und Ordner HaelpMi-Update", new Version(0, 48, 32), "T1D");
+
     /// <param name="Marke">Fehlerbild-Kürzel, das die Prüfung als „[Marke]“ in ihre Assert-Meldung setzt, z. B. „T1R“.</param>
     /// <param name="Voraussetzung">Merkmal, ohne das die Prüfung auch aus einem anderen Grund scheitert (T1R braucht Programmregeln).</param>
     public sealed record Merkmal(string Name, Version Ab, string Marke, Merkmal? Voraussetzung = null);
