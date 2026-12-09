@@ -584,7 +584,7 @@ internal sealed class HaelpMiApp : IDisposable
     {
         try
         {
-            Erstbestaetigung.StarteHintergrundBestaetigung();
+            Erstbestaetigung.BestaetigeFallsOffen();
             return bedingung();
         }
         catch (Exception ex) when (ex is COMException or InvalidOperationException)
