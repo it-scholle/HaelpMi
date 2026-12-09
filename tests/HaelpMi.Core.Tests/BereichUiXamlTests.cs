@@ -61,6 +61,22 @@ public class BereichUiXamlTests
     }
 
     [Fact]
+    public void BasedOnTypeVerweise_HabenEinenImplizitenStil()
+    {
+        var ui = Path.Combine(Root, "src/HaelpMi.UI");
+        var alle = Directory.EnumerateFiles(ui, "*.xaml", SearchOption.AllDirectories).ToList();
+        var definiert = alle
+            .Where(f => f.Contains($"{Path.DirectorySeparatorChar}Styles{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .SelectMany(f => Regex.Matches(File.ReadAllText(f), "<Style\\s+TargetType=\"([A-Za-z]+)\"(?![^>]*x:Key)").Select(m => m.Groups[1].Value))
+            .ToHashSet();
+        var fehlend = alle
+            .SelectMany(f => Regex.Matches(File.ReadAllText(f), "BasedOn=\"\\{StaticResource \\{x:Type ([A-Za-z]+)\\}\\}\"").Select(m => (Datei: Path.GetFileName(f), Typ: m.Groups[1].Value)))
+            .Where(x => !definiert.Contains(x.Typ))
+            .ToList();
+        Assert.True(fehlend.Count == 0, $"BasedOn auf Typ ohne impliziten Stil (WPF wirft beim Laden): {string.Join(", ", fehlend.Select(x => $"{x.Datei}:{x.Typ}"))}");
+    }
+
+    [Fact]
     public void Kopieren_LaeuftNurUeberClipboardCopier()
     {
         foreach (var datei in Directory.EnumerateFiles(Path.Combine(Root, "src/HaelpMi.UI"), "Update*.xaml.cs", SearchOption.AllDirectories)

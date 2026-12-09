@@ -76,7 +76,7 @@
             <ListView x:Name="PcList" AutomationProperties.LabeledBy="{Binding ElementName=PcsTitleText}" MaxHeight="360" SelectionMode="Single" SelectionChanged="PcList_SelectionChanged"
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
+                    <Style TargetType="ListViewItem">
                         <Setter Property="AutomationProperties.Name" Value="{Binding ScreenReader}" />
                         <Setter Property="ToolTip" Value="{Binding Help}" />
                         <Setter Property="ToolTipService.IsEnabled" Value="{Binding HasHelp}" />
