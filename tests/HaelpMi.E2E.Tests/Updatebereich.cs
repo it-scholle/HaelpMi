@@ -24,7 +24,11 @@ internal static class Updatebereich
         await WarteBisAsync(() => !string.IsNullOrWhiteSpace(seite.Element("TaskTitleText").Name), Frist, "Der Reiter „Updates“ zeigt keine Aufgabe.");
         await WarteBisAsync(() => !string.IsNullOrWhiteSpace(seite.Element("PcsTitleText").Name), Frist, "Der Reiter „Updates“ zeigt keine PC-Liste.");
 
-        seite.Element("TrustListButton").AsButton().Invoke();
+        // Der Knopf ist bis zur ersten Antwort des Agents ausgeblendet (Platzhalter „Wird geladen …“ trägt schon einen Titel).
+        FlaUI.Core.AutomationElements.AutomationElement? knopf = null;
+        await WarteBisAsync(() => (knopf = seite.Fenster.FindFirstDescendant(c => c.ByAutomationId("TrustListButton"))) is not null, TimeSpan.FromSeconds(45),
+            "Der Reiter „Updates“ zeigt „Sicherheitsliste einlesen“ nicht, der Zustand wurde nicht geladen.");
+        knopf!.AsButton().Invoke();
         await WarteBisAsync(() => app.FindeElement(KonfigProzess, "TitleText") is not null, Frist, "„Sicherheitsliste einlesen“ öffnet kein Fenster.");
         Keyboard.Press(VirtualKeyShort.ESCAPE);
         await WarteBisAsync(() => app.FindeElement(KonfigProzess, "TitleText") is null, Frist, "Esc schließt das Einlese-Fenster nicht.");
