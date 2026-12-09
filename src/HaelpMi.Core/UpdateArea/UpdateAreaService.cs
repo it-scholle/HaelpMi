@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.UpdateDistribution;
 using HaelpMi.Core.UpdateService;
 using HaelpMi.Core.Updates;
@@ -31,7 +33,8 @@ public sealed class UpdateAreaDeps
     public required Func<string> OwnName { get; init; }
     public required Func<string> OwnRoom { get; init; }
     public required Func<string> InstalledVersion { get; init; }
-    public required Func<OwnPcRunStatus> OwnRun { get; init; }
+    /// <summary>Baut den Lauf dieses PCs aus dem schon abgefragten Dienststand (<c>null</c>: Dienst nicht erreichbar); darf nicht selbst auf den Dienst warten.</summary>
+    public required Func<ServiceStatus?, OwnPcRunStatus> OwnRun { get; init; }
 
     /// <summary>Fingerabdrücke der Admin-PCs, die das Update ausliefern; mindestens der eigene.</summary>
     public required Func<IReadOnlyList<Fingerabdruck>> Distributors { get; init; }
@@ -46,6 +49,12 @@ public sealed class UpdateAreaDeps
     public required Func<bool> Synced { get; init; }
     public Func<string?> SupportContact { get; init; } = () => null;
     public TimeProvider Clock { get; init; } = TimeProvider.System;
+
+    /// <summary>Frist für die Abfrage des Update-Dienstes; danach gilt er als nicht erreichbar.</summary>
+    public TimeSpan ServiceTimeout { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>Frist für den ganzen Stand; danach liefert der Bereich keinen Stand, statt endlos zu laden.</summary>
+    public TimeSpan SnapshotTimeout { get; init; } = TimeSpan.FromSeconds(20);
 }
 
 /// <summary>
@@ -70,7 +79,7 @@ public sealed class UpdateAreaService
         switch (request.Action)
         {
             case UpdateAreaAction.GetSnapshot:
-                return new UpdateAreaReply(UpdateAreaCode.Ok, await SnapshotAsync(ct));
+                return await GetSnapshotReplyAsync(ct);
             case UpdateAreaAction.CheckFiles:
                 return CheckFiles(request);
             case UpdateAreaAction.ImportFiles:
@@ -90,6 +99,87 @@ public sealed class UpdateAreaService
             default:
                 return new UpdateAreaReply(UpdateAreaCode.Failed);
         }
+    }
+
+    /// <summary>Der Stand mit Gesamtfrist: Bei Fehler oder Zeitüberschreitung kommt <see cref="UpdateAreaCode.Failed"/>, die Anzeige zeigt dann „nicht verfügbar“.</summary>
+    private async Task<UpdateAreaReply> GetSnapshotReplyAsync(CancellationToken ct)
+    {
+        var watch = Stopwatch.StartNew();
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(_d.SnapshotTimeout);
+        try
+        {
+            var work = Task.Run(() => SnapshotAsync(limit.Token), CancellationToken.None);
+            var done = await Task.WhenAny(work, Task.Delay(_d.SnapshotTimeout, ct));
+            if (done == work)
+            {
+                return new UpdateAreaReply(UpdateAreaCode.Ok, await work);
+            }
+
+            limit.Cancel();
+            _ = work.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            BetriebsLog.Warnung("Update", $"Stand des Bereichs Updates nach {watch.ElapsedMilliseconds} ms abgebrochen (Frist {_d.SnapshotTimeout.TotalSeconds:0} s).");
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            BetriebsLog.Warnung("Update", $"Stand des Bereichs Updates nach {watch.ElapsedMilliseconds} ms abgebrochen.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            BetriebsLog.Fehler("Update", "Stand des Bereichs Updates konnte nicht erstellt werden.", ex);
+        }
+
+        return new UpdateAreaReply(UpdateAreaCode.Failed, Detail: "SnapshotTimeoutOrError");
+    }
+
+    /// <summary>Fragt den Update-Dienst mit Frist; ohne Antwort gilt er als nicht erreichbar (<c>null</c>), der Bereich lädt trotzdem.</summary>
+    private async Task<ServiceStatus?> ServiceStatusAsync(CancellationToken ct)
+    {
+        var watch = Stopwatch.StartNew();
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(_d.ServiceTimeout);
+        try
+        {
+            var query = _d.Service.GetStatusAsync(limit.Token);
+            var done = await Task.WhenAny(query, Task.Delay(_d.ServiceTimeout, ct));
+            if (done == query)
+            {
+                var status = await query;
+                LogStep("Update-Dienst", watch, status is null ? "nicht erreichbar" : "erreichbar");
+                return status;
+            }
+
+            limit.Cancel();
+            _ = query.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            BetriebsLog.Warnung("Update", $"Update-Dienst antwortet nicht innerhalb von {_d.ServiceTimeout.TotalSeconds:0} s; der Stand wird ohne ihn gezeigt.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            BetriebsLog.Warnung("Update", "Update-Dienst nicht abfragbar; der Stand wird ohne ihn gezeigt.", ex);
+        }
+
+        return null;
+    }
+
+    private static void LogStep(string step, Stopwatch watch, string result)
+    {
+        var text = $"Stand Updates, Schritt {step}: {watch.ElapsedMilliseconds} ms ({result})";
+        if (watch.ElapsedMilliseconds >= 1000)
+        {
+            BetriebsLog.Info("Update", text);
+        }
+        else
+        {
+            BetriebsLog.Debug("Update", text);
+        }
+    }
+
+    private T Timed<T>(string step, Func<T> work)
+    {
+        var watch = Stopwatch.StartNew();
+        var result = work();
+        LogStep(step, watch, "ok");
+        return result;
     }
 
     private UpdateAreaCode? NotAllowed() =>
@@ -379,9 +469,9 @@ public sealed class UpdateAreaService
         var now = _d.Clock.GetUtcNow();
         var current = _d.Approvals.Current();
         var installed = _d.InstalledVersion();
-        var status = await _d.Service.GetStatusAsync(ct);
-        var imported = _d.Packages.Versions().OrderBy(v => v, VersionComparer.Instance)
-            .Select(ImportedInfo).OfType<ImportedUpdate>().ToList();
+        var status = await ServiceStatusAsync(ct);
+        var imported = Timed("Importierte Updates", () => _d.Packages.Versions().OrderBy(v => v, VersionComparer.Instance)
+            .Select(ImportedInfo).OfType<ImportedUpdate>().ToList());
         var newest = imported.LastOrDefault()?.Version;
         var outdated = _d.Approvals.Outdated();
         var autoHalt = current is { Approval.Stopped: false } c ? _d.Halt.Info(c.Approval) : null;
@@ -398,7 +488,7 @@ public sealed class UpdateAreaService
         }
 
         var failedVersion = status?.FailedVersions.OrderBy(v => v, VersionComparer.Instance).LastOrDefault();
-        var rows = BuildRows(current?.Approval, now);
+        var rows = Timed("PC-Liste", () => BuildRows(current?.Approval, now));
         var confirmed = _d.Confirmed.Count > 0 ? _d.Confirmed.Count : rows.Count(r => r.State != PcState.NotConfirmed);
         var admin = _d.IsAdminPc() && _d.CanAdminister();
         var synced = _d.Synced();
@@ -418,7 +508,7 @@ public sealed class UpdateAreaService
             Release = release,
             AutoHalt = autoHalt is null ? null : new AutoHaltInfo(autoHalt.Version, autoHalt.At, autoHalt.FailedDevices),
             Conflict = conflict,
-            OwnRun = OwnRun(),
+            OwnRun = OwnRun(status),
             Rows = rows,
             TotalPcs = rows.Count,
             ConfirmedPcs = confirmed,
@@ -435,9 +525,9 @@ public sealed class UpdateAreaService
         return snapshot with { Task = ChooseTask(snapshot, outdated is not null) };
     }
 
-    private OwnRunInfo? OwnRun()
+    private OwnRunInfo? OwnRun(ServiceStatus? status)
     {
-        var run = _d.OwnRun();
+        var run = _d.OwnRun(status);
         return new OwnRunInfo(run.Version, run.Runtime is not null, (long)(run.Runtime?.TotalSeconds ?? 0), run.ErrorCount, run.MinimumReached, run.ShouldWarn);
     }
 

@@ -315,19 +315,10 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         ];
     }
 
-    private OwnPcRunStatus BuildOwnRun()
-    {
-        var version = _d.InstalledVersion();
-        try
-        {
-            var status = new UpdateServiceClient().GetStatusAsync().GetAwaiter().GetResult();
-            return OwnPcRunStatus.Build(version, status?.LastResult, DateTimeOffset.UtcNow, since => BetriebsLogFehlerZaehler.Zaehle(AppPaths.RootFolder, since));
-        }
-        catch (Exception ex) when (ex is IOException or TimeoutException)
-        {
-            return OwnPcRunStatus.Build(version, null, DateTimeOffset.UtcNow, _ => 0);
-        }
-    }
+    private OwnPcRunStatus BuildOwnRun(ServiceStatus? status) =>
+        OwnPcRunStatus.Build(
+            _d.InstalledVersion(), status?.LastResult, DateTimeOffset.UtcNow,
+            since => status is null ? 0 : BetriebsLogFehlerZaehler.Zaehle(AppPaths.RootFolder, since));
 
     // ------------------------------------------------------------------ Hinweis, Wiederholung, eigenes Update
 

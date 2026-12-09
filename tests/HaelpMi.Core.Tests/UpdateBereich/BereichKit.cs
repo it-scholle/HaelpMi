@@ -9,7 +9,8 @@ namespace HaelpMi.Core.Tests.UpdateBereich;
 /// <summary>Ein Admin-PC mit dem Dienst des Bereichs „Updates“, dazu frei einstellbare andere PCs.</summary>
 internal sealed class BereichKit : IDisposable
 {
-    public BereichKit(string installed = "0.48.28", bool canAdminister = true, bool isAdminPc = true)
+    public BereichKit(string installed = "0.48.28", bool canAdminister = true, bool isAdminPc = true,
+        IUpdateServiceLink? link = null, TimeSpan? serviceTimeout = null, TimeSpan? snapshotTimeout = null)
     {
         Kit = new VerteilungKit(installed);
         Admin = Kit.AdminNode("pc-admin");
@@ -28,12 +29,12 @@ internal sealed class BereichKit : IDisposable
             Reports = Admin.Reports,
             Halt = Admin.Halt,
             Confirmed = Kit.Confirmed,
-            Service = Admin.Service,
+            Service = link ?? Admin.Service,
             Devices = () => Devices,
             OwnName = () => "PC-0815",
             OwnRoom = () => "Empfang",
             InstalledVersion = () => Admin.InstalledVersion,
-            OwnRun = () => OwnPcRunStatus.Build(Admin.InstalledVersion, Admin.LastResult, Kit.Clock.GetUtcNow(), _ => 0),
+            OwnRun = _ => OwnPcRunStatus.Build(Admin.InstalledVersion, Admin.LastResult, Kit.Clock.GetUtcNow(), _ => 0),
             Distributors = () => [Admin.Device.Fingerabdruck],
             StartOwnUpdate = (version, _) =>
             {
@@ -45,6 +46,8 @@ internal sealed class BereichKit : IDisposable
             Synced = () => Synced,
             SupportContact = () => Contact,
             Clock = Kit.Clock,
+            ServiceTimeout = serviceTimeout ?? TimeSpan.FromSeconds(5),
+            SnapshotTimeout = snapshotTimeout ?? TimeSpan.FromSeconds(20),
         });
     }
 
