@@ -245,28 +245,88 @@ begin
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
 end;
 
-// Wartet höchstens 30 s. Gelingt das Stoppen nicht, scheitert später das Ersetzen der Dienst-Datei mit einer Meldung von Inno
-// Setup; der Dienst wird nie über seinen Dateinamen beendet, weil auch der Helfer eines laufenden Updates so heißt.
-procedure StoppeUpdateDienst();
+// Wartet, bis ein Dienst im Zustand START_PENDING fertig gestartet ist (höchstens Sekunden * 1000 / 500 Runden). Gibt zurück, ob er
+// danach nicht mehr START_PENDING war.
+function WarteBisDienstGestartet(const Sekunden: Integer): Boolean;
 var
   I: Integer;
+begin
+  for I := 1 to Sekunden * 2 do
+  begin
+    if not UpdateDienstZustandEnthaelt('START_PENDING') then
+    begin
+      Result := True;
+      Exit;
+    end;
+    Sleep(500);
+  end;
+  Result := not UpdateDienstZustandEnthaelt('START_PENDING');
+end;
+
+function WarteBisDienstGestoppt(const Sekunden: Integer): Boolean;
+var
+  I: Integer;
+begin
+  for I := 1 to Sekunden * 2 do
+  begin
+    if UpdateDienstZustandEnthaelt('STOPPED') then
+    begin
+      Result := True;
+      Exit;
+    end;
+    Sleep(500);
+  end;
+  Result := UpdateDienstZustandEnthaelt('STOPPED');
+end;
+
+// Beendet den Dienstprozess, wenn der Dienst nicht stoppt (z. B. dauerhaft START_PENDING, Fehler 1053): sonst bliebe seine Datei
+// gesperrt und das Ersetzen bzw. Deinstallieren scheiterte. Der Wiederanlauf wird vorher abgeschaltet, sonst startete Windows den
+// Prozess nach 1 min wieder. Zuerst nur der Prozess dieses Dienstes (taskkill-Filter SERVICES); erst wenn der Dienst danach noch nicht
+// STOPPED ist, der Prozess über seinen Dateinamen. Ein Helfer eines laufenden Updates heißt gleich, aber Update und Deinstallation
+// laufen nie gleichzeitig; bleibt die Datei gesperrt, wäre sie ohnehin nicht ersetzbar.
+procedure BeendeUpdateDienstProzess();
+var
+  ResultCode: Integer;
+begin
+  Log('Update-Dienst reagiert nicht, sein Prozess wird beendet.');
+  RunSystemTool('sc.exe', 'failure {#UpdateServiceName} reset= 0 actions= ""', 'Wiederanlauf des Update-Dienstes abschalten');
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /FI "SERVICES eq {#UpdateServiceName}"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Log(Format('taskkill (Dienstfilter) -> Rückgabecode %d', [ResultCode]));
+  if WarteBisDienstGestoppt(10) then
+    Exit;
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM {#UpdateServiceExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Log(Format('taskkill (Dateiname) -> Rückgabecode %d', [ResultCode]));
+  if not WarteBisDienstGestoppt(10) then
+    Log('WARNUNG: Der Update-Dienst ließ sich auch durch Beenden des Prozesses nicht stoppen.');
+end;
+
+// Der Start wird nicht abgewartet (siehe RichteUpdateDienstEin), deshalb kann der Dienst hier noch START_PENDING sein und lässt sich
+// dann nicht stoppen. Erst bis zu 40 s auf das Ende des Starts warten, dann stoppen (bis zu 30 s); danach den Prozess beenden.
+procedure StoppeUpdateDienst();
 begin
   if not UpdateDienstVorhanden() then
   begin
     Log('Update-Dienst nicht installiert, nichts zu stoppen');
     Exit;
   end;
-  RunSystemTool('sc.exe', 'stop {#UpdateServiceName}', 'Update-Dienst stoppen');
-  for I := 1 to 60 do
+  if UpdateDienstZustandEnthaelt('STOPPED') then
   begin
-    if not UpdateDienstZustandEnthaelt('RUNNING START_PENDING STOP_PENDING') then
+    Log('Update-Dienst gestoppt');
+    Exit;
+  end;
+  if not WarteBisDienstGestartet(40) then
+    Log('WARNUNG: Der Update-Dienst blieb länger als 40 s in START_PENDING.');
+  if not UpdateDienstZustandEnthaelt('START_PENDING') then
+  begin
+    RunSystemTool('sc.exe', 'stop {#UpdateServiceName}', 'Update-Dienst stoppen');
+    if WarteBisDienstGestoppt(30) then
     begin
       Log('Update-Dienst gestoppt');
       Exit;
     end;
-    Sleep(500);
+    Log('WARNUNG: Der Update-Dienst ließ sich nicht binnen 30 s stoppen.');
   end;
-  Log('WARNUNG: Der Update-Dienst ließ sich nicht binnen 30 s stoppen.');
+  BeendeUpdateDienstProzess();
 end;
 
 // Nur SYSTEM und Administratoren: Der Dienst verweigert Updates, wenn andere in diesem Ordner schreiben dürfen. Bleibt vorhandener

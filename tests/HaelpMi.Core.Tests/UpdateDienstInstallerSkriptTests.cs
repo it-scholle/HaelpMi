@@ -92,12 +92,28 @@ public class UpdateDienstInstallerSkriptTests
     }
 
     [Fact]
-    public void DerUpdateCodeNenntWederDatenordnerNochTaskkill()
+    public void DerUpdateCodeNenntNieDenDatenordnerDerGeraeteeinstellungen()
     {
         var gemeinsam = Inc("HaelpMiGemeinsam.iss.inc").Split("// --- Update-Dienst")[1];
         Assert.DoesNotContain("commonappdata", gemeinsam, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("ProgramData", gemeinsam, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("taskkill", gemeinsam);
+    }
+
+    [Fact]
+    public void StoppenWartetDenStartAbUndBeendetBeiHaengendemDienstDenProzess()
+    {
+        var stoppen = Prozedur(Inc("HaelpMiGemeinsam.iss.inc"), "procedure StoppeUpdateDienst();");
+        var warten = stoppen.IndexOf("WarteBisDienstGestartet(40)", StringComparison.Ordinal);
+        var stopp = stoppen.IndexOf("sc.exe', 'stop", StringComparison.Ordinal);
+        var beenden = stoppen.IndexOf("BeendeUpdateDienstProzess();", StringComparison.Ordinal);
+        Assert.True(warten >= 0 && stopp > warten, "Erst START_PENDING abwarten, dann stoppen.");
+        Assert.True(beenden > stopp, "Bleibt der Dienst hängen, muss der Prozess beendet werden.");
+
+        var kill = Prozedur(Inc("HaelpMiGemeinsam.iss.inc"), "procedure BeendeUpdateDienstProzess();");
+        Assert.Contains("SERVICES eq {#UpdateServiceName}", kill);
+        Assert.Contains("/IM {#UpdateServiceExeName}", kill);
+        // Ohne das startet Windows den beendeten Prozess nach 1 min wieder und sperrt die Datei erneut.
+        Assert.True(kill.IndexOf("failure {#UpdateServiceName} reset= 0", StringComparison.Ordinal) < kill.IndexOf("taskkill.exe", StringComparison.Ordinal));
     }
 
     [Fact]
