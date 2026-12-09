@@ -13,7 +13,7 @@ public partial class ErstbestaetigungWindow : Window
 {
     private readonly ErstbestaetigungDialog _dialog;
 
-    public ErstbestaetigungWindow(ErstbestaetigungDialog dialog, string? kontakt, bool einleitungAufgeklappt = true)
+    public ErstbestaetigungWindow(ErstbestaetigungDialog dialog, string? supportKontakt, bool einleitungAufgeklappt = true)
     {
         InitializeComponent();
         _dialog = dialog;
@@ -23,7 +23,7 @@ public partial class ErstbestaetigungWindow : Window
         SorgfaltText.Text = FreigabeTexte.EinleitungSorgfalt;
         AblaufText.Text = FreigabeTexte.ErstbestaetigungAblauf;
         ListenHinweis.Text = FreigabeTexte.ErstbestaetigungListenHinweis;
-        KennenSieText.Text = FreigabeTexte.ErstbestaetigungKennenSie + " " + FreigabeTexte.OhneEigeneIt(kontakt);
+        KennenSieText.Text = FreigabeTexte.ErstbestaetigungKennenSie + " " + FreigabeTexte.OhneEigeneIt(supportKontakt);
         TechnikText.Text =
             "Die Einstellungen werden mit dem Schlüssel dieses PCs digital signiert. Ab dann lehnen alle Geräte dieses Kunden unsignierte Einstellungen ab; " +
             "Geräte mit Version 0.46.1 behalten ihren Stand. Nur einmalig: Ist der PC mit Admin-Rechten bestätigt, signiert er künftig jede Änderung selbst. " +

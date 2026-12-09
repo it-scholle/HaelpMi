@@ -192,10 +192,10 @@ public sealed class ConfigSyncService : IAsyncDisposable
     public static void BestaetigeErsteSignatur() => _ersteSignaturBestaetigt = true;
 
     /// <summary>
-    /// Zusammenfassung der unsignierten Konfiguration, die die nächste Veröffentlichung zum ersten Mal signieren würde;
-    /// <c>null</c>, wenn nichts zu bestätigen ist (schon signiert, keine Kundenwurzel, nichts Eigenes enthalten oder schon bestätigt).
+    /// Die bisher unsignierte Konfiguration, die die nächste Veröffentlichung zum ersten Mal signieren würde; <c>null</c>, wenn nichts
+    /// zu bestätigen ist (schon signiert, keine Kundenwurzel, nichts Eigenes enthalten oder schon bestätigt).
     /// </summary>
-    public static string? ErsteSignaturZusammenfassung()
+    public static SharedConfig? ErsteSignaturKonfiguration()
     {
         if (!ErsteSignaturAusstehend || _ersteSignaturBestaetigt)
         {
@@ -210,10 +210,14 @@ public sealed class ConfigSyncService : IAsyncDisposable
 
         var gruppen = alt.DeviceGroups.Count(g => g.Id != AppConstants.AllDevicesGroupId);
         var inhalt = gruppen + alt.AlarmProfiles.Count + alt.DeviceAssignments.Count + alt.DeviceStatus.Count + alt.DeviceDirectory.Count;
-        return inhalt == 0
-            ? null
-            : $"{gruppen} Gruppen, {alt.AlarmProfiles.Count} Alarm-Profile, {alt.DeviceAssignments.Count} Zuordnungen";
+        return inhalt == 0 ? null : alt;
     }
+
+    /// <summary>Kurzfassung von <see cref="ErsteSignaturKonfiguration"/> für Fehlermeldungen; <c>null</c>, wenn nichts zu bestätigen ist.</summary>
+    public static string? ErsteSignaturZusammenfassung() =>
+        ErsteSignaturKonfiguration() is { } alt
+            ? $"{alt.DeviceGroups.Count(g => g.Id != AppConstants.AllDevicesGroupId)} Gruppen, {alt.AlarmProfiles.Count} Alarmarten, {alt.DeviceAssignments.Count} Zuordnungen"
+            : null;
 
     private SharedConfig Speichere(Func<SharedConfig, SharedConfig> mutate, out string previousSnapshotJson, out long epoche)
     {

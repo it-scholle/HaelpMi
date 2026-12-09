@@ -8,6 +8,7 @@ using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.Interop;
 using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Ipc;
+using HaelpMi.Core.Vertrauen;
 using HaelpMi.Core.Licensing;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Networking;
@@ -455,18 +456,15 @@ public partial class App : System.Windows.Application
         // in der jedes Nutzergerät sie verteilen konnte.
         bool ErsteSignaturFreigegeben()
         {
-            if (ConfigSyncService.ErsteSignaturZusammenfassung() is not { } zusammenfassung)
+            if (ConfigSyncService.ErsteSignaturKonfiguration() is not { } vorhanden)
             {
                 return true;
             }
 
-            var antwort = MessageBox.Show(
-                $"Auf diesem PC liegt eine bisher unsignierte Konfiguration: {zusammenfassung}.\n\n" +
-                "Wenn Sie fortfahren, wird sie von diesem Admin-PC signiert und gilt danach auf allen Geräten dieses Kunden. " +
-                "Sie stammt aus der Zeit vor den signierten Konfigurationen und kann von jedem damaligen Gerät verändert worden sein.\n\n" +
-                "Prüfen Sie Gruppen und Alarm-Profile im Dashboard, bevor Sie bestätigen. Jetzt signieren?",
-                "HälpMi - Erste Signatur", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-            if (antwort != MessageBoxResult.Yes)
+            var dialog = ErstbestaetigungDialog.Aus(
+                vorhanden, new ConfigHistoryStore().Load(), deviceStore.Load(), DateTimeOffset.UtcNow, LiveIdentityFactory.CurrentProgramVersion);
+            var fenster = new ErstbestaetigungWindow(dialog, supportKontakt: null) { Owner = _dashboardWindow };
+            if (fenster.ShowDialog() != true)
             {
                 return false;
             }
@@ -546,8 +544,9 @@ public partial class App : System.Windows.Application
                     // Ohne Admin-Schlüssel gibt es keine gültige Konfiguration; die Änderung wird nicht gespeichert.
                     BetriebsLog.Warnung("Konfiguration", "Die Änderung ließ sich nicht signieren.", ex);
                     MessageBox.Show(
-                        "Die Änderung wurde nicht gespeichert, weil sie nicht signiert werden konnte: " + ex.Message,
-                        "HälpMi - Signatur nicht möglich", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        FreigabeTexte.KannNichtSpeichern(kontakt: null) + "\n\n" + FreigabeTexte.TechnischeDetails + ":\n"
+                        + FreigabeTexte.KannNichtSpeichernTechnik(erwartetesKonto: null) + "\n" + ex.Message,
+                        "HälpMi - Speichern nicht möglich", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return sharedConfigStore.LoadOrCreate();
                 }
             },
@@ -661,6 +660,37 @@ public partial class App : System.Windows.Application
                 _ = ipcClient.SendAsync(IpcCommandType.SearchAgain, TimeSpan.FromSeconds(10));
             },
             RequestSearchAgain = async () => (await ipcClient.SendAsync(IpcCommandType.SearchAgain, TimeSpan.FromSeconds(10))).Success,
+            KannZulassen = () => KonfigurationsVertrauen.Aktuell?.EigenerFingerabdruck(Schluesselzweck.Admin) is not null,
+            HoleGeraeteschluessel = geraet => _configSync.HoleGeraeteschluesselAsync(geraet),
+            FuehreZulassungAus = async anfrage =>
+            {
+                if (!await Dispatcher.InvokeAsync(ErsteSignaturFreigegeben))
+                {
+                    throw new System.Security.Cryptography.CryptographicException(
+                        "Die vorhandenen Einstellungen sind noch nicht bestätigt. Bitte zuerst „Diese Einstellungen übernehmen“ wählen, zum Beispiel über eine Änderung im Dashboard.");
+                }
+
+                await _configSync.PublishDeviceApprovalAsync(anfrage);
+                NotifyLocalAgentOfConfigChange();
+            },
+            LadeAnsicht = () => settingsStore.Load().PruefAnsicht,
+            SpeichereAnsicht = ansicht =>
+            {
+                var settings = settingsStore.Load();
+                settings.PruefAnsicht = ansicht;
+                settingsStore.Save(settings);
+            },
+            LadeVerlauf = () => new ConfigHistoryStore().Load(),
+            LadeGesperrtenUnterzeichner = () =>
+            {
+                if (sharedConfigStore.LadeSigniert() is not { UnterzeichnerGesperrt: true } signiert)
+                {
+                    return null;
+                }
+
+                var pc = deviceStore.Load().FirstOrDefault(d => d.DeviceId == signiert.Stand.GeraeteId)?.ComputerName ?? signiert.Stand.GeraeteId.ToString("D")[..8];
+                return new GesperrterUnterzeichner(pc, signiert.Stand.Zeitpunkt);
+            },
             SetDeviceNote = (deviceId, note) =>
             {
                 var devices = deviceStore.Load();

@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Licensing;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Networking;
@@ -67,7 +68,8 @@ public partial class AdminDashboardWindow : Window
     private sealed record DeviceRow(
         Guid DeviceId, string ComputerName, string RoomDisplay, string User, string Note,
         bool IsNew, bool IsAdmin, bool IsActive, bool IsLicenseExceeded, bool CanToggle, bool CanDelete, string ToggleTooltip,
-        bool IsUninstalled, string UninstalledSinceDisplay);
+        bool IsUninstalled, string UninstalledSinceDisplay,
+        FreigabeSpalte Freigabe);
 
     private readonly AdminDashboardContext _context;
     private SharedConfig _config = null!;
@@ -462,6 +464,7 @@ public partial class AdminDashboardWindow : Window
 
     private void RefreshDevicesTab()
     {
+        _freigabeKonfiguration = _context.LoadConfig();
         var ownDevice = _context.LoadOwnDevice();
         var devices = _context.LoadDevices().Append(ownDevice).ToList();
         var disabledDeviceIds = _context.GetDisabledDeviceIds();
@@ -511,7 +514,8 @@ public partial class AdminDashboardWindow : Window
                     IsLicenseExceeded: !isActive && !d.Removed && d.LicenseOverride == LicenseOverride.None,
                     CanToggle: canToggle, CanDelete: !isOwnDevice, ToggleTooltip: toggleTooltip,
                     IsUninstalled: d.Removed,
-                    UninstalledSinceDisplay: d.RemovedSetAtUtc is { } removedAt ? $"Deinstalliert seit {removedAt.ToLocalTime():dd.MM.yyyy HH:mm}" : "Deinstalliert");
+                    UninstalledSinceDisplay: d.RemovedSetAtUtc is { } removedAt ? $"Deinstalliert seit {removedAt.ToLocalTime():dd.MM.yyyy HH:mm}" : "Deinstalliert",
+                    Freigabe: FreigabeSpalteFuer(d, isOwnDevice));
             })
             .OrderByDescending(r => r.IsNew)
             .ThenBy(r => r.ComputerName, StringComparer.CurrentCultureIgnoreCase)
@@ -519,6 +523,7 @@ public partial class AdminDashboardWindow : Window
 
         DevicesList.ItemsSource = rows;
 
+        RefreshFreigabeHinweise(devices, ownDevice);
         RefreshLicenseInfoRow(activeCount);
     }
 
@@ -646,6 +651,7 @@ public partial class AdminDashboardWindow : Window
             await _context.RequestSearchAgain();
             await Task.Delay(500);
             RefreshDevicesTab();
+            await AktualisiereGemeldeteAsync();
         }
         catch (Exception ex)
         {
@@ -1758,6 +1764,12 @@ public partial class AdminDashboardWindow : Window
         {
             _context.ReleaseLock(EditScopeKind.UpdateRollout, AppConstants.UpdateRolloutScopeId);
             _heldUpdateRolloutLock = false;
+        }
+
+        if (ReferenceEquals(MainTabControl.SelectedItem, AenderungenTabItem))
+        {
+            RefreshAenderungen();
+            return;
         }
 
         // Nutzerwunsch 08.09.2026: kein Edit-Lock nötig (Geräte-Tab bearbeitet keinen
