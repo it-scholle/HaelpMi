@@ -1,8 +1,8 @@
 # Vertrauenskern (`HaelpMi.Core/Vertrauen`)
 
 Prüft Signaturen, Ausweise und Rollen für signierte Konfiguration, Update-Freigabe und Vertrauensliste. Grundlage ist
-der Plan „Auto-Update und Absicherung für 1.0“ (Abschnitt A). Bisher nutzt ihn nur die Installation
-(`installer-schluessel.md`); Konfiguration und Updates sind noch nicht signiert.
+der Plan „Auto-Update und Absicherung für 1.0“ (Abschnitt A). Die Installation nutzt ihn für die Ausweise
+(`installer-schluessel.md`), Konfiguration, Gerätestatus und Abmeldung seit AP 4 (`signierte-konfiguration.md`); die Anbieter-Signatur der Update-Pakete prüft der Update-Dienst (`update-dienst.md`).
 
 ## Umschlag
 
@@ -11,7 +11,7 @@ Acht Felder in fester Reihenfolge, jedes als Länge (4 Byte, Big Endian) und Inh
 | Nr. | Feld | Inhalt |
 |---|---|---|
 | 1 | Kennung | `HaelpMi.Umschlag` (ASCII) |
-| 2 | Art | 2 Byte: 1 Konfiguration, 2 Freigabe, 3 Aktualitätsantwort, 4 Update-Meldung, 5 Vertrauensliste |
+| 2 | Art | 2 Byte: 1 Konfiguration, 2 Freigabe, 3 Aktualitätsantwort, 4 Update-Meldung, 5 Vertrauensliste, 6 Abmeldung |
 | 3 | Formatversion | 2 Byte, derzeit 1 |
 | 4 | Kundengruppe | 16 Byte, GUID in Textreihenfolge (Big Endian) |
 | 5 | Inhalt | Original-Bytes |
@@ -24,13 +24,13 @@ dazu, weil der Inhaber eines Beitrittsschlüssels für jeden öffentlichen Schl�
 ausstellen kann. Wären sie nicht mitsigniert, könnte er einer echten Nachricht einen anderen Absender anhängen.
 
 Höchster Inhalt: Konfiguration 1 MiB, Vertrauensliste 256 KiB,
-Freigabe 64 KiB, sonst 8 KiB. Weil ECDSA-Signaturen umformbar sind, wird ein Umschlag nie über seinen Gesamt-Hash
+Freigabe 64 KiB, sonst (Aktualitätsantwort, Update-Meldung, Abmeldung) 8 KiB. Weil ECDSA-Signaturen umformbar sind, wird ein Umschlag nie über seinen Gesamt-Hash
 wiedererkannt, sondern über den Inhalt (Feld 5). Das gilt auch für den „Hash der Freigabe“ in der Aktualitätsantwort.
 
 | Art | Unterschreibt |
 |---|---|
 | Konfiguration, Freigabe | Admin-Ausweis |
-| Aktualitätsantwort, Update-Meldung | Geräteausweis (Rolle User), auch auf einem Admin-PC |
+| Aktualitätsantwort, Update-Meldung, Abmeldung | Geräteausweis (Rolle User), auch auf einem Admin-PC |
 | Vertrauensliste | nur die Kundenwurzel |
 
 ## Ausweise

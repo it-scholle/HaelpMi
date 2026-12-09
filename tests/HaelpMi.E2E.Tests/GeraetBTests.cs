@@ -52,7 +52,7 @@ public partial class GeraetBTests
             var stufeVorher = R238Latenz.BetriebsLogAufDebug();
             try
             {
-                await ZweiGeraete.BereiteAlarmprofilVorAsync(a, b);
+                await ZweiGeraete.BereiteAlarmprofilVorAsync(a, b, vorErsterSignatur: true);
             }
             finally
             {

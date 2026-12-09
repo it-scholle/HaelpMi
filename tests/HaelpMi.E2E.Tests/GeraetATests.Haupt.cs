@@ -181,6 +181,7 @@ public partial class GeraetATests
             schalter.Click();
             await WarteBisAsync(() => UeberschreibungVon(b) == LicenseOverride.ForceDisabled, TimeSpan.FromSeconds(10),
                 () => $"devices.json: B hat nach dem Deaktivieren LicenseOverride={UeberschreibungVon(b)} statt ForceDisabled.");
+            await WarteAufSigniertenStatusAsync(b, aktiv: false);
             await PruefeBefundAsync(befunde, () => PruefeAuswahlAsync(seite, p1!.Id, b, sichtbar: false));
             // Das Einstellungsfenster läuft im selben Prozess wie das Dashboard und öffnet sich nur ohne dieses.
             BeendeKonfiguration();
@@ -230,6 +231,7 @@ public partial class GeraetATests
             (await GeraeteSchalterAsync(seite, b)).Click();
             await WarteBisAsync(() => UeberschreibungVon(b) is { } wert && wert != LicenseOverride.ForceDisabled, TimeSpan.FromSeconds(10),
                 () => $"devices.json: B hat nach dem Aktivieren LicenseOverride={UeberschreibungVon(b)}.");
+            await WarteAufSigniertenStatusAsync(b, aktiv: true);
             _ausgabe.WriteLine($"LicenseOverride von B nach dem Aktivieren: {UeberschreibungVon(b)}");
             if (UeberschreibungVon(b) != LicenseOverride.None)
             {

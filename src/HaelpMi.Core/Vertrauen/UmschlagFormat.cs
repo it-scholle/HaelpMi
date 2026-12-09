@@ -32,7 +32,7 @@ internal sealed record UmschlagFormat(
         UmschlagArt.Konfiguration => 1024 * 1024,
         UmschlagArt.Vertrauensliste => 256 * 1024,
         UmschlagArt.Freigabe => 64 * 1024,
-        UmschlagArt.Aktualitaetsantwort or UmschlagArt.Updatemeldung => 8 * 1024,
+        UmschlagArt.Aktualitaetsantwort or UmschlagArt.Updatemeldung or UmschlagArt.Abmeldung => 8 * 1024,
         _ => throw new ArgumentOutOfRangeException(nameof(art), art, "Unbekannte Umschlagart."),
     };
 

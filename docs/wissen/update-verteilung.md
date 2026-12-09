@@ -29,7 +29,6 @@ Port **51506/TCP eingehend** muss auf PCs mit Admin-Rolle geöffnet sein. Die Re
 
 ## Offene Punkte
 - Verdrahtung im Agent (`App.xaml.cs`: Boot-Call-Provider, Event `PeerUpdateAnnouncementObserved`, Server-Start auf Admin-PCs, `UpdateCoordinator`) fehlt noch; sie wird mit der Oberfläche nach Abnahme des Mockups umgesetzt.
-- `IConfirmedDevices` ↔ Geräteverzeichnis aus #321: bis dahin gelten alle Geräte als bestätigt. Wer zuletzt merged, baut es ein.
 - Ein Gerät, das mitten im Update ausfällt, blockiert die Welle bis zur Meldung oder Neufreigabe.
 
 ## Bekannte Grenzen (aus dem Review, bewusst offen)
@@ -48,5 +47,5 @@ Der Dashboard-Prozess spricht nie selbst mit Schlüsseln oder Netz: Er sendet `I
 - Aktionen: Update einlesen, Sicherheitsliste einlesen, nur diesen PC aktualisieren, für alle PCs freigeben, Verteilung anhalten, Aktualisieren der Anzeige.
 - Automatisches Anhalten: `WavePolicy.HaltThreshold` (höchstens 3, mindestens 1, sonst 10 % der bestätigten PCs, aufgerundet).
 - Hinweis am PC der Nutzer: `UpdateNoticeWindow`, höchstens dreimal eine Stunde Aufschub, nie während eines Alarms (`AlarmFlowCoordinator.IsAlarmActive`/`AlarmEnded`).
-- Bestätigte PCs: bis das signierte Geräteverzeichnis aus #321 gemerged ist, gelten alle bekannten, nicht deinstallierten PCs (`DeviceListConfirmedDevices`); danach ist nur der Adapter zu tauschen.
+- Bestätigte PCs: dieser PC und alle PCs im signierten Geräteverzeichnis (#321), die nicht gesperrt, als deinstalliert markiert oder gelöscht sind (`ApprovedDevices`); ohne gültige signierte Konfiguration zählt nur dieser PC. Nicht zugelassene PCs bekommen ihr Update nach den zugelassenen und zählen weder für die Wellen noch für die Anhalte-Schwelle.
 - Ohne Kundenwurzel in der Installation bleibt es beim manuellen Update; der Host wird nicht gebaut.

@@ -35,4 +35,6 @@ public sealed record LiveIdentity(
     // Siehe OwnSettings.LastInstalledAtUtc (Issue #61-Nachtrag) - im Boot-Call
     // mitgeschickt, damit andere Geräte eine Removed-Markierung nach Neuinstallation
     // automatisch aufheben.
-    DateTimeOffset LastInstalledAtUtc = default);
+    DateTimeOffset LastInstalledAtUtc = default,
+    // Siehe OwnSettings.AppliedConfigEpoche; 0 bei Geräten ohne signierte Konfiguration.
+    long ConfigEpoche = 0);

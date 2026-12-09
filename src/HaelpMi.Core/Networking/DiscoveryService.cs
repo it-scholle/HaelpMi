@@ -1,8 +1,12 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using HaelpMi.Core.Diagnostics;
+using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Networking.Protocol;
 using HaelpMi.Core.Storage;
+using HaelpMi.Core.Vertrauen;
 
 namespace HaelpMi.Core.Networking;
 
@@ -18,6 +22,7 @@ public sealed class PeerConfigVersionInfo
 {
     public required Guid DeviceId { get; init; }
     public required int ConfigVersion { get; init; }
+    public long ConfigEpoche { get; init; }
 }
 
 /// <summary>Siehe <see cref="DiscoveryService.PeerLicenseObserved"/>.</summary>
@@ -85,6 +90,7 @@ public sealed class DiscoveryService : IAsyncDisposable
     private readonly int _discoveryPort;
     private readonly DeviceStore _deviceStore = new();
     private readonly RemovedDeviceStore _removedDeviceStore = new();
+    private readonly SharedConfigStore _configStore = new();
     private readonly SemaphoreSlim _storeLock = new(1, 1);
     private readonly Action<string>? _audit;
     private UdpClient? _socket;
@@ -348,13 +354,14 @@ public sealed class DiscoveryService : IAsyncDisposable
             identity.Role, string.Empty, 0, identity.FirstSeenUtc, LicenseOverride.None, null,
             Removed: true, RemovedSetAtUtc: removedAtUtc);
 
-        var message = BuildMessage(MessageKind.Announce, new[] { selfSummary });
+        var abmeldung = SigniereAbmeldung(identity.DeviceId, removedAtUtc);
+        var message = BuildMessage(MessageKind.Announce, new[] { selfSummary }) with { SignierteAbmeldung = abmeldung };
         var payload = NetworkSerializer.ToUtf8Json(message);
         if (payload.Length > MaxDatagramBytes)
         {
             // Kann hier praktisch nie eintreten (ein einzelner Gossip-Eintrag), Sicherheitsnetz
             // trotzdem konsistent mit jedem anderen Sendepfad in dieser Klasse.
-            message = BuildMessage(MessageKind.Announce);
+            message = BuildMessage(MessageKind.Announce) with { SignierteAbmeldung = abmeldung };
             payload = NetworkSerializer.ToUtf8Json(message);
         }
 
@@ -485,6 +492,83 @@ public sealed class DiscoveryService : IAsyncDisposable
             .Distinct()
             .ToList();
 
+    /// <summary>
+    /// Die Deinstallations-Meldung gilt nur als Umschlag mit dem Geräteschlüssel eines Geräts, das ein Admin im
+    /// Geräteverzeichnis bestätigt hat. Ein Zeitpunkt, der nicht neuer ist als der bekannte Stand, ändert nichts.
+    /// </summary>
+    private void UebernehmeSignierteAbmeldung(KonfigurationsVertrauen vertrauen, BootCallMessage message, List<DeviceEntry> devices)
+    {
+        if (message.SignierteAbmeldung is not { } text)
+        {
+            return;
+        }
+
+        Pruefergebnis<AbmeldungInhalt> ergebnis;
+        try
+        {
+            ergebnis = vertrauen.PruefeAbmeldung(Convert.FromBase64String(text), _configStore.LadeSigniert()?.Verzeichnis);
+        }
+        catch (FormatException)
+        {
+            return;
+        }
+
+        if (!ergebnis.Gueltig || ergebnis.Wert.GeraeteId != message.DeviceId)
+        {
+            _audit?.Invoke($"discovery: Abmeldung von device={message.DeviceId} abgelehnt ({ergebnis.Grund})");
+            return;
+        }
+
+        // Die Abmeldung hat keine Nonce und der Boot-Call ist im Klartext mitlesbar: ohne Frist ließe sie sich nach einer
+        // Neuinstallation des Geräts erneut einspielen und es als „deinstalliert“ markieren.
+        if ((DateTimeOffset.UtcNow - ergebnis.Wert.Zeitpunkt).Duration() > AbmeldungMaxAbweichung)
+        {
+            _audit?.Invoke($"discovery: Abmeldung von device={message.DeviceId} abgelehnt (Zeitpunkt außerhalb der Frist)");
+            return;
+        }
+
+        if (devices.FirstOrDefault(d => d.DeviceId == message.DeviceId) is { } eintrag
+            && (eintrag.RemovedSetAtUtc is null || ergebnis.Wert.Zeitpunkt > eintrag.RemovedSetAtUtc))
+        {
+            eintrag.Removed = true;
+            eintrag.RemovedSetAtUtc = ergebnis.Wert.Zeitpunkt;
+        }
+    }
+
+    /// <summary>
+    /// Trägt den Status der geltenden signierten Konfiguration noch einmal ein, damit ein gleichzeitiger Schreibvorgang des
+    /// Config-Abgleichs auf die Geräteliste ihn nicht verliert.
+    /// </summary>
+    private void WendeSignierteStatusAn(List<DeviceEntry> devices, List<RemovedDeviceEntry> removedDevices, Guid ownDeviceId)
+    {
+        if (_configStore.LadeSigniert() is { } konfiguration
+            && GeraeteStatusUebernahme.Anwenden(konfiguration.Konfiguration.DeviceStatus, devices, removedDevices, ownDeviceId, out _, out _))
+        {
+            _removedDeviceStore.Save(removedDevices);
+        }
+    }
+
+    /// <summary>Wie weit der Zeitpunkt einer signierten Abmeldung von der eigenen Uhr abweichen darf (Uhrenabweichung plus Übertragung).</summary>
+    public static TimeSpan AbmeldungMaxAbweichung { get; } = TimeSpan.FromMinutes(10);
+
+    private string? SigniereAbmeldung(Guid deviceId, DateTimeOffset zeitpunkt)
+    {
+        if (KonfigurationsVertrauen.Aktuell is not { } vertrauen)
+        {
+            return null;
+        }
+
+        try
+        {
+            return Convert.ToBase64String(vertrauen.SigniereAbmeldung(deviceId, zeitpunkt));
+        }
+        catch (CryptographicException ex)
+        {
+            BetriebsLog.Warnung("Deinstallation", "Die signierte Abmeldung ließ sich nicht erstellen; 0.46.1-Geräte erfahren die Deinstallation trotzdem.", ex, deviceId.ToString());
+            return null;
+        }
+    }
+
     private BootCallMessage BuildMessage(MessageKind kind, IReadOnlyList<KnownDeviceSummary>? knownDevices = null, IReadOnlyList<PermanentlyRemovedDeviceSummary>? permanentlyRemovedDevices = null)
     {
         var identity = _identityProvider();
@@ -508,7 +592,8 @@ public sealed class DiscoveryService : IAsyncDisposable
             identity.LastInstalledAtUtc,
             permanentlyRemovedDevices,
             _ownPendingLicenseKeyTextProvider?.Invoke(),
-            _ownUpdateAnnouncementProvider?.Invoke());
+            ConfigEpoche: identity.ConfigEpoche,
+            Update: _ownUpdateAnnouncementProvider?.Invoke());
     }
 
     private async Task ReceiveLoopAsync(UdpClient socket, CancellationToken ct)
@@ -589,6 +674,7 @@ public sealed class DiscoveryService : IAsyncDisposable
         }
 
         var remoteIp = result.RemoteEndPoint.Address.ToString();
+        var signiert = KonfigurationsVertrauen.Aktuell;
         DeviceEntry? updated = null;
         OwnLicenseOverrideInfo? ownOverrideInfo = null;
         OwnDeviceRemovedInfo? ownRemovedInfo = null;
@@ -617,7 +703,7 @@ public sealed class DiscoveryService : IAsyncDisposable
                 var info = new DeviceUpsertInfo(
                     message.ComputerName, message.User, message.RoomName, message.RoomNumber,
                     message.Role, message.IsRemoteSession, remoteIp, message.TcpPort, message.FirstSeenUtc,
-                    LastInstalledAtUtc: message.LastInstalledAtUtc);
+                    LastInstalledAtUtc: message.LastInstalledAtUtc, ProgramVersion: message.ProgramVersion);
                 DeviceStore.Upsert(devices, message.DeviceId, info, DateTimeOffset.UtcNow);
                 updated = devices.First(d => d.DeviceId == message.DeviceId);
             }
@@ -638,12 +724,13 @@ public sealed class DiscoveryService : IAsyncDisposable
                         // besser als jeder Dritte) - Override/Removed sind die einzigen
                         // legitimen Ausnahmen, da sie per Definition nie vom betroffenen
                         // Gerät selbst stammen können.
-                        if (known.OverrideSetAtUtc is { } setAtUtc)
+                        // Mit Kundenwurzel zählt nur der signierte Gerätestatus (ConfigSyncService), nie eine Selbstauskunft des Absenders.
+                        if (signiert is null && known.OverrideSetAtUtc is { } setAtUtc)
                         {
                             ownOverrideInfo = new OwnLicenseOverrideInfo { Override = known.Override, SetAtUtc = setAtUtc };
                         }
 
-                        if (known.RemovedSetAtUtc is { } ownRemovedSetAtUtc)
+                        if (signiert is null && known.RemovedSetAtUtc is { } ownRemovedSetAtUtc)
                         {
                             ownRemovedInfo = new OwnDeviceRemovedInfo { Removed = known.Removed, SetAtUtc = ownRemovedSetAtUtc };
                         }
@@ -669,7 +756,7 @@ public sealed class DiscoveryService : IAsyncDisposable
                         // Boot-Call-Umschlag übernommen (dort mit der wirklich beobachteten
                         // Quell-IP statt eines hier evtl. veralteten Werts), deshalb hier NUR
                         // die Removed-/Override-Fremdmeinung mergen, kein Upsert.
-                        if (known.RemovedSetAtUtc is { } selfRemovedSetAtUtc && updated is not null
+                        if (signiert is null && known.RemovedSetAtUtc is { } selfRemovedSetAtUtc && updated is not null
                             && (updated.RemovedSetAtUtc is null || selfRemovedSetAtUtc > updated.RemovedSetAtUtc))
                         {
                             updated.Removed = known.Removed;
@@ -683,7 +770,8 @@ public sealed class DiscoveryService : IAsyncDisposable
                         // AnnounceSelfLicenseOverrideAsync für dieselbe Beschränkung auf der
                         // Sendeseite; hier zusätzlich, falls je ein Absender diese Regel
                         // umgeht).
-                        if (message.Role == Role.Admin
+                        if (signiert is null
+                            && message.Role == Role.Admin
                             && known.Override is LicenseOverride.None or LicenseOverride.ForceDisabled
                             && known.OverrideSetAtUtc is { } selfOverrideSetAtUtc && updated is not null
                             && (updated.LicenseOverrideSetAtUtc is null || selfOverrideSetAtUtc > updated.LicenseOverrideSetAtUtc))
@@ -708,8 +796,8 @@ public sealed class DiscoveryService : IAsyncDisposable
                         knownAddressHolder?.IpAddress ?? known.IpAddress,
                         knownAddressHolder?.TcpPort ?? known.TcpPort,
                         known.FirstSeenUtc,
-                        known.Override, known.OverrideSetAtUtc,
-                        known.RemovedSetAtUtc is not null ? known.Removed : null, known.RemovedSetAtUtc);
+                        signiert is null ? known.Override : null, signiert is null ? known.OverrideSetAtUtc : null,
+                        signiert is null && known.RemovedSetAtUtc is not null ? known.Removed : null, signiert is null ? known.RemovedSetAtUtc : null);
                     DeviceStore.Upsert(devices, known.DeviceId, knownInfo, DateTimeOffset.UtcNow);
                 }
             }
@@ -724,7 +812,7 @@ public sealed class DiscoveryService : IAsyncDisposable
             // aufgenommen). Bewusst getrennt vom KnownDevices-Merge oben: eine bloße
             // Removed=true-Drittmeinung (siehe dort) darf NIE einen eigenen Tombstone
             // erzeugen, nur ein echter RemovedDeviceStore-Eintrag des Absenders.
-            if (message.PermanentlyRemovedDevices is { Count: > 0 } tombstones)
+            if (signiert is null && message.PermanentlyRemovedDevices is { Count: > 0 } tombstones)
             {
                 var tombstonesChanged = false;
                 foreach (var tombstone in tombstones)
@@ -752,6 +840,12 @@ public sealed class DiscoveryService : IAsyncDisposable
                 {
                     _removedDeviceStore.Save(removedDevices);
                 }
+            }
+
+            if (signiert is not null)
+            {
+                UebernehmeSignierteAbmeldung(signiert, message, devices);
+                WendeSignierteStatusAn(devices, removedDevices, ownIdentity.DeviceId);
             }
 
             _deviceStore.Save(devices);
@@ -814,12 +908,13 @@ public sealed class DiscoveryService : IAsyncDisposable
             }), nameof(PeerPendingLicenseObserved));
         }
 
-        if (message.ConfigVersion > ownIdentity.ConfigVersion)
+        if (ConfigStand.Vergleiche(message.ConfigEpoche, message.ConfigVersion, ownIdentity.ConfigEpoche, ownIdentity.ConfigVersion) > 0)
         {
             RaiseObserver(() => PeerConfigVersionObserved?.Invoke(this, new PeerConfigVersionInfo
             {
                 DeviceId = message.DeviceId,
                 ConfigVersion = message.ConfigVersion,
+                ConfigEpoche = message.ConfigEpoche,
             }), nameof(PeerConfigVersionObserved));
         }
 

@@ -124,6 +124,12 @@ Aufbewahrungsfrist, Rotation und eine Hash-Kette für das Audit-Log gibt es im a
   (still mit Exit-Code 1). Eine stille Deinstallation löscht die Einstellungen immer.
 - Schlüssel: Sie liegen nur im Windows-Schlüsselspeicher des PCs und lassen sich nicht sichern. „Einstellungen entfernen: Ja“
   löscht sie mit; die nächste Installation legt neue an.
+- Signierte Konfiguration (ab 1.0): `shared-config.signiert` in `%ProgramData%\HaelpMi` ist die geltende Konfiguration;
+  `shared-config.json` ist nur eine Anzeigekopie. Ist die signierte Datei beschädigt oder gefälscht, arbeitet der PC ohne
+  Konfiguration weiter (Warnung im Betriebs-Log, Modul „Konfiguration“), bis ein Admin-PC sie neu verteilt. Lösung: auf einem
+  Admin-PC eine beliebige Änderung speichern. Kann ein PC nicht signieren, nennt die Meldung den Lösungsweg (Admin-Installer
+  erneut ausführen, Reparatur). Rückweg auf 0.46.1: Deinstallation und Neuinstallation (die signierte Datei kennt 0.46.1 nicht,
+  es braucht die Sicherung von `shared-config.json` aus der Zeit vor 1.0).
 - Gerätezustand: `%ProgramData%\HaelpMi` sichern. Eine Neuinstallation übernimmt eine vorhandene
   Konfiguration.
 - Install-Creator: Kundendaten und Lizenz-Schlüsselpaare liegen nur in Vaultwarden; gesichert wird

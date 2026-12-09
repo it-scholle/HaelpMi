@@ -1,6 +1,8 @@
+using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Licensing;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Networking;
+using HaelpMi.Core.Vertrauen;
 
 namespace HaelpMi.UI.ViewModels;
 
@@ -158,8 +160,41 @@ public sealed class AdminDashboardContext
     /// <summary>Notiz-Feld im Geräte-Tab (Issue #61) - rein lokal wie bisher, kein Gossip (siehe DeviceEntry.Note).</summary>
     public required Action<Guid, string> SetDeviceNote { get; init; }
 
+    /// <summary>
+    /// Zulassen und Sperren (#321): ob dieser PC Konfiguration signieren darf. Ohne diese Fähigkeit zeigt der Geräte-Tab nur die
+    /// Spalte „Zulassung“ als Anzeige und den Satz „Zulassen und Sperren geht nur an einem PC mit Admin-Rechten.“.
+    /// </summary>
+    public required Func<bool> KannZulassen { get; init; }
+
+    /// <summary>Holt den Ausweis des Geräts und liefert dessen Prüfnummer; <c>null</c>, wenn das Gerät nicht antwortet oder der Ausweis nicht gilt.</summary>
+    public required Func<DeviceEntry, Task<Fingerabdruck?>> HoleGeraeteschluessel { get; init; }
+
+    /// <summary>
+    /// Führt Zulassen, Sperren, Wieder-Zulassen oder „Neues Gerät zulassen“ aus (signiert und verteilt). Wirft
+    /// <see cref="GeraeteZulassungException"/> oder <see cref="System.Security.Cryptography.CryptographicException"/>; die Fenster
+    /// zeigen die Meldung mit Lösungsweg.
+    /// </summary>
+    public required Func<GeraeteZulassungAnfrage, Task> FuehreZulassungAus { get; init; }
+
+    /// <summary>Gewählte Darstellung der Prüfnummer (Wörter, Emojis, Zeichen); gilt in allen Fenstern dieses PCs.</summary>
+    public required Func<PruefAnsicht> LadeAnsicht { get; init; }
+
+    public required Action<PruefAnsicht> SpeichereAnsicht { get; init; }
+
+    /// <summary>Änderungsverlauf dieses PCs für die Liste aller Änderungen.</summary>
+    public required Func<IReadOnlyList<ConfigHistoryEntry>> LadeVerlauf { get; init; }
+
+    /// <summary>Wer die geltenden Einstellungen signiert hat, wenn dieser PC inzwischen gesperrt ist (Meldung nach Mockup Abschnitt 5); sonst <c>null</c>.</summary>
+    public required Func<GesperrterUnterzeichner?> LadeGesperrtenUnterzeichner { get; init; }
+
+    /// <summary>Kontakt des Installationspartners für Kunden ohne eigene IT; <c>null</c>, solange er nicht hinterlegt ist.</summary>
+    public string? SupportKontakt { get; init; }
+
     /// <summary>"Erneut suchen" im Geräte-Tab (Issue #61) - identischer IPC-Weg wie ConfigWindowContext.RequestSearchAgain.</summary>
     public required Func<Task<bool>> RequestSearchAgain { get; init; }
 }
+
+/// <summary>Der PC, der die geltenden Einstellungen signiert hat und inzwischen gesperrt wurde.</summary>
+public sealed record GesperrterUnterzeichner(string PcName, DateTimeOffset? Zeitpunkt);
 
 public sealed record UserInstallerExportResult(bool Success, string? OutputFilePath, string? Error);

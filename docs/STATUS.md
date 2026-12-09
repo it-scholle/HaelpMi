@@ -40,8 +40,8 @@ Stand: 2026-12-08
   manuell per Installer.
 - Beschlossen am 2026-12-07: Auto-Update und signierte Konfiguration (#15) kommen in 1.0
   (`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`, Plan `docs/plan/sicherheit-update-1.0.md`,
-  Sammel-Ticket #331). Im Produkt noch nicht umgesetzt: Admin-Signatur und die neuen Audit-Ereignisse aus `AGENTS.md`
-  Teil B fehlen im Code. Die Geräteausweise (#320) prüft im Netz noch niemand; bis dahin ist die Rolle eine Selbstauskunft des Geräts.
+  Sammel-Ticket #331). Im Produkt noch nicht umgesetzt: Freigabe und Verteilung der Updates (AP 7) und die neuen Audit-Ereignisse aus `AGENTS.md`
+  Teil B fehlen im Code. Konfiguration, Gerätestatus und Abmeldung prüfen die Ausweise (AP 4); Alarme und Boot-Calls noch nicht, dort ist die Rolle eine Selbstauskunft des Geräts.
   Der Termin 08.01.2027 ist laut Plan damit nicht haltbar.
 - Machbarkeit unter Windows geprüft (#317, AP 0): keine Grundannahme widerlegt, neun Planänderungen eingearbeitet,
   vier Punkte offen (in #320, #323 und #325). Bericht: `docs/plan/ap0-machbarkeit.md`.
@@ -51,8 +51,17 @@ Stand: 2026-12-08
 - InstallCreator (#319, AP 2): Kundenwurzel, Beitrittsschlüssel und Vertrauensliste je Kundengruppe im Tresor (Schema 2),
   Schlüssel in den Installern, Pflichtpasswort für den Admin-Installer.
 - Schlüssel und Ausweise bei der Installation (#320, AP 3): Jeder PC bekommt einen eigenen Schlüssel und Ausweis, der Admin-Schlüssel gehört dem im
-  Installer bestätigten Windows-Konto, der Installationsordner ist fest. Signiert wird damit noch nichts (AP 4). Offen: Sammel-E2E
+  Installer bestätigten Windows-Konto, der Installationsordner ist fest. Signiert wird damit noch nichts (AP 4, siehe unten). Offen: Sammel-E2E
   (T41, T42 noch nie gelaufen) und der Handtest mit fremdem Administrator (Alpha-Testplan). `docs/wissen/installer-schluessel.md`.
+- Signierte Konfiguration mit Deaktivierung (#321, AP 4, #15): Konfiguration, Gerätestatus und Geräteverzeichnis gelten nur mit der
+  Signatur eines Admin-Geräts; geprüft beim Empfang und beim Laden von der Platte, Replay- und Konfliktregel (#184),
+  signierte Abmeldung bei der Deinstallation, gemischter Betrieb mit 0.46.1. `docs/wissen/signierte-konfiguration.md`.
+  Protokoll von Zulassen und Sperren mit Hash-Kette (#343). Oberfläche nach dem von Hannes freigegebenen Mockup
+  (`docs/wissen/mockup-signierte-konfiguration.md`): Erstbestätigung, Spalte „Zulassung“ im Geräte-Tab, Zulassen, Sammelzulassung, „Gerät hat sich
+  verändert“, Wieder-Zulassen, Liste aller Änderungen und Info-Fenster im Agent mit Prüfwörtern. Wirkung der Sperre auf Alarme und Einstellungen
+  ist umgesetzt. Offen: Sammel-E2E (T43, T44 und die Fensterfälle T45, T46 noch nie gelaufen); Wortliste der Prüfwörter ist Entwurf und wartet auf
+  die Durchsicht durch Hannes (`docs/wissen/pruefwoerter-liste.md`); Kontakt des Installationspartners im Install-Creator; Zählung bestätigter Geräte
+  in den Update-Wellen baut AP 7 (#324) ein. Rolle `Role` ist weiter Selbstauskunft in Boot-Calls und Lizenzkontingent (AP 11).
 - Anbieter-Signatur und Update-Paket (#322, AP 5): Manifest v2 mit Signaturliste und Brückenversion, Prüfer in `HaelpMi.Core/Updates`,
   stiller Update-Installer `installer/HaelpMi-Update.iss`, Signieren im Install-Creator (Schlüssel aus Vaultwarden) und im
   `HaelpMi.UpdateSigner`, Release-Gate gegen Platzhalterschlüssel. Eingebaut sind **Platzhalter**; echte Update- und Reserveschlüssel
@@ -81,7 +90,16 @@ Stand: 2026-12-08
 ## Offene Annahmen
 <!-- Jede mit Fundstelle (Datei oder Ticket). Sonst „keine“. -->
 
-- #324 (PR #349): `UpdateDistributionHost` nimmt als „bestätigte PCs“ alle bekannten, nicht deinstallierten PCs, solange das signierte Geräteverzeichnis (#321, PR #341) nicht gemerged ist. Die Version eines PCs im Dashboard gilt als die eigene, wenn der PC sich gemeldet hat und nie als abweichend gemeldet wurde (`DiscoveryService` meldet nur Abweichungen). Der Kontakt des Installationspartners ist ein Pflicht-Platzhalter `[Kontakt Installationspartner]`. Die Optik des Bereichs ist nur im Quelltext geprüft, nicht unter Windows (E2E T47 und Handtest).
+- #321 (PR #341), Admin-PCs in der Spalte „Zulassung“: Als Admin-Gerät gilt nur der eigene PC; ein anderer PC, der sich als Admin meldet, steht als „noch nicht zugelassen“, weil die Rolle in der Geräteliste Selbstauskunft ist. Echte Admin-PCs bleiben so unbestätigt, bis eine Ausweisprüfung für die Rolle Admin gebaut ist (Folge-Ticket). Das Windows-Konto des Admins steht bewusst nicht im Zulassungsprotokoll (Klarnamen, Abstimmung mit dem Personalrat offen).
+- #321 (PR #341), E2E: T45/T46 (Fenster per FlaUI) sind nicht gebaut (Dialoge ohne AutomationIds, nur manuell im Testplan, `docs/handbuch/entwickler-alpha-testplan.md`); Folge-Ticket. Die bestehenden Dashboard-Tests bestätigen die Erstbestätigung selbst (`tests/HaelpMi.E2E.Tests/Erstbestaetigung.cs`).
+- #321 (PR #341), Fenster: (a) „Erstmals bemerkt am …“ in „Gerät hat sich verändert“ gilt nur für die Zeit, in der das Dashboard geöffnet ist
+  (`AdminDashboardWindow.Freigabe.cs`, `_erstBemerkt`); ein dauerhafter Zeitpunkt bräuchte ein neues signiertes Feld. (b) Ob ein zugelassener PC
+  sich verändert hat, prüft das Dashboard nur beim Öffnen des Geräte-Tabs (ein Abruf je zugelassenem PC, `AktualisiereGemeldeteAsync`), nicht im
+  Leerlauf. (c) Der Kontakt für Kunden ohne eigene IT ist noch nicht hinterlegt (`AdminDashboardContext.SupportKontakt`); bis dahin steht
+  „Der Kontakt Ihres Installationspartners steht in den Unterlagen zur Installation.“ (d) Die Fehlermeldung beim Wieder-Zulassen ist um
+  Alarm-Auswirkung und Lösungsweg ergänzt (AGENTS.md Teil A „Code“ verlangt einen Lösungsweg).
+
+- #324 (PR #349): Die Version eines PCs im Dashboard gilt als die eigene, wenn der PC sich gemeldet hat und nie als abweichend gemeldet wurde (`DiscoveryService` meldet nur Abweichungen). Der Kontakt des Installationspartners ist ein Pflicht-Platzhalter `[Kontakt Installationspartner]`. Die Optik des Bereichs ist nur im Quelltext geprüft, nicht unter Windows (E2E T48 und Handtest).
 
 - #73 (PR #220): Ursache des Original-Vorfalls (v0.34.1) nicht per Log belegt, Logs gibt es nicht
   mehr. Der Fix behebt die im Code belegten Wege (veraltete Adresse in der laufenden Session,

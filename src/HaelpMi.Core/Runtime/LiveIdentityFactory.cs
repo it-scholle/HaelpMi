@@ -30,5 +30,6 @@ public static class LiveIdentityFactory
         settings.FirstSeenUtc,
         settings.LicenseOverride,
         settings.LicenseOverrideSetAtUtc,
-        settings.LastInstalledAtUtc);
+        settings.LastInstalledAtUtc,
+        ConfigEpoche: settings.AppliedConfigEpoche);
 }

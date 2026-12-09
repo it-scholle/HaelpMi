@@ -20,7 +20,7 @@ public partial class GeraetATests
             var a = await Migration.BeginneMitKundenstandAsync(Role.Admin, "A");
             Rendezvous.Signal("t42-a-id", a.ToString());
             var b = Guid.Parse((await Rendezvous.WaitForAsync("t42-b-id", Migration.Wartezeit)).Trim());
-            await ZweiGeraete.BereiteAlarmprofilVorAsync(a, b, Migration.ConfigVersion);
+            await ZweiGeraete.BereiteAlarmprofilVorAsync(a, b, Migration.ConfigVersion, vorErsterSignatur: true);
             await LoeseMigrationsalarmAusAsync("alt-alt", b);
 
             await Migration.AktualisiereAsync(Role.Admin, "A");

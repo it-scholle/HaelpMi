@@ -1,5 +1,6 @@
 using System.IO;
 using System.Net;
+using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.Ipc;
 using HaelpMi.Core.Models;
@@ -84,8 +85,8 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         Approvals = new ApprovalStore(Path.Combine(_folder, "approval.json"), Trust.CurrentList, () => self, audit);
         Packages = new PackageStore(Path.Combine(_folder, "packages"), Anbieterschluesselsatz.Eingebaut);
         var halt = new WaveHalt(Path.Combine(_folder, "halt.json"), audit);
-        Confirmed = new DeviceListConfirmedDevices(() => [.. _d.Devices().Where(d => !d.Removed).Select(d => d.DeviceId).Append(self)]);
-        Reports = new ReportBook(Path.Combine(_folder, "reports.json"), Trust.CurrentList, Confirmed);
+        Confirmed = new ApprovedDevices(self, SignedConfiguration);
+        Reports = new ReportBook(Path.Combine(_folder, "reports.json"), Trust.CurrentList, Confirmed, () => SignedConfiguration()?.Verzeichnis);
         var reportSigner = new ReportSigner(signer, Device);
         _client = new DistributionClient(() => (deps.Deployment.CustomerGroupId, self));
         var gate = new UpdateGate(deps.AlarmActive, TimeProvider.System, new UpdateGateOptions(), Path.Combine(_folder, "gate.json"));
@@ -277,6 +278,9 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
 
         return peers;
     }
+
+    private static AngenommeneKonfiguration? SignedConfiguration() =>
+        KonfigurationsVertrauen.Aktuell?.LadeGespeicherte() is { Gueltig: true } loaded ? loaded.Wert : null;
 
     private IReadOnlyList<Guid> ActiveConfirmed()
     {

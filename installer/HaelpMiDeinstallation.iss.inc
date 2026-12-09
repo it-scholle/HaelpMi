@@ -75,7 +75,7 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  ResultCode: Integer;
+  ResultCode, Versuch: Integer;
   LogPath: String;
 begin
   if CurUninstallStep = usUninstall then
@@ -160,15 +160,30 @@ begin
 
   if CurUninstallStep = usPostUninstall then
   begin
+    LogPath := ExpandConstant('{commonappdata}') + '\HaelpMi-uninstall-diagnostics.log';
     // Sicherheitsnetz fuer alles, was trotz obigem gezieltem Aufraeumen und Innos eigener
     // Loeschung noch uebrig ist (z. B. eine zum Kill-Zeitpunkt noch gesperrte Datei) -
     // laeuft bewusst erst HIER, NACH Innos eigener Loeschung/Abschlussmeldungs-Entscheidung
     // (siehe Kommentar oben), damit unins000.exe/.dat waehrend der eigentlichen Loeschung
     // unangetastet bleiben.
-    DelTree(ExpandConstant('{app}'), True, True, True);
+    // Mehrere Versuche: Ein eben beendeter Prozess gibt seine Dateien erst kurz danach frei.
+    for Versuch := 1 to 10 do
+    begin
+      DelTree(ExpandConstant('{app}'), True, True, True);
+      if not DirExists(ExpandConstant('{app}')) then
+        Break;
+      Exec('taskkill.exe', '/F /IM {#UpdateServiceExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      Exec('taskkill.exe', '/F /IM {#MyAgentExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      Sleep(1000);
+    end;
 
     if DirExists(ExpandConstant('{app}')) then
-      LogUninstallDiagnostics('WARNUNG: {app} konnte nicht vollstaendig entfernt werden (vermutlich noch eine gesperrte Datei) - siehe tasklist-Ausgabe oben.');
+    begin
+      LogUninstallDiagnostics('WARNUNG: {app} konnte nicht vollstaendig entfernt werden (vermutlich noch eine gesperrte Datei) - siehe Liste unten.');
+      Exec('cmd.exe', '/C tasklist /V /FI "IMAGENAME eq HaelpMi*" >> "' + LogPath + '" 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      Exec('cmd.exe', '/C sc queryex {#UpdateServiceName} >> "' + LogPath + '" 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      Exec('cmd.exe', '/C dir /S /B "' + ExpandConstant('{app}') + '" >> "' + LogPath + '" 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    end;
 
     if RemoveUserDataOnUninstall then
       DelTree(ExpandConstant('{commonappdata}\HaelpMi'), True, True, True);

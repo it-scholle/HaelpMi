@@ -1,0 +1,80 @@
+<Window x:Class="HaelpMi.UI.Windows.SammelzulassungWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="clr-namespace:HaelpMi.UI.Controls"
+        Width="560" SizeToContent="Height" MaxHeight="760"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False">
+    <!-- Sammelzulassung (Mockup Abschnitt 3): höchstens 5 PCs, Gerät für Gerät sichtbar, kein Haken, keine Zahl zum Abtippen.
+         Der Knopf zum Zulassen ist erst bedienbar, nachdem die Liste bis zum Ende zu sehen war. -->
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/HaelpMi.UI;component/Styles/ModernStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <StackPanel Margin="24,20,24,18">
+        <Border x:Name="FehlerRahmen" Visibility="Collapsed" BorderBrush="{StaticResource DangerBrush}" BorderThickness="2" CornerRadius="8"
+                Padding="10,8" Margin="0,0,0,12" Background="{StaticResource CardBackgroundBrush}">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="✖" Foreground="{StaticResource DangerBrush}" FontWeight="Bold" Margin="0,0,8,0" AutomationProperties.Name="Fehler" />
+                <TextBlock x:Name="FehlerText" TextWrapping="Wrap" MaxWidth="460" />
+            </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="SorgfaltText" TextWrapping="Wrap" />
+        <TextBlock x:Name="KennenSieText" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,10,0,6" />
+        <ctl:Pruefanzeige x:Name="Umschalter" AnsichtGeaendert="Umschalter_AnsichtGeaendert" Margin="0,0,0,6" />
+
+        <ScrollViewer x:Name="ListeScroll" MaxHeight="340" VerticalScrollBarVisibility="Auto" ScrollChanged="ListeScroll_ScrollChanged"
+                      Focusable="True" AutomationProperties.Name="Liste der PCs, die zugelassen werden sollen">
+            <ItemsControl x:Name="Liste" AutomationProperties.Name="PCs, die zugelassen werden sollen">
+                <ItemsControl.ItemContainerStyle>
+                        <Style TargetType="ContentPresenter">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Lesename}" />
+                        </Style>
+                    </ItemsControl.ItemContainerStyle>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,0,0,8">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Kopf}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Anzeige}" TextWrapping="Wrap" FontWeight="SemiBold" AutomationProperties.Name="{Binding Lesename}" />
+                            <Border BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,1,0,0" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <Expander Header="Technische Details (für die IT): vollständige Prüfnummern" Margin="0,8,0,0"
+                  AutomationProperties.Name="Technische Details (für die IT): vollständige Prüfnummern">
+            <ItemsControl x:Name="Nummern" Margin="0,6,0,0" AutomationProperties.Name="Vollständige Prüfnummern">
+                <ItemsControl.ItemContainerStyle>
+                        <Style TargetType="ContentPresenter">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                        </Style>
+                    </ItemsControl.ItemContainerStyle>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,4">
+                            <Run Text="{Binding Name, Mode=OneWay}" /><Run Text=": " /><Run Text="{Binding Nummer, Mode=OneWay}" />
+                        </TextBlock>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Expander>
+
+        <TextBlock x:Name="ProtokollText" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,10,0,0" />
+        <TextBlock x:Name="GrundText" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+
+        <Grid Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="SpaeterKnopf" AutomationProperties.AutomationId="SammelzulassungSpaeterButton" Grid.Column="0" HorizontalAlignment="Left" Padding="14,7" IsDefault="True" IsCancel="True" Click="SpaeterKnopf_Click" />
+            <Button x:Name="ZulassenKnopf" AutomationProperties.AutomationId="SammelzulassungZulassenButton" Grid.Column="1" Padding="14,7" Style="{StaticResource AccentButtonStyle}" Click="ZulassenKnopf_Click" />
+        </Grid>
+    </StackPanel>
+</Window>

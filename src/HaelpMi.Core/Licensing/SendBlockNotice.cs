@@ -4,7 +4,7 @@ namespace HaelpMi.Core.Licensing;
 public sealed record SendBlockNotice(string Title, string Message)
 {
     /// <returns>null, wenn das Gerät senden darf; sonst der Hinweis, der statt des Alarms erscheint.</returns>
-    public static SendBlockNotice? For(bool deviceRemoved, LicenseBlockReason reason)
+    public static SendBlockNotice? For(bool deviceRemoved, LicenseBlockReason reason, bool deviceBlocked = false)
     {
         if (deviceRemoved)
         {
@@ -12,6 +12,14 @@ public sealed record SendBlockNotice(string Title, string Message)
                 "Gerät entfernt",
                 "Dieses Gerät wurde von einem Admin im Dashboard gelöscht und kann keine Alarme mehr senden. " +
                 "HälpMi kann deinstalliert werden - siehe den separaten Hinweis dazu.");
+        }
+
+        if (deviceBlocked)
+        {
+            return new SendBlockNotice(
+                "PC gesperrt",
+                "Dieser PC wurde von einem PC mit Admin-Rechten gesperrt und sendet und empfängt keine Alarme. " +
+                "Bitte wenden Sie sich an die Person, die HälpMi bei Ihnen verwaltet; sie kann den PC wieder zulassen.");
         }
 
         return reason == LicenseBlockReason.None

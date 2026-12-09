@@ -40,6 +40,9 @@ public static class AppPaths
 
     public static string SharedConfigFilePath => Path.Combine(RootFolder, "shared-config.json");
 
+    /// <summary>Signierter Umschlag der Konfiguration (Art 1). Existiert er, gilt <see cref="SharedConfigFilePath"/> nie wieder.</summary>
+    public static string SignedConfigFilePath => Path.Combine(RootFolder, "shared-config.signiert");
+
     public static string ConfigHistoryFilePath => Path.Combine(RootFolder, "config-history.json");
 
     /// <summary>

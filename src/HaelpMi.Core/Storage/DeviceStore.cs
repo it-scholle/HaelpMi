@@ -47,11 +47,16 @@ public sealed record DeviceUpsertInfo(
     DateTimeOffset? OverrideSetAtUtc = null,
     bool? Removed = null,
     DateTimeOffset? RemovedSetAtUtc = null,
-    DateTimeOffset? LastInstalledAtUtc = null);
+    DateTimeOffset? LastInstalledAtUtc = null,
+    string? ProgramVersion = null);
 
 /// <summary>Loads/saves the locally known list of other devices (FR-18, 5.4).</summary>
 public sealed class DeviceStore
 {
+    /// <summary>Die Version kommt aus einer ungeprüften Meldung und wird angezeigt: nur Ziffern, Punkte, Bindestrich und Buchstaben, höchstens 32 Zeichen.</summary>
+    internal static string SaubereVersion(string? version) =>
+        version is null ? string.Empty : new string(version.Where(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-').Take(32).ToArray());
+
     public List<DeviceEntry> Load() =>
         JsonFileStore.Load<List<DeviceEntry>>(AppPaths.DevicesFilePath) ?? new List<DeviceEntry>();
 
@@ -86,6 +91,7 @@ public sealed class DeviceStore
                 LicenseOverrideSetAtUtc = info.Override is not null ? info.OverrideSetAtUtc : null,
                 Removed = info.Removed ?? false,
                 RemovedSetAtUtc = info.Removed is not null ? info.RemovedSetAtUtc : null,
+                ProgramVersion = SaubereVersion(info.ProgramVersion),
             });
         }
         else
@@ -96,6 +102,11 @@ public sealed class DeviceStore
             existing.RoomNumber = info.RoomNumber;
             existing.Role = info.Role;
             existing.IsRemoteSession = info.IsRemoteSession;
+            if (info.ProgramVersion is not null)
+            {
+                existing.ProgramVersion = SaubereVersion(info.ProgramVersion);
+            }
+
             existing.IpAddress = info.IpAddress;
             existing.TcpPort = info.TcpPort;
             existing.LastSeenUtc = seenAtUtc;

@@ -12,7 +12,7 @@ internal static class Updatebereich
     private static readonly TimeSpan Frist = TimeSpan.FromSeconds(15);
 
     /// <summary>
-    /// T47: Der Reiter „Updates“ öffnet sich, zeigt Aufgabe und PC-Liste; „Sicherheitsliste einlesen“ öffnet das Einlese-Fenster, Esc schließt es.
+    /// T48: Der Reiter „Updates“ öffnet sich, zeigt Aufgabe und PC-Liste; „Sicherheitsliste einlesen“ öffnet das Einlese-Fenster, Esc schließt es.
     /// </summary>
     public static async Task ReiterUndEinleseFensterAsync()
     {

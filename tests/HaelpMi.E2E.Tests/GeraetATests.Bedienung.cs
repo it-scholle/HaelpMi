@@ -18,6 +18,6 @@ public partial class GeraetATests
 
     /// <summary>Reiter „Updates“ im Dashboard (#324).</summary>
     [Fact, TestPriority(169), Trait("Bereich", "Bedienung")]
-    public Task T47_Dashboard_UpdatesReiter() =>
-        Artefakte.SichereAsync(nameof(T47_Dashboard_UpdatesReiter), Updatebereich.ReiterUndEinleseFensterAsync);
+    public Task T48_Dashboard_UpdatesReiter() =>
+        Artefakte.SichereAsync(nameof(T48_Dashboard_UpdatesReiter), Updatebereich.ReiterUndEinleseFensterAsync);
 }

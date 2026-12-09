@@ -96,6 +96,9 @@ public sealed class AlarmFlowCoordinator
     /// </summary>
     public bool IsOwnDeviceRemoved() => _settingsProvider().Removed;
 
+    /// <summary>true, solange ein Admin diesen PC gesperrt hat (siehe OwnSettings.Blocked); ein Wieder-Zulassen hebt es auf.</summary>
+    public bool IsOwnDeviceBlocked() => _settingsProvider().Blocked;
+
     /// <summary>
     /// Liefert für eine Session die aktuellen Adressen vor jeder weiteren Welle. Wirft nie: Bei
     /// einem Lesefehler sendet die Session mit den bisherigen Adressen weiter. Erwartete Dateifehler
@@ -136,6 +139,15 @@ public sealed class AlarmFlowCoordinator
         {
             _auditLog.Append($"alarm-Welle für bereits abgeschlossene Session ignoriert: alarmSessionId={request.AlarmSessionId}");
             args.ReportDisplayed(true); // schon gesehen und erledigt
+            return;
+        }
+
+        // Ein gesperrter Absender löst hier nichts aus. Die Absender-ID ist Selbstauskunft (signierte Alarme folgen mit AP 10/11),
+        // die Sperre hält also ehrliche Geräte zurück, keine Fälschung.
+        if (_deviceStore.Load().Any(d => d.DeviceId == request.SenderDeviceId && d.Blocked))
+        {
+            _auditLog.Append($"alarm von gesperrtem Absender ignoriert: deviceId={request.SenderDeviceId}");
+            args.ReportDisplayed(false);
             return;
         }
 
@@ -304,10 +316,11 @@ public sealed class AlarmFlowCoordinator
         }
 
         var removed = IsOwnDeviceRemoved();
+        var blocked = IsOwnDeviceBlocked();
         var blockReason = _licenseLimitGuard.GetOwnBlockReason();
-        if (SendBlockNotice.For(removed, blockReason) is { } notice)
+        if (SendBlockNotice.For(removed, blockReason, blocked) is { } notice)
         {
-            _auditLog.Append($"alarm not sent alarmProfileId={profile.Id} removed={removed} blockReason={blockReason}");
+            _auditLog.Append($"alarm not sent alarmProfileId={profile.Id} removed={removed} blocked={blocked} blockReason={blockReason}");
             BlockedHintDialog.Show(notice);
             return;
         }
@@ -374,7 +387,7 @@ public sealed class AlarmFlowCoordinator
     /// </summary>
     public Task<bool> SendSelfTestAsync(AlarmProfile profile)
     {
-        if (IsOwnDeviceRemoved() || _licenseLimitGuard.IsOwnDeviceDisabled())
+        if (IsOwnDeviceRemoved() || IsOwnDeviceBlocked() || _licenseLimitGuard.IsOwnDeviceDisabled())
         {
             return Task.FromResult(false);
         }
