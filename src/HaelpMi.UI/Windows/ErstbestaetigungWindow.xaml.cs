@@ -69,6 +69,7 @@ public partial class ErstbestaetigungWindow : Window
         var scroll = new ScrollViewer { MaxHeight = 180, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = inhalt };
         var expander = new Expander { Header = _dialog.Zeile(liste), Content = scroll };
         AutomationProperties.SetName(expander, _dialog.Zeile(liste));
+        AutomationProperties.SetAutomationId(expander, "ErstbestaetigungListe_" + liste);
         expander.Expanded += (_, _) =>
         {
             _dialog.Oeffne(liste);

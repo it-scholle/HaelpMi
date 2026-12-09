@@ -49,8 +49,8 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Button x:Name="NichtsKnopf" Grid.Column="0" HorizontalAlignment="Left" Padding="14,7" IsDefault="True" IsCancel="True" Click="NichtsKnopf_Click" />
-                <Button x:Name="UebernehmenKnopf" Grid.Column="1" Padding="14,7" Style="{StaticResource AccentButtonStyle}" Click="UebernehmenKnopf_Click" />
+                <Button x:Name="NichtsKnopf" Grid.Column="0" AutomationProperties.AutomationId="ErstbestaetigungNichtsButton" HorizontalAlignment="Left" Padding="14,7" IsDefault="True" IsCancel="True" Click="NichtsKnopf_Click" />
+                <Button x:Name="UebernehmenKnopf" Grid.Column="1" AutomationProperties.AutomationId="ErstbestaetigungUebernehmenButton" Padding="14,7" Style="{StaticResource AccentButtonStyle}" Click="UebernehmenKnopf_Click" />
             </Grid>
         </StackPanel>
     </ScrollViewer>
