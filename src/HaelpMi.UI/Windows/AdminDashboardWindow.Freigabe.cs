@@ -168,12 +168,12 @@ public partial class AdminDashboardWindow
             return;
         }
 
-        _freigabeLaeuft = true;
         if (sender is not Button { Tag: Guid geraeteId } || _context.LoadDevices().FirstOrDefault(d => d.DeviceId == geraeteId) is not { } geraet)
         {
             return;
         }
 
+        _freigabeLaeuft = true;
         try
         {
             switch (_freigabeZustaende.GetValueOrDefault(geraeteId))

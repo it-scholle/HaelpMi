@@ -87,7 +87,7 @@ Es ist Teil der signierten Konfiguration und nicht in der Form für 0.46.1 entha
 | `ApproveNewKey` („Neues Gerät zulassen“) | Schlüssel im Verzeichnis ersetzen; nur mit „neu aufgesetzt“-Bestätigung | neue und bisherige Prüfnummer, Bestätigung |
 
 - Felder: laufende Nummer, Zeitpunkt (UTC, Uhr des Admin-PCs), Aktion, Geräte-ID, Rechnername, voller Fingerabdruck, ggf. bisheriger
-  Fingerabdruck, Bestätigung, Geräte-ID, Rechnername und Windows-Konto des Admin-PCs. Keine Raum-, Adress- oder Personendaten des Geräts;
+  Fingerabdruck, Bestätigung, Geräte-ID, Rechnername des Admin-PCs (das Windows-Konto wird bewusst nicht aufgenommen: Das Protokoll liegt auf allen PCs, Klarnamen brauchen vorher die Abstimmung mit dem Personalrat; das Feld `ActorUser` bleibt leer). Keine Raum-, Adress- oder Personendaten des Geräts;
   Namen werden von Steuer- und Formatzeichen (auch Umkehr der Leserichtung) befreit und auf 64 Zeichen gekürzt.
 - Alle Änderungen laufen durch `GeraeteZulassung.Anwenden` (`ConfigSyncService.PublishDeviceApprovalAsync`): Prüfung, Änderung und Eintrag
   entstehen in einer Kopie und werden gemeinsam signiert. Es gibt keine Zulassung ohne Eintrag; `GeraeteDaten.Bestaetige` ist nicht

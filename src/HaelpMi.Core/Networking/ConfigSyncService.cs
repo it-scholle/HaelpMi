@@ -151,7 +151,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
     {
         // Wer handelt, bestimmt dieser PC, nicht der Aufrufer: sonst ließen sich Akteur und Selbstzulassungs-Sperre vortäuschen.
         var identity = _identityProvider();
-        anfrage = anfrage with { AdminGeraeteId = identity.DeviceId, AdminGeraetename = identity.ComputerName, AdminBenutzer = identity.User };
+        anfrage = anfrage with { AdminGeraeteId = identity.DeviceId, AdminGeraetename = identity.ComputerName, AdminBenutzer = string.Empty };
         try
         {
             return await PublishDeviceDataAsync(c => GeraeteZulassung.Anwenden(c, anfrage, DateTimeOffset.UtcNow), ct);

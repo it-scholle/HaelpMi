@@ -45,9 +45,9 @@ public sealed class FreigabeModelleTests
     {
         var konfiguration = new SharedConfig();
         Assert.Equal(FreigabeZustand.AdminGeraet, GeraeteFreigabe.Ermittle(konfiguration, Pc(rolle: Role.User), null, istEigenerPc: true));
-        Assert.Equal(FreigabeZustand.AdminGeraet, GeraeteFreigabe.Ermittle(konfiguration, Pc(rolle: Role.Admin), null, false));
 
-        // Wer sich als Admin ausgibt, aber einen User-Ausweis zeigt, muss zugelassen werden.
+        // Wer sich nur als Admin meldet, gilt nicht als Admin-Gerät; die Rolle ist Selbstauskunft.
+        Assert.Equal(FreigabeZustand.NochNichtZugelassen, GeraeteFreigabe.Ermittle(konfiguration, Pc(rolle: Role.Admin), null, false));
         Assert.Equal(FreigabeZustand.NochNichtZugelassen, GeraeteFreigabe.Ermittle(konfiguration, Pc(rolle: Role.Admin), Fp('c'), false));
     }
 

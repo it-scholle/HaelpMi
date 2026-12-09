@@ -625,7 +625,7 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
         await dienst.PublishDeviceApprovalAsync(vorgetaeuscht);
         var eintrag = _vertrauen.LadeGespeicherte()!.Wert!.Konfiguration.DeviceApprovalLog.Entries.Single();
         Assert.Equal(ich, eintrag.ActorDeviceId);
-        Assert.Equal("Nutzer", eintrag.ActorUser);
+        Assert.Equal(string.Empty, eintrag.ActorUser);
     }
 
     [Fact]

@@ -17,7 +17,7 @@ public enum DeviceApprovalAction
 
 /// <summary>
 /// Ein Eintrag im Protokoll von Zulassen und Sperren. Enthält nur, was zum Nachvollziehen nötig ist: den Rechnernamen des
-/// Geräts, keine Raum- oder Personendaten des Geräts. <see cref="ActorUser"/> ist das Windows-Konto am Admin-PC.
+/// Geräts, keine Raum- oder Personendaten des Geräts. <see cref="ActorUser"/> bleibt leer (Datenschutz, Abstimmung mit dem Personalrat ausstehend).
 /// </summary>
 public sealed class DeviceApprovalEntry
 {

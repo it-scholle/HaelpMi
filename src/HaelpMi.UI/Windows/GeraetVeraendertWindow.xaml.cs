@@ -81,6 +81,7 @@ public partial class GeraetVeraendertWindow : Window
         {
             await _ausfuehren(_dialog.SperrAnfrage());
             Ergebnis = GeraetVeraendertErgebnis.Gesperrt;
+            _dialog.Laeuft = false; // sonst bricht Closing das Schließen ab
             DialogResult = true;
         }
         catch (Exception ex)

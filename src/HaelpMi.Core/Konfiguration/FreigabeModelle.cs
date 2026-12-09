@@ -51,8 +51,8 @@ public static class GeraeteFreigabe
                 : FreigabeZustand.Zugelassen;
         }
 
-        // Die Rolle ist nur Selbstauskunft: Ein Gerät, das einen User-Ausweis zeigt, zählt trotz „Admin“ als zulassungspflichtig.
-        return geraet.Role == Role.Admin && gemeldet is null ? FreigabeZustand.AdminGeraet : FreigabeZustand.NochNichtZugelassen;
+        // Die Rolle in der Geräteliste ist nur Selbstauskunft und kann von jedem Gerät gemeldet werden; als Admin-Gerät gilt nur der eigene PC.
+        return FreigabeZustand.NochNichtZugelassen;
     }
 
     /// <summary>„Alle angezeigten zulassen“ gibt es nur bei mindestens einem und höchstens fünf offenen Geräten.</summary>

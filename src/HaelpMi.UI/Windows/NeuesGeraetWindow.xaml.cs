@@ -72,6 +72,7 @@ public partial class NeuesGeraetWindow : Window
         try
         {
             await _ausfuehren(_dialog.Anfrage());
+            _dialog.Laeuft = false; // sonst bricht Closing das Schließen ab
             DialogResult = true;
         }
         catch (Exception ex)

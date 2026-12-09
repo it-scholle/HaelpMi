@@ -193,6 +193,7 @@ public partial class ZulassenWindow : Window
                 _ => throw new InvalidOperationException("Unbekannter Dialog."),
             };
             await _ausfuehren(anfrage);
+            _dialog.Laeuft = false; // sonst bricht Closing das Schließen ab
             DialogResult = true;
         }
         catch (Exception ex)
