@@ -186,7 +186,7 @@ public sealed class UpdateAreaService
 
         _d.Announce();
         var run = await _d.StartOwnUpdate(packages.Newest, ct);
-        return run.Step is RunStep.HandedToService or RunStep.Postponed or RunStep.WaitingForAlarmEnd or RunStep.UpToDate
+        return run.Step is RunStep.HandedToService or RunStep.Busy or RunStep.Postponed or RunStep.WaitingForAlarmEnd or RunStep.UpToDate
             ? new UpdateAreaReply(UpdateAreaCode.Ok, await SnapshotAsync(ct), packages.Newest, run.Step.ToString())
             : new UpdateAreaReply(UpdateAreaCode.Refused, await SnapshotAsync(ct), packages.Newest, run.Step.ToString());
     }

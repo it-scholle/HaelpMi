@@ -46,13 +46,19 @@ public sealed class AlarmFlowCoordinator
     /// <summary>Der letzte laufende Alarm auf diesem PC ist zu Ende; kann auf einem beliebigen Thread kommen.</summary>
     public event EventHandler? AlarmEnded;
 
-    private void AlarmStarted() => Interlocked.Increment(ref _activeAlarms);
+    /// <summary>Ein Alarm beginnt auf diesem PC; ein offener Update-Hinweis weicht ihm.</summary>
+    public event EventHandler? AlarmBegan;
+
+    private void AlarmStarted()
+    {
+        Interlocked.Increment(ref _activeAlarms);
+        AlarmBegan?.Invoke(this, EventArgs.Empty);
+    }
 
     private void AlarmFinished()
     {
-        if (Interlocked.Decrement(ref _activeAlarms) <= 0)
+        if (Interlocked.Decrement(ref _activeAlarms) == 0)
         {
-            Interlocked.Exchange(ref _activeAlarms, 0);
             AlarmEnded?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -188,10 +194,9 @@ public sealed class AlarmFlowCoordinator
                 _receivedSessions.PopupClosed(request.AlarmSessionId, popup.IsCloseAllowed);
                 AlarmFinished();
             };
-            AlarmStarted();
-
             _receivedSessions.PopupShown(request.AlarmSessionId, popup);
             popup.Show();
+            AlarmStarted();
             BetriebsLog.Debug(LogModul, $"Popup geöffnet (Show), {MsSeitEmpfang(args)} ms nach dem Empfang.", vorgangsId: vorgangsId);
 
             // Erst bei leerer Warteschlange: Bleibt der UI-Thread nach dem Zeichnen beschäftigt, beantwortet

@@ -55,6 +55,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
     private readonly DistributionClient _client;
     private System.Threading.Timer? _recheck;
     private int _noticeOpen;
+    private UpdateNoticeWindow? _notice;
 
     public UpdateCoordinator Coordinator { get; }
 
@@ -233,6 +234,9 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         }
     }
 
+    /// <summary>Ein Alarm beginnt: ein offener Hinweis wird ohne Antwort geschlossen und kommt nach dem Alarm wieder.</summary>
+    public void OnAlarmBegan() => _d.RunOnUi(() => _notice?.CloseWithoutAnswer());
+
     public void OnPeerVersionObserved(Guid deviceId, string version)
     {
         lock (_versionsLock)
@@ -332,10 +336,20 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
 
         _d.RunOnUi(() =>
         {
-            var model = UpdateNoticeModel.Build(NoticePostponementsLeft(version));
-            var window = new UpdateNoticeWindow(model, DateTimeOffset.UtcNow);
-            window.Show();
-            _ = AwaitNoticeAsync(version, window);
+            try
+            {
+                var model = UpdateNoticeModel.Build(NoticePostponementsLeft(version));
+                var window = new UpdateNoticeWindow(model, DateTimeOffset.UtcNow);
+                _notice = window;
+                window.Show();
+                _ = AwaitNoticeAsync(version, window);
+            }
+            catch (Exception ex)
+            {
+                Interlocked.Exchange(ref _noticeOpen, 0);
+                _notice = null;
+                BetriebsLog.Fehler("Update", "Der Update-Hinweis konnte nicht angezeigt werden. Der Alarm ist nicht betroffen.", ex);
+            }
         });
     }
 

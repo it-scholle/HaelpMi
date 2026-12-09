@@ -911,6 +911,7 @@ public partial class App : System.Windows.Application
         {
             _discovery.PeerUpdateAnnouncementObserved += (_, info) => _ = _updateHost.OnAnnouncementAsync(info);
             _discovery.PeerVersionObserved += (_, info) => _updateHost.OnPeerVersionObserved(info.DeviceId, info.ProgramVersion);
+            _coordinator.AlarmBegan += (_, _) => _updateHost.OnAlarmBegan();
             _coordinator.AlarmEnded += (_, _) => _ = _updateHost.OnAlarmEndedAsync();
         }
 
