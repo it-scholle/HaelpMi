@@ -607,6 +607,11 @@
                     <TextBlock Grid.Row="0" Text="Liste aller Änderungen (wer, wann, was). Zulassen und Sperren eines PCs stehen hier mit Prüfwörtern und Prüfnummer."
                                TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{StaticResource TextSecondaryBrush}" />
                     <ListView Grid.Row="1" x:Name="AenderungenListe" AutomationProperties.Name="Liste aller Änderungen">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Lesename}" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
                         <ListView.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Margin="0,4">

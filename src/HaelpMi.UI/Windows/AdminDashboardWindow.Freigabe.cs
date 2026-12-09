@@ -14,7 +14,11 @@ public partial class AdminDashboardWindow
 {
     private sealed record FreigabeSpalte(string Symbol, string SymbolName, string Text, FontWeight Gewicht, string AktionText, bool HatAktion);
 
-    private sealed record AenderungsAnzeige(string Zeit, string Wer, string Was, string Details, bool HatDetails);
+    private sealed record AenderungsAnzeige(string Zeit, string Wer, string Was, string Details, bool HatDetails)
+    {
+        public string Lesename => $"{Zeit}, {Wer}: {Was}";
+    }
+
 
     private SharedConfig _freigabeKonfiguration = new();
     private readonly Dictionary<Guid, FreigabeZustand> _freigabeZustaende = new();

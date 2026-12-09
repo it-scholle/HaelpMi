@@ -22,7 +22,12 @@
             <Grid>
                 <TextBlock x:Name="WoerterText" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <TextBlock x:Name="ZeichenText" FontFamily="Consolas" FontSize="17" FontWeight="SemiBold" Visibility="Collapsed" />
-                <ItemsControl x:Name="EmojiListe" Visibility="Collapsed">
+                <ItemsControl x:Name="EmojiListe" Visibility="Collapsed" AutomationProperties.Name="Prüf-Emojis">
+                    <ItemsControl.ItemContainerStyle>
+                        <Style TargetType="ContentPresenter">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                        </Style>
+                    </ItemsControl.ItemContainerStyle>
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel />
