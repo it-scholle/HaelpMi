@@ -137,6 +137,7 @@ internal static class ZweiGeraete
     {
         PruefeLizenz();
         HaelpMiApp.BeendeAlles();
+        VerwirfSignierteKonfiguration();
 
         var config = new SharedConfig { ConfigVersion = version };
         config.AlarmProfiles.Add(new AlarmProfile
@@ -159,6 +160,27 @@ internal static class ZweiGeraete
 
         await HaelpMiApp.StarteAgentAsync();
         await Task.Delay(AgentAnlaufzeit);
+    }
+
+    /// <summary>
+    /// Mit Kundenwurzel gilt nach der ersten signierten Speicherung (Dashboard-Tests T6 ff.) nur noch die signierte Datei;
+    /// eine hier geschriebene shared-config.json würde ignoriert. Der Test setzt deshalb den Zustand vor der ersten
+    /// Signatur wieder her. Der Agent ist beendet, die Datei also nicht in Benutzung.
+    /// </summary>
+    private static void VerwirfSignierteKonfiguration()
+    {
+        for (var versuch = 0; ; versuch++)
+        {
+            try
+            {
+                File.Delete(AppPaths.SignedConfigFilePath);
+                return;
+            }
+            catch (IOException) when (versuch < 20)
+            {
+                Thread.Sleep(250);
+            }
+        }
     }
 
     /// <summary>Ohne gültige Lizenz gilt für User-Geräte Kontingent 0 (LicenseLimitGuard), B könnte weder senden noch empfangen.</summary>
