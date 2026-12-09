@@ -1,4 +1,5 @@
 using HaelpMi.Core.Models;
+using HaelpMi.Core.Vertrauen;
 
 namespace HaelpMi.Core.Konfiguration;
 
@@ -245,4 +246,39 @@ public enum FreigabeZustand
 
     /// <summary>PCs mit Admin-Rechten werden nicht über das Verzeichnis zugelassen; ihre Rolle folgt aus dem Ausweis.</summary>
     AdminGeraet,
+}
+
+/// <summary>Texte der Prüfanzeige (Umschalter „Wörter | Emojis | Zeichen“) und des Info-Fensters im Agent.</summary>
+public static class PruefanzeigeTexte
+{
+    public const string Umschalter = "Darstellung der Prüfwörter";
+
+    public const string Woerter = "Wörter";
+
+    public const string Emojis = "Emojis";
+
+    public const string Zeichen = "Zeichen";
+
+    public const string Pruefwoerter = "Prüfwörter";
+
+    public const string InfoTitel = "Info zu diesem PC";
+
+    public const string InfoErklaerung =
+        "Wenn ein Admin diesen PC zulassen will, liest er Ihnen diese Prüfwörter vor. Sie müssen genau so auf Ihrem Bildschirm stehen.";
+
+    public const string InfoOhneAusweis =
+        "Für diesen PC gibt es noch keine Prüfwörter. Der Alarm funktioniert unverändert. Bitte wenden Sie sich an Ihre IT.";
+
+    public const string Kopieren = "Kopieren";
+
+    public static string Beschriftung(PruefAnsicht ansicht) => ansicht switch
+    {
+        PruefAnsicht.Emojis => Emojis,
+        PruefAnsicht.Zeichen => Zeichen,
+        _ => Woerter,
+    };
+
+    /// <summary>Name der Anzeige für den Screenreader, z. B. „Prüfwörter: Birne, Wolke, …“.</summary>
+    public static string Lesename(Fingerabdruck fingerabdruck, PruefAnsicht ansicht) =>
+        $"{(ansicht == PruefAnsicht.Zeichen ? "Prüfnummer, Ende" : Pruefwoerter)}: {Pruefdarstellung.Sprechtext(fingerabdruck, ansicht)}";
 }
