@@ -1,0 +1,127 @@
+<UserControl x:Class="HaelpMi.UI.Controls.UpdatesTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Reiter „Updates“ (AP 7). Dieses XAML enthält keinen Bildschirmtext: Alles kommt aus UpdateTexts, UpdateAreaView und
+         UpdateAreaDialogs (Core) und wird in UpdatesTab.xaml.cs gesetzt. -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/HaelpMi.UI;component/Styles/ModernStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" x:Name="PageScroll">
+        <StackPanel Margin="10">
+            <Expander x:Name="IntroExpander" Margin="0,0,0,10">
+                <TextBlock x:Name="IntroText" TextWrapping="Wrap" Margin="0,6,0,0" />
+            </Expander>
+
+            <Border x:Name="BannerBorder" Visibility="Collapsed" Margin="0,0,0,10" Padding="12,8" CornerRadius="8"
+                    Background="{StaticResource SubtleBackgroundBrush}" BorderBrush="{StaticResource WarningBrush}" BorderThickness="2">
+                <TextBlock x:Name="BannerText" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </Border>
+
+            <Border Padding="14,12" CornerRadius="8" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1">
+                <StackPanel>
+                    <TextBlock x:Name="TaskTitleText" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" AutomationProperties.HeadingLevel="Level2" />
+                    <DockPanel Margin="0,4,0,0" LastChildFill="True">
+                        <Button x:Name="TaskButton" DockPanel.Dock="Right" Padding="16,7" Margin="12,0,0,0" VerticalAlignment="Top"
+                                Style="{StaticResource AccentButtonStyle}" Click="TaskButton_Click" />
+                        <TextBlock x:Name="TaskText" TextWrapping="Wrap" FontSize="14" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                    </DockPanel>
+                    <ProgressBar x:Name="BusyBar" IsIndeterminate="True" Height="4" Margin="0,8,0,0" Visibility="Collapsed" />
+                    <TextBlock x:Name="FeedbackText" TextWrapping="Wrap" Margin="0,8,0,0" FontWeight="SemiBold" Visibility="Collapsed"
+                               AutomationProperties.LiveSetting="Assertive" />
+                    <Button x:Name="FailedHintButton" Visibility="Collapsed" HorizontalAlignment="Left" Padding="12,4" Margin="0,8,0,0" Click="FailedHintButton_Click" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock x:Name="StatusLine" TextWrapping="Wrap" Margin="0,12,0,0" />
+            <TextBlock x:Name="WhoWhenText" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBlock x:Name="InfoLine" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBlock x:Name="AdminPcsLine" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource TextSecondaryBrush}" />
+
+            <TextBlock x:Name="StepTitleText" FontWeight="SemiBold" Margin="0,12,0,0" AutomationProperties.HeadingLevel="Level2" />
+            <StackPanel x:Name="StepLinesPanel" Margin="0,4,0,0" />
+
+            <Expander x:Name="AllStepsExpander" Margin="0,8,0,0">
+                <StackPanel x:Name="AllStepsPanel" Margin="0,6,0,0" />
+            </Expander>
+
+            <Expander x:Name="TechnicalExpander" Margin="0,4,0,0" IsExpanded="False">
+                <StackPanel Margin="0,6,0,0">
+                    <TextBox x:Name="TechnicalBox" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" MaxHeight="140" VerticalScrollBarVisibility="Auto" />
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <Button x:Name="CopyButton" Padding="10,4" Click="CopyButton_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.Copy}" Width="14" Height="14" Margin="0,0,6,0" Focusable="False" />
+                                <TextBlock x:Name="CopyButtonText" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock x:Name="CopyStatusText" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="{StaticResource TextSecondaryBrush}"
+                                   AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </StackPanel>
+            </Expander>
+
+            <DockPanel Margin="0,16,0,6" LastChildFill="False">
+                <Button x:Name="TrustListButton" DockPanel.Dock="Right" Padding="10,4" Margin="8,0,0,0" Click="TrustListButton_Click" />
+                <Button x:Name="RefreshButton" DockPanel.Dock="Right" Padding="8,4" Click="RefreshButton_Click" />
+                <TextBlock x:Name="PcsTitleText" DockPanel.Dock="Left" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock x:Name="UpdatedAtText" DockPanel.Dock="Left" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+            </DockPanel>
+            <TextBlock x:Name="StaleText" TextWrapping="Wrap" Margin="0,0,0,6" Foreground="{StaticResource TextSecondaryBrush}" Visibility="Collapsed" />
+            <TextBlock x:Name="NoDistributionText" TextWrapping="Wrap" Margin="0,0,0,6" Visibility="Collapsed" />
+
+            <ListView x:Name="PcList" AutomationProperties.LabeledBy="{Binding ElementName=PcsTitleText}" MaxHeight="360" SelectionMode="Single" SelectionChanged="PcList_SelectionChanged"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
+                        <Setter Property="AutomationProperties.Name" Value="{Binding ScreenReader}" />
+                        <Setter Property="ToolTip" Value="{Binding Help}" />
+                        <Setter Property="ToolTipService.IsEnabled" Value="{Binding HasHelp}" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.View>
+                    <GridView x:Name="PcGrid">
+                        <GridViewColumn x:Name="ColPc" Width="170">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="ColRoom" Width="150">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Room}" TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="ColVersion" Width="90">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding VersionText}" />
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="ColState" Width="320">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <DockPanel LastChildFill="False">
+                                        <TextBlock Text="{Binding StateText}" DockPanel.Dock="Left" VerticalAlignment="Center" />
+                                        <Button Content="{Binding SolutionText}" Visibility="{Binding SolutionVisibility}" DockPanel.Dock="Left" Margin="10,0,0,0"
+                                                Padding="8,2" Click="SolutionButton_Click" AutomationProperties.Name="{Binding SolutionText}" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+            <TextBlock x:Name="VersionHelpText" Margin="0,4,0,0" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+            <TextBlock x:Name="PcHelpText" Margin="0,4,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

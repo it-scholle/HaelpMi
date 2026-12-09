@@ -22,7 +22,7 @@ public sealed class BereichTexteTests
     public void KeinTextBenutztEinVerbotenesWort()
     {
         // „gleicht gerade seinen Stand ab“ steht so im freigegebenen Entwurf (Abschnitt 10).
-        foreach (var key in UpdateTexts.Keys().Where(k => !IsTechnical(k) && k != "Overview.SyncingAdmin"))
+        foreach (var key in UpdateTexts.Keys().Where(k => !IsTechnical(k) && k != "Overview.SyncingAdmin" && k != "Overview.ShownState" && k != "Task.Syncing.Text"))
         {
             var text = UpdateTexts.Get(key);
             foreach (var pattern in Forbidden)

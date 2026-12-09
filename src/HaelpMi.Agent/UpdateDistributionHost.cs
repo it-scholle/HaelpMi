@@ -1,7 +1,9 @@
+using System.IO;
 using System.Net;
 using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.Ipc;
 using HaelpMi.Core.Models;
+using HaelpMi.Core.Networking;
 using HaelpMi.Core.Networking.Protocol;
 using HaelpMi.Core.Storage;
 using HaelpMi.Core.UpdateArea;
@@ -51,7 +53,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
     private readonly UpdateDistributionServer _server;
     private readonly ApprovalReconciler _reconciler;
     private readonly DistributionClient _client;
-    private Timer? _recheck;
+    private System.Threading.Timer? _recheck;
     private int _noticeOpen;
 
     public UpdateCoordinator Coordinator { get; }
@@ -87,7 +89,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         _client = new DistributionClient(() => (deps.Deployment.CustomerGroupId, self));
         var gate = new UpdateGate(deps.AlarmActive, TimeProvider.System, new UpdateGateOptions(), Path.Combine(_folder, "gate.json"));
         var isAdminPc = deps.Deployment.Role == Role.Admin;
-        var answerer = new FreshnessAnswerer(signer, Device, () => Device() is { } passport ? AusweisPruefer.Pruefe(passport, anchor)?.Fingerabdruck : null, Approvals, _sync, halt, audit);
+        var answerer = new FreshnessAnswerer(signer, Device, () => Device() is { } passport ? AusweisAuskunft.Fingerabdruck(passport, anchor) : null, Approvals, _sync, halt, audit);
 
         Coordinator = new UpdateCoordinator(new UpdateCoordinatorDeps
         {
@@ -149,7 +151,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
             OwnRoom = () => deps.Settings().RoomName,
             InstalledVersion = deps.InstalledVersion,
             OwnRun = BuildOwnRun,
-            Distributors = () => Device() is { } passport && AusweisPruefer.Pruefe(passport, anchor) is { } checkedPassport ? [checkedPassport.Fingerabdruck] : [],
+            Distributors = () => Device() is { } passport && AusweisAuskunft.Fingerabdruck(passport, anchor) is { } print ? [print] : [],
             StartOwnUpdate = StartOwnUpdateAsync,
             Announce = deps.Announce,
             AdminPcCount = () => isAdminPc ? 1 + AdminPeers().Count : 0,
@@ -332,13 +334,19 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         {
             var model = UpdateNoticeModel.Build(NoticePostponementsLeft(version));
             var window = new UpdateNoticeWindow(model, DateTimeOffset.UtcNow);
-            window.Closed += (_, _) =>
-            {
-                Interlocked.Exchange(ref _noticeOpen, 0);
-                _ = AnswerNoticeAsync(version, window.Choice != UpdateNoticeChoice.UpdateNow);
-            };
             window.Show();
+            _ = AwaitNoticeAsync(version, window);
         });
+    }
+
+    private async Task AwaitNoticeAsync(string version, UpdateNoticeWindow window)
+    {
+        var choice = await window.Completion;
+        Interlocked.Exchange(ref _noticeOpen, 0);
+        if (choice != UpdateNoticeChoice.Closed)
+        {
+            await AnswerNoticeAsync(version, choice == UpdateNoticeChoice.Remind);
+        }
     }
 
     private int NoticePostponementsLeft(string version) => Gate.Decide(version).PostponementsLeft is var left and > 0 ? left : 1;
@@ -357,7 +365,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
 
     private void ScheduleRecheck(TimeSpan after)
     {
-        var old = Interlocked.Exchange(ref _recheck, new Timer(
+        var old = Interlocked.Exchange(ref _recheck, new System.Threading.Timer(
             _ => _ = RunQuietlyAsync(), null, after < TimeSpan.Zero ? TimeSpan.Zero : after, Timeout.InfiniteTimeSpan));
         old?.Dispose();
     }

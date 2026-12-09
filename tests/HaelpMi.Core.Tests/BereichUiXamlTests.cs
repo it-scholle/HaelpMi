@@ -1,0 +1,95 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using HaelpMi.Core.UpdateArea;
+using Xunit;
+
+namespace HaelpMi.Core.Tests;
+
+/// <summary>Prüft am Quelltext, dass die Oberfläche des Bereichs „Updates“ keine eigenen Bildschirmtexte trägt und ihre Texte vorhanden sind.</summary>
+public class BereichUiXamlTests
+{
+    private static readonly string Root = FindRoot();
+    private static readonly XNamespace Presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+
+    private static readonly string[] Dateien =
+    [
+        "src/HaelpMi.UI/Controls/UpdatesTab.xaml",
+        "src/HaelpMi.UI/Windows/UpdateDialogWindow.xaml",
+        "src/HaelpMi.UI/Windows/UpdateImportWindow.xaml",
+        "src/HaelpMi.UI/Windows/UpdateNoticeWindow.xaml",
+        "src/HaelpMi.UI/Windows/UpdateResultToastWindow.xaml",
+    ];
+
+    private static readonly string[] TextAttribute = ["Text", "Content", "Header", "ToolTip", "Title"];
+
+    public static TheoryData<string> XamlDateien() => new(Dateien);
+
+    [Theory]
+    [MemberData(nameof(XamlDateien))]
+    public void Xaml_HatKeineFestenBildschirmtexte(string datei)
+    {
+        var doc = XDocument.Load(Path.Combine(Root, datei));
+        var feste = doc.Descendants()
+            .SelectMany(e => e.Attributes().Where(a => TextAttribute.Contains(a.Name.LocalName) && !a.Value.StartsWith('{') && a.Value.Any(char.IsLetter)))
+            .Select(a => $"{a.Name.LocalName}=\"{a.Value}\"")
+            .ToList();
+        Assert.True(feste.Count == 0, $"{datei}: feste Texte statt UpdateTexts: {string.Join(", ", feste)}");
+    }
+
+    [Theory]
+    [MemberData(nameof(XamlDateien))]
+    public void Xaml_HatKeineHexFarben(string datei) =>
+        Assert.DoesNotMatch(new Regex("#[0-9A-Fa-f]{6,8}\\b"), File.ReadAllText(Path.Combine(Root, datei)));
+
+    [Fact]
+    public void PcListe_HatZugaenglichenNamenUndEintragsnamen()
+    {
+        var doc = XDocument.Load(Path.Combine(Root, Dateien[0]));
+        var liste = doc.Descendants(Presentation + "ListView").Single();
+        Assert.NotNull(liste.Attribute("AutomationProperties.LabeledBy"));
+        Assert.Contains(liste.Descendants(Presentation + "Setter"), s => (string?)s.Attribute("Property") == "AutomationProperties.Name");
+    }
+
+    [Fact]
+    public void Dashboard_BindetNeuenReiterUndKeinenAltenRollout()
+    {
+        var xaml = File.ReadAllText(Path.Combine(Root, "src/HaelpMi.UI/Windows/AdminDashboardWindow.xaml"));
+        var code = File.ReadAllText(Path.Combine(Root, "src/HaelpMi.UI/Windows/AdminDashboardWindow.xaml.cs"));
+        Assert.Contains("<ctl:UpdatesTab x:Name=\"UpdatesTabContent\"", xaml);
+        Assert.DoesNotContain("ReleaseVersionButton", xaml);
+        Assert.DoesNotContain("_heldUpdateRolloutLock", code);
+    }
+
+    [Fact]
+    public void Kopieren_LaeuftNurUeberClipboardCopier()
+    {
+        foreach (var datei in Directory.EnumerateFiles(Path.Combine(Root, "src/HaelpMi.UI"), "Update*.xaml.cs", SearchOption.AllDirectories)
+                     .Append(Path.Combine(Root, "src/HaelpMi.UI/Controls/UpdatesTab.xaml.cs")))
+        {
+            Assert.DoesNotMatch(new Regex("Clipboard\\.(SetText|SetDataObject)"), File.ReadAllText(datei));
+        }
+    }
+
+    [Fact]
+    public void AlleVonDerOberflaecheGenutztenTexteGibtEs()
+    {
+        var schluessel = Directory.EnumerateFiles(Path.Combine(Root, "src/HaelpMi.UI"), "*.cs", SearchOption.AllDirectories)
+            .Where(f => Path.GetFileName(f).StartsWith("Update", StringComparison.Ordinal))
+            .Append(Path.Combine(Root, "src/HaelpMi.UI/Controls/UpdatesTab.xaml.cs"))
+            .SelectMany(f => Regex.Matches(File.ReadAllText(f), "\"((?:Import|Trust|Btn|Technical|Overview|Audit|Intro)\\.[A-Za-z0-9.]+)\"").Select(m => m.Groups[1].Value))
+            .Distinct();
+        var vorhanden = UpdateTexts.Keys().ToHashSet();
+        Assert.All(schluessel, k => Assert.Contains(k, vorhanden));
+    }
+
+    private static string FindRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "HaelpMi.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("HaelpMi.sln nicht gefunden.");
+    }
+}

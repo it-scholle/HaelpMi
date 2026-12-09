@@ -209,7 +209,7 @@
   <data name="Auto.Lead" xml:space="preserve"><value>■ Das Update hat bei {0} nicht geklappt. Der Alarm funktioniert auf allen PCs, und kein weiterer eingeschalteter PC wird aktualisiert.</value></data>
   <data name="Auto.Confirm" xml:space="preserve"><value>Bitte bestätigen Sie das Anhalten. Sonst kann ein ausgeschalteter PC das Update beim Anmelden noch holen.</value></data>
   <data name="Auto.Restart" xml:space="preserve"><value>„Neu starten“ geht nur mit einer neuen Freigabe: Der Knopf „Für alle PCs freigeben“ ist erst bedienbar, wenn dieser PC das Update erfolgreich betreibt.</value></data>
-  <data name="Auto.Cannot" xml:space="preserve"><value>Das Anhalten wird erst bestätigt, wenn Sie den Bereich an einem Admin-PC öffnen.</value></data>
+  <data name="Auto.Cannot" xml:space="preserve"><value>Das Anhalten gilt erst, wenn Sie den Bereich an einem Admin-PC öffnen.</value></data>
   <data name="Resign.Title" xml:space="preserve"><value>Update erneut freigeben</value></data>
   <data name="Resign.Lead" xml:space="preserve"><value>! Der Anbieter hat die Sicherheitsliste geändert (Liste mit Geräten, denen nicht mehr zu trauen ist). Bitte geben Sie Update {0} noch einmal frei. Der Alarm funktioniert auf allen PCs.</value></data>
   <data name="Resign.What" xml:space="preserve"><value>Was ändert sich? Nichts am Update, nur Ihre Freigabe wird erneuert. Bis dahin warten alle PCs, die das Update noch nicht haben. Es gibt keine Frist. Die Aufgabe erscheint bei jedem Öffnen des Bereichs, bis Sie erneut freigeben.</value></data>
