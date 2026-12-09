@@ -237,7 +237,6 @@
   <data name="Notice.Title" xml:space="preserve"><value>HälpMi wird aktualisiert</value></data>
   <data name="Notice.Lead" xml:space="preserve"><value>Der Alarm funktioniert bis dahin. Beim Aktualisieren wird HälpMi kurz beendet und neu gestartet (etwa eine halbe Minute). In dieser Zeit kann dieser PC keinen Alarm auslösen und keinen empfangen. Danach meldet HälpMi unten rechts „HälpMi wurde aktualisiert.“</value></data>
   <data name="Notice.Left" xml:space="preserve"><value>Sie können noch {0} Mal „In 1 Stunde erinnern“ wählen.</value></data>
-  <data name="Notice.LeftOne" xml:space="preserve"><value>Sie können noch 1 Mal „In 1 Stunde erinnern“ wählen.</value></data>
   <data name="Notice.Last" xml:space="preserve"><value>Das ist das letzte Mal. Wenn Sie jetzt wählen, beginnt das Update in 1 Stunde ohne weitere Frage.</value></data>
   <data name="Notice.RemindAt" xml:space="preserve"><value>Erinnerung um {0}</value></data>
   <data name="Notice.UpdateAt" xml:space="preserve"><value>Das Update beginnt um {0}.</value></data>
