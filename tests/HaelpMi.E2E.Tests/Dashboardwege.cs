@@ -339,8 +339,22 @@ internal static class Dashboardwege
 
     private static async Task KlickeZeilenKnopfAsync(DashboardSeite seite, Guid geraet, string name)
     {
-        var knopf = ZeilenElement(seite, geraet,
-            e => e.Properties.ControlType.ValueOrDefault == ControlType.Button && e.Properties.Name.ValueOrDefault == name, $"Knopf „{name}“");
+        // Die Geräteliste baut sich neu auf, sobald das Dashboard einen weiteren PC bemerkt; dann fehlt die Zeile kurz.
+        AutomationElement? gefunden = null;
+        await WarteBisAsync(() =>
+        {
+            try
+            {
+                gefunden = ZeilenElement(seite, geraet,
+                    e => e.Properties.ControlType.ValueOrDefault == ControlType.Button && e.Properties.Name.ValueOrDefault == name, $"Knopf „{name}“");
+                return true;
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
+        }, TimeSpan.FromSeconds(20), $"Knopf „{name}“ in der Zeile von {geraet} nicht gefunden.");
+        var knopf = gefunden!;
         await WarteBisAsync(() => knopf.IsEnabled, TimeSpan.FromSeconds(10), $"Knopf „{name}“ in der Zeile von {geraet} ist gesperrt.");
         seite.Fenster.SetForeground();
         knopf.AsButton().Invoke();
