@@ -264,11 +264,17 @@ internal static class ZweiGeraete
     /// speichert die Anzeige sofort in devices.json, signiert und verteilt aber danach; wer das Dashboard vorher schließt,
     /// verliert die Änderung für alle anderen Geräte.
     /// </summary>
-    public static Task WarteAufSigniertenStatusAsync(Guid geraet, Func<DeviceStatus, bool> erfuellt, string was) =>
-        HaelpMiApp.WarteBisAsync(
+    public static async Task WarteAufSigniertenStatusAsync(Guid geraet, Func<DeviceStatus, bool> erfuellt, string was)
+    {
+        await HaelpMiApp.WarteBisAsync(
             () => LiesConfig()?.DeviceStatus.TryGetValue(geraet, out var status) == true && erfuellt(status),
             TimeSpan.FromSeconds(30),
             () => $"Die signierte Konfiguration von A enthält nach 30 s nicht: {was} (Version {LiesConfig()?.ConfigVersion}, Gerät {geraet}).");
+        // Die Ankündigung an die anderen Geräte geht erst nach dem Speichern raus und ist von außen nicht zu beobachten.
+        await Task.Delay(AnkuendigungsPause);
+    }
+
+    private static readonly TimeSpan AnkuendigungsPause = TimeSpan.FromSeconds(3);
 
     /// <param name="aktiv"><c>true</c> nach dem Aktivieren (kein ForceDisabled), <c>false</c> nach dem Deaktivieren.</param>
     public static Task WarteAufSigniertenStatusAsync(Guid geraet, bool aktiv) =>
