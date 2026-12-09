@@ -81,6 +81,8 @@ Stand: 2026-12-08
 ## Offene Annahmen
 <!-- Jede mit Fundstelle (Datei oder Ticket). Sonst „keine“. -->
 
+- #324 (PR #349): `UpdateDistributionHost` nimmt als „bestätigte PCs“ alle bekannten, nicht deinstallierten PCs, solange das signierte Geräteverzeichnis (#321, PR #341) nicht gemerged ist. Die Version eines PCs im Dashboard gilt als die eigene, wenn der PC sich gemeldet hat und nie als abweichend gemeldet wurde (`DiscoveryService` meldet nur Abweichungen). Der Kontakt des Installationspartners ist ein Pflicht-Platzhalter `[Kontakt Installationspartner]`. Die Optik des Bereichs ist nur im Quelltext geprüft, nicht unter Windows (E2E T47 und Handtest).
+
 - #73 (PR #220): Ursache des Original-Vorfalls (v0.34.1) nicht per Log belegt, Logs gibt es nicht
   mehr. Der Fix behebt die im Code belegten Wege (veraltete Adresse in der laufenden Session,
   Gossip überschreibt direkt gemeldete Adresse, Boot-Call vor Alarm-Port). Andere Ursachen aus dem

@@ -38,3 +38,15 @@ Port **51506/TCP eingehend** muss auf PCs mit Admin-Rolle geöffnet sein. Die Re
 - Ein Gerät, das sich meldet und danach ausfällt, kann die Welle bis zur Meldung oder Neufreigabe aufhalten; eine Frist je Gerät ist eine Entscheidung des Auftraggebers.
 - Meldungs-Sequenz beginnt nach Datenverlust wieder bei 1; das Gerät zählt dann erst nach mehreren Läufen.
 - Die Gegenstelle ist im Abgleich nicht authentifiziert („kein Freigabestand“ gilt als erreicht), Restrisiko laut Plan.
+
+## Bereich „Updates“ im Dashboard (AP 7, #324)
+
+Texte: `src/HaelpMi.Core/UpdateArea/UpdateTexts.resx` (Wortlaut nach `docs/wissen/mockup-updates.md`, Prüfung auf Fachwörter in `BereichTexteTests`).
+Der Dashboard-Prozess spricht nie selbst mit Schlüsseln oder Netz: Er sendet `IpcCommandType.UpdateArea` (JSON `UpdateAreaRequest`) an den Agent und bekommt
+`UpdateAreaReply` zurück. Der Agent (`UpdateDistributionHost`) hält Freigabe, Ablage, Meldungen und signiert mit dem Admin-Schlüssel.
+
+- Aktionen: Update einlesen, Sicherheitsliste einlesen, nur diesen PC aktualisieren, für alle PCs freigeben, Verteilung anhalten, Aktualisieren der Anzeige.
+- Automatisches Anhalten: `WavePolicy.HaltThreshold` (höchstens 3, mindestens 1, sonst 10 % der bestätigten PCs, aufgerundet).
+- Hinweis am PC der Nutzer: `UpdateNoticeWindow`, höchstens dreimal eine Stunde Aufschub, nie während eines Alarms (`AlarmFlowCoordinator.IsAlarmActive`/`AlarmEnded`).
+- Bestätigte PCs: bis das signierte Geräteverzeichnis aus #321 gemerged ist, gelten alle bekannten, nicht deinstallierten PCs (`DeviceListConfirmedDevices`); danach ist nur der Adapter zu tauschen.
+- Ohne Kundenwurzel in der Installation bleibt es beim manuellen Update; der Host wird nicht gebaut.
