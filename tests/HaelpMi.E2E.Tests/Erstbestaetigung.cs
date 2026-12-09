@@ -1,6 +1,7 @@
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Patterns;
+using HaelpMi.Core.Konfiguration;
 using static HaelpMi.E2E.Tests.HaelpMiApp;
 
 namespace HaelpMi.E2E.Tests;
@@ -35,9 +36,11 @@ internal static class Erstbestaetigung
             return;
         }
 
-        foreach (var liste in fenster.FindAllDescendants().Where(e => e.AutomationId.StartsWith(ListePrefix, StringComparison.Ordinal)))
+        // Gezielt je Liste suchen: AutomationId über FindAllDescendants zu lesen wirft bei Elementen ohne die Eigenschaft.
+        foreach (var name in Enum.GetNames<ErstbestaetigungListe>())
         {
-            if (liste.Patterns.ExpandCollapse.PatternOrDefault is { } muster && muster.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
+            var liste = fenster.FindFirstDescendant(cf => cf.ByAutomationId(ListePrefix + name));
+            if (liste?.Patterns.ExpandCollapse.PatternOrDefault is { } muster && muster.ExpandCollapseState.Value != ExpandCollapseState.Expanded)
             {
                 muster.Expand();
             }
