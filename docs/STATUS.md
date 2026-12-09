@@ -56,10 +56,12 @@ Stand: 2026-12-08
 - Signierte Konfiguration mit Deaktivierung (#321, AP 4, #15): Konfiguration, Gerätestatus und Geräteverzeichnis gelten nur mit der
   Signatur eines Admin-Geräts; geprüft beim Empfang und beim Laden von der Platte, Replay- und Konfliktregel (#184),
   signierte Abmeldung bei der Deinstallation, gemischter Betrieb mit 0.46.1. `docs/wissen/signierte-konfiguration.md`.
-  Protokoll von Zulassen und Sperren mit Hash-Kette (#343, Logik und Anzeige-Modell, keine Oberfläche).
-  Offen: Oberfläche (Erste Signatur, Bestätigung neuer Geräte) wartet auf die Abnahme des Mockups
-  `docs/wissen/mockup-signierte-konfiguration.md`; Sammel-E2E (T43 ff. noch nie gelaufen); Zählung bestätigter Geräte in den
-  Update-Wellen baut AP 7 (#324) ein. Rolle `Role` ist weiter Selbstauskunft in Boot-Calls und Lizenzkontingent (AP 11).
+  Protokoll von Zulassen und Sperren mit Hash-Kette (#343). Oberfläche nach dem von Hannes freigegebenen Mockup
+  (`docs/wissen/mockup-signierte-konfiguration.md`): Erstbestätigung, Spalte „Zulassung“ im Geräte-Tab, Zulassen, Sammelzulassung, „Gerät hat sich
+  verändert“, Wieder-Zulassen, Liste aller Änderungen und Info-Fenster im Agent mit Prüfwörtern. Wirkung der Sperre auf Alarme und Einstellungen
+  ist umgesetzt. Offen: Sammel-E2E (T43, T44 und die Fensterfälle T45, T46 noch nie gelaufen); Wortliste der Prüfwörter ist Entwurf und wartet auf
+  die Durchsicht durch Hannes (`docs/wissen/pruefwoerter-liste.md`); Kontakt des Installationspartners im Install-Creator; Zählung bestätigter Geräte
+  in den Update-Wellen baut AP 7 (#324) ein. Rolle `Role` ist weiter Selbstauskunft in Boot-Calls und Lizenzkontingent (AP 11).
 - Anbieter-Signatur und Update-Paket (#322, AP 5): Manifest v2 mit Signaturliste und Brückenversion, Prüfer in `HaelpMi.Core/Updates`,
   stiller Update-Installer `installer/HaelpMi-Update.iss`, Signieren im Install-Creator (Schlüssel aus Vaultwarden) und im
   `HaelpMi.UpdateSigner`, Release-Gate gegen Platzhalterschlüssel. Eingebaut sind **Platzhalter**; echte Update- und Reserveschlüssel
@@ -84,6 +86,13 @@ Stand: 2026-12-08
 
 ## Offene Annahmen
 <!-- Jede mit Fundstelle (Datei oder Ticket). Sonst „keine“. -->
+
+- #321 (PR #341), Fenster: (a) „Erstmals bemerkt am …“ in „Gerät hat sich verändert“ gilt nur für die Zeit, in der das Dashboard geöffnet ist
+  (`AdminDashboardWindow.Freigabe.cs`, `_erstBemerkt`); ein dauerhafter Zeitpunkt bräuchte ein neues signiertes Feld. (b) Ob ein zugelassener PC
+  sich verändert hat, prüft das Dashboard nur beim Öffnen des Geräte-Tabs (ein Abruf je zugelassenem PC, `AktualisiereGemeldeteAsync`), nicht im
+  Leerlauf. (c) Der Kontakt für Kunden ohne eigene IT ist noch nicht hinterlegt (`AdminDashboardContext.SupportKontakt`); bis dahin steht
+  „Der Kontakt Ihres Installationspartners steht in den Unterlagen zur Installation.“ (d) Die Fehlermeldung beim Wieder-Zulassen ist um
+  Alarm-Auswirkung und Lösungsweg ergänzt (AGENTS.md Teil A „Code“ verlangt einen Lösungsweg).
 
 - #73 (PR #220): Ursache des Original-Vorfalls (v0.34.1) nicht per Log belegt, Logs gibt es nicht
   mehr. Der Fix behebt die im Code belegten Wege (veraltete Adresse in der laufenden Session,

@@ -72,7 +72,7 @@ Installationen ohne Kundenwurzel (Test-Installer, die direkt mit ISCC gebaut wur
 - Auf Installationen mit Kundenwurzel gibt es kein Zurückfallen auf unsignierte Konfiguration und keinen Gossip-Status.
 - Die Anzeigekopie `shared-config.json` bleibt, damit Werkzeuge sie lesen können; maßgeblich ist sie nie.
 - Gerätedaten (Override, Deinstallation, Löschen) veröffentlicht der Admin ohne Eintrag in der Änderungshistorie. Zulassen und Sperren haben ein eigenes Protokoll (nächster Abschnitt).
-- Die Oberfläche (Erste Signatur, Bestätigen) ist als Mockup beschrieben und wird nach Abnahme gebaut.
+- Die Oberfläche (Erstbestätigung, Zulassen) ist nach dem freigegebenen Mockup gebaut, siehe Abschnitt „Oberfläche“.
 
 ## Protokoll von Zulassen und Sperren (#343)
 
@@ -108,10 +108,27 @@ Es ist Teil der signierten Konfiguration und nicht in der Form für 0.46.1 entha
   sie trägt, und ein Fehlversuch dürfte sonst jeden Admin-PC Platz im Protokoll kosten. Sie stehen im lokalen Audit-Log
   (`geraetezulassung fehlgeschlagen …`) und als Warnung im Betriebs-Log. Die Meldung „Zulassen fehlgeschlagen“ im Mockup zeigt daher nur den
   lokalen Fehlversuch dieses PCs, nicht den anderer PCs.
-- **Anzeige:** `GeraeteProtokoll.Anzeige(konfiguration)` liefert die Zeilen der Liste aller Änderungen, neueste zuerst, mit Prüfnummern
-  in 4er-Gruppen (`GeraeteProtokollZeile`). Die Oberfläche wird erst nach „Hannes hat freigegeben“ gebaut.
-- **Noch nicht umgesetzt:** Die Wirkung der Sperre (keine Alarme und keine Einstellungen mehr für das Gerät) gehört zu den Fenstern von
-  AP 4; die Logik hält Sperre und Prüfnummer nur fest. „Endgültig löschen“ entfernt die Zulassung weiterhin ohne Protokolleintrag.
+- **Anzeige:** `GeraeteProtokoll.Anzeige(konfiguration)` liefert die Zeilen; `AenderungsListe.Baue` führt sie mit dem Änderungsverlauf zusammen
+  (Reiter „Änderungen“ im Dashboard, Prüfwörter und Prüfnummer je Zeile).
+- **Wirkung der Sperre:** Ein gesperrtes Gerät steht nicht mehr in den Empfängerlisten (`RecipientResolver.OnlyActive`), sein Abruf der
+  Einstellungen wird abgewiesen, und es sendet selbst nicht mehr (Hinweis `SendBlockNotice`). Lücke bis AP 10/11: Ein gesperrtes Gerät nimmt einen
+  Alarm, den ihm jemand trotzdem zusendet, noch an, weil Alarme noch nicht signiert sind. „Endgültig löschen“ entfernt die Zulassung weiterhin
+  ohne Protokolleintrag.
+
+## Oberfläche (Fenster nach dem freigegebenen Mockup)
+
+| Fenster oder Bereich | Code | Hinweis |
+|---|---|---|
+| Erstbestätigung | `ErstbestaetigungWindow` über `ErstbestaetigungDialog`; aufgerufen aus der Config-App vor der ersten Signatur (`ConfigSyncService.ErsteSignaturKonfiguration`) | „Übernehmen“ erst, wenn jede der fünf Listen aufgeklappt war; Fokus auf „Nichts ändern“ |
+| Spalte „Zulassung“, Hinweise, Sammelknopf, Meldungen | `AdminDashboardWindow.Freigabe.cs`, `GeraeteFreigabe`, `FreigabeTexte` | Symbol und Text, Screenreader-Name; Hinweise nennen zuerst die Alarm-Auswirkung |
+| PC zulassen, Gesperrten PC wieder zulassen | `ZulassenWindow` über `ZulassenDialog` und `WiederZulassenDialog` | Zulassen nur bei „Ja, sie stimmt überein.“; Fokus auf dem sicheren Knopf |
+| Sammelzulassung (höchstens 5) | `SammelzulassungWindow` | Knopf erst bedienbar, wenn die Liste bis zum Ende sichtbar war |
+| Gerät hat sich verändert, Neues Gerät zulassen | `GeraetVeraendertWindow`, `NeuesGeraetWindow` | Standardknopf „Gerät sperren“ mit Rückfrage; „Neues Gerät“ nur mit Haken |
+| Info im Agent (HälpMi-Symbol → Info) | `InfoWindow`, `Pruefanzeige` | Umschalter Wörter, Emojis, Zeichen; Wahl in `OwnSettings.PruefAnsicht` |
+
+- Das Dashboard holt den Ausweis eines PCs (`HoleGeraeteschluesselAsync`) beim Öffnen eines Dialogs und für bereits zugelassene PCs beim Öffnen des
+  Geräte-Tabs. Zugelassen wird genau die Prüfnummer, die der Dialog angezeigt hat. Kein Abfragen im Leerlauf.
+- Zulassen, Sperren und Wieder-Zulassen laufen über `ConfigSyncService.PublishDeviceApprovalAsync`; vorher kommt bei Bedarf die Erstbestätigung.
 
 ## Konfliktregel (#184)
 

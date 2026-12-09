@@ -1,9 +1,8 @@
 # Entwurf der Oberfläche: Einstellungen bestätigen und Geräte zulassen (AP 4)
 
-**Status: zur Abnahme durch Hannes (Runde 5: Prüfwörter statt langer Prüfnummer, Erstbestätigung nur einmalig; Stand 08.12.2026).** Das Ticket #321 verlangt, dass die
-Oberfläche vorher als Mockup abgenommen wird. Gebaut ist bisher nur die Logik; die Fenster unten werden erst nach „Hannes hat freigegeben“
-umgesetzt. Alle Bausteine kommen aus dem Design-System (`design/KATALOG.md`), nichts davon wird neu gestaltet. Voraussetzung vor dem
-Fensterbau: Ticket #343 (Protokoll für Zulassen und Sperren).
+**Status: von Hannes freigegeben am 08.12.2026 (Vorgang v-1fa945afe65a, Wahl A); die Fenster sind gebaut (AP 4, #321, PR #341).** Das Mockup
+bleibt verbindlich für Texte, Knöpfe, Standardknöpfe und Reihenfolge; Abweichungen stehen im PR. Alle Bausteine kommen aus dem
+Design-System (`design/KATALOG.md`), nichts davon wird neu gestaltet. Umsetzung: `docs/wissen/signierte-konfiguration.md`, Abschnitt „Oberfläche“.
 
 ## Einleitung (steht ganz oben in jedem Fenster, kurz und mit Beispiel)
 
@@ -449,7 +448,6 @@ Info-Fenster mit Umschalter und Barrierefreiheit 1 Tag, Anpassung der Dialoge di
 - Runde 5 (Anregung Hannes, 08.12.2026): Prüfwörter (6 Wörter, 66 Bit) als Standard statt der 12 Zeichen, Emojis (8, 48 Bit) und Zeichen
   als Umschalter; bei „Gerät hat sich verändert“ zusätzlich die volle Prüfnummer. Die Erstbestätigung ist einmalig. Das Info-Fenster am PC
   mit den Prüfwörtern ist noch zu bauen.
-- Gilt weiter, bis Hannes freigibt: Fenster werden erst danach gebaut.
 
 ## Protokoll in der Logik (#343)
 
