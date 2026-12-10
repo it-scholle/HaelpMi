@@ -15,4 +15,9 @@ public partial class GeraetATests
     [Fact, TestPriority(162), Trait("Bereich", "Bedienung")]
     public Task T34_Einstellungsfenster() =>
         Artefakte.SichereAsync(nameof(T34_Einstellungsfenster), () => Bedienwege.EinstellungenAsync(Role.Admin));
+
+    /// <summary>Reiter „Updates“ im Dashboard (#324).</summary>
+    [Fact, TestPriority(169), Trait("Bereich", "Bedienung")]
+    public Task T48_Dashboard_UpdatesReiter() =>
+        Artefakte.SichereAsync(nameof(T48_Dashboard_UpdatesReiter), Updatebereich.ReiterUndEinleseFensterAsync);
 }

@@ -35,8 +35,16 @@ public enum IpcCommandType
     /// Kombination den Alarm aus und erreicht das Feld nie.
     /// </summary>
     HotkeyCapture,
+
+    /// <summary>
+    /// Bereich „Updates“ im Dashboard (AP 7): <see cref="IpcRequest.Argument"/> trägt eine <c>UpdateAreaRequest</c> als JSON, die Antwort
+    /// in <see cref="IpcResponse.Payload"/> eine <c>UpdateAreaReply</c>. Der Agent hält Schlüssel, Ablage und Netz; Config zeigt nur an.
+    /// </summary>
+    UpdateArea,
 }
 
-public sealed record IpcRequest(IpcCommandType Command);
+/// <param name="Argument">Nutzlast für Befehle, die eine brauchen (JSON); sonst <c>null</c>.</param>
+public sealed record IpcRequest(IpcCommandType Command, string? Argument = null);
 
-public sealed record IpcResponse(bool Success, string? Error = null);
+/// <param name="Payload">Nutzlast der Antwort (JSON); sonst <c>null</c>.</param>
+public sealed record IpcResponse(bool Success, string? Error = null, string? Payload = null);

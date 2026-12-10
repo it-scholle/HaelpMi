@@ -8,6 +8,7 @@ using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.Interop;
 using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Ipc;
+using HaelpMi.Core.UpdateArea;
 using HaelpMi.Core.Vertrauen;
 using HaelpMi.Core.Licensing;
 using HaelpMi.Core.Models;
@@ -446,6 +447,7 @@ public partial class App : System.Windows.Application
         // neue Version dadurch vom Admin-Gerät, statt auf dessen nächsten Boot-Call zu
         // warten. Fire-and-forget, damit das sofortige Speichern bei Feld-Blur nicht auf
         // einen zusätzlichen Netzwerk-Roundtrip wartet.
+        var updateAreaClient = new UpdateAreaClient(ipcClient);
         void NotifyLocalAgentOfConfigChange() => _ = ipcClient.SendAsync(IpcCommandType.Rebroadcast, TimeSpan.FromSeconds(10));
 
         // AP 4 (#321): Auf Installationen mit Kundenwurzel gelten Deaktivierung und „deinstalliert“ nur in der signierten
@@ -571,7 +573,8 @@ public partial class App : System.Windows.Application
             ReleaseLock = (scopeKind, scopeId) => _editLock.Release(scopeKind, scopeId),
             SuspendAlarmHotkeys = () => ipcClient.HoldAsync(IpcCommandType.HotkeyCapture, TimeSpan.FromSeconds(5)),
             ExportUserInstaller = ExportUserInstallerAsync,
-            ListAvailableUpdateVersions = () => new UpdatePackageCacheStore().ListAvailableVersions(),
+            SendUpdateArea = request => updateAreaClient.SendAsync(request),
+            GetSupportContact = () => null,
             GetLicenseStatus = LoadLicense,
             GetPendingLicense = () => LicenseReader.LoadPending(deployment.CustomerGroupId, Convert.FromHexString(deployment.LicensePublicKeyHex)).License,
             ImportLicenseKeyText = keyText => LicenseImporter.ImportFromKeyText(keyText, deployment.CustomerGroupId, Convert.FromHexString(deployment.LicensePublicKeyHex)),

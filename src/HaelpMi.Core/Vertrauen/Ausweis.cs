@@ -34,3 +34,10 @@ public sealed record GepruefterAusweis
 
     internal OeffentlicherSchluessel Schluessel { get; }
 }
+
+/// <summary>Öffentliche Auskunft über einen Ausweis, ohne die Prüfklasse selbst freizugeben.</summary>
+public static class AusweisAuskunft
+{
+    /// <returns>Fingerabdruck des Schlüssels, wenn der Ausweis eine gültige Kette zur Kundenwurzel hat, sonst <c>null</c>.</returns>
+    public static Fingerabdruck? Fingerabdruck(Ausweis ausweis, Vertrauensanker anker) => AusweisPruefer.Pruefe(ausweis, anker)?.Fingerabdruck;
+}

@@ -25,7 +25,7 @@ public sealed class AngenommeneKonfiguration
 
     public KonfigurationsStand Stand { get; }
 
-    internal Geraeteverzeichnis Verzeichnis { get; }
+    public Geraeteverzeichnis Verzeichnis { get; }
 
     /// <summary>Der Admin ist inzwischen gesperrt: Die Konfiguration bleibt in Betrieb, wird aber nicht weitergegeben.</summary>
     public bool UnterzeichnerGesperrt { get; }

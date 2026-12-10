@@ -16,7 +16,7 @@ namespace HaelpMi.Core.Ipc;
 /// </summary>
 public sealed class IpcServer : IAsyncDisposable
 {
-    private readonly Dictionary<IpcCommandType, Func<Task<IpcResponse>>> _handlers = new();
+    private readonly Dictionary<IpcCommandType, Func<IpcRequest, Task<IpcResponse>>> _handlers = new();
     private readonly Dictionary<IpcCommandType, Func<IDisposable>> _holdHandlers = new();
     private readonly string _pipeName;
     private CancellationTokenSource? _cts;
@@ -29,7 +29,10 @@ public sealed class IpcServer : IAsyncDisposable
         On(IpcCommandType.Ping, () => Task.FromResult(new IpcResponse(true)));
     }
 
-    public void On(IpcCommandType command, Func<Task<IpcResponse>> handler) => _handlers[command] = handler;
+    public void On(IpcCommandType command, Func<Task<IpcResponse>> handler) => _handlers[command] = _ => handler();
+
+    /// <summary>Für Befehle mit Nutzlast (<see cref="IpcRequest.Argument"/>).</summary>
+    public void On(IpcCommandType command, Func<IpcRequest, Task<IpcResponse>> handler) => _handlers[command] = handler;
 
     /// <summary>
     /// Befehl, dessen Wirkung an der Verbindung hängt: <paramref name="begin"/> läuft beim Eingang, das Ergebnis wird
@@ -157,7 +160,7 @@ public sealed class IpcServer : IAsyncDisposable
 
         try
         {
-            return await handler();
+            return await handler(request);
         }
         catch (Exception ex)
         {

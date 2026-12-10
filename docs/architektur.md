@@ -61,7 +61,7 @@ Fest, nicht konfigurierbar: eine Änderung erfordert ein Lockstep-Update aller G
 | 51503 | TCP | Vollständige Config abholen |
 | 51504 | TCP | Exklusiv-Edit-Lock ("will editieren") |
 | 51505 | TCP | Alarm-Feedback ("bin unterwegs", Status-Relay) |
-| 51506 | TCP | Signiertes Update-Paket P2P abholen (inaktiv auf `release-1.0-MVP`) |
+| 51506 | TCP | Freigabe, Vertrauensliste, Manifest und Paket von einem Admin-PC abholen, Update-Meldungen; nur Admin-PCs lauschen (Logik `UpdateDistribution`, siehe `docs/wissen/update-verteilung.md`; im Agent noch nicht verdrahtet) |
 | Pipe `HaelpMi.Agent.Ipc` (+ Sitzungs-ID) | lokal | Config/Dashboard ↔ Agent |
 | Pipe `HaelpMi.Agent.AlarmRelay`, `HaelpMi.Agent.AlarmFeedbackRelay` | lokal, sitzungsübergreifend | Weiterleitung zwischen Agent-Instanzen mehrerer Windows-Sitzungen |
 | Pipe `HaelpMi.UpdateService.Ipc` | lokal | Agent ↔ Update-Dienst |

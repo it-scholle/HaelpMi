@@ -42,7 +42,8 @@ internal static class MessageValidation
         (message.PermanentlyRemovedDevices is null || IsPlausible(message.PermanentlyRemovedDevices)) &&
         (message.LicenseKeyText is null || message.LicenseKeyText.Length <= MaxLicenseKeyTextLength) &&
         (message.PendingLicenseKeyText is null || message.PendingLicenseKeyText.Length <= MaxLicenseKeyTextLength) &&
-        (message.SignierteAbmeldung is null || message.SignierteAbmeldung.Length <= MaxSignierteAbmeldungLength);
+        (message.SignierteAbmeldung is null || message.SignierteAbmeldung.Length <= MaxSignierteAbmeldungLength) &&
+        (message.Update is null || message.Update is { ApprovalEpoch: >= 0, ApprovalNumber: >= 0, TrustListNumber: >= 0 });
 
     private static bool IsPlausible(IReadOnlyList<KnownDeviceSummary> knownDevices) =>
         knownDevices.Count <= MaxKnownDevicesCount &&

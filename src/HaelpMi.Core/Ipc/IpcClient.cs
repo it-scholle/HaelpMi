@@ -22,7 +22,10 @@ public sealed class IpcClient
     /// <param name="pipeName">Nur für Tests; sonst die Pipe des Agents in dieser Windows-Sitzung.</param>
     public IpcClient(string? pipeName = null) => _pipeName = pipeName;
 
-    public async Task<IpcResponse> SendAsync(IpcCommandType command, TimeSpan? timeout = null, CancellationToken ct = default)
+    public Task<IpcResponse> SendAsync(IpcCommandType command, TimeSpan? timeout = null, CancellationToken ct = default) =>
+        SendAsync(new IpcRequest(command), timeout, ct);
+
+    public async Task<IpcResponse> SendAsync(IpcRequest request, TimeSpan? timeout = null, CancellationToken ct = default)
     {
         var effectiveTimeout = timeout ?? TimeSpan.FromSeconds(5);
         try
@@ -41,7 +44,6 @@ public sealed class IpcClient
             // Vorfall, siehe HaelpMi.Config/App.xaml.cs.
             await client.ConnectAsync((int)effectiveTimeout.TotalMilliseconds, timeoutCts.Token).ConfigureAwait(false);
 
-            var request = new IpcRequest(command);
             var requestBytes = NetworkSerializer.Encoding.GetBytes(NetworkSerializer.ToJsonLine(request));
             await client.WriteAsync(requestBytes, timeoutCts.Token).ConfigureAwait(false);
             await client.FlushAsync(timeoutCts.Token).ConfigureAwait(false);

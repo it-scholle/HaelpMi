@@ -99,6 +99,8 @@ Stand: 2026-12-08
   „Der Kontakt Ihres Installationspartners steht in den Unterlagen zur Installation.“ (d) Die Fehlermeldung beim Wieder-Zulassen ist um
   Alarm-Auswirkung und Lösungsweg ergänzt (AGENTS.md Teil A „Code“ verlangt einen Lösungsweg).
 
+- #324 (PR #349): Die Version eines PCs im Dashboard gilt als die eigene, wenn der PC sich gemeldet hat und nie als abweichend gemeldet wurde (`DiscoveryService` meldet nur Abweichungen). Der Kontakt des Installationspartners ist ein Pflicht-Platzhalter `[Kontakt Installationspartner]`. Die Optik des Bereichs ist nur im Quelltext geprüft, nicht unter Windows (E2E T48 und Handtest).
+
 - #73 (PR #220): Ursache des Original-Vorfalls (v0.34.1) nicht per Log belegt, Logs gibt es nicht
   mehr. Der Fix behebt die im Code belegten Wege (veraltete Adresse in der laufenden Session,
   Gossip überschreibt direkt gemeldete Adresse, Boot-Call vor Alarm-Port). Andere Ursachen aus dem
@@ -123,6 +125,15 @@ Stand: 2026-12-08
   (Entscheidung 0011).
 - #248: Als Lizenz-ID in der Historie der gebauten Installer gilt die beim Bauen neueste Lizenz des
   Kundenkreises (`KundenDaten.BuildEintragen`); der Installer selbst enthält keine Lizenz.
+- #324 (PR #349): ANNAHME: Bis das Geräteverzeichnis aus #321 gemerged ist, gelten alle Geräte als „bestätigt“
+  (`IConfirmedDevices`); Abgleich gilt als erledigt, wenn kein anderer Admin bekannt ist oder mindestens einer antwortet.
+  Das Anhalten der Verteilung ist lokal ohne Admin-Schlüssel; der Update-Dienst prüft unabhängig. Verdrahtung im Agent und
+  Oberfläche folgen nach Mockup-Freigabe (`docs/wissen/mockup-updates.md`).
+- #324 (PR #349): Die Logik-Lücken aus dem Mockup sind entschieden (PO): Stopp bei 3 Fehlern oder 10 % der bestätigten PCs (L1),
+  Name und Uhrzeit in der signierten Freigabe (L2, Formatänderung vor der ersten Auslieferung, Felder optional beim Lesen), Laufzeit
+  und Fehlerzahl des eigenen PCs als Hinweis mit 30 Minuten (L4). Nicht in 1.0: Meldung „wegen Alarm verschoben“ (L3, Folgeticket 1.1)
+  und eine Frist für die Neubestätigung (L5, bewusst keine). Die Prozent-Schwelle rechnet mit `IConfirmedDevices.Count`; solange das
+  Geräteverzeichnis fehlt, ist die Zahl unbekannt und es gilt nur „3 Fehler“.
 
 ## Bekannte Abweichungen von `AGENTS.md` Teil A
 

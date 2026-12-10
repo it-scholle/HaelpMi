@@ -9,6 +9,7 @@ using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.Interop;
 using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Ipc;
+using HaelpMi.Core.UpdateArea;
 using HaelpMi.Core.Licensing;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Networking;
@@ -96,6 +97,7 @@ public partial class App : System.Windows.Application
     private GlobalHotkey? _hotkey;
     private IpcServer? _ipcServer;
     private AlarmFlowCoordinator? _coordinator;
+    private UpdateDistributionHost? _updateHost;
     private System.Windows.Forms.NotifyIcon? _trayIcon;
     private bool _autostartRegistered = true; // true = kein Registrierungsversuch nötig (unerwarteter leerer executablePath) oder erfolgreich
     private string? _autostartError;
@@ -784,6 +786,7 @@ public partial class App : System.Windows.Application
         _ipcServer.On(IpcCommandType.SelfTest, HandleSelfTestRequestAsync);
         _ipcServer.On(IpcCommandType.LicenseRenewed, HandleLicenseRenewedRequestAsync);
         _ipcServer.On(IpcCommandType.OwnLicenseOverrideChanged, HandleOwnLicenseOverrideChangedRequestAsync);
+        _ipcServer.On(IpcCommandType.UpdateArea, HandleUpdateAreaRequestAsync);
         _ipcServer.OnHold(IpcCommandType.HotkeyCapture, () => _hotkey!.Suspend());
         _ipcServer.Start();
 
@@ -833,7 +836,8 @@ public partial class App : System.Windows.Application
             {
                 var pending = LicenseReader.LoadPending(_deployment.CustomerGroupId, Convert.FromHexString(_deployment.LicensePublicKeyHex)).License;
                 return pending is null ? null : LicenseKeyText.Encode(pending);
-            });
+            },
+            ownUpdateAnnouncementProvider: () => _updateHost?.Announcement());
         _discovery.StartListening();
         _ = _discovery.AnnounceAsync();
 
@@ -896,17 +900,26 @@ public partial class App : System.Windows.Application
         // zusätzlich einen Config-Pull-Trigger, symmetrisch für beide Seiten des Austauschs.
         _discovery.PeerConfigVersionObserved += _configSync.OnPeerConfigVersionObserved;
 
-        // Nutzerwunsch 20.08.2026 ("die 16 soll das Update-Ei und die Update-Pipeline
-        // komplett ignorieren, nur manueller Installer und manuelle Updates"): die
-        // gesamte automatische Update-Verteilung/-Orchestrierung (UpdatePackageDistribution
-        // Service, UpdateSeedImporter, UpdateOrchestrator, Boot-Call-Programmversions-
-        // Abgleich über PeerVersionObserved) läuft auf diesem Vorstellungsversion-Branch
-        // absichtlich nicht mehr mit - weder gebaut/verteilt (Install-Creator/RefreshPayload
-        // Async lässt HaelpMi.UpdateService seither aus, siehe dort) noch hier zur Laufzeit
-        // gestartet. Ein Update dieses Demo-Standes läuft ausschließlich manuell: neuer
-        // Installer-Lauf pro Gerät. HaelpMi.UpdateService/UpdateSigner-Quellcode bleibt im
-        // Repo (bewusst nicht gelöscht, keine unnötig invasive Änderung), wird für diesen
-        // Branch nur nirgends mehr eingebunden/gestartet.
+        // Update-Verteilung (AP 7, #324): Freigabe, Abruf von Admin-PCs und Hinweisfenster. Nur in Installationen mit Kundenwurzel;
+        // sonst bleibt es beim manuellen Update. Ereignisgesteuert, nie ein Takt.
+        _updateHost = UpdateDistributionHost.TryCreate(new UpdateDistributionHostDeps
+        {
+            Deployment = _deployment,
+            Settings = () => _settings,
+            Devices = () => _deviceStore.Load(),
+            AlarmActive = () => _coordinator!.IsAlarmActive,
+            Audit = _auditLog.Append,
+            InstalledVersion = () => LiveIdentityFactory.CurrentProgramVersion,
+            Announce = () => _ = _discovery!.AnnounceAsync(),
+            RunOnUi = action => Dispatcher.BeginInvoke(action),
+        });
+        if (_updateHost is not null)
+        {
+            _discovery.PeerUpdateAnnouncementObserved += (_, info) => _ = _updateHost.OnAnnouncementAsync(info);
+            _discovery.PeerVersionObserved += (_, info) => _updateHost.OnPeerVersionObserved(info.DeviceId, info.ProgramVersion);
+            _coordinator.AlarmBegan += (_, _) => _updateHost.OnAlarmBegan();
+            _coordinator.AlarmEnded += (_, _) => _ = _updateHost.OnAlarmEndedAsync();
+        }
 
         _hotkey = new GlobalHotkey();
         _hotkey.ProfilePressed += OnProfileHotkeyPressed;
@@ -929,6 +942,10 @@ public partial class App : System.Windows.Application
 
         _ = Task.Run(PruefeAusweise);
         _ = Task.Run(MeldeUpdateBereitAsync);
+        if (_updateHost is not null)
+        {
+            _ = Task.Run(_updateHost.StartAsync);
+        }
     }
 
     // Nur nach einem Update: Der Helfer des Update-Dienstes hat diesen Agent gestartet und wartet auf „Bereit“. Ohne seinen
@@ -1212,6 +1229,33 @@ public partial class App : System.Windows.Application
         return ok ? new IpcResponse(true) : new IpcResponse(false, SelfTestFeedback.NotReceived);
     }
 
+    /// <summary>Bereich „Updates“ im Dashboard: Der Agent hält Schlüssel, Ablage und Netz, Config zeigt nur an.</summary>
+    private async Task<IpcResponse> HandleUpdateAreaRequestAsync(IpcRequest request)
+    {
+        if (_updateHost is null)
+        {
+            return new IpcResponse(false, "Diese Installation hat keine Kundenwurzel; Updates laufen hier nur manuell.");
+        }
+
+        UpdateAreaRequest? areaRequest;
+        try
+        {
+            areaRequest = request.Argument is null ? null : UpdateAreaJson.Deserialize<UpdateAreaRequest>(request.Argument);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            areaRequest = null;
+        }
+
+        if (areaRequest is null)
+        {
+            return new IpcResponse(false, "Ungültige Anfrage.");
+        }
+
+        var reply = await _updateHost.Area.HandleAsync(areaRequest, CancellationToken.None);
+        return new IpcResponse(true, Payload: UpdateAreaJson.Serialize(reply));
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         // Ohne explizites Verstecken bleibt ein NotifyIcon nach Prozessende manchmal bis
@@ -1231,6 +1275,7 @@ public partial class App : System.Windows.Application
         _ = _feedbackChannel?.DisposeAsync();
         _ = _configSync?.DisposeAsync();
         _ = _discovery?.DisposeAsync();
+        _ = _updateHost?.DisposeAsync();
         _ = _ipcServer?.DisposeAsync();
 
         if (_ownsSingleInstanceMutex)

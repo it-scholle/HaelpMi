@@ -55,12 +55,13 @@ public sealed class AdminDashboardContext
     public required Func<Task<UserInstallerExportResult>> ExportUserInstaller { get; init; }
 
     /// <summary>
-    /// "Updates"-Tab (Nutzerwunsch 09.08.2026): Versionen, die dieses Gerät bereits lokal
-    /// im P2P-Cache hat (per Auto-Seed aus dem eigenen Installer-Bausatz oder per früherem
-    /// P2P-Pull) und die der Admin daher für einen Rollout freigeben könnte - siehe
-    /// UpdatePackageCacheStore.ListAvailableVersions.
+    /// Bereich „Updates“ (AP 7): schickt eine Anfrage an den Agent (IPC); <c>null</c>, wenn er nicht erreichbar ist. Schlüssel, Ablage
+    /// und Netz bleiben im Agent.
     /// </summary>
-    public required Func<List<string>> ListAvailableUpdateVersions { get; init; }
+    public required Func<HaelpMi.Core.UpdateArea.UpdateAreaRequest, Task<HaelpMi.Core.UpdateArea.UpdateAreaReply?>> SendUpdateArea { get; init; }
+
+    /// <summary>Kontakt des Installationspartners für den Satz „Haben Sie keine eigene IT?“; <c>null</c>, wenn keiner hinterlegt ist.</summary>
+    public required Func<string?> GetSupportContact { get; init; }
 
     /// <summary>
     /// Issue #20: live neu ausgewertet statt gecacht (billiger Dateizugriff + Ed25519-

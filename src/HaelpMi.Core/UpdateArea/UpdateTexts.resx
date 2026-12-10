@@ -1,0 +1,272 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Help.NoIt" xml:space="preserve"><value>Haben Sie keine eigene IT? Dann wenden Sie sich an [Kontakt Installationspartner].</value></data>
+  <data name="Help.NoContact" xml:space="preserve"><value>Der Kontakt Ihres Installationspartners steht in den Unterlagen zur Installation.</value></data>
+  <data name="Help.AskIt" xml:space="preserve"><value>Wenden Sie sich an Ihre IT.</value></data>
+  <data name="Audit.Update" xml:space="preserve"><value>Wird in der Liste aller Änderungen vermerkt (wer, wann, welches Update).</value></data>
+  <data name="Audit.TrustList" xml:space="preserve"><value>Wird in der Liste aller Änderungen vermerkt (wer, wann, Nummer der Liste).</value></data>
+  <data name="Technical.Title" xml:space="preserve"><value>Technische Details (für die IT)</value></data>
+  <data name="Technical.Copy" xml:space="preserve"><value>Kopieren</value></data>
+  <data name="Technical.Copied" xml:space="preserve"><value>Kopiert.</value></data>
+  <data name="Technical.CopyFailed" xml:space="preserve"><value>Kopieren nicht möglich. Markieren Sie den Text und kopieren Sie ihn mit Strg+C.</value></data>
+  <data name="Btn.Import" xml:space="preserve"><value>Update-Dateien einlesen</value></data>
+  <data name="Btn.ThisPc" xml:space="preserve"><value>Nur diesen PC aktualisieren</value></data>
+  <data name="Btn.All" xml:space="preserve"><value>Für alle PCs freigeben</value></data>
+  <data name="Btn.Stop" xml:space="preserve"><value>Verteilung anhalten</value></data>
+  <data name="Btn.ConfirmStop" xml:space="preserve"><value>Anhalten für alle PCs bestätigen</value></data>
+  <data name="Btn.Resign" xml:space="preserve"><value>Erneut freigeben</value></data>
+  <data name="Btn.Nothing" xml:space="preserve"><value>Nichts ändern</value></data>
+  <data name="Btn.Later" xml:space="preserve"><value>Später entscheiden</value></data>
+  <data name="Btn.Remind" xml:space="preserve"><value>In 1 Stunde erinnern</value></data>
+  <data name="Btn.UpdateIn1h" xml:space="preserve"><value>In 1 Stunde aktualisieren</value></data>
+  <data name="Btn.UpdateNow" xml:space="preserve"><value>Jetzt aktualisieren</value></data>
+  <data name="Btn.Retry" xml:space="preserve"><value>Erneut versuchen</value></data>
+  <data name="Btn.Close" xml:space="preserve"><value>Schließen</value></data>
+  <data name="Btn.Choose" xml:space="preserve"><value>Auswählen</value></data>
+  <data name="Btn.ViewFailed" xml:space="preserve"><value>Fehlgeschlagene PCs ansehen</value></data>
+  <data name="Btn.ViewSolution" xml:space="preserve"><value>Lösung ansehen</value></data>
+  <data name="Btn.ImportList" xml:space="preserve"><value>Liste einlesen</value></data>
+  <data name="Btn.ImportTrustList" xml:space="preserve"><value>Sicherheitsliste einlesen</value></data>
+  <data name="Intro.Toggle" xml:space="preserve"><value>Was bedeutet das?</value></data>
+  <data name="Intro.Steps" xml:space="preserve"><value>So läuft ein Update: 1. Update-Dateien einlesen, 2. erst diesen PC aktualisieren, 3. dann für alle PCs freigeben.</value></data>
+  <data name="Intro.Explain" xml:space="preserve"><value>Ein Update ist eine neue Ausgabe von HälpMi (zum Beispiel 1.0.1). Mit der Freigabe erlauben Sie das Update; bei der Verteilung holen sich die PCs es danach selbst, einer nach dem anderen und nie mitten in einem Alarm. Einlesen und Freigeben geht an einem Admin-PC (ein PC, an dem Sie Einstellungen ändern).</value></data>
+  <data name="Intro.AlarmStays" xml:space="preserve"><value>Der Alarm bleibt dabei immer in Betrieb. Klappt es bei einem PC nicht, stellt er den alten Zustand selbst wieder her.</value></data>
+  <data name="Overview.TabHeader" xml:space="preserve"><value>Updates</value></data>
+  <data name="Overview.TaskTitle" xml:space="preserve"><value>Was jetzt zu tun ist:</value></data>
+  <data name="Overview.NothingToDo" xml:space="preserve"><value>Nichts zu tun.</value></data>
+  <data name="Overview.AlarmWorks" xml:space="preserve"><value>Der Alarm funktioniert auf allen PCs.</value></data>
+  <data name="Overview.HaveUpdate" xml:space="preserve"><value>{0} von {1} PCs haben das Update.</value></data>
+  <data name="Overview.StepOf" xml:space="preserve"><value>Schritt {0} von 3: {1}</value></data>
+  <data name="Overview.Step1" xml:space="preserve"><value>Update-Dateien einlesen</value></data>
+  <data name="Overview.Step2" xml:space="preserve"><value>Nur diesen PC aktualisieren</value></data>
+  <data name="Overview.Step3" xml:space="preserve"><value>Für alle PCs freigeben</value></data>
+  <data name="Overview.AllSteps" xml:space="preserve"><value>Alle Schritte ansehen</value></data>
+  <data name="Overview.StepDone1" xml:space="preserve"><value>1 eingelesen ✔</value></data>
+  <data name="Overview.StepDone2" xml:space="preserve"><value>2 dieser PC ✔</value></data>
+  <data name="Overview.StepDone3" xml:space="preserve"><value>3 für alle PCs freigegeben ✔</value></data>
+  <data name="Overview.Step1Reason" xml:space="preserve"><value>Erst nach dem Einlesen möglich.</value></data>
+  <data name="Overview.Step3Reason" xml:space="preserve"><value>Erst möglich, wenn dieser PC das Update erfolgreich betreibt.</value></data>
+  <data name="Overview.OwnRuns" xml:space="preserve"><value>Dieser PC ({0}, {1}) läuft seit {2} mit dem Update {3}, ohne Fehler.</value></data>
+  <data name="Overview.OwnRunsErrors" xml:space="preserve"><value>Dieser PC ({0}, {1}) läuft seit {2} mit dem Update {3}; seitdem gab es {4} Fehler im Protokoll.</value></data>
+  <data name="Overview.OwnRunsUnknown" xml:space="preserve"><value>Dieser PC ({0}, {1}) betreibt das Update {2}. Seit wann, ist nicht bekannt.</value></data>
+  <data name="Overview.ButtonRule" xml:space="preserve"><value>Der Knopf ist frei, sobald dieser PC das Update erfolgreich betreibt; 30 Minuten ohne Fehler sind eine Empfehlung, kein Zwang.</value></data>
+  <data name="Overview.PcsTitle" xml:space="preserve"><value>PCs</value></data>
+  <data name="Overview.UpdatedAt" xml:space="preserve"><value>zuletzt aktualisiert um {0}</value></data>
+  <data name="Overview.ShownState" xml:space="preserve"><value>Angezeigt wird der Stand von {0}</value></data>
+  <data name="Overview.ColPc" xml:space="preserve"><value>PC</value></data>
+  <data name="Overview.ColRoom" xml:space="preserve"><value>Raum</value></data>
+  <data name="Overview.ColUpdate" xml:space="preserve"><value>Update</value></data>
+  <data name="Overview.ColState" xml:space="preserve"><value>Zustand</value></data>
+  <data name="Overview.UpdateColumnHelp" xml:space="preserve"><value>Die Nummer zeigt, wie neu die Software ist.</value></data>
+  <data name="Overview.UnknownVersion" xml:space="preserve"><value>–</value></data>
+  <data name="Overview.NoDistribution" xml:space="preserve"><value>Keine Verteilung aktiv.</value></data>
+  <data name="Overview.NotAdminHint" xml:space="preserve"><value>Einlesen und Freigeben geht nur an einem Admin-PC.</value></data>
+  <data name="Overview.HaltedBanner" xml:space="preserve"><value>■ Die Verteilung ist angehalten.</value></data>
+  <data name="Overview.AutoHaltedBanner" xml:space="preserve"><value>■ Die Verteilung wurde von selbst angehalten.</value></data>
+  <data name="Overview.AdminPcsAvailable" xml:space="preserve"><value>Verfügbar auf {0} Admin-PCs</value></data>
+  <data name="Overview.SyncingAdmin" xml:space="preserve"><value>Dieser PC gleicht gerade seinen Stand ab. Der Alarm funktioniert unverändert. Schalten Sie einen weiteren Admin-PC ein.</value></data>
+  <data name="Overview.Loading" xml:space="preserve"><value>Wird geladen …</value></data>
+  <data name="Overview.Refresh" xml:space="preserve"><value>Aktualisieren</value></data>
+  <data name="Overview.ServiceNote" xml:space="preserve"><value>Der Update-Dienst (das Hintergrundprogramm, das Updates einspielt) antwortet nicht. Der Alarm funktioniert unverändert. Wenden Sie sich an Ihre IT.</value></data>
+  <data name="Task.Import.Text" xml:space="preserve"><value>Lesen Sie die Update-Dateien ein, die Sie vom Installationspartner bekommen haben.</value></data>
+  <data name="Task.ThisPc.Text" xml:space="preserve"><value>Spielen Sie das Update zuerst nur auf diesem PC ein.</value></data>
+  <data name="Task.All.Text" xml:space="preserve"><value>Das Update läuft auf diesem PC einwandfrei. Geben Sie es für alle PCs frei.</value></data>
+  <data name="Task.Running.Text" xml:space="preserve"><value>Nichts zu tun. Die PCs aktualisieren sich nacheinander.</value></data>
+  <data name="Task.AutoHalted.Text" xml:space="preserve"><value>Die Verteilung wurde von selbst angehalten. Bitte bestätigen Sie das Anhalten.</value></data>
+  <data name="Task.Resign.Text" xml:space="preserve"><value>Bitte geben Sie das Update erneut frei (Sicherheitsliste geändert).</value></data>
+  <data name="Task.NoAdmin.Text" xml:space="preserve"><value>Nichts zu tun. Einlesen und Freigeben geht nur an einem Admin-PC.</value></data>
+  <data name="Task.Conflict.Text" xml:space="preserve"><value>Zwei Admins haben fast gleichzeitig freigegeben. Bitte geben Sie das Update noch einmal frei.</value></data>
+  <data name="Task.Syncing.Text" xml:space="preserve"><value>Dieser PC gleicht gerade seinen Stand ab. Warten Sie kurz oder schalten Sie einen weiteren Admin-PC ein.</value></data>
+  <data name="Task.ThisPcRunning.Text" xml:space="preserve"><value>Das Update wird gerade auf diesem PC eingespielt. Das dauert etwa eine halbe Minute.</value></data>
+  <data name="State.Current" xml:space="preserve"><value>✔ aktuell</value></data>
+  <data name="State.Pending" xml:space="preserve"><value>⏳ noch nicht dran</value></data>
+  <data name="State.Offline" xml:space="preserve"><value>⏻ ausgeschaltet</value></data>
+  <data name="State.AlarmRunning" xml:space="preserve"><value>🔔 Alarm läuft, später</value></data>
+  <data name="State.Failed" xml:space="preserve"><value>! fehlgeschlagen</value></data>
+  <data name="State.Halted" xml:space="preserve"><value>■ angehalten</value></data>
+  <data name="State.NotConfirmed" xml:space="preserve"><value>◌ nicht zugelassen</value></data>
+  <data name="State.CurrentName" xml:space="preserve"><value>aktuell: Der PC hat das freigegebene Update.</value></data>
+  <data name="State.PendingName" xml:space="preserve"><value>noch nicht dran: Der PC kommt später an die Reihe.</value></data>
+  <data name="State.OfflineName" xml:space="preserve"><value>ausgeschaltet: Der PC hat sich seit der Freigabe nicht gemeldet.</value></data>
+  <data name="State.AlarmRunningName" xml:space="preserve"><value>Alarm läuft, später: Das Update beginnt nach dem Alarm.</value></data>
+  <data name="State.FailedName" xml:space="preserve"><value>fehlgeschlagen: Das Update hat auf diesem PC nicht geklappt.</value></data>
+  <data name="State.HaltedName" xml:space="preserve"><value>angehalten: Dieser PC bekommt das Update nicht mehr.</value></data>
+  <data name="State.NotConfirmedName" xml:space="preserve"><value>nicht zugelassen: Der PC bekommt das Update zuletzt.</value></data>
+  <data name="State.PendingHelp" xml:space="preserve"><value>Der PC kommt später an die Reihe (alle PCs aktualisieren sich nacheinander). Hier ist nichts zu tun.</value></data>
+  <data name="State.OfflineHelp" xml:space="preserve"><value>Der PC hat sich seit der Freigabe nicht gemeldet. Er aktualisiert sich von selbst bei der nächsten Anmeldung; er hält die Verteilung nicht auf und muss nicht eingeschaltet werden.</value></data>
+  <data name="State.AlarmHelp" xml:space="preserve"><value>Auf dem PC läuft gerade ein Alarm. Das Update beginnt danach von selbst. Hier ist nichts zu tun.</value></data>
+  <data name="State.NotConfirmedHelp" xml:space="preserve"><value>Der Admin hat diesen PC noch nicht zugelassen. Er bekommt das Update zuletzt. Was Sie tun: den PC im Fenster „Geräte zulassen“ zulassen; danach steht er wie alle anderen PCs in der Liste.</value></data>
+  <data name="State.HaltedHelp" xml:space="preserve"><value>Die Verteilung ist angehalten, dieser PC bekommt das Update nicht mehr.</value></data>
+  <data name="Who.Released" xml:space="preserve"><value>Freigegeben von {0} am {1} um {2}.</value></data>
+  <data name="Who.ReleasedThisPc" xml:space="preserve"><value>Nur für diesen PC freigegeben von {0} am {1} um {2}.</value></data>
+  <data name="Who.Stopped" xml:space="preserve"><value>Angehalten von {0} am {1} um {2}.</value></data>
+  <data name="Who.AutoHalted" xml:space="preserve"><value>Von selbst angehalten am {0} um {1} (bei {2} PCs hat das Update nicht geklappt).</value></data>
+  <data name="Who.AutoHaltedOne" xml:space="preserve"><value>Von selbst angehalten am {0} um {1} (bei 1 PC hat das Update nicht geklappt).</value></data>
+  <data name="Who.AutoHaltedDialog" xml:space="preserve"><value>Von selbst angehalten am {0} um {1}.</value></data>
+  <data name="Tech.Approval" xml:space="preserve"><value>Freigabe: Nummer {0}, Sicherheitsliste {1}, {2}</value></data>
+  <data name="Tech.TrustList" xml:space="preserve"><value>Sicherheitsliste: Nummer {0}</value></data>
+  <data name="Tech.OwnFiles" xml:space="preserve"><value>Update-Dateien dieses PCs: {0}, {1} Byte</value></data>
+  <data name="Tech.Checksum" xml:space="preserve"><value>Prüfsumme: {0}</value></data>
+  <data name="Tech.AdminPcs" xml:space="preserve"><value>Admin-PCs: {0}</value></data>
+  <data name="Tech.LastReport" xml:space="preserve"><value>{0}: {1}, gemeldet am {2}</value></data>
+  <data name="Tech.None" xml:space="preserve"><value>keine</value></data>
+  <data name="Import.Title" xml:space="preserve"><value>Update einlesen</value></data>
+  <data name="Import.Lead" xml:space="preserve"><value>Dabei ändert sich auf keinem PC etwas. Der Alarm funktioniert unverändert.</value></data>
+  <data name="Import.Explain" xml:space="preserve"><value>Die Update-Dateien bekommen Sie von Ihrem Installationspartner. Wählen Sie beide Dateien aus:</value></data>
+  <data name="Import.File1" xml:space="preserve"><value>Datei 1, Programmdatei des Updates:</value></data>
+  <data name="Import.File1Example" xml:space="preserve"><value>(Beispiel: HaelpMi-Update-1.0.1.exe)</value></data>
+  <data name="Import.File2" xml:space="preserve"><value>Datei 2, Echtheitsdatei des Anbieters:</value></data>
+  <data name="Import.File2Example" xml:space="preserve"><value>(Beispiel: HaelpMi-Update-1.0.1.manifest)</value></data>
+  <data name="Import.NoFiles" xml:space="preserve"><value>Keine Update-Dateien? Fragen Sie Ihre IT.</value></data>
+  <data name="Import.Checking" xml:space="preserve"><value>Die Dateien werden geprüft …</value></data>
+  <data name="Import.Ok" xml:space="preserve"><value>✔ Die Dateien stammen vom Anbieter und gehören zusammen (Update {0}).</value></data>
+  <data name="Import.Bridge.Title" xml:space="preserve"><value>Zwischen-Update</value></data>
+  <data name="Import.Bridge.Explain" xml:space="preserve"><value>Dieses Update braucht ein älteres Update als Zwischenschritt (das Zwischen-Update, zum Beispiel {0}). Wählen Sie dafür zwei weitere Dateien aus:</value></data>
+  <data name="Import.Bridge.Missing" xml:space="preserve"><value>Sehr alte PCs bleiben auf ihrem Update, bis Sie das Zwischen-Update einlesen. Der Alarm funktioniert dort weiter.</value></data>
+  <data name="Import.Fail.Mismatch" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Die beiden Dateien gehören nicht zum selben Update. Laden Sie beide noch einmal herunter oder fragen Sie Ihren Installationspartner.</value></data>
+  <data name="Import.Fail.Invalid" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Diese Datei wurde nicht angenommen, weil sie nicht vom Anbieter stammt oder beschädigt ist. Laden Sie sie noch einmal herunter. Klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>
+  <data name="Import.Fail.Different" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Für dieses Update liegen schon andere Dateien vor, es wurde nichts geändert. Wenden Sie sich an Ihre IT.</value></data>
+  <data name="Import.Fail.Io" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Die Dateien konnten nicht abgelegt werden (zu wenig Platz oder kein Zugriff). Schaffen Sie Platz oder wenden Sie sich an Ihre IT.</value></data>
+  <data name="Import.Fail.NotAdmin" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Einlesen geht nur an einem Admin-PC und im Windows-Konto, das bei der Installation als Admin festgelegt wurde (zum Beispiel Verwaltung\admin). Wenden Sie sich an Ihre IT.</value></data>
+  <data name="Import.Fail.Unreachable" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Der HälpMi-Hintergrunddienst auf diesem PC antwortet nicht. Starten Sie den PC neu. Klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>
+  <data name="Import.Reason.Signature" xml:space="preserve"><value>Unterschrift ungültig</value></data>
+  <data name="Import.Reason.Size" xml:space="preserve"><value>Größe weicht ab</value></data>
+  <data name="Import.Reason.Other" xml:space="preserve"><value>Datei nicht lesbar oder unbekannt</value></data>
+  <data name="Import.Imported" xml:space="preserve"><value>✔ Update {0} wurde eingelesen. Auf keinem PC hat sich etwas geändert.</value></data>
+  <data name="ThisPc.Title" xml:space="preserve"><value>Zuerst nur diesen PC aktualisieren</value></data>
+  <data name="ThisPc.Lead" xml:space="preserve"><value>Der Alarm bleibt auf allen anderen PCs unverändert in Betrieb. Auf diesem PC ({0}, {1}) dauert das Einspielen etwa eine halbe Minute; in dieser Zeit kann er keinen Alarm auslösen. Klappt etwas nicht, stellt er den alten Zustand selbst wieder her.</value></data>
+  <data name="ThisPc.NoRelease" xml:space="preserve"><value>Danach gibt es noch keine Freigabe für andere PCs.</value></data>
+  <data name="ThisPc.NotSaved" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Ihre Freigabe wurde nicht gespeichert. Öffnen Sie das Dashboard mit dem Windows-Konto, das bei der Installation als Admin festgelegt wurde (zum Beispiel Verwaltung\admin), oder wenden Sie sich an Ihre IT.</value></data>
+  <data name="ThisPc.AlarmNow" xml:space="preserve"><value>Auf diesem PC läuft gerade ein Alarm. Das Update wird danach eingespielt.</value></data>
+  <data name="ThisPc.Progress.Download" xml:space="preserve"><value>Update wird heruntergeladen</value></data>
+  <data name="ThisPc.Progress.Install" xml:space="preserve"><value>Update wird eingespielt</value></data>
+  <data name="ThisPc.Progress.Check" xml:space="preserve"><value>Update wird geprüft</value></data>
+  <data name="ThisPc.Started" xml:space="preserve"><value>Das Update wird jetzt auf diesem PC eingespielt. HälpMi wird dabei kurz beendet und startet von selbst neu.</value></data>
+  <data name="ThisPc.Refused" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Das Update wurde noch nicht eingespielt ({0}). Sie können es erneut versuchen. Klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>
+  <data name="ThisPc.Refused.Service" xml:space="preserve"><value>der Update-Dienst (das Hintergrundprogramm, das Updates einspielt) antwortet nicht</value></data>
+  <data name="ThisPc.Refused.Failed" xml:space="preserve"><value>dieses Update hat auf diesem PC schon einmal nicht geklappt</value></data>
+  <data name="ThisPc.Refused.Other" xml:space="preserve"><value>der Update-Dienst hat es abgelehnt</value></data>
+  <data name="ThisPc.Failed.Title" xml:space="preserve"><value>Dieser PC: Update hat nicht geklappt</value></data>
+  <data name="ThisPc.Failed.Lead" xml:space="preserve"><value>! Der alte Zustand ist wieder da; der Alarm funktioniert auf diesem PC und auf allen anderen. Es wurde nichts an andere PCs verteilt.</value></data>
+  <data name="ThisPc.Failed.What" xml:space="preserve"><value>Was Sie tun können: Starten Sie diesen PC neu und prüfen Sie, ob HälpMi läuft. Dieser PC versucht dasselbe Update nicht noch einmal. Wenden Sie sich an Ihre IT und bitten Sie den Installationspartner um ein neues Update.</value></data>
+  <data name="ThisPc.Failed.Next" xml:space="preserve"><value>Sobald Sie neue Update-Dateien haben: Lesen Sie diese neuen Dateien ein und beginnen Sie wieder mit Schritt 2.</value></data>
+  <data name="All.Title" xml:space="preserve"><value>Für alle PCs freigeben</value></data>
+  <data name="All.Irreversible" xml:space="preserve"><value>! Nicht umkehrbar: PCs, die das Update schon haben, behalten es. Anhalten stoppt nur PCs, die es noch nicht haben.</value></data>
+  <data name="All.Lead" xml:space="preserve"><value>Der Alarm bleibt auf allen PCs in Betrieb. Alle {0} PCs holen sich Update {1} selbst, nacheinander und nie mitten in einem Alarm. Die Verteilung hält von selbst an, sobald das Update bei {2} nicht geklappt hat.</value></data>
+  <data name="All.PcsOne" xml:space="preserve"><value>1 PC</value></data>
+  <data name="All.PcsMany" xml:space="preserve"><value>{0} PCs</value></data>
+  <data name="All.WhenHalts" xml:space="preserve"><value>Wann hält die Verteilung an?</value></data>
+  <data name="All.HaltsTable" xml:space="preserve"><value>Zugelassene PCs → die Verteilung hält an, sobald das Update bei dieser Zahl von PCs nicht geklappt hat:</value></data>
+  <data name="All.HaltsRow1" xml:space="preserve"><value>1 bis 10 → 1 PC</value></data>
+  <data name="All.HaltsRow2" xml:space="preserve"><value>11 bis 20 → 2 PCs</value></data>
+  <data name="All.HaltsRow3" xml:space="preserve"><value>ab 21 → 3 PCs</value></data>
+  <data name="All.HaltsExample" xml:space="preserve"><value>Beispiel (wie im Dialog): Bei {0} zugelassenen PCs hält die Verteilung an, sobald das Update bei {1} nicht geklappt hat.</value></data>
+  <data name="All.OwnRun" xml:space="preserve"><value>So lief das Update auf diesem PC ({0}):</value></data>
+  <data name="All.OwnRunLine" xml:space="preserve"><value>✔ läuft seit {0}   ✔ {1} Fehler</value></data>
+  <data name="All.OwnRunUnknown" xml:space="preserve"><value>Seit wann das Update auf diesem PC läuft, ist nicht bekannt.</value></data>
+  <data name="All.Confirmed" xml:space="preserve"><value>{0} PCs sind zugelassen, {1} noch nicht. Auch die {1} bekommen das Update; sie kommen zuletzt dran (zulassen im Fenster „Geräte zulassen“).</value></data>
+  <data name="All.ConfirmedOne" xml:space="preserve"><value>{0} PCs sind zugelassen, 1 noch nicht. Auch dieser 1 PC bekommt das Update; er kommt zuletzt dran (zulassen im Fenster „Geräte zulassen“).</value></data>
+  <data name="All.Recommend" xml:space="preserve"><value>⏳ Wir empfehlen, mindestens 30 Minuten fehlerfreien Betrieb abzuwarten, bevor Sie für alle PCs freigeben.</value></data>
+  <data name="All.Bridge" xml:space="preserve"><value>Sehr alte PCs bekommen erst {0} und danach {1}.</value></data>
+  <data name="All.Failed" xml:space="preserve"><value>✖ Die Freigabe wurde nicht gespeichert. Es wird nichts verteilt. Der Alarm funktioniert unverändert. Versuchen Sie es noch einmal; klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>
+  <data name="All.Failed.NotUpdated" xml:space="preserve"><value>✖ Die Freigabe wurde nicht gespeichert, weil dieser PC das Update noch nicht erfolgreich betreibt. Es wird nichts verteilt. Der Alarm funktioniert unverändert.</value></data>
+  <data name="All.Disabled" xml:space="preserve"><value>Erst möglich, wenn dieser PC das Update erfolgreich betreibt.</value></data>
+  <data name="All.WhatStopDoes" xml:space="preserve"><value>Anhalten stoppt die Verteilung für alle PCs, die das Update noch nicht haben. PCs, die es schon haben, behalten es; es gibt keine Möglichkeit, ein eingespieltes Update zurückzunehmen. Wer ein Update nicht mehr will, braucht vom Installationspartner ein neues.</value></data>
+  <data name="All.NoReentry" xml:space="preserve"><value>Ein PC, bei dem das Update nicht geklappt hat, versucht dasselbe Update nicht noch einmal. Er bekommt erst das nächste Update (neue Update-Dateien einlesen und wieder freigeben).</value></data>
+  <data name="All.OfflineNote" xml:space="preserve"><value>Ausgeschaltete PCs aktualisieren sich bei der nächsten Anmeldung; niemand muss sie extra einschalten.</value></data>
+  <data name="All.Done" xml:space="preserve"><value>✔ Das Update {0} ist für alle PCs freigegeben. Die PCs aktualisieren sich jetzt nacheinander.</value></data>
+  <data name="Stop.Title" xml:space="preserve"><value>Verteilung anhalten</value></data>
+  <data name="Stop.Lead" xml:space="preserve"><value>Der Alarm läuft auf allen PCs weiter. Kein weiterer PC wird aktualisiert; PCs, die das Update schon haben, behalten es.</value></data>
+  <data name="Stop.Restart" xml:space="preserve"><value>! Neu starten geht nur mit einer neuen Freigabe und dauert etwa 15 Minuten plus etwa eine halbe Minute je PC (Richtwerte).</value></data>
+  <data name="Stop.Failed" xml:space="preserve"><value>✖ Das Anhalten wurde nicht gespeichert. Der Alarm funktioniert unverändert. Versuchen Sie es noch einmal; klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>
+  <data name="Stop.Done" xml:space="preserve"><value>■ Die Verteilung ist angehalten. Kein weiterer PC wird aktualisiert.</value></data>
+  <data name="Auto.Title" xml:space="preserve"><value>Verteilung von selbst angehalten</value></data>
+  <data name="Auto.Lead" xml:space="preserve"><value>■ Das Update hat bei {0} nicht geklappt. Der Alarm funktioniert auf allen PCs, und kein weiterer eingeschalteter PC wird aktualisiert.</value></data>
+  <data name="Auto.Confirm" xml:space="preserve"><value>Bitte bestätigen Sie das Anhalten. Sonst kann ein ausgeschalteter PC das Update beim Anmelden noch holen.</value></data>
+  <data name="Auto.Restart" xml:space="preserve"><value>„Neu starten“ geht nur mit einer neuen Freigabe: Der Knopf „Für alle PCs freigeben“ ist erst bedienbar, wenn dieser PC das Update erfolgreich betreibt.</value></data>
+  <data name="Auto.Cannot" xml:space="preserve"><value>Das Anhalten gilt erst, wenn Sie den Bereich an einem Admin-PC öffnen.</value></data>
+  <data name="Resign.Title" xml:space="preserve"><value>Update erneut freigeben</value></data>
+  <data name="Resign.Lead" xml:space="preserve"><value>! Der Anbieter hat die Sicherheitsliste geändert (Liste mit Geräten, denen nicht mehr zu trauen ist). Bitte geben Sie Update {0} noch einmal frei. Der Alarm funktioniert auf allen PCs.</value></data>
+  <data name="Resign.What" xml:space="preserve"><value>Was ändert sich? Nichts am Update, nur Ihre Freigabe wird erneuert. Bis dahin warten alle PCs, die das Update noch nicht haben. Es gibt keine Frist. Die Aufgabe erscheint bei jedem Öffnen des Bereichs, bis Sie erneut freigeben.</value></data>
+  <data name="Resign.Failed" xml:space="preserve"><value>✖ Die Freigabe wurde nicht erneuert. Der Alarm funktioniert unverändert. Versuchen Sie es noch einmal; klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>
+  <data name="Resign.Done" xml:space="preserve"><value>✔ Das Update {0} ist erneut freigegeben.</value></data>
+  <data name="Solution.Title" xml:space="preserve"><value>{0} ({1}): Update hat nicht geklappt</value></data>
+  <data name="Solution.Lead" xml:space="preserve"><value>Der Alarm funktioniert auf diesem PC. Der alte Zustand (Update {0}) ist wieder da.</value></data>
+  <data name="Solution.LeadUnknown" xml:space="preserve"><value>Der Alarm funktioniert auf diesem PC. Der alte Zustand ist wieder da.</value></data>
+  <data name="Solution.WhatHappened" xml:space="preserve"><value>Was passiert ist:</value></data>
+  <data name="Solution.WhatToDo" xml:space="preserve"><value>Was Sie tun können:</value></data>
+  <data name="Solution.NotAgain" xml:space="preserve"><value>Dieser PC versucht dasselbe Update nicht noch einmal. Er bekommt erst das nächste Update.</value></data>
+  <data name="Solution.HowBack" xml:space="preserve"><value>Wie kommt der PC wieder in die Verteilung? Von selbst nicht, ein Neustart ändert daran nichts. Sobald Sie neue Update-Dateien einlesen und freigeben, bekommt er das neue Update wie alle anderen PCs. Auch ohne dieses läuft HälpMi auf dem PC weiter, mit dem alten Zustand.</value></data>
+  <data name="Solution.ErrorCode" xml:space="preserve"><value>Fehlercode: {0}</value></data>
+  <data name="Solution.ReportedAt" xml:space="preserve"><value>gemeldet am {0}</value></data>
+  <data name="Fail.Selftest" xml:space="preserve"><value>Das Update wurde eingespielt, aber das Programm startete danach nicht richtig. Der alte Zustand ist wieder da; der Alarm funktioniert. Starten Sie den PC neu.</value></data>
+  <data name="Fail.Selftest.Code" xml:space="preserve"><value>Prüfung nach dem Update fehlgeschlagen</value></data>
+  <data name="Fail.Timeout" xml:space="preserve"><value>Das Update dauerte zu lange. Der alte Zustand ist wieder da; der Alarm funktioniert. Prüfen Sie, ob der PC ausgelastet ist oder ein Virenscanner das Update bremst.</value></data>
+  <data name="Fail.Timeout.Code" xml:space="preserve"><value>Zeitüberschreitung</value></data>
+  <data name="Fail.Changed" xml:space="preserve"><value>Die Update-Datei auf diesem PC war beschädigt. Es wurde nichts verändert. Die Datei wird beim nächsten Versuch neu geholt.</value></data>
+  <data name="Fail.Changed.Code" xml:space="preserve"><value>Update-Datei verändert</value></data>
+  <data name="Fail.Interrupted" xml:space="preserve"><value>Das Update wurde unterbrochen, zum Beispiel durch Ausschalten. Der alte Zustand ist wieder da. Lassen Sie den PC bei einem neuen Versuch eingeschaltet.</value></data>
+  <data name="Fail.Interrupted.Code" xml:space="preserve"><value>Unterbrochen</value></data>
+  <data name="Fail.Unknown" xml:space="preserve"><value>Das Update meldete einen Fehler. Der alte Zustand ist wieder da; der Alarm funktioniert. Wenden Sie sich an Ihre IT.</value></data>
+  <data name="Fail.Unknown.Code" xml:space="preserve"><value>Unbekannter Fehler</value></data>
+  <data name="Notice.Title" xml:space="preserve"><value>HälpMi wird aktualisiert</value></data>
+  <data name="Notice.Lead" xml:space="preserve"><value>Der Alarm funktioniert bis dahin. Beim Aktualisieren wird HälpMi kurz beendet und neu gestartet (etwa eine halbe Minute). In dieser Zeit kann dieser PC keinen Alarm auslösen und keinen empfangen. Danach meldet HälpMi unten rechts „HälpMi wurde aktualisiert.“</value></data>
+  <data name="Notice.Left" xml:space="preserve"><value>Sie können noch {0} Mal „In 1 Stunde erinnern“ wählen.</value></data>
+  <data name="Notice.Last" xml:space="preserve"><value>Das ist das letzte Mal. Wenn Sie jetzt wählen, beginnt das Update in 1 Stunde ohne weitere Frage.</value></data>
+  <data name="Notice.RemindAt" xml:space="preserve"><value>Erinnerung um {0}</value></data>
+  <data name="Notice.UpdateAt" xml:space="preserve"><value>Das Update beginnt um {0}.</value></data>
+  <data name="Notice.Done" xml:space="preserve"><value>HälpMi wurde auf Update {0} aktualisiert.</value></data>
+  <data name="Notice.DoneNoVersion" xml:space="preserve"><value>HälpMi wurde aktualisiert.</value></data>
+  <data name="Notice.Failed" xml:space="preserve"><value>Das Update hat nicht geklappt. Der alte Zustand ist wieder da; der Alarm funktioniert. Ihre IT sieht den Fehler im Dashboard.</value></data>
+  <data name="Trust.Title" xml:space="preserve"><value>Sicherheitsliste einlesen</value></data>
+  <data name="Trust.Lead" xml:space="preserve"><value>Das ist eine Liste des Anbieters, die sagt, welchen Geräten nicht mehr zu trauen ist (zum Beispiel einem verlorenen Admin-PC). Sie müssen sie nie von Hand ändern. Der Alarm funktioniert unverändert.</value></data>
+  <data name="Trust.File" xml:space="preserve"><value>Datei vom Anbieter:</value></data>
+  <data name="Trust.Checking" xml:space="preserve"><value>Die Datei wird geprüft …</value></data>
+  <data name="Trust.Ok" xml:space="preserve"><value>✔ Neue Liste (Nummer {0}, vorher {1}; eine höhere Nummer heißt: neuer). Sie geht an alle PCs.</value></data>
+  <data name="Trust.OkFirst" xml:space="preserve"><value>✔ Neue Liste (Nummer {0}). Sie geht an alle PCs.</value></data>
+  <data name="Trust.Done" xml:space="preserve"><value>✔ Die Liste (Nummer {0}) ist eingelesen und geht an alle PCs.</value></data>
+  <data name="Trust.Fail.Old" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Diese Liste ist älter als die, die schon eingelesen ist.</value></data>
+  <data name="Trust.Fail.Invalid" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Diese Liste stammt nicht von Ihrem Anbieter oder ist beschädigt. Laden Sie die Datei noch einmal herunter.</value></data>
+  <data name="Trust.Fail.Foreign" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Diese Liste gehört zu einer anderen Installation.</value></data>
+  <data name="Trust.Fail.Tail" xml:space="preserve"><value>Wenden Sie sich an Ihre IT.</value></data>
+  <data name="Trust.ServiceFail" xml:space="preserve"><value>✖ Die Liste ist eingelesen, aber der Update-Dienst dieses PCs (das Hintergrundprogramm, das Updates einspielt) hat sie noch nicht übernommen. Der Alarm funktioniert unverändert. Sie wird beim nächsten Start erneut übergeben. Klappt das nicht, wenden Sie sich an Ihre IT.</value></data>
+  <data name="Conflict.Title" xml:space="preserve"><value>Zwei Freigaben gleichzeitig</value></data>
+  <data name="Conflict.Lead" xml:space="preserve"><value>! Zwei Admins haben fast gleichzeitig freigegeben. Der Alarm funktioniert unverändert; es wird nichts doppelt eingespielt.</value></data>
+  <data name="Conflict.Row" xml:space="preserve"><value>{0}  {1}   {2} {3}   Update {4}</value></data>
+  <data name="Conflict.Follow" xml:space="preserve"><value>Alle PCs folgen vorerst einer der beiden. Welche gilt, sehen Sie unter „Technische Details“. Geben Sie bei Bedarf neu frei.</value></data>
+  <data name="Msg.NoAdminReachable" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Dieser PC wartet auf einen Admin-PC, von dem er das Update holen kann. Er versucht es von selbst wieder, sobald einer eingeschaltet ist.</value></data>
+  <data name="Msg.NoAdminReachable.Tech" xml:space="preserve"><value>Kein Admin-PC erreichbar; Wiederholung bei Ereignissen, nie im festen Takt.</value></data>
+  <data name="Msg.Halted" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Die Verteilung ist angehalten. Dieser PC bleibt vorerst auf seinem Update.</value></data>
+  <data name="Msg.Halted.Tech" xml:space="preserve"><value>Freigabe angehalten (Kennung der Freigabe).</value></data>
+  <data name="Msg.NotFresh" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Das Update wurde nicht eingespielt, weil kein Admin-PC geprüft hat, dass die Freigabe noch gilt. Der PC versucht es später erneut.</value></data>
+  <data name="Msg.NotFresh.Tech" xml:space="preserve"><value>Bestätigung der Aktualität fehlt oder wurde abgelehnt.</value></data>
+  <data name="Err.Generic" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Die Aktion hat nicht geklappt. Versuchen Sie es noch einmal; klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>
+  <data name="Err.NoAgent" xml:space="preserve"><value>Der HälpMi-Hintergrunddienst auf diesem PC antwortet nicht. Der Alarm funktioniert unverändert. Starten Sie den PC neu. Klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>
+  <data name="Duration.Hours" xml:space="preserve"><value>{0} Std. {1} Min.</value></data>
+  <data name="Duration.Minutes" xml:space="preserve"><value>{0} Min.</value></data>
+</root>

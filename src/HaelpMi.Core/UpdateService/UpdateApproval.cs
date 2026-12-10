@@ -39,6 +39,8 @@ public sealed class UpdateApproval
         Number = data.Number;
         Stopped = data.Stopped;
         Distributors = distributors;
+        IssuedBy = data.IssuedBy;
+        IssuedAt = data.IssuedAt;
     }
 
     public ApprovalScope Scope { get; }
@@ -57,6 +59,18 @@ public sealed class UpdateApproval
     /// <summary>Geräteschlüssel der Admin-PCs, die Aktualität bestätigen dürfen.</summary>
     public IReadOnlyList<Fingerabdruck> Distributors { get; }
 
+    /// <summary>
+    /// Name des Admin-PCs, der diese Freigabe (bzw. diesen Stopp oder diese Neubestätigung) signiert hat; nur zur Anzeige. Fehlt bei
+    /// Freigaben ohne die Angabe. Die Angabe ist Teil des signierten Inhalts, ein Dritter kann sie nicht ändern.
+    /// </summary>
+    public string? IssuedBy { get; }
+
+    /// <summary>Zeitpunkt der Signatur laut Uhr des Admin-PCs (UTC); nur zur Anzeige, nie Grundlage einer Prüfung.</summary>
+    public DateTimeOffset? IssuedAt { get; }
+
+    /// <summary>Längster erlaubter <see cref="IssuedBy"/>.</summary>
+    public const int MaxIssuerNameLength = 64;
+
     public FreigabeStand State => new(Epoch, Number, Stopped);
 
     public static Pruefergebnis<UpdateApproval> Parse(ReadOnlySpan<byte> content)
@@ -72,6 +86,11 @@ public sealed class UpdateApproval
         }
 
         if (data is null || data.Epoch < 1 || data.Number < 1 || data.Packages.Count is 0 or > 4 || data.Distributors.Count is 0 or > 32)
+        {
+            return Ablehnungsgrund.InhaltUngueltig;
+        }
+
+        if (data.IssuedBy is { } name && !IsDisplayName(name))
         {
             return Ablehnungsgrund.InhaltUngueltig;
         }
@@ -128,6 +147,15 @@ public sealed class UpdateApproval
 
     public static string Sha256Hex(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
+    /// <summary>Nicht leer, ohne Steuerzeichen und Zeilenumbrüche, damit die Anzeige und das Protokoll nicht verfälscht werden können.</summary>
+    internal static bool IsDisplayName(string? text) =>
+        text is { Length: >= 1 and <= MaxIssuerNameLength } && text.Trim() == text && !text.Any(IsInvisible);
+
+    /// <summary>Steuer- und Formatzeichen (z. B. Umkehr der Schreibrichtung, Nullbreiten-Zeichen) sowie Zeilen- und Absatztrenner verfälschen die Anzeige.</summary>
+    internal static bool IsInvisible(char c) =>
+        char.IsControl(c) || System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) is System.Globalization.UnicodeCategory.Format
+            or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator;
+
     private static bool IsHash(string? text) => text is { Length: 64 } && text.All(char.IsAsciiHexDigitLower);
 
     private sealed class Data
@@ -151,6 +179,10 @@ public sealed class UpdateApproval
 
         [JsonRequired]
         public List<string> Distributors { get; init; } = [];
+
+        public string? IssuedBy { get; init; }
+
+        public DateTimeOffset? IssuedAt { get; init; }
 
         /// <summary>Namen späterer Angaben, ohne die die Freigabe falsch verstanden würde; diese Version kennt keine.</summary>
         public List<string> Required { get; init; } = [];
