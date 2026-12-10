@@ -5,20 +5,55 @@ kapitel: Verwaltung
 reihenfolge: 30
 zielgruppe: admin
 ab_version: 1.0.0
-schlagworte: [update, freigabe, aktualisieren, anhalten, sicherheitsliste]
-siehe_auch: [admin-pcs-zulassen]
+schlagworte: [update, freigabe, aktualisieren, anhalten, stoppen, sicherheitsliste, rückweg, update-dienst]
+siehe_auch: [admin-pcs-zulassen, admin-schluesselverlust, nutzer-update-hinweis]
 ---
 
 # Updates verteilen
 
 Im Dashboard unter „Updates“ sehen Sie, welche HälpMi-Fassung auf den PCs läuft, und geben neue Fassungen frei. Der Alarm funktioniert
 währenddessen unverändert. Die Texte im Bereich führen Schritt für Schritt; hier steht der Ablauf im Überblick.
+Einlesen, Freigeben und Anhalten gehen nur an einem **Admin-PC** und nur im Windows-Konto, das bei der Installation als Zugang zum Dashboard bestätigt wurde. Auf allen anderen PCs ist der Bereich eine reine Anzeige.
 
-1. **Update einlesen:** Wählen Sie die Update-Dateien aus, die Sie von Ihrem Installationspartner bekommen haben. Passen sie nicht, nennt HälpMi den Grund.
-2. **Nur diesen PC aktualisieren:** Ihr PC wird zuerst aktualisiert und prüft sich danach selbst.
-3. **Für alle PCs freigeben:** erst möglich, wenn Ihr PC das Update erfolgreich hinter sich hat. Danach holen sich die PCs das Update selbst.
-4. **Verteilung anhalten:** stoppt die Freigabe. HälpMi hält die Verteilung auch selbst an, wenn mehrere PCs ein Update nicht schaffen.
-5. **Sicherheitsliste einlesen:** nur nötig, wenn der Bereich dazu auffordert.
+## So läuft ein Update
 
-Auf den PCs der Nutzer erscheint vor dem Update ein Hinweis mit „Später“ (höchstens dreimal eine Stunde). Während eines Alarms erscheint er nie.
-Wenn etwas nicht klappt, nennt der Bereich den Kontakt Ihres Installationspartners.
+1. **Update einlesen:** Wählen Sie die Update-Dateien aus, die Sie von Ihrem Installationspartner bekommen haben (er erstellt und signiert sie) (eine Programmdatei und die Echtheitsdatei des Anbieters). HälpMi prüft die Echtheit und die Vollständigkeit. Passen die Dateien nicht, nennt HälpMi den Grund.
+2. **Nur diesen PC aktualisieren:** Ihr Admin-PC wird zuerst aktualisiert. Dazu signiert er eine Freigabe, die nur für ihn gilt. Der Update-Dienst des PCs installiert das Update und prüft danach selbst, ob HälpMi richtig läuft.
+3. **Für alle PCs freigeben:** erst möglich, wenn Ihr PC das Update erfolgreich hinter sich hat. Lassen Sie ihn vorher einige Zeit arbeiten; vor der Freigabe zeigt der Bereich Laufzeit und Fehlerzahl des PCs an, empfohlen sind 30 Minuten ohne Fehler (nur ein Hinweis, kein Zwang).
+   Danach holen sich die PCs das Update selbst von einem Admin-PC.
+
+Die Freigabe gilt für genau diese Update-Dateien. Ein Update lässt sich nur von Hand und mit Ihrer Bestätigung freigeben, nie automatisch.
+
+## Wie die PCs vorgehen
+
+- **Nacheinander, nie alle gleichzeitig.** Zuerst genau ein PC. Erst wenn er den Erfolg gemeldet hat, folgen weitere; die Zahl der PCs, die gleichzeitig dran sind, wächst mit der Zahl der schon aktualisierten.
+  Nur zugelassene PCs zählen dabei (siehe „PCs zulassen und sperren“). Nicht zugelassene PCs kommen zuletzt.
+- **Nie mitten im Alarm.** Während eines Alarms wird weder ein Hinweis gezeigt noch ein Update gestartet.
+- **Kurze Unterbrechung.** Ein PC ist während des Updates etwa 10 bis 40 Sekunden nicht alarmbereit und kann in dieser Zeit selbst keinen Alarm auslösen. Ein Alarm, der in dieser Zeit eintrifft, wird alle paar Sekunden bis zu fünf Minuten lang wiederholt und erreicht den PC danach.
+- **Ausgeschaltete PCs** holen das Update nach, sobald sie wieder laufen und jemand angemeldet ist. Ist niemand angemeldet, läuft kein Agent und es wird nichts geladen.
+- **Neue PCs** starten mit dem Stand ihres Installers und aktualisieren sich danach selbst. Dazu halten die Admin-PCs Update und Freigabe bereit.
+
+## Wenn etwas nicht klappt
+
+- **Ein PC schafft das Update nicht:** Er stellt den alten Zustand selbst wieder her (automatischer Rückweg) und meldet den Fehler. Der Bereich zeigt den PC als „fehlgeschlagen“ mit Lösungsweg. Dasselbe Update versucht dieser PC nicht noch einmal; es hilft ein nächstes Update des Anbieters mit höherer Version. Nur wenn der Bereich „Rückweg gescheitert“ meldet, ist eine Reparatur-Installation an diesem PC nötig (derselbe Installer, mit dem der PC eingerichtet wurde).
+- **Die Verteilung hält von selbst an,** wenn zu viele bestätigte PCs scheitern: bei 3 gescheiterten PCs oder bei 10 % der zugelassenen PCs, je nachdem, was zuerst eintritt (bis 10 PCs also schon beim ersten, ab 21 PCs bei 3). Der Admin-PC liefert dann nichts mehr aus.
+  Der Bereich zeigt „Angehalten von selbst am …“. Fortgesetzt wird nur mit einer neuen, bewusst erteilten Freigabe.
+- **Verteilung anhalten:** Sie können die Verteilung jederzeit selbst stoppen. Der Admin-PC liefert sofort nichts mehr aus und bestätigt keine Aktualität mehr; mit „Anhalten für alle PCs bestätigen“ signieren Sie den Stopp für alle PCs. Ein Stopp gilt immer vor einer gleichzeitigen Freigabe gleicher Nummer.
+- **Erneut freigeben:** Verlangt der Bereich das (zum Beispiel nach einer neuen Sicherheitsliste), signieren Sie die laufende Freigabe mit „Erneut freigeben“ noch einmal. Eine Frist dafür gibt es nicht.
+- **Sicherheitsliste einlesen:** nur nötig, wenn der Bereich dazu auffordert. Die Liste kommt vom Anbieter und nennt Geräte, denen nicht mehr zu trauen ist. In 1.0 kann der Anbieter noch keine Sicherheitslisten erzeugen, siehe „Schlüsselverlust und Sperren“.
+
+## Hinweis für die Nutzer
+
+Auf den PCs der Nutzer erscheint vor dem Update ein Hinweis mit „In 1 Stunde erinnern“ (zweimal; beim dritten Hinweis beginnt das Update eine Stunde später ohne weitere Frage). Während eines Alarms erscheint er nie. Siehe „Update-Hinweis am PC“.
+
+## Wenn Sie das eingebaute Administratorkonto nutzen
+
+Beim eingebauten Windows-Konto „Administrator“ läuft das Hintergrundprogramm HälpMi nach dem Update mit erhöhten Rechten, weil es dort kein eingeschränktes Konto gibt. Die Autostart-Aufgabe verhält sich genauso.
+
+## Was Updates nicht können
+
+- Ohne passende Freigabe eines Admin-PCs installiert kein PC ein Update, auch kein echtes des Anbieters.
+- Ein Update, das nicht vom Anbieter stammt, wird nie installiert.
+- Ein Admin-PC, der eine Sperre oder einen Stopp noch nicht kennt (zum Beispiel weil er lange aus war), kann eine alte Freigabe noch bestätigen. Installiert wird auch dann nur ein echtes Anbieter-Update.
+
+Wenn etwas nicht klappt, nennt der Bereich den Kontakt Ihres Installationspartners. Das Programm kennt diesen Kontakt noch nicht: Bis er hinterlegt ist, steht im Bereich ein Platzhalter.

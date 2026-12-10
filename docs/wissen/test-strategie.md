@@ -77,7 +77,7 @@ Ausführungs-Hinweis (verändert das System, läuft NICHT automatisch in jedem `
 | A10 | User-Installer-Export (Install-Creator → eingebettete Datei) trägt dieselbe CustomerGroupId wie der Admin-Installer | `[Installer.Tests]` ✅ |
 | A11 🔹 | Zwei unabhängige CustomerGroupId-Installationen im selben Netz beeinflussen sich nie (Kreis-Isolation) | `HaelpMi.Core.Tests` ✅ (DiscoveryService/AlarmTcpListener) |
 | A12 🔹 | Autostart-Task-Prinzipal ist nach frischer Installation BUILTIN\Users (nicht nur der installierende Admin-Account) - Regressionstest 11.08.2026, siehe `docs/handbuch/entwickler-alpha-testplan.md` Test 2 | ❌ **Nicht coded** — braucht ein zweites, nicht-lokal-admin Windows-Konto auf der Testmaschine, das `Installer.Tests`-Setup hat nur eines |
-| A13 | Swap-Update repariert einen fehlenden/veralteten Autostart-Task als Nebeneffekt (LocalSystem-Kontext von `HaelpMi.UpdateService`, greift für vor diesem Fix installierte Geräte) | ❌ **Lücke** — `AutostartRegistrar.EnsureRegistered`-Aufruf in `ConfirmSwapAsync` ist neu, noch nicht durch A5 mitabgedeckt |
+| A13 | (überholt, Swap nicht mehr vorgesehen) Swap-Update repariert einen fehlenden/veralteten Autostart-Task als Nebeneffekt (LocalSystem-Kontext von `HaelpMi.UpdateService`, greift für vor diesem Fix installierte Geräte) | ❌ **Lücke** — `AutostartRegistrar.EnsureRegistered`-Aufruf in `ConfirmSwapAsync` ist neu, noch nicht durch A5 mitabgedeckt |
 
 ## B. Netzwerk / Discovery
 
@@ -108,7 +108,7 @@ Ausführungs-Hinweis (verändert das System, läuft NICHT automatisch in jedem `
 | C5 | Save-on-Blur: `PublishAsync` speichert+verteilt sofort, kein Save-Button nötig | ❌ **Lücke** — nur die reine Auflösungslogik ist getestet, nicht der Publish/Broadcast-Zyklus selbst |
 | C6 | Änderungshistorie + Undo pro Gruppe/Profil | ❌ **Lücke** |
 
-## D. Update-Pipeline
+## D. Update-Pipeline (D4, D5 gehören zum alten Swap-Ablauf und sind überholt; die Tests des neuen Wegs stehen in `tests/HaelpMi.Core.Tests/UpdateDienst` und `UpdateVerteilung`)
 
 | # | Test | Status |
 |---|---|---|
@@ -116,7 +116,7 @@ Ausführungs-Hinweis (verändert das System, läuft NICHT automatisch in jedem `
 | D2 🔹 | Versionsvergleich numerisch, nicht als String | ✅ |
 | D3 | Gestaffelter Rollout: Quote/Reihenfolge nach stabiler DeviceId | ✅ |
 | D4 | Lockout nach N aufeinanderfolgenden Fehlschlägen | ❌ **Lücke** |
-| D5 | Voller Swap-Pipeline-Durchlauf (Test-Port-Parallelinstanz, Peer-Bestätigung, Port-Übernahme, Alt-Deinstallation) | ❌ **Nicht coded, absichtlich** — siehe `docs/handbuch/entwickler-alpha-testplan.md` Test 9 ("nur auf Wegwerf-VMs"), zu riskant/aufwändig für automatisierte Ausführung im jetzigen Stadium |
+| D5 | Alter Swap-Durchlauf (Test-Port-Parallelinstanz, Peer-Bestätigung, Port-Übernahme, Alt-Deinstallation): **überholt**, der Ablauf ist nicht mehr vorgesehen (0012); der neue Weg (Update-Dienst, Rückweg) wird mit den E2E-Fällen und der Generalprobe aus AP 8 geprüft (#325) | ❌ **Nicht coded, absichtlich** — siehe `docs/handbuch/entwickler-alpha-testplan.md` Test 9 ("nur auf Wegwerf-VMs"), zu riskant/aufwändig für automatisierte Ausführung im jetzigen Stadium |
 
 ## E. UI-Erreichbarkeit & Bedienung (geplant, noch nicht coded)
 

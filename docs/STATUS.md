@@ -1,6 +1,6 @@
 # Status
 
-Stand: 2026-12-08
+Stand: 2026-12-10
 
 ## Aktueller Stand
 
@@ -28,7 +28,7 @@ Stand: 2026-12-08
   - DoD 4: CI (Build, Unit-Tests, gitleaks) grün, zuletzt auf dem RC-Stand (develop v0.47.40 plus
     Doku und Version 0.48.0): [45956263306](https://github.com/it-scholle/HaelpMi/actions/runs/45956263306).
 - Entwicklung läuft auf `develop` (GitHub-Default) mit PATCH-Version und Tag pro Merge, Stand
-  v0.48.28 (Release-Kandidat 0.48.21 plus InstallCreator mit Vaultwarden, #248, Plan für Auto-Update und Absicherung, #4, samt Machbarkeitsbericht, #317, stabilere Wartezeit in T17, #336, Vertrauenskern, #318, Kundenwurzel im InstallCreator, #319, und Schlüssel und Ausweise bei der Installation, #320). Milestone `v1.0` (geplant 08.01.2027). Alarmweg einschließlich
+  v0.48.34 (Release-Kandidat 0.48.21 plus InstallCreator mit Vaultwarden, #248, Plan für Auto-Update und Absicherung, #4, samt Machbarkeitsbericht, #317, stabilere Wartezeit in T17, #336, und die Arbeitspakete AP 1 bis AP 7 aus #331: Vertrauenskern, Kundenwurzel, Schlüssel und Ausweise, signierte Konfiguration, Anbieter-Signatur, Update-Dienst, Freigabe und Verteilung; Doku dazu #326). Milestone `v1.0` (geplant 08.01.2027). Alarmweg einschließlich
   Schließpfad (#136, #36), Empfangsbestätigung (#37, #182), Wiederholungstakt (#177), Erreichbarkeit
   beim Start (#73), Firewall (#150, #222), Erstinstallation (#229), Lizenz- und Sperrhinweise (#133,
   #179, #180, #181, #183), Betriebs-Log (#227, #214), „Kein Empfänger eingestellt!“ (#232) und
@@ -36,12 +36,15 @@ Stand: 2026-12-08
 - `main` nimmt nur noch Releases auf und steht noch auf v0.16.5 (seither wurde kein Release nach
   `main` übernommen); `legacy/main-0.39.x` ist der alte,
   nicht mehr weiterentwickelte Stand (siehe `docs/entscheidungen/0001-neustart-auf-v0-16.md`).
-- Update-Pipeline (Update-Dienst, P2P-Verteilung) ist in dieser Linie inaktiv; Updates erfolgen
-  manuell per Installer.
+- Programm-Updates laufen auf `develop` über den neuen Weg: stiller Update-Installer, Update-Dienst mit Selbsttest und Rückweg, Freigabe durch einen Admin-PC
+  (`docs/architektur.md`, „Programm-Update“). Der frühere Swap-Ablauf ist nicht mehr vorgesehen; sein Code (`UpdateOrchestrator`, `SwapDirectoryMover`,
+  `UpdatePackageDistributionService`, `UpdateLockoutStore`, `UpdatePackageVerifier`, `UpdateSeedImporter`, `UpdatePackageCacheStore`) liegt nur noch ungenutzt im Repo (Entfernen: siehe „Nächste Schritte“). Beim **Release-Kandidaten 0.48.21** gilt noch der manuelle Weg per Installer.
 - Beschlossen am 2026-12-07: Auto-Update und signierte Konfiguration (#15) kommen in 1.0
-  (`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`, Plan `docs/plan/sicherheit-update-1.0.md`,
-  Sammel-Ticket #331). Im Produkt noch nicht umgesetzt: Freigabe und Verteilung der Updates (AP 7) und die neuen Audit-Ereignisse aus `AGENTS.md`
-  Teil B fehlen im Code. Konfiguration, Gerätestatus und Abmeldung prüfen die Ausweise (AP 4); Alarme und Boot-Calls noch nicht, dort ist die Rolle eine Selbstauskunft des Geräts.
+  (`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`, Abweichungen und Festlegungen der Umsetzung: `0013-umsetzung-1-0-abweichungen-vom-plan.md`, Plan `docs/plan/sicherheit-update-1.0.md`,
+  Sammel-Ticket #331). **Umgesetzt (AP 1 bis 7 und Doku AP 9):** Vertrauenskern, Schlüssel und Ausweise, signierte Konfiguration mit Geräteverzeichnis, Anbieter-Signatur, Update-Dienst, Freigabe, Verteilung und Wellen; Handbuch,
+  Betrieb, Architektur und Entwurf der Versionshinweise `docs/release-notes/1.0.0.md` (#326). **Noch offen für 1.0:** AP 8 (#325: E2E-Angriffsfälle, Generalprobe 0.46.1 → 1.0.0 → 1.0.1, Handtest), echte Anbieter- und Reserveschlüssel,
+  die Audit-Ereignisse aus `AGENTS.md` Teil B (Freigabe, Stopp, Installation, Rückweg, Sperre, abgelehnte Signatur) schreiben der Update-Dienst (`audit.log` mit Hash-Kette) und der Agent (Zeilen im bestehenden `audit.log`, weiter ohne Hash-Kette und Aufbewahrung, siehe „Bekannte Abweichungen“); Freigabe der Prüfwörter-Liste.
+  Konfiguration, Gerätestatus, Abmeldung und Update-Freigabe prüfen die Ausweise; **Alarme, Quittungen, Rückmeldungen, Boot-Calls und Adressangaben noch nicht** (AP 10 und 11, 1.1), dort ist die Rolle eine Selbstauskunft des Geräts. **Sperren** kann der Anbieter noch nicht erstellen (AP 12, 1.1).
   Der Termin 08.01.2027 ist laut Plan damit nicht haltbar.
 - Machbarkeit unter Windows geprüft (#317, AP 0): keine Grundannahme widerlegt, neun Planänderungen eingearbeitet,
   vier Punkte offen (in #320, #323 und #325). Bericht: `docs/plan/ap0-machbarkeit.md`.
@@ -99,6 +102,8 @@ Stand: 2026-12-08
   „Der Kontakt Ihres Installationspartners steht in den Unterlagen zur Installation.“ (d) Die Fehlermeldung beim Wieder-Zulassen ist um
   Alarm-Auswirkung und Lösungsweg ergänzt (AGENTS.md Teil A „Code“ verlangt einen Lösungsweg).
 
+- #326 (Doku): Das Handbuch beschreibt den Stand von `develop` v0.48.34 (Texte der Fenster aus dem Quelltext, nicht unter Windows geprüft). Die Seiten enthalten Aussagen zum Verhalten des Dienstes bei Rückweg und gescheiterter Version, die erst die Generalprobe (AP 8) unter Windows belegt.
+- #326 (Doku): Die Wortliste der Prüfwörter ist Entwurf (`docs/wissen/pruefwoerter-liste.md`); das Handbuch nennt sie nicht als final.
 - #324 (PR #349): Die Version eines PCs im Dashboard gilt als die eigene, wenn der PC sich gemeldet hat und nie als abweichend gemeldet wurde (`DiscoveryService` meldet nur Abweichungen). Der Kontakt des Installationspartners ist ein Pflicht-Platzhalter `[Kontakt Installationspartner]`. Die Optik des Bereichs ist nur im Quelltext geprüft, nicht unter Windows (E2E T48 und Handtest).
 
 - #73 (PR #220): Ursache des Original-Vorfalls (v0.34.1) nicht per Log belegt, Logs gibt es nicht
@@ -125,10 +130,9 @@ Stand: 2026-12-08
   (Entscheidung 0011).
 - #248: Als Lizenz-ID in der Historie der gebauten Installer gilt die beim Bauen neueste Lizenz des
   Kundenkreises (`KundenDaten.BuildEintragen`); der Installer selbst enthält keine Lizenz.
-- #324 (PR #349): ANNAHME: Bis das Geräteverzeichnis aus #321 gemerged ist, gelten alle Geräte als „bestätigt“
-  (`IConfirmedDevices`); Abgleich gilt als erledigt, wenn kein anderer Admin bekannt ist oder mindestens einer antwortet.
-  Das Anhalten der Verteilung ist lokal ohne Admin-Schlüssel; der Update-Dienst prüft unabhängig. Verdrahtung im Agent und
-  Oberfläche folgen nach Mockup-Freigabe (`docs/wissen/mockup-updates.md`).
+- #324 (PR #349): Abgleich der Admin-PCs gilt als erledigt, wenn kein anderer Admin bekannt ist oder mindestens einer antwortet.
+  Das Anhalten der Verteilung ist lokal ohne Admin-Schlüssel; der Update-Dienst prüft unabhängig. Verdrahtung im Agent (`UpdateDistributionHost`) und
+  Oberfläche (Reiter „Updates“) sind gebaut und nur im Quelltext geprüft (`docs/wissen/mockup-updates.md`). Bestätigte Geräte sind seit #321 die zugelassenen PCs des Geräteverzeichnisses (`ApprovedDevices`).
 - #324 (PR #349): Die Logik-Lücken aus dem Mockup sind entschieden (PO): Stopp bei 3 Fehlern oder 10 % der bestätigten PCs (L1),
   Name und Uhrzeit in der signierten Freigabe (L2, Formatänderung vor der ersten Auslieferung, Felder optional beim Lesen), Laufzeit
   und Fehlerzahl des eigenen PCs als Hinweis mit 30 Minuten (L4). Nicht in 1.0: Meldung „wegen Alarm verschoben“ (L3, Folgeticket 1.1)
@@ -166,6 +170,9 @@ Bei #151 aufgefallen, nicht Teil des Tickets, jeweils als eigenes Issue angelegt
   Bestandscode viele Funde zu erwarten sind. (#162)
 
 ## Nächste Schritte
+
+- 1.0-Auto-Update (#331): AP 8 (#325) mit E2E-Angriffsfällen, Generalprobe und Handtest; danach Umstellung auf 1.0.0 (Versionshinweise `docs/release-notes/1.0.0.md` vom Entwurf zur Endfassung, CHANGELOG, Version).
+- Offene Folgetickets zu #326 (Vorschlag, noch nicht angelegt): Swap-Code entfernen (siehe oben); Prüfung der Rolle anderer Admin-PCs (Admin-Ausweis) in der Spalte „Zulassung“.
 
 - Volle E2E-Suite (`a,b,c`, ohne Filter) grün auf dem Stand, der nach `main` geht
   (`AGENTS.md` Teil B „E2E-Tests“, Release nur mit grünem Lauf).

@@ -20,5 +20,4 @@ Schlüssel als Klartextdatei auf einer Build-Maschine ist ein vermeidbares Risik
   Stand nicht vorhanden.
 
 ## Folgen
-- Die Admin-Rolle ist im aktuellen Stand eine unauthentifizierte Selbstauskunft; eine
-  Neuentwicklung der Admin-Rollen-Signatur erfolgt über ein eigenes Ticket.
+- Seit 1.0 (0012) ergibt sich die Rolle aus dem Geräteausweis; der Admin-Schlüssel gehört je Kundengruppe dem bestätigten Windows-Konto. Die Rolle in Boot-Calls und im Lizenzkontingent bleibt bis 1.1 eine Selbstauskunft, die nur der Anzeige dient.

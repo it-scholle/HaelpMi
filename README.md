@@ -31,8 +31,8 @@ src/
   HaelpMi.Config/          Konfigurationsprogramm / Admin-Dashboard, separater Prozess
   HaelpMi.Notify/          Hilfsprogramm für den neutralen Wartungshinweis (Absender „Arbeitsplatz-Dienst“)
   HaelpMi.InstallCreator/  Entwickler-Tool: baut pro Kunde den Admin-Installer
-  HaelpMi.UpdateService/   Update-Dienst (derzeit inaktiv)
-  HaelpMi.UpdateSigner/    Update-Signatur-Tool (derzeit inaktiv)
+  HaelpMi.UpdateService/   Update-Dienst (SYSTEM, nur lokale Pipe): prüft, installiert, testet, Rückweg
+  HaelpMi.UpdateSigner/    Update-Signatur-Tool (Fallback und Reserveschlüssel, läuft nie beim Kunden)
 tests/
   HaelpMi.Core.Tests/          schnell, ohne Nebenwirkungen
   HaelpMi.InstallCreator.Tests/ schnell, ohne Nebenwirkungen
