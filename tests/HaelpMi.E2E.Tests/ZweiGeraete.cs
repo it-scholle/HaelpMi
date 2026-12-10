@@ -196,14 +196,14 @@ internal static class ZweiGeraete
         },
     ];
 
-    private static DeploymentInfo LadeDeployment() =>
+    internal static DeploymentInfo LadeDeployment() =>
         JsonFileStore.Load<DeploymentInfo>(Path.Combine(E2EUmgebung.ProgrammOrdner, "deployment.json"))
         ?? throw new InvalidOperationException($"deployment.json fehlt in {E2EUmgebung.ProgrammOrdner}.");
 
     private static bool SignierendesGeraet() => LadeDeployment().Role == Role.Admin;
 
     /// <summary>Die Vertrauensdaten der Installation, wie Agent und Dashboard sie laden; das Test-Programm liegt nicht im Programmordner.</summary>
-    private static KonfigurationsVertrauen LadeVertrauen(DeploymentInfo deployment)
+    internal static KonfigurationsVertrauen LadeVertrauen(DeploymentInfo deployment)
     {
         var anker = deployment.LadeVertrauensanker()
             ?? throw new InvalidOperationException("deployment.json enthält keine Kundenwurzel: Die Installation kennt keine Signaturen.");
@@ -219,7 +219,18 @@ internal static class ZweiGeraete
     /// Signiert die Profile als Admin-Gerät (Agent ist beendet, die Datei also nicht in Benutzung). Alles außer Profilen, Gruppen,
     /// Zuordnungen und Rollout bleibt: Geräteverzeichnis, Gerätestatus und Zulassungsprotokoll sind das Vertrauen dieses Laufs.
     /// </summary>
-    private static void VeroeffentlicheSigniert(List<AlarmProfile> profile)
+    private static void VeroeffentlicheSigniert(List<AlarmProfile> profile) =>
+        SigniereAlsAdmin(c =>
+        {
+            c.AlarmProfiles = profile.ToList();
+            c.DeviceGroups = c.DeviceGroups.Where(g => g.Id == AppConstants.AllDevicesGroupId).ToList();
+            c.DeviceAssignments = new();
+            c.UpdateRollout = new();
+            return c;
+        });
+
+    /// <summary>Wie <see cref="VeroeffentlicheSigniert"/> für eine beliebige Änderung (Agent beendet); nur auf dem Admin-Gerät.</summary>
+    internal static void SigniereAlsAdmin(Func<SharedConfig, SharedConfig> aendere)
     {
         var deployment = LadeDeployment();
         using var vertrauen = KonfigurationsVertrauen.UseForTests(LadeVertrauen(deployment));
@@ -229,20 +240,17 @@ internal static class ZweiGeraete
         {
             // Kein Start(): Der Testprozess öffnet keine Sockets (sonst fragt die Windows-Firewall nach „testhost“ und verdeckt die
             // Oberfläche). Die Ankündigung übernimmt der Agent beim Start; ohne Socket sendet der Dienst nichts.
-            dienst.PublishDeviceDataAsync(c =>
-            {
-                c.AlarmProfiles = profile.ToList();
-                c.DeviceGroups = c.DeviceGroups.Where(g => g.Id == AppConstants.AllDevicesGroupId).ToList();
-                c.DeviceAssignments = new();
-                c.UpdateRollout = new();
-                return c;
-            }).GetAwaiter().GetResult();
+            dienst.PublishDeviceDataAsync(aendere).GetAwaiter().GetResult();
         }
         finally
         {
             dienst.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
     }
+
+    /// <summary>Wartet auf die Profile, die <see cref="BereiteAlarmprofilVorAsync(Guid, IReadOnlyList{Guid}, int, int, string, bool)"/> mit denselben Werten signiert; ohne den Agent neu zu starten.</summary>
+    internal static Task WarteAufAlarmprofilAsync(Guid sender, IReadOnlyList<Guid> empfaenger, int schwelle, string text) =>
+        WarteAufProfileAsync(BaueProfile(sender, empfaenger, schwelle, text));
 
     private static string ProfilSchluessel(IEnumerable<AlarmProfile>? profile) =>
         System.Text.Json.JsonSerializer.Serialize(profile ?? Array.Empty<AlarmProfile>());
