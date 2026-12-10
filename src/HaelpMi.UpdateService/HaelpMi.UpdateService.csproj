@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Worker">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -9,16 +9,13 @@
     <AssemblyName>HaelpMi.UpdateService</AssemblyName>
     <Platforms>x64;ARM64</Platforms>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <UseWindowsService>true</UseWindowsService>
   </PropertyGroup>
 
-  <!-- CLAUDE.md: Windows-Dienst (LocalService/SYSTEM) AUSSCHLIESSLICH für Installieren/
-       Testen/Swappen/Deinstallieren beim Auto-Update - alles andere (Alarmierung,
-       Config-Sync, ...) bleibt in HaelpMi.Agent, der rechtelos im User-Kontext läuft.
-       Microsoft.Extensions.Hosting.WindowsServices ist die offizielle .NET-Unterstützung
-       dafür (SCM-Integration, Ereignisprotokoll) statt einer Eigenimplementierung. -->
+  <!-- Bewusst ohne Generic Host: Der Dienst nutzt weder Konfiguration noch DI noch Logging des Hosts, und jede zusätzliche Datei,
+       die vor der Meldung „läuft“ geladen wird, kostet unter Echtzeitscan Zeit von den 30 s, die Windows gibt (#352).
+       System.ServiceProcess.ServiceController ist die offizielle .NET-Anbindung an den Dienststeuerungs-Manager (ServiceBase). -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.15" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.15" />
   </ItemGroup>
 
   <ItemGroup>

@@ -224,8 +224,8 @@ internal static class Installation
 
     /// <summary>
     /// Auch ein User-PC braucht den Update-Dienst (#346): als SYSTEM, automatischer Start, Ordner HaelpMi-Update nur für SYSTEM und
-    /// Administratoren. Ob er läuft, prüft T1 bewusst nicht: Der Installer wartet den Start nicht ab (auf den Test-VMs scheitert er mit
-    /// Fehler 1053), und die Rendezvous-Folgetests dürfen nicht davon abhängen. Das Zusammenspiel mit dem Agent (Update-Ablauf) prüft der Sammel-E2E von #325.
+    /// Administratoren. Der Installer wartet den Start nicht ab; der Dienst muss danach trotzdem von selbst „läuft“ erreichen (#352,
+    /// vorher Fehler 1053 nach 30 s), auch mit aktivem Echtzeitschutz der Test-VMs.
     /// </summary>
     private static void PruefeUpdateDienst()
     {
@@ -236,6 +236,32 @@ internal static class Installation
             "$fremde = @(if (Test-Path $ordner) { (Get-Acl $ordner).Access | Where-Object { @('NT AUTHORITY\\SYSTEM', 'BUILTIN\\Administrators') -notcontains $_.IdentityReference.Value } | ForEach-Object { $_.IdentityReference.Value } }); " +
             "'{0}|{1}|{2}|{3}' -f $d.StartName, $d.StartMode, (Test-Path $ordner), $fremde.Count");
         Assert.Equal("LocalSystem|Auto|True|0", ausgabe);
+
+        var zustand = WarteAufDienstStart(DienstStartFrist);
+        Assert.True(
+            zustand == "Running",
+            $"Der Update-Dienst läuft {DienstStartFrist.TotalSeconds:F0} s nach der Installation nicht (Zustand {zustand}); Fehler 1053 heißt, er meldete sich nicht innerhalb von 30 s beim Dienststeuerungs-Manager (#352). Ursachen siehe dienst-diagnose.txt und service.log in HaelpMi-Update.");
+    }
+
+    private static readonly TimeSpan DienstStartFrist = TimeSpan.FromSeconds(60);
+
+    private static string WarteAufDienstStart(TimeSpan frist)
+    {
+        var ende = DateTime.UtcNow + frist;
+        string zustand;
+        do
+        {
+            zustand = Prozess.PowerShell("(Get-Service -Name 'HaelpMiUpdateService' -ErrorAction SilentlyContinue).Status").Trim();
+            if (zustand == "Running")
+            {
+                return zustand;
+            }
+
+            Thread.Sleep(TimeSpan.FromSeconds(2));
+        }
+        while (DateTime.UtcNow < ende);
+
+        return string.IsNullOrEmpty(zustand) ? "unbekannt" : zustand;
     }
 
     /// <summary>Setzt die Fehlerbild-Marke des Merkmals vor jede Assert-Meldung, damit ein Negativtest z. B. mit T1R nur diesen Grund zählt.</summary>
