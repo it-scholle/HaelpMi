@@ -11,14 +11,21 @@ siehe_auch: [handtest-0-48-0, entwickler-alpha-testplan, admin-updates]
 
 # Generalprobe und Handtest 1.0
 
-Die Generalprobe zeigt, dass ein Kunde ohne Handgriff an B und C von 0.46.1 über 1.0.0 auf 1.0.1 kommt. Sie läuft auf den
-Handtest-VMs und ist die Vorstufe zur Abnahme durch den Repo-Owner. Die Vorbereitung macht die Entwicklung; die Abnahme (letzter
-Abschnitt) ist der einzige Teil, der beim Repo-Owner liegt.
+Dieselbe Kette (0.46.1 → 1.0.0 → 1.0.1) wird zweimal durchgespielt, auf getrennten VMs:
+
+| Lauf | Wer | VMs | Zweck |
+|---|---|---|---|
+| Generalprobe | automatisiert (`generalprobe.yml`, Grundgerüst; Rest braucht V1 der Lückenanalyse) | E2E-VMs 9101 (A, Admin), 9102 (B, User), 9103 (C, User) auf pve-nzxt, Gruppe `e2e`, Zuordnung in `ci/e2e/geraete.json` | Beweis, dass ein Kunde ohne Handgriff an B und C von 0.46.1 über 1.0.0 auf 1.0.1 kommt |
+| Handtest | von Hand, mit Protokoll | Handtest-VMs 9110 (Admin), 9111 (User), 9112 (User); gehören nicht zum E2E-Workflow | Vorstufe zur Abnahme durch den Repo-Owner; prüft, was die Automatik nicht sieht (zwei Windows-Sitzungen, Bedienung am Bildschirm) |
+
+In den Schritten unten heißen die Geräte A (Admin), B und C (User); im Handtest sind das 9110, 9111 und 9112, in der Generalprobe 9101,
+9102 und 9103. Die Vorbereitung macht die Entwicklung; die Abnahme (letzter Abschnitt) ist der einzige Teil, der beim Repo-Owner liegt.
 
 Vorbedingung: Das echte Update-Paket 1.0.1 ist mit dem **echten** Anbieter-Schlüssel signiert (Platzhalter ersetzt, Release-Gate
-grün, `docs/wissen/anbieter-schluessel.md`) und die Test-Installer sind **keine** Test-Installer (Kanal Produktiv).
+grün, `docs/wissen/anbieter-schluessel.md`) und die Test-Installer sind **keine** Test-Installer (Kanal Produktiv). Das gilt für den
+Handtest; die Generalprobe läuft mit dem Test-Anbieterschlüssel (V1), der nur in Test-Installern vertraut wird.
 
-## Umgebung
+## Umgebung (Handtest)
 
 | Gerät | VM | Rolle | Zugang |
 |---|---|---|---|
@@ -29,9 +36,9 @@ grün, `docs/wissen/anbieter-schluessel.md`) und die Test-Installer sind **keine
 - SSH-Shell auf den VMs ist PowerShell 7. Dateien **nur mit `scp -O`** übertragen und immer SHA-256 auf beiden Seiten vergleichen
   (`Get-FileHash` bzw. `sha256sum`); der Standardmodus kürzt große Dateien still auf 200 KiB. Pfade in PowerShell einzeln mit
   `-LiteralPath` angeben.
-- Vor der Generalprobe alle drei VMs auf den Snapshot `clean-base` zurücksetzen, Uhrzeit synchron, Netz ohne Internetzugang für den
+- Vor dem Handtest alle drei VMs auf den Snapshot `clean-base` zurücksetzen, Uhrzeit synchron, Netz ohne Internetzugang für den
   Dienst-Start (so wie beim Kunden im Verwaltungsnetz).
-- Eine Generalprobe zur Zeit; Handtest-VMs gehören nicht zum E2E-Workflow.
+- Ein Handtest zur Zeit; die Handtest-VMs gehören nicht zum E2E-Workflow, die E2E-VMs nicht zum Handtest.
 
 ## Vorbereitung (selbst, nichts an den Repo-Owner delegieren)
 
@@ -59,10 +66,22 @@ von Alarm-Fenstern und dem Bestätigen des Update-Hinweises („Später“ darf 
 | 10 | Dateiversion `HaelpMi.Agent.exe` und `HaelpMi.UpdateService.exe` auf allen drei prüfen; genau ein Agent je Sitzung | A, B, C | 1.0.1 |
 | 11 | Audit-Log und Betriebs-Log auf A, B, C sichten (Ablageort: `docs/betrieb.md`, Abschnitt „Logs“) | A, B, C | keine FEHLER-Einträge außer erwarteten; Ergebnis des Selbsttests steht |
 
-Erfolg: Schritte 6 bis 10 ohne Handgriff an B und C. Ein Handgriff macht die Generalprobe ungültig; Ursache beheben und von Schritt 1
+Erfolg: Schritte 6 bis 10 ohne Handgriff an B und C. Ein Handgriff macht den Handtest ungültig; Ursache beheben und von Schritt 1
 neu beginnen (VM zurücksetzen).
 
-## Zusatzläufe
+## Automatisierte Generalprobe (Grundgerüst)
+
+`.github/workflows/generalprobe.yml` (nur `workflow_dispatch`, braucht die Datei im Default-Branch) führt die Kette auf den E2E-VMs aus:
+
+| Stufe | Inhalt | Stand |
+|---|---|---|
+| 1 | 0.46.1 → 1.0.0, Admin zuerst, Alarm in jedem Zwischenstand: startet `e2e.yml` mit `Bereich=Migration` auf `a,b` (T42) | gebaut |
+| 2 | Pakete bauen und mit dem Test-Anbieterschlüssel signieren (1.0.1, defekt, Brücke), Auto-Update 1.0.0 → 1.0.1 ohne Handgriff an B und C (T49 bis T54) | TODO, wartet auf V1 (Freigabe Test-Anbieterschlüssel, `docs/plan/ap8-e2e-luckenanalyse.md`) |
+| 3 | Zusatzläufe C aus, Rückweg, Stromausfall, Deinstallation (T50, T53, T55, T57) | TODO, T55 wartet auf V2 (Hart-Aus-Kanal) |
+
+Die Zwei-Sitzungen-Prüfung bleibt Handtest (V3).
+
+## Zusatzläufe (Handtest)
 
 - **C aus bei der Freigabe:** C vor Schritt 7 herunterfahren (nicht ausschalten per Schalter, ACPI), nach Schritt 8 für A und B
   wieder starten und anmelden. Erwartung: C aktualisiert sich nach der Anmeldung selbst.
@@ -79,10 +98,10 @@ neu beginnen (VM zurücksetzen).
 
 ## Protokollvorlage
 
-Kopieren nach `docs/generalprobe/generalprobe-<Datum>.md`, ausfüllen, im PR verlinken.
+Kopieren nach `docs/generalprobe/handtest-<Datum>.md` (Protokolle der automatisierten Generalprobe liegen als Lauf-Artefakte im Workflow, die Lauf-URL steht im Ticket), ausfüllen, im PR verlinken.
 
 ```markdown
-# Generalprobe <Datum> (Stand <Commit>)
+# Handtest 1.0 <Datum> (Stand <Commit>)
 
 Durchgeführt von: …    Ergebnis: ✅ / ❌    Handgriffe an B und C ab Schritt 6: 0 / <Anzahl, wo>
 

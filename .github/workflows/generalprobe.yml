@@ -1,0 +1,68 @@
+name: Generalprobe
+run-name: "Generalprobe ${{ inputs.stand || github.ref_name }}"
+
+# Grundgerüst für die automatisierte Generalprobe der Update-Kette 0.46.1 -> 1.0.0 -> 1.0.1 (#325, AP 8) auf den E2E-VMs.
+# Dokumentation und Abgrenzung zum Handtest: docs/handbuch/entwickler-generalprobe-1.0.md.
+# Läuft nur per workflow_dispatch und nur aus diesem Repo; GitHub startet Workflows nur, wenn die Datei im Default-Branch liegt.
+on:
+  workflow_dispatch:
+    inputs:
+      stand:
+        description: 'Branch, Tag oder SHA, der als 1.0.0 geprüft wird (Tests und Installer kommen von diesem Stand)'
+        type: string
+        default: 'develop'
+      vms:
+        description: 'Test-VMs der Stufe 1, kommagetrennt (T42 braucht a und b)'
+        type: string
+        default: 'a,b'
+
+permissions:
+  contents: read
+  actions: write
+
+# Dieselbe Umgebung wie e2e.yml: ein Lauf zur Zeit, nie abbrechen, sonst bleiben die VMs an.
+concurrency:
+  group: generalprobe-pve-nzxt
+  cancel-in-progress: false
+
+jobs:
+  stufe-1-migration:
+    name: Stufe 1 - 0.46.1 nach 1.0.0 (T42)
+    if: github.repository == 'it-scholle/HaelpMi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STAND: ${{ inputs.stand }}
+      VMS: ${{ inputs.vms }}
+    steps:
+      - name: E2E-Lauf Migration starten und abwarten
+        run: |
+          # Eingaben nur als Umgebungsvariablen, nie in das Skript einsetzen.
+          if [[ ! "$STAND" =~ ^[A-Za-z0-9._/-]+$ || ! "$VMS" =~ ^[a-c](,[a-c])*$ ]]; then
+              echo "::error::Ungültige Eingabe für stand oder vms."
+              exit 1
+          fi
+          gh workflow run e2e.yml --repo "$GITHUB_REPOSITORY" --ref "$STAND" -f vms="$VMS" -f filter='Bereich=Migration'
+          # Der Lauf erscheint erst nach einigen Sekunden in der Liste.
+          sleep 20
+          lauf="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow e2e.yml --event workflow_dispatch --branch "$STAND" --limit 1 --json databaseId --jq '.[0].databaseId')"
+          [[ -n "$lauf" ]] || { echo "::error::Kein E2E-Lauf gefunden."; exit 1; }
+          echo "E2E-Lauf: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$lauf" >> "$GITHUB_STEP_SUMMARY"
+          gh run watch "$lauf" --repo "$GITHUB_REPOSITORY" --exit-status
+
+  # TODO(V1): Stufe 2 und 3 (Pakete bauen und signieren, T49 bis T54, T55, T57). Voraussetzung ist der Test-Anbieterschlüssel
+  # (nur in Test-Installern vertraut, Freigabe des Auftraggebers), siehe docs/plan/ap8-e2e-luckenanalyse.md. Bis dahin
+  # gilt diese Generalprobe nur für Stufe 1 und sagt das in der Summary.
+  stufen-2-und-3:
+    name: Stufen 2 und 3 - Auto-Update und Zusatzläufe (noch nicht gebaut)
+    needs: stufe-1-migration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Hinweis
+        run: |
+          echo "Stufen 2 und 3 sind noch nicht gebaut (TODO V1, Test-Anbieterschlüssel). Diese Generalprobe ist nur für Stufe 1 gültig." >> "$GITHUB_STEP_SUMMARY"
