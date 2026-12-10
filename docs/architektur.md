@@ -17,9 +17,9 @@ mit Windows-Rechten zu tun haben; ein Windows-Standardnutzer kann App-Admin sein
    Popup, sonst nur Tray-Icon.
 2. **`HaelpMi.Config`**: startet nur bei Bedarf (Tray-Klick), zeigt Konfiguration bzw. bei
    Admin-Rolle das Admin-Dashboard. Spricht nie selbst ins Netz, nur per Named Pipe mit dem Agent.
-3. **`HaelpMi.UpdateService`** (Windows-Dienst, LocalSystem): auf `release-1.0-MVP` **inaktiv**,
-   wird weder installiert noch gestartet (siehe "Programm-Update" unten). Updates laufen in dieser
-   Linie ausschließlich manuell über einen neuen Installer.
+3. **`HaelpMi.UpdateService`** (Windows-Dienst `HaelpMiUpdateService`, LocalSystem, Autostart): von Admin- und User-Installer eingerichtet.
+   Spricht nie ins Netz, nur per lokaler Named Pipe mit dem Agent. Prüft Updates, installiert sie mit einem
+   stillen Update-Installer, testet danach und stellt bei einem Fehler den alten Stand wieder her (siehe „Programm-Update“ unten).
 4. **`HaelpMi.Notify`**: vom Agent gestartet, etwa 30 s nach einem Alarm ohne erreichbare
    Empfänger. Zeigt nur die neutrale Windows-Benachrichtigung „Wartung erforderlich“ und beendet
    sich. Eigenes Programm, weil Windows die Dateibeschreibung der .exe als Absender nennt: Hier
@@ -43,7 +43,7 @@ mit Windows-Rechten zu tun haben; ein Windows-Standardnutzer kann App-Admin sein
 | `HaelpMi.Config` | WinExe (WPF) | Konfigurationsfenster bzw. Admin-Dashboard, separater Prozess |
 | `HaelpMi.Notify` | WinExe (WinForms, ohne ProjectReference) | Zeigt den neutralen Wartungshinweis (Titel und Text als Argumente) und beendet sich |
 | `HaelpMi.InstallCreator` | WinExe (WPF, Entwickler-Tool) | Baut pro Kunde den Admin-Installer (ruft `ISCC.exe`), erzeugt Kunden-/Gruppen-ID, Kundenwurzel, Beitrittsschlüssel, Vertrauensliste, Installer-Passwort und Lizenzdateien. Bewusst ohne Referenz auf Core/UI |
-| `HaelpMi.UpdateService` | Windows-Dienst (Worker, LocalSystem) | Install/Test/Swap/Deinstall bei Auto-Updates, nur per lokaler Named Pipe |
+| `HaelpMi.UpdateService` | Windows-Dienst (Worker, LocalSystem) | Prüfen, Installieren, Selbsttest und Rückweg bei Auto-Updates; derselbe Prozess läuft mit `--helper` aus der Sicherung als Helfer. Nur per lokaler Named Pipe. Logik in `HaelpMi.Core/UpdateService`, siehe `docs/wissen/update-dienst.md` |
 | `HaelpMi.UpdateSigner` | CLI-Tool | Erzeugt Schlüsselpaare, signiert und prüft Manifeste v2 (Fallback und Notfall mit dem Reserveschlüssel); läuft nie beim Kunden. Format und Prüfer: `HaelpMi.Core/Updates`, siehe `docs/wissen/update-paket.md` |
 
 Gemeinsame Oberflächen-Bausteine (Icons, Farben) liegen im Design-System-Verzeichnis `design/`
@@ -61,10 +61,10 @@ Fest, nicht konfigurierbar: eine Änderung erfordert ein Lockstep-Update aller G
 | 51503 | TCP | Vollständige Config abholen |
 | 51504 | TCP | Exklusiv-Edit-Lock ("will editieren") |
 | 51505 | TCP | Alarm-Feedback ("bin unterwegs", Status-Relay) |
-| 51506 | TCP | Freigabe, Vertrauensliste, Manifest und Paket von einem Admin-PC abholen, Update-Meldungen; nur Admin-PCs lauschen (Logik `UpdateDistribution`, siehe `docs/wissen/update-verteilung.md`; im Agent noch nicht verdrahtet) |
+| 51506 | TCP | Freigabe, Vertrauensliste, Manifest und Paket von einem Admin-PC abholen, Aktualitätsantwort, Update-Meldungen; nur Admin-PCs lauschen (Logik `UpdateDistribution`, Host `HaelpMi.Agent/UpdateDistributionHost`, siehe `docs/wissen/update-verteilung.md`) |
 | Pipe `HaelpMi.Agent.Ipc` (+ Sitzungs-ID) | lokal | Config/Dashboard ↔ Agent |
 | Pipe `HaelpMi.Agent.AlarmRelay`, `HaelpMi.Agent.AlarmFeedbackRelay` | lokal, sitzungsübergreifend | Weiterleitung zwischen Agent-Instanzen mehrerer Windows-Sitzungen |
-| Pipe `HaelpMi.UpdateService.Ipc` | lokal | Agent ↔ Update-Dienst |
+| Pipe `HaelpMi.UpdateService.Ipc` | lokal, Zugriff über das Netz ausdrücklich verweigert | Agent ↔ Update-Dienst (vier Befehle: Status, Update prüfen und installieren, Vertrauensliste übernehmen, Agent meldet sich bereit) |
 
 Kein Multicast, nur `255.255.255.255`-Broadcast (bleibt im Subnetz/VLAN). Jedes Paket wird vor
 der Verarbeitung auf die `CustomerGroupId` geprüft. Kein Heartbeat, kein Polling.
@@ -77,7 +77,9 @@ der Verarbeitung auf die `CustomerGroupId` geprüft. Kein Heartbeat, kein Pollin
 | `GetSystemMetrics(SM_REMOTESESSION)` | RDP-Erkennung, reine Live-Abfrage, nie langfristig geloggt |
 | `SetThreadExecutionState` + `SendInput` | Bildschirmschoner während der Alarmanzeige unterdrücken |
 | `schtasks.exe` | Autostart (`/SC ONLOGON /RL LIMITED`) |
-| Dienst `HaelpMiUpdateService` | per `sc.exe create` im Installer registriert |
+| Dienst `HaelpMiUpdateService`, Aufgabe `HaelpMiUpdateResume` | per `sc.exe create` im Installer registriert; die Aufgabe legt der Dienst während eines Updates an und setzt damit nach einem Neustart fort |
+| `WTSQueryUserToken`, `CreateProcessAsUser` | Helfer startet den Agent nach einem Update in jeder Benutzersitzung mit deren Rechten |
+| `SetProcessMitigationPolicy` (RedirectionGuard) | Dienst und Helfer folgen keinen Verzeichnis-Umleitungen (Junctions) |
 | `netsh advfirewall` | Installer: eingehende Programmregeln „HälpMi Agent“ (beide Installer) und „HälpMi Konfiguration“ (nur Admin-Installer) |
 
 ## Datenflüsse
@@ -110,19 +112,49 @@ lehnen sich beide ab und versuchen es nach zufälligem Backoff (200–800 ms) er
 nach 10 Minuten ohne Aktivität.
 
 ### Programm-Update
-**Auf `release-1.0-MVP` inaktiv** (seit v0.45.1): Update-Dienst, Update-Signer und die
-zugehörigen Core-Klassen sind als `DEPRECATED für release-1.0-MVP` markiert und werden weder
-installiert noch gestartet; der Quellcode bleibt für die Reaktivierung in einem späteren Release
-erhalten. Updates erfolgen manuell per Installer. Für 1.0 ist ein anderer Weg beschlossen: stiller
-Update-Installer mit Rückweg, verteilt nur durch Admin-Geräte
-(`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`). Der vorhandene, inaktive Code arbeitet so:
+Getrennt vom Config-Hot-Reload. Ein PC installiert ein Update nur, wenn **zwei** Unterschriften stimmen: die des Anbieters (das Programm ist echt)
+und die eines Admin-PCs dieses Kunden (Freigabe). Den Rest erledigt der Update-Dienst; der Agent holt nur die Daten.
 
-Getrennt vom Config-Hot-Reload, über die Swap-Pipeline (`UpdateOrchestrator`,
-`UpdateServiceWorker`): neuere Peer-Version erkannt → Admin-Freigabe für genau diese Version →
-Wellen-Gate (`IsMyTurn`) → Lockout-Prüfung (Kill-Switch nach 3 Fehlschlägen in Folge, 24 h) →
-Jitter → signiertes Paket per P2P (51506) → Update-Dienst installiert auf separatem Testport und
-testet → erst nach lokalem Erfolg **und** mindestens einer Peer-Bestätigung Swap, Altversion
-nach `_previous`, danach entfernt. Nur Ed25519-signierte Pakete werden angenommen.
+1. **Anbieter:** Die Logik im Install-Creator (ohne Oberfläche; Fallback `HaelpMi.UpdateSigner`) baut kundenneutral einen stillen Update-Installer (`installer/HaelpMi-Update.iss`) und signiert das Manifest v2
+   (Ed25519, Liste von Signaturen, Brückenversion; `docs/wissen/update-paket.md`).
+2. **Admin-PC:** Das Dashboard (Reiter „Updates“) liest Installer und Manifest ein, prüft sie und signiert eine Freigabe: zuerst nur für den eigenen PC,
+   nach dessen erfolgreichem Selbsttest einmal für alle (Umschlag Art „Freigabe“, ECDSA P-256; Epoche, laufende Nummer, Paketliste, Verteiler).
+3. **Bekanntgabe:** per Boot-Call (Feld `UpdateAnnouncement`), kein Polling.
+4. **Abruf:** Jeder Agent holt Freigabe, Manifest und Paket **von einem Admin-PC** (TCP 51506), nacheinander nach `WavePolicy` (erste Welle ein PC, dann wachsend
+   mit der Zahl bestätigter, schon aktualisierter PCs). Die Verteilung hält bei 3 gescheiterten oder 10 % der bestätigten PCs an (`docs/wissen/update-verteilung.md`).
+   User-PCs geben in 1.0 keine Pakete weiter. Ein Hinweis mit „Später“ erscheint nie während eines Alarms.
+5. **Prüfung im Dienst:** Der Agent reicht Paket, Manifest und Freigabe als Daten über die Pipe; der Dienst legt sie unter „Programme“ ab und prüft die eigene Kopie
+   (Anbieter-Signatur, Admin-Ausweis nicht gesperrt, Freigabe, Epoche, Nummer, Hash, Version höher, Aktualitätsantwort eines Admin-PCs auf eine Challenge).
+6. **Installation und Rückweg:** Der Dienst sichert den Programmordner und den Registry-Eintrag und startet den Helfer (die Sicherung selbst).
+   Der Helfer startet den Update-Installer still, danach Dienst und Agents (in jeder vorher belegten Sitzung), und führt den Selbsttest aus. Misslingt etwas
+   (auch bei Stromausfall, dann beim Hochfahren über die Aufgabe `HaelpMiUpdateResume`), spielt er die Sicherung zurück und merkt die Version als gescheitert.
+   Journal, Zähler und Sicherung liegen in `Programme\HaelpMi-Update`, nie in `%ProgramData%\HaelpMi`. Einzelheiten und Journal-Stufen: `docs/wissen/update-dienst.md`.
+7. **Meldung:** Der PC meldet das Ergebnis signiert (Geräteschlüssel) an einen Admin-PC; das Dashboard zeigt es je PC.
+
+Der frühere Ablauf mit Dateitausch, Testinstanz auf separatem Port und Peer-Bestätigung (Swap-Pipeline) ist **nicht mehr vorgesehen**
+(`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`). Reste davon (`UpdateOrchestrator`, `SwapDirectoryMover`,
+`UpdatePackageDistributionService`, `UpdateLockoutStore`, `UpdatePackageVerifier`, `UpdateSeedImporter`) liegen noch als nirgends aufgerufener Code im Repo
+und sollen entfernt werden (offen, `docs/STATUS.md`).
+
+## Vertrauensmodell
+
+Jedes Gerät und jeder Kunde hat eine eigene Kette von Schlüsseln; es gibt keinen globalen Admin-Schlüssel und keine Rolle per Selbstauskunft.
+Hintergrund: `docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`, Formate: `docs/wissen/vertrauenskern.md`, Plan: `docs/plan/sicherheit-update-1.0.md`.
+
+- **Kundenwurzel** (ECDSA P-256, je Kundengruppe): Vertrauensanker. Ihr geheimer Teil liegt nur in Vaultwarden. Sie signiert nur zwei **Beitrittsschlüssel** (User, Admin)
+  und die **Vertrauensliste** (gesperrte Ausweise, gültige Epoche).
+- **Beitrittsschlüssel User und Admin:** stellen bei der Installation die Geräteausweise der Rolle aus. Der Admin-Beitrittsschlüssel liegt nur im
+  passwortverschlüsselten Admin-Installer. Der entpackte Schlüssel wird nach der Installation vom PC gelöscht.
+- **Geräteausweis:** ein X.509-Zertifikat in einer Kette aus genau drei Gliedern (Kundenwurzel, Beitrittsschlüssel, Gerät). **Die Rolle kommt aus dem ausstellenden
+  Beitrittsschlüssel**, nie aus einer Angabe im Ausweis oder des Geräts. Geprüft wird ohne Windows-Zertifikatspeicher, ohne Netz und ohne Uhr.
+- **Geräteschlüssel** (je PC) und **Admin-Schlüssel** (je Admin-PC, nur für das bestätigte Windows-Konto nutzbar, gebunden an die SID): ECDSA P-256 im
+  Windows-Schlüsselspeicher der Maschine, nicht exportierbar.
+- **Signierter Umschlag:** Originalbytes, Art, Formatversion, Kundengruppe, Inhalt und Ausweis werden gemeinsam signiert. Geprüft wird beim Empfang **und** beim Laden von der Platte.
+  Eine Freigabe kann nie als Konfiguration gelten. Replay-Schutz über (Epoche, Zähler).
+- **Geräteverzeichnis:** Neue Geräte gelten als „nicht zugelassen“, bis ein Admin sie anhand der Prüfwörter zulässt. Es bestätigt nur User-Geräte.
+- **Wirkt in 1.0:** signierte Konfiguration, Gerätestatus, Abmeldung, Update-Freigabe und Update-Meldungen (`docs/wissen/signierte-konfiguration.md`). **Wirkt noch nicht:** Alarme,
+  Quittungen, Rückmeldungen, Boot-Calls und Adressangaben bleiben ungeprüft (1.1); Mitlesen ist möglich (1.2); Sperren kann der Anbieter noch nicht erstellen (1.1).
+- **Nicht abwehrbar:** ein lokaler Windows-Administrator am eigenen PC, Stören des Netzes und das Zurückhalten von Updates.
 
 ## Datenhaltung
 
@@ -133,13 +165,14 @@ JSON via `System.Text.Json`, atomar geschrieben (Temp-Datei + `File.Replace` mit
 |---|---|
 | `settings.json` | lokale Geräte-Identität (DeviceId, Raum, Rolle-Cache) |
 | `devices.json`, `removed-devices.json` | entdeckte bzw. entfernte Peer-Geräte |
-| `shared-config.json` | synchronisierte Konfiguration (Gruppen, Alarm-Profile, Update-Rollout) |
+| `shared-config.signiert` | geltende, vom Admin-PC signierte Konfiguration (mit Geräteverzeichnis und Gerätestatus); `shared-config.json` ist nur noch eine Anzeigekopie |
 | `config-history.json` | Änderungshistorie inkl. Undo-Snapshots |
-| `update-lockout.json` | Kill-Switch-Zustand der Update-Pipeline |
 | `lizenz.json`, `lizenz-pending.json`, `license-reminder.json` | Lizenzstand des Geräts |
 | `{app}\deployment.json` | Installer-fixe Werte (CustomerGroupId, Role, IsTestInstaller, Kundenwurzel) |
 | `{app}\installed-by.json` | Konto mit Zugang zum Dashboard (Name und SID; es zählt die SID) |
 | `{app}\ausweise.json`, `vertrauensliste.bin` | Ausweise des PCs und Vertrauensliste, öffentlich; geschrieben nur vom Installer |
+| `update\` (Ordner) | Update-Verteilung im Agent: `approval.json` (Freigabestand), `trustlist.bin`, `packages\` (Manifest und Paket je Version); Einzelheiten `docs/wissen/update-verteilung.md` |
+| `Programme\HaelpMi-Update\` | Dienst-Zustand: Anker, Vertrauensliste, Freigabestand, Journal, Sicherung, Paket, Dienst- und Audit-Log; schreibbar nur für SYSTEM und Administratoren, siehe `docs/betrieb.md` |
 | Windows-Schlüsselspeicher (Maschine) | `HaelpMi.Geraeteschluessel`, auf Admin-PCs zusätzlich `HaelpMi.Adminschluessel`; nicht exportierbar, siehe `docs/wissen/installer-schluessel.md` |
 | `audit.log`, `crash.log` | Logs, siehe `docs/betrieb.md` |
 
@@ -159,9 +192,9 @@ Getrennte Schlüssel, nie verwechseln oder zusammenlegen (Regeln: `AGENTS.md` Te
 | # | Zweck | Stand |
 |---|---|---|
 | 1 | Kunden-Lizenzsignatur (Ed25519) | im Install-Creator erzeugt und signiert |
-| 2 | Update-Signatur (Ed25519, eigener Schlüssel) und Reserveschlüssel | Manifest v2 mit Signaturliste, Prüfer und Signieren fertig (`docs/wissen/update-paket.md`), eingebaut sind Platzhalter bis der Repo-Owner die echten Schlüssel einträgt (`docs/wissen/anbieter-schluessel.md`); die alte Pipeline bleibt inaktiv |
+| 2 | Update-Signatur (Ed25519, eigener Schlüssel) und Reserveschlüssel | Manifest v2 mit Signaturliste, Prüfer und Signieren fertig (`docs/wissen/update-paket.md`); eingebaut sind **Platzhalter**, bis der Repo-Owner die echten Schlüssel einträgt (`docs/wissen/anbieter-schluessel.md`); Release-Gate bricht Builds mit Platzhaltern ab |
 | 3 | Passwort des Admin-Installers | kein Schlüsselpaar; Pflicht, je Build zufällig erzeugt und nirgends gespeichert; verschlüsselt die Dateien im Installer |
-| 4 | Kundenwurzel, Beitritts-, Geräte- und Admin-Schlüssel (ECDSA P-256) | Kundenwurzel und Beitrittsschlüssel erzeugt der Install-Creator (geheime Wurzel nur im Tresor, Beitrittsschlüssel im Installer: `docs/wissen/installer-schluessel.md`). Prüfkern in `HaelpMi.Core/Vertrauen`; genutzt für Konfiguration, Gerätestatus und Abmeldung (`docs/wissen/signierte-konfiguration.md`), noch nicht für Alarme und Updates; Formate: `docs/wissen/vertrauenskern.md` |
+| 4 | Kundenwurzel, Beitritts-, Geräte- und Admin-Schlüssel (ECDSA P-256) | Kundenwurzel und Beitrittsschlüssel erzeugt der Install-Creator (geheime Wurzel nur im Tresor, Beitrittsschlüssel im Installer: `docs/wissen/installer-schluessel.md`). Prüfkern in `HaelpMi.Core/Vertrauen`; genutzt für Konfiguration, Gerätestatus, Abmeldung und Updates (`docs/wissen/signierte-konfiguration.md`, `docs/wissen/update-verteilung.md`), noch nicht für Alarme; Formate: `docs/wissen/vertrauenskern.md` |
 
 ## Externe Abhängigkeiten
 
@@ -183,8 +216,7 @@ eigene Tickets neu entwickelt (siehe `docs/entscheidungen/0001-neustart-auf-v0-1
 
 - Revisionssicheres Audit-Log (Hash-Kette `audit.jsonl`, `AuditSyncService`, Ports 51507/51508,
   `AuditIngestStore`)
-- Kryptografisch verifizierte Admin-Rolle (`AdminRoleSigner`/`AdminRoleVerifier`,
-  `AdminRoleTrustStore`, `AdminRoleKeySyncService`, `SecureEnvelope`)
+- Die alte Prüfung der Admin-Rolle (`AdminRoleSigner`/`AdminRoleVerifier`, „der Erste gewinnt“) ist durch das Vertrauensmodell oben ersetzt, nicht übernommen
 - Self-Bootstrap-Update (`HaelpMi.UpdateBootstrapper`, `EmbeddedPackage`, Knopf "Update erstellen")
 - LAN-Verschlüsselung, Fast User Switching (in der Legacy-Fassung)
 
@@ -194,4 +226,6 @@ eigene Tickets neu entwickelt (siehe `docs/entscheidungen/0001-neustart-auf-v0-1
 - FlaUI-UI-Suite und Audio-Loopback-Suite sind nicht gebaut.
 - Änderungshistorie und Antwort-Log enthalten Klarnamen; mit dem Auftraggeber bezüglich
   Personalrat abzustimmen.
-- `Role.Admin` ist eine unauthentifizierte Selbstauskunft des Peers.
+- `Role` in Boot-Calls und Lizenzkontingent ist weiter eine ungeprüfte Selbstauskunft des Peers und dient nur der Anzeige; Rechte hängen am Admin-Ausweis (Signierung, Freigabe).
+  Auch Alarme, Quittungen und Adressangaben sind ungeprüft, bis AP 10 und 11 (1.1) sie signieren.
+- Der stillgelegte Swap-Code (siehe „Programm-Update“) ist noch nicht entfernt.

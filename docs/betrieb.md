@@ -7,8 +7,11 @@
   `tools/InstallCreator/Start.cmd`). User-Installer exportiert der Admin anschließend selbst aus
   dem Admin-Dashboard.
 - Nach der Installation startet `HaelpMi.Agent` bei jeder Anmeldung über eine geplante Aufgabe
-  (`schtasks`, `/SC ONLOGON /RL LIMITED`). Der Update-Dienst wird auf `release-1.0-MVP` nicht
-  installiert; neue Versionen kommen per neuem Installer.
+  (`schtasks`, `/SC ONLOGON /RL LIMITED`).
+- Beide Installer richten außerdem den **Update-Dienst** `HaelpMiUpdateService` ein (SYSTEM, Autostart, Neustart nach 1 min bei Absturz) und den
+  Ordner `C:\Program Files\HaelpMi-Update` (nur SYSTEM und Administratoren). Der Dienst spricht nie ins Netz und braucht keine Firewall-Regel.
+  Neue Versionen kommen ab 1.0 über das Dashboard (Reiter „Updates“, `docs/handbuch/admin-updates.md`); der erste Sprung auf 1.0 geschieht einmalig von Hand
+  (`docs/handbuch/admin-migration-1-0.md`).
 - Beide Installer legen eingehende Firewall-Programmregeln an: „HälpMi Agent“ für
   `HaelpMi.Agent.exe`, der Admin-Installer zusätzlich „HälpMi Konfiguration“ für
   `HaelpMi.Config.exe` (das Dashboard öffnet eigene Sockets). Die Deinstallation entfernt sie.
@@ -43,6 +46,9 @@
 - Meldung „Reparatur nötig“ am HälpMi-Symbol: Beim Start passte der Schlüssel oder Ausweis nicht. Denselben Installer erneut
   ausführen, Geräte-ID und Einstellungen bleiben. Der Grund steht im Betriebs-Log.
 - Ist ein Installer gesperrt (Meldung „neuen Installer anfordern“), hilft nur ein neu gebauter.
+- Der Installer wartet den Start des Update-Dienstes nicht ab. Scheitert der Start (Windows-Fehler 1053 auf den Test-VMs), steht nur eine Warnung im Setup-Log,
+  die Installation gilt als erfolgreich und Alarme laufen. Updates kommen dann erst, wenn der Dienst läuft (Neustart des PCs oder `sc start HaelpMiUpdateService`).
+  Ursache offen, Folgeticket #352 (`docs/wissen/update-dienst.md`, „Offen“).
 
 ## Konfiguration
 
@@ -58,6 +64,20 @@
 - Konfigurationsänderungen erfolgen im Admin-Dashboard und werden per Hot-Reload an alle Geräte
   im Kreis verteilt.
 
+## Update-Dienst (ab 1.0)
+
+- Dienst `HaelpMiUpdateService` (LocalSystem, Autostart). Prüfen: `sc query HaelpMiUpdateService`. Der Dienst nimmt nur Daten über die lokale Pipe `HaelpMi.UpdateService.Ipc`
+  an, nie Pfade oder Versionsnummern, und lehnt Zugriffe über das Netz ab. Ist der Pipe-Name belegt, wartet er und versucht es weiter.
+- Er verweigert Updates, wenn die Rechte des Ordners `Programme\HaelpMi` oder `Programme\HaelpMi-Update` nicht stimmen (nur SYSTEM und Administratoren dürfen schreiben) oder
+  RedirectionGuard nicht eingeschaltet werden konnte; der Grund steht im Dienst-Log. Reparatur: Installer erneut ausführen.
+- **Ablageorte** unter `C:\Program Files\HaelpMi-Update`: `anchor.json` (Kopie der Kundenwurzel), `trustlist.bin`, `state.json` (höchster Freigabestand, gescheiterte Versionen),
+  `journal.json` und `result.json` (laufendes und letztes Update), `backup\` (Sicherung des Programmordners, zugleich der Helfer), `backup-registry.json`, `package\`, `expected-agents.json`,
+  `ready-agents.json`, `service.log`, `audit.log`, `installer.log`. Nichts davon von Hand ändern oder löschen; `state.json` verhindert, dass ein altes Update nach einem Rückweg wieder gilt.
+- **Wenn ein Update hängt oder scheiterte:** `result.json` und `service.log` lesen. Steht dort „RueckwegGescheitert“, bleibt das Journal liegen und der PC ist ein Fall für die Reparatur-Installation
+  (Admin-Installer erneut ausführen). Nach einem Neustart mitten im Update setzt die Aufgabe `HaelpMiUpdateResume` den Ablauf fort oder macht ihn rückgängig.
+- Die Installation braucht freien Platz von etwa der dreifachen Größe des Programmordners plus Paket; Sicherung und Paket bleiben bis zum nächsten Update liegen.
+- Das Audit-Protokoll des Dienstes (`audit.log`) hat eine Hash-Kette, aber noch keine Aufbewahrungsfrist und keinen Schutz gegen Löschen durch einen lokalen Administrator (offen, `docs/STATUS.md`).
+
 ## Logs
 
 | Log | Ablageort | Inhalt |
@@ -65,6 +85,7 @@
 | Betriebs-Log `agent.log`, `config.log` | wie `crash.log` | Betriebsereignisse je Prozess, siehe unten |
 | `crash.log` (Agent, Config, UI) | `%ProgramData%\HaelpMi\` | unbehandelte Ausnahmen (Typ, Meldung, Stacktrace), nie Alarmtext |
 | `audit.log` | wie `crash.log` | Ereignis-Metadaten (wer hat was wann ausgelöst/empfangen), nie Alarmtext |
+| Dienst-Logs `service.log`, `audit.log`, `installer.log` | `C:\Program Files\HaelpMi-Update\` | Update-Dienst und Helfer: Ablauf, Ablehnungen mit Grund (auch abgelehnte Signatur), Installer-Protokoll; `audit.log` mit Hash-Kette. Keine Paketinhalte, kein Schlüsselmaterial |
 | `crash.log` (Install-Creator) | `%LocalAppData%\HaelpMi-InstallCreator\` | unbehandelte Ausnahmen des Entwickler-Tools |
 
 Betriebs-Log (`src/HaelpMi.Core/Diagnostics/BetriebsLog.cs`):
@@ -117,12 +138,12 @@ Aufbewahrungsfrist, Rotation und eine Hash-Kette für das Audit-Log gibt es im a
 
 ## Sicherung und Rückweg
 
-- Programm-Updates: manuell per Installer über die bestehende Installation; die Konfiguration in
-  `%ProgramData%\HaelpMi` bleibt erhalten. Rückweg: `%ProgramData%\HaelpMi`
+- Programm-Updates: ab 1.0 über das Dashboard (siehe oben); der Sprung auf 1.0 und jeder manuelle Weg per Installer über die bestehende Installation; die Konfiguration in
+  `%ProgramData%\HaelpMi` bleibt erhalten. Manueller Rückweg auf eine Vorversion: `%ProgramData%\HaelpMi`
   sichern, HälpMi über „Installierte Apps“ deinstallieren und die Frage nach dem Entfernen der Einstellungen mit
   „Nein“ beantworten, dann den Installer der Vorversion ausführen. Direkt über die neuere Version bricht er ab
   (still mit Exit-Code 1). Eine stille Deinstallation löscht die Einstellungen immer.
-- Schlüssel: Sie liegen nur im Windows-Schlüsselspeicher des PCs und lassen sich nicht sichern. „Einstellungen entfernen: Ja“
+- Schlüssel: Geräte- und Admin-Schlüssel liegen nur im Windows-Schlüsselspeicher des PCs und lassen sich nicht sichern. „Einstellungen entfernen: Ja“
   löscht sie mit; die nächste Installation legt neue an.
 - Signierte Konfiguration (ab 1.0): `shared-config.signiert` in `%ProgramData%\HaelpMi` ist die geltende Konfiguration;
   `shared-config.json` ist nur eine Anzeigekopie. Ist die signierte Datei beschädigt oder gefälscht, arbeitet der PC ohne
@@ -132,14 +153,29 @@ Aufbewahrungsfrist, Rotation und eine Hash-Kette für das Audit-Log gibt es im a
   es braucht die Sicherung von `shared-config.json` aus der Zeit vor 1.0).
 - Gerätezustand: `%ProgramData%\HaelpMi` sichern. Eine Neuinstallation übernimmt eine vorhandene
   Konfiguration.
+- Ein Update-Rückweg ist kein Sichern von Hand: Der Update-Dienst sichert den Programmordner selbst (`HaelpMi-Update\backup`) und spielt ihn bei einem Fehler zurück. Die Einstellungen in `%ProgramData%\HaelpMi` fasst er nie an.
 - Install-Creator: Kundendaten und Lizenz-Schlüsselpaare liegen nur in Vaultwarden; gesichert wird
   deshalb Vaultwarden selbst, Datenbank **und** Ordner `attachments` (die Kundendaten sind ein Anhang). Ohne diese Sicherung sind die privaten Schlüssel bei einem Ausfall
   verloren. Auf dem Entwickler-Rechner ist nichts zu sichern. Der private Update-Signaturschlüssel
   liegt ebenfalls in Vaultwarden. Anleitung: `docs/handbuch/entwickler-kundendaten-vaultwarden.md`.
 
+## Sicherung des Tresors und Schlüssel des Anbieters
+
+Alles, was sich nicht neu erzeugen lässt, liegt in Vaultwarden oder offline. Verloren ohne Sicherung sind die privaten Schlüssel; deshalb:
+
+| Was | Wo | Sicherung / Folge bei Verlust |
+|---|---|---|
+| Kundendaten je Kunde: Kundenwurzel (geheimer Teil), Beitrittsschlüssel, Lizenzschlüsselpaar, Historie | Vaultwarden, Anhang des Eintrags „HälpMi InstallCreator – Kundendaten“ | Datenbank **und** Ordner `attachments` sichern. Ohne Kundenwurzel laufen Betrieb und Updates weiter, aber es lassen sich keine neuen Beitrittsschlüssel und Sperren mehr erzeugen |
+| Update-Schlüssel (Ed25519) | Vaultwarden, Notiz „HälpMi InstallCreator – Update-Schlüssel“ | gleiche Sicherung; fällt er aus, signiert der Reserveschlüssel ein Update, das neue Schlüssel mitbringt (Brückenversion) |
+| **Reserveschlüssel** (Ed25519) | **nur offline**, getrennt von Vaultwarden (zwei verschlüsselte Datenträger an getrennten Orten) | Nur für den Notfall (Update-Schlüssel verloren oder gestohlen), Signieren mit `HaelpMi.UpdateSigner`. Die Wiederherstellung wird vor dem ersten Release und danach jährlich geübt und in `docs/wissen/anbieter-schluessel.md` vermerkt |
+| Passwort des Admin-Installers | nirgends | geht es verloren, wird ein neuer Admin-Installer gebaut |
+
+Eingebaut sind bis zur Eintragung der echten öffentlichen Schlüssel **Platzhalter**; ein Release-Build ohne die echten Schlüssel bricht ab (Release-Gate). Einrichtung und Übung: `docs/wissen/anbieter-schluessel.md`.
+Beide Anbieter-Schlüssel verloren: einmaliges Installieren von Hand auf allen PCs. Kundenwurzel gestohlen: neue Wurzel über neue Installer auf allen PCs.
+
 ## Update-Installer und Deinstallation als SYSTEM
 
-`HaelpMi-Update-<Version>.exe` aktualisiert still eine vorhandene Installation (Exit-Code ungleich 0 bei fehlender oder neuerer
+`HaelpMi-Update-<Version>.exe` (mit `HaelpMi-Update-<Version>.manifest` vom Anbieter signiert) aktualisiert still eine vorhandene Installation (Exit-Code ungleich 0 bei fehlender oder neuerer
 Installation; Grund im Setup-Log `%TEMP%\Setup Log …`). Er ändert weder Rolle noch Kundengruppe noch Schlüssel. Wird HälpMi als
 SYSTEM deinstalliert (Softwareverteilung), folgt der Deinstaller keiner vom Nutzer angelegten Umleitung (`RedirectionGuard`); bleibt
 deshalb Datenmüll zurück, steht das im Diagnoseprotokoll `%ProgramData%\HaelpMi-uninstall-diagnostics.log`. Details: `docs/wissen/update-paket.md`.

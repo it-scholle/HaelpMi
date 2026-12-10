@@ -21,7 +21,53 @@ internal static class Migration
     /// <summary>Für Marken nach einer Installation auf der Gegenseite.</summary>
     public static readonly TimeSpan InstallationsTimeout = TimeSpan.FromMinutes(12);
 
-    private const string Regel = "HaelpMi E2E Migration (Testvorbereitung)";
+    private const string AgentRegel = "HaelpMi E2E Migration (Testvorbereitung)";
+    private const string KonfigRegel = "HaelpMi E2E Migration Konfiguration (Testvorbereitung)";
+
+    private static string AgentExe => Path.Combine(E2EUmgebung.ProgrammOrdner, HaelpMiApp.AgentProzess + ".exe");
+
+    /// <summary>
+    /// 0.46.1 legt keine Programmregeln an; ohne Freigabe zeigt Windows beim ersten Lauschen eine Abfrage, die das Alarmfenster und
+    /// das Dashboard verdeckt (Agent) bzw. den Installer-Abschluss blockiert (Dashboard, nur Admin). Beide Programme bekommen eine
+    /// Regel, übrig gebliebene Block-Regeln einer früheren abgebrochenen Abfrage werden entfernt (sie gingen jeder Freigabe vor),
+    /// und das Ergebnis wird geprüft statt vorausgesetzt.
+    /// </summary>
+    private static void LegeKundenstandRegelnAn(string geraet)
+    {
+        EntferneKundenstandRegeln();
+        EntferneBlockRegeln();
+        foreach (var (name, exe) in new[] { (AgentRegel, AgentExe), (KonfigRegel, HaelpMiApp.KonfigExe) })
+        {
+            var regel = Prozess.Ausfuehren("netsh.exe", $"advfirewall firewall add rule name=\"{name}\" dir=in action=allow profile=any program=\"{exe}\"");
+            Assert.True(regel.ExitCode == 0, $"Firewall-Regel „{name}“ für den Kundenstand nicht angelegt: {regel.Ausgabe}");
+        }
+
+        PruefeKundenstandRegeln(geraet, "vor der Installation des Kundenstands");
+    }
+
+    private static void EntferneKundenstandRegeln()
+    {
+        Prozess.Ausfuehren("netsh.exe", $"advfirewall firewall delete rule name=\"{AgentRegel}\"");
+        Prozess.Ausfuehren("netsh.exe", $"advfirewall firewall delete rule name=\"{KonfigRegel}\"");
+    }
+
+    /// <summary>Entfernt Block-Regeln für die HälpMi-Programme, die Windows nach einer abgebrochenen Abfrage hinterlässt.</summary>
+    private static void EntferneBlockRegeln() =>
+        Prozess.PowerShell(
+            $"$p = @('{AgentExe}', '{HaelpMiApp.KonfigExe}'); " +
+            "Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue | Where-Object { $p -contains [Environment]::ExpandEnvironmentVariables([string]$_.Program) } | " +
+            "Get-NetFirewallRule | Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' } | Remove-NetFirewallRule; 'ok'");
+
+    private static void PruefeKundenstandRegeln(string geraet, string zeitpunkt)
+    {
+        foreach (var (name, exe) in new[] { (AgentRegel, AgentExe), (KonfigRegel, HaelpMiApp.KonfigExe) })
+        {
+            Installation.PruefeProgrammregel(name, exe);
+        }
+
+        var block = Installation.BlockRegelnFuer(AgentExe, HaelpMiApp.KonfigExe);
+        Assert.True(string.IsNullOrWhiteSpace(block), $"T42 ({geraet}): {zeitpunkt} gibt es Block-Regeln für HälpMi, die die Freigabe aufheben:\n{block}");
+    }
 
     /// <summary>false, wenn der Lauf keinen Kundenstand hat (produkt_ref).</summary>
     public static bool Moeglich => E2EUmgebung.ProduktRef is null;
@@ -34,10 +80,7 @@ internal static class Migration
         await Installerwege.DeinstalliereAsync(geraet, "t42", datenEntfernen: true);
         Ausweise.PruefeEntfernt("t42");
 
-        // 0.46.1 legt keine Programmregeln an; ohne Freigabe verdeckt die Windows-Abfrage das Alarmfenster.
-        var regel = Prozess.Ausfuehren("netsh.exe", $"advfirewall firewall add rule name=\"{Regel}\" dir=in action=allow profile=any " +
-            $"program=\"{Path.Combine(E2EUmgebung.ProgrammOrdner, HaelpMiApp.AgentProzess + ".exe")}\"");
-        Assert.True(regel.ExitCode == 0, $"Firewall-Regel für den Kundenstand nicht angelegt: {regel.StdOut}");
+        LegeKundenstandRegelnAn(geraet);
 
         var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t42-kundenstand.log");
         var ergebnis = await InstallerAssistent.StarteUndFuehreDurchAsync(alt, $"/LOG=\"{log}\"", new AssistentOptionen
@@ -50,6 +93,8 @@ internal static class Migration
         Assert.True(ergebnis.ExitCode == 0, $"Kundenstand-Installer endete mit Exit-Code {ergebnis.ExitCode}, Log: {log}");
         Assert.Equal(Installerwege.KundenstandVersion(alt), Altstand.AgentVersion());
 
+        // Der Installer startet Agent (und beim Admin das Dashboard) selbst; eine Abfrage dabei hätte eine Block-Regel hinterlassen.
+        PruefeKundenstandRegeln(geraet, "nach der Installation des Kundenstands");
         HaelpMiApp.BeendeAlles();
         File.Copy(E2EUmgebung.LizenzPfad ?? throw new InvalidOperationException("T42 braucht die Testlizenz."), AppPaths.LicenseFilePath, overwrite: true);
         return ZweiGeraete.EigeneDeviceId();
@@ -62,7 +107,7 @@ internal static class Migration
         var lizenz = File.ReadAllBytes(AppPaths.LicenseFilePath);
 
         // Ab hier müssen die Regeln des aktuellen Installers genügen.
-        Prozess.Ausfuehren("netsh.exe", $"advfirewall firewall delete rule name=\"{Regel}\"");
+        EntferneKundenstandRegeln();
         var log = Path.Combine(Artefakte.Ordner, $"installer-{geraet}-t42-update.log");
         var ergebnis = await InstallerAssistent.StarteUndFuehreDurchAsync(E2EUmgebung.InstallerPfad, $"/LOG=\"{log}\"",
             new AssistentOptionen { MarkeLaufzeitfehler = "[T42A]", Log = log });

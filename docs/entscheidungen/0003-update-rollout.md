@@ -1,7 +1,7 @@
 # 0003 – Update-Rollout: einmalige Freigabe, Wellen, Self-Bootstrap
 
 - Datum: 2026-08-11 (einmalige Freigabe), 2026-08-16 (Wellen-Rollout, Self-Bootstrap), 2026-09-22 (inaktiv auf `release-1.0-MVP`)
-- Status: angenommen, teilweise ersetzt durch 0012 (2026-12-07); Self-Bootstrap nur im Legacy-Stand umgesetzt
+- Status: angenommen, teilweise ersetzt durch 0012 (2026-12-07; die Swap-Pipeline ist kein vorgesehener Weg mehr); Self-Bootstrap nur im Legacy-Stand umgesetzt
 - Entschieden von: Repo-Owner
 
 ## Änderung vom 2026-12-07
