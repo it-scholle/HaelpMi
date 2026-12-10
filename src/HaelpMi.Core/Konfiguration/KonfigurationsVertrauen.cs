@@ -24,7 +24,7 @@ public sealed class KonfigurationsVertrauen
     private readonly object _zwischenspeicherSperre = new();
     private Zwischenspeicher? _zwischenspeicher;
 
-    private sealed record Zwischenspeicher(string Pfad, long Zeit, long Laenge, Pruefergebnis<AngenommeneKonfiguration> Ergebnis);
+    private sealed record Zwischenspeicher(string Pfad, byte[] Bytes, Pruefergebnis<AngenommeneKonfiguration> Ergebnis);
 
     public KonfigurationsVertrauen(Vertrauensliste liste, ISchluesselablage schluessel, Func<Schluesselzweck, Ausweis?> ausweise)
     {
@@ -132,26 +132,27 @@ public sealed class KonfigurationsVertrauen
             return null;
         }
 
-        var datei = new FileInfo(pfad);
+        // Der Zwischenspeicher gilt nur für genau diese Bytes. Ein Vergleich über Zeitstempel und Länge lieferte nach zwei
+        // schnellen Speicherungen mit gleicher Länge den alten Stand aus (Dateizeiten sind grob, die Signaturlänge schwankt kaum).
+        var bytes = LeseMitWiederholung(pfad);
         Zwischenspeicher? z;
         lock (_zwischenspeicherSperre)
         {
             z = _zwischenspeicher;
         }
 
-        if (z is not null && z.Pfad == pfad && z.Zeit == datei.LastWriteTimeUtc.Ticks && z.Laenge == datei.Length)
+        if (z is not null && z.Pfad == pfad && z.Bytes.AsSpan().SequenceEqual(bytes))
         {
             return z.Ergebnis;
         }
 
-        var bytes = LeseMitWiederholung(pfad);
         var geprueft = UmschlagPruefer.PruefeGespeicherteKonfiguration(bytes, Liste);
         var ergebnis = geprueft.Gueltig
             ? Auswerten(bytes, geprueft.Wert, geprueft.Wert.UnterzeichnerGesperrt)
             : (Pruefergebnis<AngenommeneKonfiguration>)geprueft.Grund.Value;
         lock (_zwischenspeicherSperre)
         {
-            _zwischenspeicher = new Zwischenspeicher(pfad, datei.LastWriteTimeUtc.Ticks, datei.Length, ergebnis);
+            _zwischenspeicher = new Zwischenspeicher(pfad, bytes, ergebnis);
         }
         if (!ergebnis.Gueltig)
         {

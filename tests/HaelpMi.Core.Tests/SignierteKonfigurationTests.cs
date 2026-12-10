@@ -93,6 +93,25 @@ public sealed class SignierteKonfigurationTests : IDisposable
     }
 
     [Fact]
+    public void Speichern_dann_Laden_liefert_immer_den_neuesten_Stand_auch_bei_gleichem_Zeitstempel()
+    {
+        var vertrauen = Vertrauen();
+        var zeit = DateTime.UtcNow;
+        AngenommeneKonfiguration? bekannt = null;
+        for (var version = 10; version < 40; version++)
+        {
+            var angenommen = vertrauen.PruefeEmpfangene(VomAdmin(version), bekannt).Wert!;
+            vertrauen.Speichere(angenommen);
+            // Zeitstempel der Platte sind grob: zwei Speicherungen kurz nacheinander tragen dieselbe Zeit.
+            File.SetLastWriteTimeUtc(AppPaths.SignedConfigFilePath, zeit);
+
+            var geladen = vertrauen.LadeGespeicherte();
+            Assert.Equal(version, geladen!.Wert!.Konfiguration.ConfigVersion);
+            bekannt = angenommen;
+        }
+    }
+
+    [Fact]
     public void AlteKonfiguration_WirdAbgelehnt_AuchNachEinemNeustart()
     {
         var vertrauen = Vertrauen();
