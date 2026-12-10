@@ -65,7 +65,8 @@ Schließen mit „X“ oder Ignorieren unterdrückt nichts.
 4.4 Nach dem Ablauf erscheint in der Dashboard-berechtigten Sitzung ein Hinweis „Lizenz seit N Tag(en) abgelaufen. Bitte eine neue Lizenz
 einspielen.“ mit dem Kontakt des Anbieters. In allen anderen Sitzungen erscheint ein Hinweis, dass die
 Lizenz abgelaufen ist, dass das Gerät Alarme weiter sendet und empfängt und dass ein Admin eine neue Lizenz einspielen
-muss. Die Tageszahl wird abgerundet und erscheint dadurch um bis zu einen Tag höher (z. B. nach 25 Stunden „2 Tag(en)“).
+muss. In beiden Fällen sowie bei fehlender oder ungültiger Lizenz steht zusätzlich, dass die Bearbeitung im Dashboard gesperrt ist und
+die laufende Konfiguration aktiv bleibt. Die Tageszahl wird abgerundet und erscheint dadurch um bis zu einen Tag höher (z. B. nach 25 Stunden „2 Tag(en)“).
 
 ### 5. Verhalten bei Ablauf
 
@@ -103,17 +104,16 @@ unvollständig geschriebene, nicht lesbare Datei gilt sofort als ungültig, ohne
 ### 7. Zahl der Arbeitsplätze
 
 7.1 Jedes Gerät, das HälpMi in der Kundengruppe nutzt, belegt einen Platz, auch ein Gerät mit Admin-Rolle. Als deinstalliert
-markierte Geräte belegen ihren Platz weiter, bis ein Admin sie im Dashboard löscht. Deaktivierte Geräte (7.3) belegen keinen.
+markierte Geräte belegen ihren Platz weiter (außer sie waren vorher deaktiviert), bis ein Admin sie im Dashboard löscht. Deaktivierte Geräte (7.3) belegen keinen.
 
 7.2 Geräte mit Admin-Rolle sind immer aktiv und werden nie wegen der Platzzahl gesperrt, auch nicht ohne gültige Lizenz;
-sie zählen aber mit. Die Platzzahl begrenzt damit die Geräte ohne Admin-Rolle: Sie bekommen die Plätze, die nach Abzug der
+sie zählen aber mit (Ausnahme: ein Admin-Gerät deaktiviert sich selbst, 7.3). Die Platzzahl begrenzt damit die Geräte ohne Admin-Rolle: Sie bekommen die Plätze, die nach Abzug der
 Admin-Geräte übrig sind, in der Reihenfolge ihrer ersten Anmeldung. Die zuletzt angemeldeten sind gesperrt, sie senden
-und empfangen keine Alarme und zeigen den Hinweis „Lizenz ausgeschöpft“ mit dem Weg zur Lösung (anderes Gerät
-deaktivieren oder größere Lizenz einspielen). Kommt ein weiteres Admin-Gerät hinzu, kann dadurch das zuletzt angemeldete,
+und empfangen keine Alarme und zeigen den Hinweis „Lizenz ausgeschöpft“ mit dem Weg zur Lösung (ein Admin aktiviert das Gerät im Dashboard, sobald ein Platz frei ist, oder spielt eine größere Lizenz ein). Kommt ein weiteres Admin-Gerät hinzu, kann dadurch das zuletzt angemeldete,
 bisher aktive Gerät ohne Admin-Rolle seinen Platz verlieren.
 
 7.3 Ein Admin kann im Dashboard Geräte aktivieren und deaktivieren. Ein deaktiviertes Gerät belegt keinen Platz und sendet
-und empfängt nicht. Ein weiteres Gerät lässt sich nur aktivieren, wenn noch ein Platz frei ist. Ein Admin-Gerät kann nur
+und empfängt nicht. Ein weiteres Gerät lässt sich nur aktivieren, wenn noch ein Platz frei ist. Bei als deinstalliert markierten Geräten ist der Schalter gesperrt. Ein Admin-Gerät kann nur
 sein Besitzer selbst deaktivieren; es bleibt dann im Dashboard bedienbar.
 
 7.4 Beim Paket XL gibt es keine Obergrenze.
@@ -156,7 +156,8 @@ gerade nicht erreichbar oder ausgeschaltet sind, übernehmen ihn beim nächsten 
 
 9.4 Bietet der neue Schlüssel weniger Arbeitsplätze als die laufende, noch gültige Lizenz, wird er nur vorgemerkt. Die
 bisherige Lizenz läuft bis zu ihrem Ablaufzeitpunkt weiter, danach wechselt HälpMi automatisch (ohne vorherige Prüfung, ob die vorgemerkte Lizenz selbst noch gültig ist). Die Vormerkung wird
-ebenfalls an die anderen Geräte verteilt.
+ebenfalls an die anderen Geräte verteilt. Ein weiterer Schlüssel mit weniger Plätzen ersetzt die Vormerkung, einer mit gleicher oder
+größerer Zahl löscht sie. Ist keine aktive Lizenz lesbar, wird die Vormerkung sofort aktiv.
 
 9.5 Wird die Lizenz erneuert, wird das Kontingent (Abschnitt 7) neu berechnet; Sperren wegen „Lizenz ausgeschöpft“ oder
 „Keine gültige Lizenz“ fallen weg, soweit die neue Lizenz die Geräte abdeckt.
@@ -198,7 +199,7 @@ Pfade relativ zu `src/`. Tests: `tests/HaelpMi.Core.Tests/`.
 | 4.1 | 30 Tage, Resttage abgerundet | `LicenseWarningEvaluator.cs` (`WarningWindowDays`, `DaysRemaining`) |
 | 4.4 | Tageszahl `Math.Floor` der Restzeit (bei Ablauf um bis zu 1 Tag höher) | `LicenseWarningEvaluator.DaysRemaining` |
 | 4.2, 4.4 | Hinweistexte, Kontakt, Admin- und User-Text | `LicenseWarningTextFormatter.cs` (`Format`, `FormatForUserDevice`), `ProviderContact.cs` |
-| 4.2 | Dashboard-berechtigte Sitzung (Rolle Admin und gebundenes Windows-Konto) zeigt jede Stufe, User-Sitzung nur „abgelaufen“ | `LicenseReminderTrigger.cs` (`ShouldShow`), `HaelpMi.Agent/App.xaml.cs` (`ShowLicenseReminderToastIfNeeded`), `DashboardAccessGuard.CurrentUserMayOpenDashboard` |
+| 4.2 | Dashboard-berechtigte Sitzung (Rolle Admin und gebundenes Windows-Konto) zeigt jede Stufe, User-Sitzung nur „abgelaufen“ | `LicenseReminderTrigger.cs` (`ShouldShow`), `HaelpMi.Agent/App.xaml.cs` (`ShowLicenseReminderToastIfNeeded`), `HaelpMi.Core/Runtime/DashboardAccessGuard.cs` (`CurrentUserMayOpenDashboard`) |
 | 4.2, 4.3 | Knöpfe „Dashboard öffnen“, „Später erinnern“ | `HaelpMi.UI/Windows/LicenseReminderToastWindow.xaml(.cs)` |
 | 4.3 | 24 h, nur beim Start wirksam, neue Stufe zeigt trotzdem | `LicenseReminderStateStore.cs` (`SnoozeDuration`), `LicenseReminderTrigger.cs` (`snoozed`), Test `LicenseReminderTests.cs` |
 | 5.1 | Abgelaufen = `ExpiryDateUtc < jetzt` | `LicenseReader.Classify` |
