@@ -83,8 +83,16 @@ internal static class UpdateKette
         }
 
         Assert.True(DienstZustand() == "Running",
-            $"[DIENST #352] Der Update-Dienst läuft auf {geraet} nicht (vorher: {vorher}, nach sc start: {DienstZustand()}); bekannter Dienststart-Fehler 1053 auf den Test-VMs, kein Fehler des Updates.");
+            $"[DIENST #352] Der Update-Dienst läuft auf {geraet} nicht (vorher: {vorher}, nach sc start: {DienstZustand()}); bekannter Dienststart-Fehler 1053 auf den Test-VMs, kein Fehler des Updates.{Environment.NewLine}{DienstDiagnose()}");
     }
+
+    /// <summary>Warum der Dienst nicht startet: Dienststatus, Fehler der Dienststeuerung, .NET-Abstürze und Logdateien des Dienstes.</summary>
+    private static string DienstDiagnose() => Prozess.PowerShell(
+        "$o = @(); $o += (sc.exe qc HaelpMiUpdateService | Out-String); " +
+        "$o += (Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control Manager'} -MaxEvents 6 -ErrorAction SilentlyContinue | ForEach-Object { $_.TimeCreated.ToString('HH:mm:ss') + ' ' + $_.Message }) -join \"`n\"; " +
+        "$o += (Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2} -MaxEvents 4 -ErrorAction SilentlyContinue | ForEach-Object { $_.TimeCreated.ToString('HH:mm:ss') + ' ' + $_.ProviderName + ' ' + $_.Message.Substring(0, [Math]::Min(600, $_.Message.Length)) }) -join \"`n\"; " +
+        "foreach ($l in Get-ChildItem (Join-Path $env:ProgramFiles 'HaelpMi-Update'), (Join-Path $env:ProgramData 'HaelpMi-Update') -Recurse -Include *.log -ErrorAction SilentlyContinue) { $o += $l.FullName; $o += (Get-Content $l.FullName -Tail 15 -ErrorAction SilentlyContinue) -join \"`n\" }; " +
+        "$o -join \"`n\"");
 
     public static async Task WarteAufVersionAsync(string version, TimeSpan timeout, string wer)
     {
