@@ -38,6 +38,8 @@ internal static class Artefakte
         Versuche(ziel, () => KopiereDateien(E2EUmgebung.DatenOrdner, "*.log", ziel));
 
         Versuche(ziel, () => KopiereDateien(E2EUmgebung.DatenOrdner, "*.json", Path.Combine(ziel, "daten")));
+        Versuche(ziel, () => KopiereDateien(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "HaelpMi-Update"), "*.log", Path.Combine(ziel, "update-dienst")));
         Versuche(ziel, () => File.WriteAllText(Path.Combine(ziel, "netzwerk.txt"), Prozess.PowerShell(NetzwerkDiagnose)));
         Versuche(ziel, () => KopiereDateien(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "HaelpMi-uninstall-diagnostics.log", ziel));
