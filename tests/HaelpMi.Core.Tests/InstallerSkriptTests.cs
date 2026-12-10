@@ -498,6 +498,26 @@ public class InstallerSkriptTests
     private static bool IstInnoSkript(string pfad) =>
         pfad.EndsWith(".iss", StringComparison.OrdinalIgnoreCase) || pfad.EndsWith(".iss.inc", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Inno Setup schreibt die Kommandozeile ins Setup-Log: Der stille Admin-Lauf darf das Passwort nie dort übergeben (#340).</summary>
+    [Fact]
+    public void AdminInstaller_LiestDasPasswortAusDateiUndSkripteUebergebenEsNichtPerKommandozeile()
+    {
+        var wurzel = FindRepoRoot();
+        var common = File.ReadAllText(Path.Combine(InstallerOrdner, "HaelpMiCommon.iss.inc"));
+        Assert.Contains("PASSWORTDATEI", common);
+        Assert.Contains("WizardForm.PasswordEdit.Text", common);
+
+        var aufrufer = new[] { "ci", "tests/HaelpMi.E2E.Tests" }
+            .SelectMany(o => Directory.EnumerateFiles(Path.Combine(wurzel, o), "*.*", SearchOption.AllDirectories))
+            .Where(f => f.EndsWith(".ps1") || f.EndsWith(".cs"))
+            .Where(f => !f.EndsWith("installer-baudaten-pruefen.ps1")) // Wegwerf-Passwort des Prüf-Installers, kein Kundenlauf
+            .Where(f => !f.EndsWith("InstallerSkriptTests.cs"))
+            .Where(f => File.ReadAllText(f).Contains("/PASSWORD=", StringComparison.Ordinal))
+            .Select(f => Path.GetRelativePath(wurzel, f))
+            .ToList();
+        Assert.True(aufrufer.Count == 0, "Diese Dateien übergeben das Passwort per /PASSWORD= (landet im Setup-Log): " + string.Join(", ", aufrufer));
+    }
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

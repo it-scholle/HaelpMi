@@ -89,9 +89,17 @@ public sealed class EditLockService : IAsyncDisposable
             _cts = new CancellationTokenSource();
             _acceptLoop = AcceptLoopAsync(_listener, _cts.Token);
         }
-        catch (SocketException)
+        catch (SocketException ex)
         {
             _listener = null;
+            if (PortBindung.AntwortetLokal(port, TimeSpan.FromMilliseconds(500)))
+            {
+                PortBindung.MeldeBelegtMitPrimary("Bearbeitungssperre", port, ex.SocketErrorCode);
+            }
+            else
+            {
+                PortBindung.MeldeBelegtOhneAntwort("Bearbeitungssperre", port, ex.SocketErrorCode, 1);
+            }
         }
     }
 

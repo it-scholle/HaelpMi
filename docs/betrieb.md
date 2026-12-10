@@ -33,11 +33,13 @@
 - Admin-Installer: Die Seite „Zugang zum Dashboard“ schlägt die angemeldete Person vor, auch wenn ein fremder Administrator
   die Windows-Abfrage bestätigt. Nur das bestätigte Konto kann das Dashboard öffnen und den Admin-Schlüssel nutzen. Zum
   Wechseln den Admin-Installer erneut ausführen und das Konto ändern.
-- Stiller Admin-Lauf: `/VERYSILENT /SUPPRESSMSGBOXES /PASSWORD=… /KONTO=Domäne\Name`. Ohne `/KONTO` bleibt das bisherige
+- Stiller Admin-Lauf: `/VERYSILENT /SUPPRESSMSGBOXES /PASSWORTDATEI=<Pfad> /KONTO=Domäne\Name`. Die Datei enthält das Passwort in der
+  ersten Zeile und ist nur für das ausführende Konto lesbar; nach dem Lauf löschen. Ohne `/KONTO` bleibt das bisherige
   Konto; gibt es keines, gilt die Person der laufenden Sitzung. Beim ersten Update
-  von vor 1.0 ist nur der Name ohne Domäne bekannt: dann `/KONTO` immer angeben, sonst zählt bei gleichem Namen das lokale Konto. Inno Setup schreibt
-  die Kommandozeile samt Passwort ins Setup-Log (`/LOG=…`, sonst `%TEMP%\Setup Log ….txt`): das Log danach löschen und vor dem
-  Weitergeben prüfen. Beim Lauf mit Assistent steht das Passwort nicht im Log.
+  von vor 1.0 ist nur der Name ohne Domäne bekannt: dann `/KONTO` immer angeben, sonst zählt bei gleichem Namen das lokale Konto.
+  Inno Setup schreibt die Kommandozeile ins Setup-Log (`/LOG=…`, sonst `%TEMP%\Setup Log ….txt`): mit `/PASSWORTDATEI` steht nur der
+  Pfad dort, mit dem eingebauten `/PASSWORD=` das Passwort im Klartext (der Installer vermerkt das als WARNUNG im Log). Alte Logs
+  aus Läufen mit `/PASSWORD=` prüfen und löschen: `Select-String -Path "$env:TEMP\Setup Log*.txt" -Pattern '/PASSWORD='`.
 - Exit-Code 7: Abbruch vor dem Kopieren, z. B. weil der Programmordner nicht ausreichend geschützt ist (im Setup-Log „Rückgabecode 3“) oder
   sich nicht prüfen lässt (anderer Code ungleich 0).
   Deinstallieren und dabei die Einstellungen behalten, den Ordner löschen, neu installieren.
@@ -119,6 +121,12 @@ Betriebs-Log (`src/HaelpMi.Core/Diagnostics/BetriebsLog.cs`):
   zustellbar ist oder keine Anzeige-Rückmeldung rechtzeitig kommt; FEHLER, wenn Verarbeitung oder Ton
   scheitern. Mit DEBUG die Laufzeiten ab dem Empfang: Anzeige angefordert, UI-Thread übernimmt, Popup
   geöffnet, Popup sichtbar, Quittung geschrieben, Ton beendet.
+- Belegte Alarmports (Module `Alarmempfang` für 51501, `Konfigurationsabgleich` für 51503, `Alarmrückmeldung` für 51505, `Bearbeitungssperre` für 51504):
+  Ein Bind-Fehler steht mit Port und Fehlercode im Log. INFO „Primary-Instanz ist erreichbar“ ist der Normalfall (Fast User Switching,
+  Agent und Dashboard teilen sich Ports). WARNUNG „niemand antwortet“ heißt: Ein fremdes Programm oder ein Restprozess hält den Port, das
+  Gerät empfängt keine Alarme. Lösung: mit `netstat -ano | findstr :<Port>` den Prozess suchen, beenden, PC neu starten. 51501 und 51505
+  versuchen das Binden mit wachsendem Abstand (1 s bis 60 s) erneut und melden INFO „gebunden“, sobald es klappt; im gesunden Zustand
+  gibt es keine Wiederholung. Offen: Anzeige des Zustands im Gerätestatus des Dashboards (eigenes Ticket).
 - Lizenz (Modul `Lizenz`): je Lizenz-Nachprüfung des Agents eine INFO-Zeile mit Anlass (`Start`, `Timer`,
   `Standby beendet`, `Uhrzeit geändert`, `Lizenz eingespielt`, `Lizenz von Peer übernommen`),
   Status, Restlaufzeit bzw. „seit … abgelaufen“ mit Ablaufzeitpunkt (UTC), Warnstufe vorher → jetzt, „Hinweis fällig: ja/nein“ (beim Start durch den Installer

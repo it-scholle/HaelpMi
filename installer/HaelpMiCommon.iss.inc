@@ -446,8 +446,39 @@ function SetForegroundWindow(hWnd: LongInt): LongBool;
 var
   ForegroundedOnce: Boolean;
 
+#ifdef AdminPasswort
+// Inno Setup schreibt die Kommandozeile ins Setup-Log, ein Passwort per /PASSWORD wäre dort für jeden lesbar, der das Log
+// bekommt. Darum liest der stille Lauf es aus einer Datei: /PASSWORTDATEI=<Pfad>, erste Zeile.
+procedure PasswortAusDateiUebernehmen();
+var
+  Pfad, Passwort: String;
+  Zeilen: TArrayOfString;
+begin
+  Pfad := ExpandConstant('{param:PASSWORTDATEI|}');
+  if Pfad = '' then
+  begin
+    if ExpandConstant('{param:PASSWORD|}') <> '' then
+      Log('WARNUNG: /PASSWORD steht in der Kommandozeile und damit in diesem Setup-Log. Besser /PASSWORTDATEI=<Pfad> verwenden.');
+    Exit;
+  end;
+  if not LoadStringsFromFile(Pfad, Zeilen) or (GetArrayLength(Zeilen) = 0) then
+  begin
+    Log('FEHLER: Die Passwortdatei ' + Pfad + ' lässt sich nicht lesen oder ist leer. Pfad und Leserechte des ausführenden Kontos prüfen.');
+    Exit;
+  end;
+  Passwort := Trim(Zeilen[0]);
+  // UTF-8-Kennung (BOM), die manche Editoren voranstellen; Inno liest die Datei als ANSI.
+  if Copy(Passwort, 1, 3) = Chr($EF) + Chr($BB) + Chr($BF) then
+    Passwort := Copy(Passwort, 4, Length(Passwort));
+  WizardForm.PasswordEdit.Text := Passwort;
+end;
+#endif
+
 procedure InitializeWizard();
 begin
+#ifdef AdminPasswort
+  PasswortAusDateiUebernehmen();
+#endif
   RoomPage := CreateInputQueryPage(wpSelectDir,
     'Raum-Zuordnung', 'Diesem Gerät einen Raum zuordnen',
     'Raumbezeichnung und Raumnummer sind Pflichtangaben (FR-37) - sie werden einmalig bei ' +

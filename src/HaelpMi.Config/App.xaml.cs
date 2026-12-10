@@ -475,6 +475,34 @@ public partial class App : System.Windows.Application
             return true;
         }
 
+        // Wie jede Zulassungsaktion: Das Löschen steht mit Protokolleintrag in derselben Signatur (GeraeteZulassung).
+        async Task VeroeffentlicheLoeschungAsync(Guid geraeteId, string geraetename)
+        {
+            if (KonfigurationsVertrauen.Aktuell is null)
+            {
+                return;
+            }
+
+            try
+            {
+                if (!await Dispatcher.InvokeAsync(ErsteSignaturFreigegeben))
+                {
+                    return;
+                }
+
+                await _configSync!.PublishDeviceApprovalAsync(new GeraeteZulassungAnfrage(
+                    DeviceApprovalAction.Delete, geraeteId, geraetename, default, false, Guid.Empty, string.Empty, string.Empty));
+                NotifyLocalAgentOfConfigChange();
+            }
+            catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or GeraeteZulassungException)
+            {
+                BetriebsLog.Warnung("Konfiguration", "Endgültiges Löschen ließ sich nicht signieren oder protokollieren.", ex, geraeteId.ToString());
+                _ = Dispatcher.InvokeAsync(() => MessageBox.Show(
+                    "Die Änderung gilt nur auf diesem PC, weil sie nicht signiert werden konnte: " + ex.Message,
+                    "HälpMi - Signatur nicht möglich", MessageBoxButton.OK, MessageBoxImage.Warning));
+            }
+        }
+
         async Task VeroeffentlicheGeraetedatenAsync(Func<SharedConfig, SharedConfig> aendere)
         {
             if (KonfigurationsVertrauen.Aktuell is null)
@@ -649,7 +677,8 @@ public partial class App : System.Windows.Application
                 // über die DiscoveryService.NotifyKnownPeersDirectlyAsync das gelöschte
                 // Gerät gleich direkt (statt nur per Broadcast, siehe dortiger Kommentar)
                 // erreichen kann.
-                var lastKnownIp = devices.FirstOrDefault(d => d.DeviceId == deviceId)?.IpAddress;
+                var bekannt = devices.FirstOrDefault(d => d.DeviceId == deviceId);
+                var lastKnownIp = bekannt?.IpAddress;
                 DeviceStore.Remove(devices, deviceId);
                 deviceStore.Save(devices);
 
@@ -658,7 +687,7 @@ public partial class App : System.Windows.Application
                 var geloeschtAm = DateTimeOffset.UtcNow;
                 RemovedDeviceStore.Add(removedDevices, deviceId, geloeschtAm, lastKnownIp);
                 removedDeviceStore.Save(removedDevices);
-                VeroeffentlicheGeraetedaten(c => GeraeteDaten.Loesche(c, deviceId, geloeschtAm));
+                _ = VeroeffentlicheLoeschungAsync(deviceId, bekannt?.ComputerName ?? string.Empty);
 
                 _ = ipcClient.SendAsync(IpcCommandType.SearchAgain, TimeSpan.FromSeconds(10));
             },
