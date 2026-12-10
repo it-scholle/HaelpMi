@@ -35,9 +35,12 @@ public static class GeraeteZulassung
     {
         Pruefe(konfiguration, anfrage);
 
-        var fingerabdruck = anfrage.Fingerabdruck.ToString();
         var bisher = konfiguration.DeviceDirectory.GetValueOrDefault(anfrage.GeraeteId);
         var status = konfiguration.DeviceStatus.GetValueOrDefault(anfrage.GeraeteId);
+        // Beim Löschen kennt der Admin den Schlüssel nicht zwingend; dann steht der zuletzt bestätigte oder gesperrte im Eintrag.
+        var fingerabdruck = anfrage.Aktion == DeviceApprovalAction.Delete && anfrage.Fingerabdruck == default
+            ? bisher ?? status?.BlockedFingerprint ?? string.Empty
+            : anfrage.Fingerabdruck.ToString();
         string? vorherigerFingerabdruck = null;
 
         switch (anfrage.Aktion)
@@ -64,6 +67,9 @@ public static class GeraeteZulassung
                 status.BlockedFingerprint = null;
                 GeraeteDaten.Bestaetige(konfiguration, anfrage.GeraeteId, anfrage.Fingerabdruck);
                 break;
+            case DeviceApprovalAction.Delete:
+                GeraeteDaten.Loesche(konfiguration, anfrage.GeraeteId, zeitpunkt);
+                break;
         }
 
         GeraeteProtokoll.Haenge(konfiguration.DeviceApprovalLog, new DeviceApprovalEntry
@@ -84,7 +90,8 @@ public static class GeraeteZulassung
 
     private static void Pruefe(SharedConfig konfiguration, GeraeteZulassungAnfrage anfrage)
     {
-        if (anfrage.GeraeteId == Guid.Empty || anfrage.AdminGeraeteId == Guid.Empty || anfrage.Fingerabdruck == default)
+        var loeschen = anfrage.Aktion == DeviceApprovalAction.Delete;
+        if (anfrage.GeraeteId == Guid.Empty || anfrage.AdminGeraeteId == Guid.Empty || (anfrage.Fingerabdruck == default && !loeschen))
         {
             throw new GeraeteZulassungException("Das Gerät oder sein Schlüssel ist nicht bekannt. Bitte das Gerät neu auswählen und noch einmal versuchen.");
         }
@@ -98,6 +105,11 @@ public static class GeraeteZulassung
         var status = konfiguration.DeviceStatus.GetValueOrDefault(anfrage.GeraeteId);
         var gesperrt = status is { Blocked: true };
         var fingerabdruck = anfrage.Fingerabdruck.ToString();
+
+        // Ein endgültig gelöschtes Gerät kommt nicht wieder: weder zulassen noch sperren noch noch einmal löschen.
+        Verlange(status?.DeletedAtUtc is null, loeschen
+            ? "Dieser PC ist bereits endgültig gelöscht."
+            : "Dieser PC wurde endgültig gelöscht und kann nicht mehr zugelassen oder gesperrt werden.");
 
         switch (anfrage.Aktion)
         {
@@ -120,6 +132,8 @@ public static class GeraeteZulassung
                 Verlange(gesperrt, "Dieser PC ist nicht gesperrt.");
                 Verlange(status!.BlockedFingerprint == fingerabdruck || anfrage.NeuesGeraetBestaetigt,
                     "Der Schlüssel dieses PCs hat sich seit dem Sperren geändert. Bitte bestätigen Sie, dass Sie geprüft haben, dass er neu aufgesetzt wurde.");
+                break;
+            case DeviceApprovalAction.Delete:
                 break;
             default:
                 throw new GeraeteZulassungException("Diese Aktion ist nicht bekannt.");
@@ -167,8 +181,7 @@ public static class GeraeteZulassung
     }
 
     /// <summary>
-    /// Stellt sicher, dass Verzeichnis und Sperren nur zusammen mit einem neuen Protokolleintrag geändert werden. Einzige Ausnahme:
-    /// „Endgültig löschen“ (<see cref="GeraeteDaten.Loesche"/>), das die Zulassung mit gesetztem Löschzeitpunkt entfernt.
+    /// Stellt sicher, dass Verzeichnis, Sperren und Löschzeitpunkte nur zusammen mit einem neuen Protokolleintrag geändert werden.
     /// </summary>
     /// <exception cref="GeraeteZulassungException">Verzeichnis oder Sperre wurden ohne Protokolleintrag geändert.</exception>
     internal static void PruefeProtokollpflicht(SharedConfig vorher, SharedConfig nachher)
@@ -180,8 +193,8 @@ public static class GeraeteZulassung
         }
 
         var verzeichnisGeaendert = nachher.DeviceDirectory.Any(e => !vorher.DeviceDirectory.TryGetValue(e.Key, out var alt) || alt != e.Value)
-            || vorher.DeviceDirectory.Keys.Any(id => !nachher.DeviceDirectory.ContainsKey(id)
-                && nachher.DeviceStatus.GetValueOrDefault(id)?.DeletedAtUtc is null);
+            || vorher.DeviceDirectory.Keys.Any(id => !nachher.DeviceDirectory.ContainsKey(id))
+            || nachher.DeviceStatus.Any(e => e.Value.DeletedAtUtc is not null && vorher.DeviceStatus.GetValueOrDefault(e.Key)?.DeletedAtUtc is null);
         var sperreGeaendert = nachher.DeviceStatus.Any(e => e.Value.Blocked != (vorher.DeviceStatus.GetValueOrDefault(e.Key)?.Blocked ?? false))
             || vorher.DeviceStatus.Any(e => e.Value.Blocked && !nachher.DeviceStatus.ContainsKey(e.Key));
         if (verzeichnisGeaendert || sperreGeaendert)

@@ -13,6 +13,9 @@ public enum DeviceApprovalAction
 
     /// <summary>Ein zugelassenes Gerät meldet einen anderen Schlüssel (z. B. neu aufgesetzt); der Admin lässt den neuen Schlüssel zu.</summary>
     ApproveNewKey,
+
+    /// <summary>Ein Admin löscht ein Gerät endgültig; es kommt nicht wieder und kann nicht mehr zugelassen werden.</summary>
+    Delete,
 }
 
 /// <summary>
@@ -32,7 +35,7 @@ public sealed class DeviceApprovalEntry
 
     public string DeviceName { get; set; } = string.Empty;
 
-    /// <summary>Voller Fingerabdruck (64 Hex-Zeichen) des Schlüssels, um den es bei dieser Aktion ging.</summary>
+    /// <summary>Voller Fingerabdruck (64 Hex-Zeichen) des Schlüssels, um den es bei dieser Aktion ging; bei <see cref="DeviceApprovalAction.Delete"/> der zuletzt bekannte, leer wenn keiner bekannt war.</summary>
     public string Fingerprint { get; set; } = string.Empty;
 
     /// <summary>Bisheriger Fingerabdruck bei <see cref="DeviceApprovalAction.ApproveNewKey"/> und bei Wieder-Zulassen mit geändertem Schlüssel.</summary>

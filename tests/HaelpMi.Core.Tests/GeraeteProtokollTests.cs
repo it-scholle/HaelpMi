@@ -23,6 +23,9 @@ public sealed class GeraeteProtokollTests
         DeviceApprovalAction aktion, char fp = 'a', bool neuBestaetigt = false, Guid? geraet = null, string name = "PC-0107") =>
         new(aktion, geraet ?? Geraet, name, Fp(fp), neuBestaetigt, Admin, "ADMIN-PC", "a.leiter");
 
+    private static GeraeteZulassungAnfrage Loeschen(Guid? geraet = null) =>
+        new(DeviceApprovalAction.Delete, geraet ?? Geraet, "PC-0107", default, false, Admin, "ADMIN-PC", "a.leiter");
+
     private static SharedConfig Neu() => new() { ConfigVersion = 1 };
 
     private static SharedConfig Wende(SharedConfig c, GeraeteZulassungAnfrage a, int minute = 0) =>
@@ -382,6 +385,55 @@ public sealed class GeraeteProtokollTests
         Assert.Equal(GeraeteZulassung.MaxNamenslaenge - 1, gekuerzt.Length);
     }
 
+    // --- Endgültig löschen (#351) ---
+
+    [Fact]
+    public void EndgueltigLoeschen_ProtokolliertMitZuletztBekanntemSchluessel_UndEntferntDieZulassung()
+    {
+        var c = Wende(Neu(), Anfrage(DeviceApprovalAction.Approve, 'a'));
+
+        c = Wende(c, Loeschen(), 4);
+
+        Assert.False(GeraeteDaten.IstBestaetigt(c, Geraet));
+        Assert.Equal(T0.AddMinutes(4), c.DeviceStatus[Geraet].DeletedAtUtc);
+        var e = c.DeviceApprovalLog.Entries[^1];
+        Assert.Equal(DeviceApprovalAction.Delete, e.Action);
+        Assert.Equal(Geraet, e.DeviceId);
+        Assert.Equal("PC-0107", e.DeviceName);
+        Assert.Equal(new string('a', 64), e.Fingerprint);
+        Assert.Equal(Admin, e.ActorDeviceId);
+        Assert.True(GeraeteProtokoll.IstUnversehrt(c.DeviceApprovalLog));
+    }
+
+    [Fact]
+    public void EndgueltigLoeschen_EinesNieZugelassenenGeraets_ProtokolliertOhneSchluessel()
+    {
+        var c = Wende(Neu(), Loeschen());
+
+        var e = Assert.Single(c.DeviceApprovalLog.Entries);
+        Assert.Equal(DeviceApprovalAction.Delete, e.Action);
+        Assert.Equal(string.Empty, e.Fingerprint);
+        Assert.True(GeraeteProtokoll.IstUnversehrt(c.DeviceApprovalLog));
+    }
+
+    [Theory]
+    [InlineData(DeviceApprovalAction.Approve)]
+    [InlineData(DeviceApprovalAction.ApproveNewKey)]
+    [InlineData(DeviceApprovalAction.Block)]
+    [InlineData(DeviceApprovalAction.Unblock)]
+    [InlineData(DeviceApprovalAction.Delete)]
+    public void NachEndgueltigemLoeschen_IstKeineAktionMehrMoeglich_UndDasProtokollWaechstNicht(DeviceApprovalAction aktion)
+    {
+        var c = Wende(Wende(Neu(), Anfrage(DeviceApprovalAction.Approve, 'a')), Loeschen(), 1);
+        var eintraege = c.DeviceApprovalLog.Entries.Count;
+
+        var anfrage = aktion == DeviceApprovalAction.Delete ? Loeschen() : Anfrage(aktion, 'b', neuBestaetigt: aktion is DeviceApprovalAction.ApproveNewKey);
+        Assert.Throws<GeraeteZulassungException>(() => Wende(c, anfrage, 2));
+
+        Assert.Equal(eintraege, c.DeviceApprovalLog.Entries.Count);
+        Assert.False(GeraeteDaten.IstBestaetigt(c, Geraet));
+    }
+
     // --- Umgehung ---
 
     [Fact]
@@ -406,9 +458,12 @@ public sealed class GeraeteProtokollTests
         entfernt.DeviceDirectory.Remove(Geraet);
         Assert.Throws<GeraeteZulassungException>(() => GeraeteZulassung.PruefeProtokollpflicht(vorher, entfernt));
 
-        // Gegenproben: der vorgesehene Weg, „Endgültig löschen“ und unbeteiligte Änderungen gehen durch.
+        // Endgültig löschen ohne Eintrag ist keine Ausnahme mehr (#351).
+        Assert.Throws<GeraeteZulassungException>(() => GeraeteZulassung.PruefeProtokollpflicht(vorher, GeraeteDaten.Loesche(Kopie(), Geraet, T0)));
+
+        // Gegenproben: der vorgesehene Weg, das protokollierte Löschen und unbeteiligte Änderungen gehen durch.
         GeraeteZulassung.PruefeProtokollpflicht(vorher, Wende(Kopie(), Anfrage(DeviceApprovalAction.Block), 9));
-        GeraeteZulassung.PruefeProtokollpflicht(vorher, GeraeteDaten.Loesche(Kopie(), Geraet, T0));
+        GeraeteZulassung.PruefeProtokollpflicht(vorher, Wende(Kopie(), Loeschen(), 9));
         var anderes = Kopie();
         anderes.AlarmProfiles.Add(new AlarmProfile { Id = Guid.NewGuid(), Name = "Notfall" });
         GeraeteZulassung.PruefeProtokollpflicht(vorher, anderes);

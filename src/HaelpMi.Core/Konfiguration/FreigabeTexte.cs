@@ -229,6 +229,7 @@ public static class FreigabeTexte
         DeviceApprovalAction.Block => "PC gesperrt",
         DeviceApprovalAction.Unblock => "PC wieder zugelassen",
         DeviceApprovalAction.ApproveNewKey => "Neues Gerät zugelassen",
+        DeviceApprovalAction.Delete => "PC endgültig gelöscht",
         _ => "Änderung",
     };
 }

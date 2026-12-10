@@ -28,7 +28,7 @@ Stand: 2026-12-10
   - DoD 4: CI (Build, Unit-Tests, gitleaks) grün, zuletzt auf dem RC-Stand (develop v0.47.40 plus
     Doku und Version 0.48.0): [45956263306](https://github.com/it-scholle/HaelpMi/actions/runs/45956263306).
 - Entwicklung läuft auf `develop` (GitHub-Default) mit PATCH-Version und Tag pro Merge, Stand
-  v0.48.34 (Release-Kandidat 0.48.21 plus InstallCreator mit Vaultwarden, #248, Plan für Auto-Update und Absicherung, #4, samt Machbarkeitsbericht, #317, stabilere Wartezeit in T17, #336, und die Arbeitspakete AP 1 bis AP 7 aus #331: Vertrauenskern, Kundenwurzel, Schlüssel und Ausweise, signierte Konfiguration, Anbieter-Signatur, Update-Dienst, Freigabe und Verteilung; Doku dazu #326). Milestone `v1.0` (geplant 08.01.2027). Alarmweg einschließlich
+  v0.48.37 (Release-Kandidat 0.48.21 plus InstallCreator mit Vaultwarden, #248, Plan für Auto-Update und Absicherung, #4, samt Machbarkeitsbericht, #317, stabilere Wartezeit in T17, #336, und die Arbeitspakete AP 1 bis AP 7 aus #331: Vertrauenskern, Kundenwurzel, Schlüssel und Ausweise, signierte Konfiguration, Anbieter-Signatur, Update-Dienst, Freigabe und Verteilung; Doku dazu #326). Milestone `v1.0` (geplant 08.01.2027). Alarmweg einschließlich
   Schließpfad (#136, #36), Empfangsbestätigung (#37, #182), Wiederholungstakt (#177), Erreichbarkeit
   beim Start (#73), Firewall (#150, #222), Erstinstallation (#229), Lizenz- und Sperrhinweise (#133,
   #179, #180, #181, #183), Betriebs-Log (#227, #214), „Kein Empfänger eingestellt!“ (#232) und

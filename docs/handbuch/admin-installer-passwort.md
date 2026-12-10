@@ -37,11 +37,11 @@ Ein PC kann sich nicht selbst zulassen oder sperren.
 ## Stille Installation (Softwareverteilung)
 
 ```
-<Admin-Installer>.exe /VERYSILENT /SUPPRESSMSGBOXES /PASSWORD=<Passwort> /KONTO=Domäne\Name
+<Admin-Installer>.exe /VERYSILENT /SUPPRESSMSGBOXES /PASSWORTDATEI=<Pfad zur Passwortdatei> /KONTO=Domäne\Name
 ```
 
 - Ohne `/KONTO` bleibt das bisherige Konto; gibt es keines, gilt die Person der laufenden Sitzung. Beim ersten Update von vor 1.0 ist nur ein Name ohne Domäne bekannt: Geben Sie `/KONTO` dann immer an.
-- Inno Setup schreibt die Kommandozeile samt Passwort ins Setup-Log. Löschen Sie das Log nach dem Lauf, bevor Sie es weitergeben.
+- Die Passwortdatei enthält in der ersten Zeile das Passwort und soll nur das ausführende Konto lesen dürfen. Löschen Sie sie nach dem Lauf. Das Passwort nicht mit `/PASSWORD=` übergeben: Inno Setup schreibt die Kommandozeile ins Setup-Log, dort stünde das Passwort im Klartext. Haben Sie das früher getan, löschen Sie die alten Logs (`%TEMP%\Setup Log*.txt` und Ihre `/LOG`-Dateien).
 - Exit-Code 20 bedeutet: HälpMi ist installiert, aber Schlüssel oder Ausweise fehlen. Der Grund steht im Setup-Log; meist hilft ein erneuter Lauf.
 
 ## Ein Hinweis zum eingebauten Administratorkonto

@@ -35,9 +35,7 @@ function Starte([string] $Schritt, [string] $Exe, [string[]] $Argumente, [int] $
     if (-not $p.WaitForExit(300000)) { $p.Kill($true); throw "$Schritt`: nach 5 min nicht fertig" }
     if ($p.ExitCode -ne $Erwartet) { Get-Content -LiteralPath $log -Tail 60; throw "$Schritt`: Exit-Code $($p.ExitCode), erwartet $Erwartet" }
     $text = Get-Content -LiteralPath $log -Raw
-    # Die Kommandozeile samt /PASSWORD schreibt Inno Setup selbst ins Log (docs/betrieb.md).
-    $eigene = ($text -split "`n" | Where-Object { $_ -notmatch 'Setup command line: ' }) -join "`n"
-    if ($eigene.Contains($passwort)) { throw "$Schritt`: Das Setup-Log enthält das Passwort." }
+    if ($text.Contains($passwort)) { throw "$Schritt`: Das Setup-Log enthält das Passwort." }
     Write-Host "OK: $Schritt (Exit-Code $Erwartet)"
     $text
 }
@@ -204,7 +202,7 @@ $updateBestand = (Get-FileHash "$updateOrdner\bestand.txt").Hash
 
 # --- Admin-Installation darüber, mit bestätigtem Konto ---
 $konto = "/KONTO=$env:COMPUTERNAME\hm-dashboard"
-$null = Starte '02-admin' $AdminInstaller @("/PASSWORD=$passwort", $konto) 0
+$null = Starte '02-admin' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"", $konto) 0
 $admin = Schluessel $adminName
 Pruefe ($null -ne $admin) 'Admin-Schlüssel angelegt'
 Pruefe ((Schluessel $geraeteName) -eq $geraet) 'Geräteschlüssel bleibt beim Wechsel User → Admin'
@@ -222,7 +220,7 @@ $vorher = Get-Content "$app\ausweise.json" -Raw
 # Der Dienst steht, der Ordner des Dienstes ist für alle offen (Fehlerfall: von Hand verändert): Die Reparatur stellt beides her.
 HalteDienstAn
 & icacls.exe $updateOrdner /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
-$null = Starte '03-reparatur' $AdminInstaller @("/PASSWORD=$passwort") 0
+$null = Starte '03-reparatur' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"") 0
 $null = PruefeDienst '03-reparatur'
 PruefeUpdateOrdner '03-reparatur'
 Pruefe ((Get-FileHash "$updateOrdner\bestand.txt").Hash -eq $updateBestand) 'Reparatur behält den Inhalt von HaelpMi-Update'
@@ -231,21 +229,21 @@ Pruefe ((Get-Content "$app\ausweise.json" -Raw) -eq $vorher) 'Reparatur behält 
 Pruefe ((Get-Content "$app\installed-by.json" -Raw | ConvertFrom-Json).InstallingUserSid -eq $kontoSid) 'Reparatur behält das Konto'
 
 # --- Kontowechsel ---
-$null = Starte '04-kontowechsel' $AdminInstaller @("/PASSWORD=$passwort", "/KONTO=$env:COMPUTERNAME\hm-größe") 0
+$null = Starte '04-kontowechsel' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"", "/KONTO=$env:COMPUTERNAME\hm-größe") 0
 Pruefe ((AlsNutzer 'hm-größe' $adminName) -eq 0 -and (AlsNutzer 'hm-dashboard' $adminName) -eq 3) 'nach dem Kontowechsel zählt nur das neue Konto'
 
 # --- Beschädigte settings.json darf den Entzug nicht verhindern ---
 $gut = [IO.File]::ReadAllBytes("$daten\settings.json")
 Get-Process HaelpMi.* -ErrorAction SilentlyContinue | Stop-Process -Force
 Set-Content -LiteralPath "$daten\settings.json" -Value '{ kaputt'
-$text = Starte '04b-settings-kaputt' $AdminInstaller @("/PASSWORD=$passwort", $konto) 20
+$text = Starte '04b-settings-kaputt' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"", $konto) 20
 Pruefe ($text.Contains('Bitte diese Datei löschen')) 'Meldung nennt den Lösungsweg'
 Pruefe ((AlsNutzer 'hm-größe' $adminName) -eq 3 -and (AlsNutzer 'hm-dashboard' $adminName) -eq 0) 'Kontowechsel wirkt trotz beschädigter settings.json'
 Get-Process HaelpMi.* -ErrorAction SilentlyContinue | Stop-Process -Force
 [IO.File]::WriteAllBytes("$daten\settings.json", $gut)
 
 # --- Abbrüche mit Lösungsweg ---
-$text = Starte '05-falscher-ordner' $AdminInstaller @("/PASSWORD=$passwort", '/DIR="C:\HaelpMi"') 1
+$text = Starte '05-falscher-ordner' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"", '/DIR="C:\HaelpMi"') 1
 Pruefe ($text.Contains('ist nicht erlaubt')) '/DIR außerhalb des festen Ordners wird abgelehnt'
 $uninstall = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}_is1'
 $pfad = (Get-ItemProperty $uninstall).'Inno Setup: App Path'
@@ -255,7 +253,7 @@ Set-ItemProperty $uninstall 'Inno Setup: App Path' $alt
 $text = Starte '06-anderer-ort' $UserInstaller @() 1
 Pruefe ($text.Contains("ist in $alt installiert")) 'Bestand an anderem Ort bricht ab'
 Set-ItemProperty $uninstall 'Inno Setup: App Path' $pfad
-$text = Starte '07-unbekanntes-konto' $AdminInstaller @("/PASSWORD=$passwort", '/KONTO=gibt-es-nicht') 1
+$text = Starte '07-unbekanntes-konto' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"", '/KONTO=gibt-es-nicht') 1
 Pruefe ($text.Contains('wurde nicht gefunden')) 'ein unbekanntes Konto wird abgelehnt'
 & icacls.exe $app /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
 # 7 = Abbruch in PrepareToInstall, vor dem Kopieren.
@@ -274,7 +272,7 @@ Remove-Item $gesperrt
 
 # --- Gehört der Ordner dem installierenden Administrator persönlich, stellt der Installer den Standard her ---
 & icacls.exe $app /setowner "$env:USERDOMAIN\$env:USERNAME" /T /Q | Out-Null
-$null = Starte '08a-besitzer' $AdminInstaller @("/PASSWORD=$passwort", $konto) 0
+$null = Starte '08a-besitzer' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"", $konto) 0
 Pruefe (@('HaelpMi.Agent.exe', 'ausweise.json', 'unins000.dat' | Where-Object { (Get-Acl "$app\$_").GetOwner([Security.Principal.SecurityIdentifier]).Value -ne 'S-1-5-32-544' }).Count -eq 0) 'Besitzer ist wieder die Gruppe Administratoren'
 
 # --- Migration: Admin-Installation im Format von 0.46.1 (nur der Name, keine Ausweise), still ohne Kontoangabe ---
@@ -292,7 +290,7 @@ $bis = (Get-Date).AddSeconds(30)
 while (($null -ne (DienstWmi)) -and (Get-Date) -lt $bis) { Start-Sleep 1 }
 Remove-Item -LiteralPath $updateOrdner -Recurse -Force
 Pruefe ($null -eq (DienstWmi) -and -not (Test-Path $updateOrdner)) 'Stand wie 0.46.1: kein Update-Dienst, kein Ordner'
-$null = Starte '08b-migration' $AdminInstaller @("/PASSWORD=$passwort") 0
+$null = Starte '08b-migration' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"") 0
 $null = PruefeDienst '08b-migration (von 0.46.1)'
 PruefeUpdateOrdner '08b-migration (von 0.46.1)'
 $geraet = Schluessel $geraeteName
@@ -310,7 +308,7 @@ $null = PruefeDienst '09-admin-zu-user'
 PruefeUpdateOrdner '09-admin-zu-user'
 
 # --- Update als SYSTEM über die Admin-Installation: nur die Programmdateien ändern sich ---
-$null = Starte '10-admin' $AdminInstaller @("/PASSWORD=$passwort", $konto) 0
+$null = Starte '10-admin' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"", $konto) 0
 $anzeigename = (Get-ItemProperty $uninstall).DisplayName
 $unveraendert = @{
     Deployment = (Get-FileHash "$app\deployment.json").Hash; InstalledBy = (Get-FileHash "$app\installed-by.json").Hash

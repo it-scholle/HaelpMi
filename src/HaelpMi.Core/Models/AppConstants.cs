@@ -142,6 +142,9 @@ public static class AppConstants
     /// <summary>Exclusive edit-lock auto-release after this much inactivity (Teil 2, Abschnitt 5).</summary>
     public static readonly TimeSpan EditLockInactivityTimeout = TimeSpan.FromMinutes(10);
 
+    /// <summary>Abstand zwischen Versuchen, einen belegten Alarmport erneut zu binden: wächst vom Start bis zur Obergrenze (nur im Fehlerfall, kein Heartbeat).</summary>
+    public static readonly (TimeSpan Start, TimeSpan Obergrenze) PortBindBackoff = (TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(60));
+
     /// <summary>Random backoff range on an edit-lock request collision (Teil 2, Abschnitt 5).</summary>
     public static readonly (int MinMs, int MaxMs) EditLockCollisionBackoff = (200, 800);
 

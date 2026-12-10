@@ -17,8 +17,10 @@ internal static class E2EUmgebung
         ? File.ReadAllText(datei).Trim()
         : null;
 
-    /// <summary>Zusatz für stille Läufe von <see cref="InstallerPfad"/>, sonst leer.</summary>
-    public static string PasswortParameter => InstallerPasswort is { } passwort ? $" /PASSWORD={passwort}" : string.Empty;
+    /// <summary>Zusatz für stille Läufe von <see cref="InstallerPfad"/>, sonst leer. Nur der Pfad steht in der Kommandozeile und damit im Setup-Log, nie das Passwort.</summary>
+    public static string PasswortParameter => Path.Combine(Path.GetDirectoryName(InstallerPfad)!, "passwort.txt") is var datei && File.Exists(datei)
+        ? $" /PASSWORTDATEI=\"{datei}\""
+        : string.Empty;
 
     /// <summary>
     /// Installer des Kundenstands (0.46.1, gleiche Kundengruppe, Rolle dieses Geräts) für T30 (C) und T42 (A, B), nur ohne

@@ -49,4 +49,4 @@ Bei einem gesperrten PC steht „<Name> wieder zulassen …“. Es gelten diesel
 
 ## Liste aller Änderungen
 
-Der Reiter „Änderungen“ zeigt, wer wann was geändert hat, auch jedes Zulassen und Sperren mit Prüfwörtern und Prüfnummer des PCs. Aus Datenschutzgründen steht dort der Rechnername des Admin-PCs, nicht das Windows-Konto der Person. Fehlgeschlagene Versuche stehen nicht in dieser Liste, sondern nur im lokalen Protokoll des PCs.
+Der Reiter „Änderungen“ zeigt, wer wann was geändert hat, auch jedes Zulassen und Sperren mit Prüfwörtern und Prüfnummer des PCs. Auch „Endgültig löschen“ steht dort („PC endgültig gelöscht“, mit dem zuletzt bekannten Schlüssel, falls einer bekannt war). Ein endgültig gelöschter PC lässt sich nicht mehr zulassen oder sperren. Aus Datenschutzgründen steht dort der Rechnername des Admin-PCs, nicht das Windows-Konto der Person. Fehlgeschlagene Versuche stehen nicht in dieser Liste, sondern nur im lokalen Protokoll des PCs.

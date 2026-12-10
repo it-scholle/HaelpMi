@@ -97,6 +97,15 @@ public sealed class ConfigSyncService : IAsyncDisposable
             // Agent bedient eingehende Config-Pull-Anfragen für dieses Gerät schon; Senden
             // (AnnounceAsync/PublishAsync) läuft unabhängig über den UDP-Socket weiter.
             _tcpListener = null;
+            if (PortBindung.AntwortetLokal(resolvedTcpPort, TimeSpan.FromMilliseconds(500)))
+            {
+                PortBindung.MeldeBelegtMitPrimary("Konfigurationsabgleich", resolvedTcpPort, ex.SocketErrorCode);
+            }
+            else
+            {
+                PortBindung.MeldeBelegtOhneAntwort("Konfigurationsabgleich", resolvedTcpPort, ex.SocketErrorCode, 1);
+            }
+
             _audit?.Invoke($"configsync: lokaler TCP-Port {resolvedTcpPort} bereits belegt (vermutlich durch den laufenden Agent) - dieser Prozess sendet weiterhin, nimmt aber keine eingehenden Pull-Anfragen an: {ex.Message}");
         }
     }
