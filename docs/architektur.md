@@ -43,7 +43,7 @@ mit Windows-Rechten zu tun haben; ein Windows-Standardnutzer kann App-Admin sein
 | `HaelpMi.Config` | WinExe (WPF) | Konfigurationsfenster bzw. Admin-Dashboard, separater Prozess |
 | `HaelpMi.Notify` | WinExe (WinForms, ohne ProjectReference) | Zeigt den neutralen Wartungshinweis (Titel und Text als Argumente) und beendet sich |
 | `HaelpMi.InstallCreator` | WinExe (WPF, Entwickler-Tool) | Baut pro Kunde den Admin-Installer (ruft `ISCC.exe`), erzeugt Kunden-/Gruppen-ID, Kundenwurzel, Beitrittsschlüssel, Vertrauensliste, Installer-Passwort und Lizenzdateien. Bewusst ohne Referenz auf Core/UI |
-| `HaelpMi.UpdateService` | Windows-Dienst (Worker, LocalSystem) | Prüfen, Installieren, Selbsttest und Rückweg bei Auto-Updates; derselbe Prozess läuft mit `--helper` aus der Sicherung als Helfer. Nur per lokaler Named Pipe. Logik in `HaelpMi.Core/UpdateService`, siehe `docs/wissen/update-dienst.md` |
+| `HaelpMi.UpdateService` | Windows-Dienst (`ServiceBase`, LocalSystem) | Prüfen, Installieren, Selbsttest und Rückweg bei Auto-Updates; derselbe Prozess läuft mit `--helper` aus der Sicherung als Helfer. Nur per lokaler Named Pipe. Logik in `HaelpMi.Core/UpdateService`, siehe `docs/wissen/update-dienst.md` |
 | `HaelpMi.UpdateSigner` | CLI-Tool | Erzeugt Schlüsselpaare, signiert und prüft Manifeste v2 (Fallback und Notfall mit dem Reserveschlüssel); läuft nie beim Kunden. Format und Prüfer: `HaelpMi.Core/Updates`, siehe `docs/wissen/update-paket.md` |
 
 Gemeinsame Oberflächen-Bausteine (Icons, Farben) liegen im Design-System-Verzeichnis `design/`
@@ -202,11 +202,11 @@ Getrennte Schlüssel, nie verwechseln oder zusammenlegen (Regeln: `AGENTS.md` Te
 |---|---|---|---|
 | `NAudio` (MIT) | 2.2.1 | Core | Alarmton gleichzeitig über alle Ausgabegeräte (WASAPI) |
 | `BouncyCastle.Cryptography` | 2.4.0 | Core, UpdateSigner, InstallCreator | Ed25519 (in .NET 10 nicht nativ) |
-| `Microsoft.Extensions.Hosting.WindowsServices` | 10.0.15 | UpdateService | SCM-Integration |
+| `System.ServiceProcess.ServiceController` | 10.0.15 | UpdateService | Anbindung an den Dienststeuerungs-Manager (`ServiceBase`), bewusst ohne Generic Host (#352) |
 | `xunit`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk` | 2.9.2 / 2.8.2 / 17.11.1 | Tests | Test-Framework |
 | Inno Setup (`ISCC.exe`) | – | `installer/` | Installer (nicht WiX) |
 
-Kein Logging-Framework (eigene `CrashLogger`/`AuditLog`), kein DI-Container außer im Worker-Service.
+Kein Logging-Framework (eigene `CrashLogger`/`AuditLog`), kein DI-Container.
 
 ## Nicht im aktuellen Stand (nur `legacy/main-0.39.x`)
 

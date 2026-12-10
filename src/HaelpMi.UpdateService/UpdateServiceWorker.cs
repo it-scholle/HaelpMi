@@ -10,20 +10,18 @@ namespace HaelpMi.UpdateService;
 /// Ablage und Vorbereitung eines Updates liegen in <see cref="UpdateServiceHandler"/>; die Installation selbst übernimmt der
 /// Helfer, weil der Installer auch diesen Dienst ersetzt.
 /// </summary>
-public sealed class UpdateServiceWorker : BackgroundService
+public sealed class UpdateServiceWorker
 {
     private const int MaxInstances = 32;
     private static readonly TimeSpan ConnectionTimeout = TimeSpan.FromMinutes(15);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    /// <param name="entered">Zeitpunkt, zu dem <c>Main</c> begann; dient der Startzeit-Zeile im Dienst-Log.</param>
+    public async Task RunAsync(DateTimeOffset entered, CancellationToken stoppingToken)
     {
-        // Der Host meldet „läuft“ erst, wenn ExecuteAsync zum ersten Mal abgibt. Die Prüfung der Ordnerrechte weiter unten liest alle
-        // Dateien des Programmordners; auf einem langsamen PC dauerte der Start sonst länger als die 30 s, die Windows dem Dienst gibt.
-        await Task.Yield();
-
         var paths = UpdateServicePaths.ForThisMachine();
         var composition = new ServiceComposition(paths);
         var blockReason = Start(composition);
+        LogStartTimes(composition, entered);
 
         var anchor = composition.LoadAnchor();
         var trustList = composition.CreateTrustListStore(anchor);
@@ -48,6 +46,22 @@ public sealed class UpdateServiceWorker : BackgroundService
             clock);
 
         await AcceptLoopAsync(handler, composition, stoppingToken);
+    }
+
+    // Macht einen späteren Fehler 1053 messbar: Zeit bis Main (Prozessstart, Laden der Laufzeit) und Zeit der Initialisierung danach.
+    private static void LogStartTimes(ServiceComposition composition, DateTimeOffset entered)
+    {
+        try
+        {
+            var processStart = new DateTimeOffset(System.Diagnostics.Process.GetCurrentProcess().StartTime);
+            composition.Log.Info(
+                "Start",
+                $"Prozessstart bis Main {(entered - processStart).TotalMilliseconds:F0} ms, Main bis Dienst bereit {(DateTimeOffset.UtcNow - entered).TotalMilliseconds:F0} ms.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            composition.Log.Warning("Start", "Die Startzeit des Prozesses ließ sich nicht lesen.", ex);
+        }
     }
 
     /// <returns>Grund für das Verweigern von Updates, sonst <c>null</c>.</returns>
