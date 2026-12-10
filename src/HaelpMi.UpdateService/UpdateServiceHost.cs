@@ -10,6 +10,7 @@ internal sealed class UpdateServiceHost : ServiceBase
     private readonly DateTimeOffset _entered;
     private readonly CancellationTokenSource _stop = new();
     private Task? _run;
+    private volatile bool _stoppedByError;
 
     public UpdateServiceHost(DateTimeOffset entered)
     {
@@ -26,6 +27,12 @@ internal sealed class UpdateServiceHost : ServiceBase
     protected override void OnStop()
     {
         _stop.Cancel();
+        if (_stoppedByError)
+        {
+            // Der Stopp kommt aus RunAsync selbst; auf diesen Task zu warten würde nur bis zum Zeitlimit blockieren.
+            return;
+        }
+
         try
         {
             _run?.Wait(StopWait);
@@ -41,7 +48,8 @@ internal sealed class UpdateServiceHost : ServiceBase
         var exitCode = await ServiceRunner.RunAsync(_entered, _stop.Token);
         if (!_stop.IsCancellationRequested)
         {
-            // Die Arbeit endete von selbst (Fehler): Dienst beenden, damit Windows ihn laut Wiederanlauf-Einstellung neu starten kann.
+            // Die Arbeit endete von selbst (Fehler): Dienst mit Fehlercode beenden, statt untätig als „läuft“ stehenzubleiben.
+            _stoppedByError = true;
             ExitCode = exitCode == 0 ? 1 : exitCode;
             Stop();
         }
