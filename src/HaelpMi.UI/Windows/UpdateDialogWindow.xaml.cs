@@ -78,6 +78,7 @@ public partial class UpdateDialogWindow : Window
         {
             var control = new Button { Content = new TextBlock { Text = button.Text }, Padding = new Thickness(16, 7, 16, 7), Margin = new Thickness(0, 0, 8, 0), Tag = button };
             AutomationProperties.SetName(control, button.Text);
+            AutomationProperties.SetAutomationId(control, "UpdateDialogButton_" + button.Id);
             if (button.IsAction)
             {
                 control.Margin = new Thickness(8, 0, 0, 0);

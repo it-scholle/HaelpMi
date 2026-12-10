@@ -241,17 +241,26 @@ jobs:
         id: lizenz
         run: ci/e2e/testlizenz-erzeugen.ps1 -Payload "$env:QUELLE/installer/payload" -Ausgabe e2e-installer/lizenz.json
 
+      # Zwei Wegwerf-Anbieterschlüssel pro Lauf (nur öffentliche Teile gehen in Test-Installer, die geheimen bleiben auf diesem
+      # Runner). Ein Kunden-Installer vertraut ihnen nie; kein Secret nötig. Ohne produkt_ref (Altstände kennen sie nicht).
+      - name: Test-Anbieterschlüssel erzeugen
+        id: anbieter
+        if: steps.lauf.outputs.produkt_ref == ''
+        run: ci/e2e/test-anbieterschluessel-erzeugen.ps1 -Quelle "$env:QUELLE" -Ausgabe "$env:RUNNER_TEMP/testanbieter"
+
       # User vor Admin: der Admin-Installer bettet installer/UserInstallerPayload/HaelpMi-User-Setup.exe ein.
       # Gruppe aus der Testlizenz: ohne /DCustomerGroupId bekäme der Installer eine eigene Zufallsgruppe, zu der die Lizenz nicht passt.
       - name: Installer kompilieren
         env:
           GRUPPE: ${{ steps.lizenz.outputs.customer_group_id }}
           SCHLUESSEL: ${{ steps.lizenz.outputs.license_public_key_hex }}
+          ANBIETER_OEFFENTLICH: ${{ steps.anbieter.outputs.oeffentlich }}
         run: |
           $g = [guid]::Empty
           if (-not [guid]::TryParse($env:GRUPPE, [ref]$g) -or $g -eq [guid]::Empty) { throw "Keine gültige CustomerGroupId aus der Testlizenz: '$env:GRUPPE'" }
           if ($env:SCHLUESSEL -notmatch '^[0-9A-Fa-f]{64}$') { throw 'Kein gültiger Lizenzschlüssel aus der Testlizenz.' }
           $gemeinsam = "/DCustomerGroupId=$env:GRUPPE", '/DIsTestInstaller=true', "/DLicensePublicKeyHex=$env:SCHLUESSEL"
+          if ($env:ANBIETER_OEFFENTLICH) { $gemeinsam += "/DTestProviderKeys=$env:ANBIETER_OEFFENTLICH" }
           $q = $env:QUELLE
           # Stände vor der Einrichtung der Ausweise (produkt_ref): Installer ohne Schlüssel und Passwort wie bisher.
           $mitAusweisen = Test-Path "$q\installer\HaelpMiAusweise.iss.inc"
@@ -326,6 +335,11 @@ jobs:
           & (Join-Path $ziel 'ISCC.exe') /Q @gemeinsam "/O$PWD\e2e-installer\kundenstand-admin" "/FHaelpMi-Admin-Setup-$env:KUNDENSTAND_VERSION" "$PWD\kundenstand\installer\HaelpMi-Admin.iss"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
+      # Signierte Test-Update-Pakete (T49 ff.): gut, defekt, Sprung, fremd signiert. Nur auf dem aktuellen Stand.
+      - name: Update-Pakete bauen und signieren
+        if: steps.lauf.outputs.produkt_ref == ''
+        run: ci/e2e/pakete-bauen.ps1 -Quelle "$env:QUELLE" -Schluesselordner "$env:RUNNER_TEMP/testanbieter" -Iscc $env:ISCC -Ausgabe e2e-installer/pakete
+
       - name: E2E-Tests bauen
         run: dotnet build tests/HaelpMi.E2E.Tests -c Release
 
@@ -362,6 +376,14 @@ jobs:
           retention-days: 3
           compression-level: 0
       - uses: actions/upload-artifact@v4
+        if: steps.lauf.outputs.produkt_ref == ''
+        with:
+          name: update-pakete
+          path: e2e-installer/pakete/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
         with:
           name: e2e-tests
           path: tests/HaelpMi.E2E.Tests/bin/Release/net10.0-windows/
@@ -388,6 +410,8 @@ jobs:
       HAELPMI_E2E_LIZENZ: C:\haelpmi-e2e\installer\lizenz.json
       # Ordner mit genau einem Installer des Kundenstands; leer = T30 und T42 entfallen (mit produkt_ref).
       HAELPMI_E2E_KUNDENSTAND: ${{ needs.build.outputs.produkt_ref == '' && 'C:\haelpmi-e2e\installer-kundenstand' || '' }}
+      # Ordner mit den signierten Test-Update-Paketen und pakete.json; leer = T49 ff. entfallen (mit produkt_ref, und auf B und C).
+      HAELPMI_E2E_PAKETE: ${{ needs.build.outputs.produkt_ref == '' && matrix.rolle == 'admin' && 'C:\haelpmi-e2e\pakete' || '' }}
       HAELPMI_E2E_RAUM: E2E-${{ matrix.name }}
       HAELPMI_E2E_RAUMNUMMER: ${{ matrix.raumnummer }}
       HAELPMI_E2E_GERAETE: ${{ needs.plan.outputs.vms }}
@@ -407,6 +431,12 @@ jobs:
         with:
           name: installer-kundenstand-${{ matrix.rolle }}
           path: C:\haelpmi-e2e\installer-kundenstand
+      # Nur das Admin-Gerät liest die Pakete ein; B und C bekommen sie über die Verteilung.
+      - uses: actions/download-artifact@v4
+        if: needs.build.outputs.produkt_ref == '' && matrix.rolle == 'admin'
+        with:
+          name: update-pakete
+          path: C:\haelpmi-e2e\pakete
       - uses: actions/download-artifact@v4
         with:
           name: e2e-tests

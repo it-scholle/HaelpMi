@@ -31,6 +31,12 @@ internal static class Zulassung
             erwartet.Add(await DeviceIdDerGegenseiteAsync("c"));
         }
 
+        await ZulasseUeberDashboardAsync(erwartet);
+    }
+
+    /// <summary>Wie oben für ausdrücklich genannte PCs, etwa nach einer Neuinstallation mit neuer Geräte-ID (T49).</summary>
+    public static async Task ZulasseUeberDashboardAsync(IReadOnlyList<Guid> erwartet)
+    {
         foreach (var id in erwartet)
         {
             await WarteAufGeraetAsync(id, DiscoveryTimeout);

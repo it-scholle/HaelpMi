@@ -1,0 +1,44 @@
+using HaelpMi.Installer.Tests;
+using Xunit;
+using static HaelpMi.E2E.Tests.HaelpMiApp;
+
+namespace HaelpMi.E2E.Tests;
+
+public partial class GeraetATests
+{
+    /// <summary>
+    /// T49: Auto-Update im Kundenweg, nur A wird bedient. A liest das signierte Testpaket (Kanal Test, Wegwerf-Anbieterschlüssel) im Dashboard
+    /// ein, aktualisiert sich und gibt es für alle frei; B und C bekommen es ohne Handgriff. Nach T42 (neue Geräte-ID auf A und B, dort ist
+    /// eine neue Zulassung nötig), vor dem Deinstallieren von C (T37). Nur ohne <c>produkt_ref</c>. Gegenstücke: GeraetBTests und GeraetCTests.
+    /// </summary>
+    [Fact, TestPriority(190), Trait("Bereich", "Update"), Trait("Teil", ZweiGeraete.Teil)]
+    public Task T49_AutoUpdate_NurAWirdBedient() =>
+        Artefakte.SichereAsync(nameof(T49_AutoUpdate_NurAWirdBedient), async () =>
+        {
+            if (!UpdateKette.Moeglich)
+            {
+                return;
+            }
+
+            var paket = UpdateKette.LiesPaket("gut");
+            var ids = new List<Guid> { Guid.Parse((await Rendezvous.WaitForAsync("t49-b-id", ZweiGeraete.GegenseiteTimeout)).Trim()) };
+            var mitC = E2EUmgebung.MitGeraet("c");
+            if (mitC)
+            {
+                ids.Add(Guid.Parse((await Rendezvous.WaitForAsync("t49-c-id", ZweiGeraete.GegenseiteTimeout)).Trim()));
+            }
+
+            UpdateKette.StelleDienstSicher("A");
+            Assert.Equal(UpdateKette.BasisVersion, UpdateKette.InstallierteVersion());
+            await UpdateKette.StelleZulassungSicherAsync(ids);
+
+            await UpdateKette.AktualisiereUndGibFreiAsync(paket);
+            Rendezvous.Signal(UpdateKette.MarkeZiel, paket.Version);
+
+            await Rendezvous.WaitForAsync("t49-b-aktuell", UpdateKette.Verteilung);
+            if (mitC)
+            {
+                await Rendezvous.WaitForAsync("t49-c-aktuell", UpdateKette.Verteilung);
+            }
+        }, UpdateKette.Praefix);
+}
