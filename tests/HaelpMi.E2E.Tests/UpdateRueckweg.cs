@@ -111,6 +111,7 @@ internal static class UpdateRueckweg
         using var falle = mitJunctions ? new JunctionFalle() : null;
         await UpdateKette.LiesEinAsync(paket);
         Rendezvous.Signal($"{praefix}-gestartet", paket.Version);
+        var freigabeDatei = Path.Combine(E2EUmgebung.Wurzel, $"freigabe-{praefix}.bin");
 
         // Der Agent endet für die Installation; ob die Antwort noch ankommt, ist offen. Entscheidend ist, dass der Dienst das Update annimmt.
         var antwort = await UpdateKette.Bereich.SendAsync(new UpdateAreaRequest(UpdateAreaAction.ApproveThisPc));
@@ -119,6 +120,8 @@ internal static class UpdateRueckweg
             Assert.True(antwort.Ok, $"„Nur diesen PC aktualisieren“ wird abgelehnt: {antwort.Code} ({antwort.Detail}).");
         }
 
+        // Die Freigabe dieses Laufs für spätere Wiederholungsangriffe (T60).
+        File.WriteAllBytes(freigabeDatei, UpdateKette.LiesGeltendeFreigabe());
         await WarteAufUpdateStartAsync(paket.Version, "A");
         var status = await UpdateKette.WarteAufRueckwegAsync(paket.Version, alt, "A");
         Assert.False(string.IsNullOrWhiteSpace(status.LastResult!.Code), "Der Dienst meldet keinen Fehlercode zum gescheiterten Update.");
