@@ -4,7 +4,6 @@
         Width="440" SizeToContent="Height"
         ResizeMode="NoResize" ShowInTaskbar="True" ShowActivated="True" Topmost="False"
         WindowStartupLocation="Manual"
-        Background="{StaticResource WindowBackgroundBrush}"
         PreviewKeyDown="Window_PreviewKeyDown" Loaded="Window_Loaded" Closing="Window_Closing">
     <!-- Hinweis am PC der Nutzer: bewusst kein Topmost und kein Ton; der Alarm hat immer Vorrang (der Agent zeigt dieses Fenster nie
          während eines Alarms). Alle Texte liefert UpdateNoticeModel. -->

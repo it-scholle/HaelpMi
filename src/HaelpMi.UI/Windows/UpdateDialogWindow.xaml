@@ -4,7 +4,6 @@
         Width="580" SizeToContent="Height" MaxHeight="780"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize" ShowInTaskbar="False"
-        Background="{StaticResource WindowBackgroundBrush}"
         PreviewKeyDown="Window_PreviewKeyDown" Loaded="Window_Loaded">
     <!-- Ein Fenster für jeden Dialog des Bereichs „Updates“: Alle Texte, Knöpfe und ihre Reihenfolge liefert UpdateDialog
          (Core, Wortlaut aus dem Entwurf); hier steht kein Bildschirmtext. -->

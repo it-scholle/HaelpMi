@@ -4,7 +4,6 @@
         Width="620" SizeToContent="Height" MaxHeight="780"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize" ShowInTaskbar="False"
-        Background="{StaticResource WindowBackgroundBrush}"
         PreviewKeyDown="Window_PreviewKeyDown" Loaded="Window_Loaded">
     <!-- Dateien einlesen: Update-Dateien (Abschnitt 2 des Entwurfs) und Sicherheitsliste (Abschnitt 9). Texte kommen aus UpdateTexts. -->
     <Window.Resources>

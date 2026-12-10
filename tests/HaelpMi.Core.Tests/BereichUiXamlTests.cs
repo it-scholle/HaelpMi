@@ -41,6 +41,16 @@ public class BereichUiXamlTests
     public void Xaml_HatKeineHexFarben(string datei) =>
         Assert.DoesNotMatch(new Regex("#[0-9A-Fa-f]{6,8}\\b"), File.ReadAllText(Path.Combine(Root, datei)));
 
+    [Theory]
+    [MemberData(nameof(XamlDateien))]
+    public void Xaml_FensterWurzelNutztKeineStaticResource(string datei)
+    {
+        // Die eigenen Ressourcen des Fensters gelten noch nicht, wenn die Attribute der Wurzel gelesen werden; Hintergrund kommt aus dem Window-Stil.
+        var root = XDocument.Load(Path.Combine(Root, datei)).Root!;
+        var offen = root.Attributes().Where(a => a.Value.StartsWith("{StaticResource", StringComparison.Ordinal)).Select(a => a.Name.LocalName).ToList();
+        Assert.True(offen.Count == 0, $"{datei}: Wurzel mit StaticResource ({string.Join(", ", offen)}) lässt das Fenster nicht öffnen.");
+    }
+
     [Fact]
     public void PcListe_HatZugaenglichenNamenUndEintragsnamen()
     {
