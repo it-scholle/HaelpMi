@@ -11,3 +11,7 @@ using System.Runtime.CompilerServices;
 // Freigabe war der Formatunterschied zwischen unabhängig gebauten Ersteller/Prüfer nur
 // durch manuelles Gegenlesen zu finden.
 [assembly: InternalsVisibleTo("HaelpMi.InstallCreator.Tests")]
+
+// Die Angriffstests im E2E (T43, T44) bauen einen Umschlag so, wie es ein Angreifer mit eigenem Programm täte, und umgehen dafür die
+// Schutzprüfungen des UmschlagErstellers.
+[assembly: InternalsVisibleTo("HaelpMi.E2E.Tests")]

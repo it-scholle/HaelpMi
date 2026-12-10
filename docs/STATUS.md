@@ -62,7 +62,7 @@ Stand: 2026-12-10
   Protokoll von Zulassen und Sperren mit Hash-Kette (#343). Oberfläche nach dem von Hannes freigegebenen Mockup
   (`docs/wissen/mockup-signierte-konfiguration.md`): Erstbestätigung, Spalte „Zulassung“ im Geräte-Tab, Zulassen, Sammelzulassung, „Gerät hat sich
   verändert“, Wieder-Zulassen, Liste aller Änderungen und Info-Fenster im Agent mit Prüfwörtern. Wirkung der Sperre auf Alarme und Einstellungen
-  ist umgesetzt. Offen: Sammel-E2E (T43, T44 und die Fensterfälle T45, T46 noch nie gelaufen); Wortliste der Prüfwörter ist Entwurf und wartet auf
+  ist umgesetzt. Offen: Sammel-E2E (T43, T44 sind seit #325 gebaut und noch nie gelaufen; die Fensterfälle T45, T46 fehlen); Wortliste der Prüfwörter ist Entwurf und wartet auf
   die Durchsicht durch Hannes (`docs/wissen/pruefwoerter-liste.md`); Kontakt des Installationspartners im Install-Creator; Zählung bestätigter Geräte
   in den Update-Wellen baut AP 7 (#324) ein. Rolle `Role` ist weiter Selbstauskunft in Boot-Calls und Lizenzkontingent (AP 11).
 - Anbieter-Signatur und Update-Paket (#322, AP 5): Manifest v2 mit Signaturliste und Brückenversion, Prüfer in `HaelpMi.Core/Updates`,
