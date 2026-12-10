@@ -141,12 +141,14 @@ internal static class UpdateKette
     private static async Task WaehleDateiAsync(HaelpMiApp app, Window fenster, string knopfId, string pfad)
     {
         Element(fenster, knopfId).AsButton().Invoke();
-        var dialog = app.WarteAuf(() => app.FindeDialog(KonfigProzess), "Dateiauswahl des Einlese-Fensters", Frist);
-        dialog.SetForeground();
+        AutomationElement? dialog = null;
+        await WarteBisAsync(() => (dialog = app.FindeDialogUeberall(KonfigProzess)) is not null, Frist,
+            "Dateiauswahl des Einlese-Fensters ist nicht erschienen.");
+        dialog!.Focus();
         await Task.Delay(500);
         Keyboard.Type(pfad);
         Keyboard.Press(VirtualKeyShort.ENTER);
-        await WarteBisAsync(() => app.FindeDialog(KonfigProzess) is null, Frist, $"Die Dateiauswahl schließt sich nach Eingabe von {pfad} nicht.");
+        await WarteBisAsync(() => app.FindeDialogUeberall(KonfigProzess) is null, Frist, $"Die Dateiauswahl schließt sich nach Eingabe von {pfad} nicht.");
     }
 
     /// <summary>„Update-Dateien einlesen“ im Reiter „Updates“ mit Programm- und Echtheitsdatei.</summary>

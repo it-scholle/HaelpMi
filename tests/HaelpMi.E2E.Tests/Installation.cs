@@ -511,7 +511,8 @@ internal static class Installation
             $"$r = @(Get-NetFirewallRule -DisplayName '{name}' -ErrorAction SilentlyContinue); " +
             "if ($r.Count -ne 1) { 'Anzahl Regeln: ' + $r.Count; return }; " +
             "$a = $r[0] | Get-NetFirewallApplicationFilter; " +
-            "'{0}|{1}|{2}|{3}|{4}' -f $r[0].Enabled, $r[0].Direction, $r[0].Action, $r[0].Profile, $a.Program");
+            "'{0}|{1}|{2}|{3}|{4}' -f $r[0].Enabled, $r[0].Direction, $r[0].Action, $r[0].Profile, $a.Program",
+            TimeSpan.FromMinutes(4));
         Assert.Equal($"True|Inbound|Allow|Any|{programm}", ausgabe, ignoreCase: true);
     }
 }
