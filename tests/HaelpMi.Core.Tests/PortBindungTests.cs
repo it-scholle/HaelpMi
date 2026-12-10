@@ -7,6 +7,11 @@ using Xunit;
 namespace HaelpMi.Core.Tests;
 
 /// <summary>Ein belegter Alarmport darf nicht still bleiben und muss sich nach Freigabe nachträglich binden lassen (#347).</summary>
+// Feste Relay-Pipe-Namen: parallel laufende Kanal-Tests würden sich gegenseitig zum Satellite machen.
+[CollectionDefinition("Alarmkanal", DisableParallelization = true)]
+public class AlarmkanalSammlung;
+
+[Collection("Alarmkanal")]
 public class PortBindungTests
 {
     private static LiveIdentity MakeIdentity() =>

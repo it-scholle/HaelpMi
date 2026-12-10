@@ -13,10 +13,10 @@ public partial class GeraetCTests
 
     /// <summary>
     /// T57 (#347): Ein fremdes Programm belegt den Port der Alarm-Rückmeldung (51505), bevor der Agent startet. Der Agent meldet
-    /// das als WARNUNG im Betriebs-Log und bindet den Port nach der Freigabe von selbst. Nur C, ohne Gegenstück; läuft vor T11
+    /// das als WARNUNG im Betriebs-Log und bindet den Port nach der Freigabe von selbst. Nur C, ohne Gegenstück; läuft nach T47
     /// und lässt den Agent wie vorgefunden laufend zurück.
     /// </summary>
-    [Fact, TestPriority(52), Trait("Bereich", "R347")]
+    [Fact, TestPriority(55), Trait("Bereich", "R347")]
     public Task T57_Regression347_BelegterPortWirdGemeldetUndSpaeterGebunden() =>
         Artefakte.SichereAsync(nameof(T57_Regression347_BelegterPortWirdGemeldetUndSpaeterGebunden), async () =>
         {
