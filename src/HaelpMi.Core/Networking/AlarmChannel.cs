@@ -17,6 +17,7 @@ namespace HaelpMi.Core.Networking;
 /// </summary>
 public sealed class AlarmChannel : IAsyncDisposable
 {
+    private const string LogModul = "Alarmempfang";
     private readonly AlarmTcpListener _tcpListener;
     private readonly Action<string>? _audit;
 
@@ -72,6 +73,8 @@ public sealed class AlarmChannel : IAsyncDisposable
 
     private async Task RunAsSatelliteAsync(int port, CancellationToken ct)
     {
+        var backoff = new BindBackoff(AppConstants.PortBindBackoff.Start, AppConstants.PortBindBackoff.Obergrenze);
+        var warned = false;
         while (!ct.IsCancellationRequested)
         {
             await using var client = new AlarmRelayClient();
@@ -83,6 +86,9 @@ public sealed class AlarmChannel : IAsyncDisposable
             var connected = await client.TryConnectAsync(TimeSpan.FromSeconds(5), ct);
             if (connected)
             {
+                backoff = new BindBackoff(AppConstants.PortBindBackoff.Start, AppConstants.PortBindBackoff.Obergrenze);
+                warned = false;
+                PortBindung.MeldeBelegtMitPrimary(LogModul, port, _tcpListener.LastBindError);
                 _relayClient = client;
                 _audit?.Invoke(client.CanReply
                     ? "Alarm-Satellite-Instanz verbunden, empfängt Alarme über lokalen Relay-Kanal und meldet die Anzeige zurück."
@@ -109,17 +115,23 @@ public sealed class AlarmChannel : IAsyncDisposable
 
             if (_tcpListener.Start(port))
             {
+                if (warned)
+                {
+                    PortBindung.MeldeGebunden(LogModul, port, backoff.Versuche + 1);
+                }
+
                 PromoteToPrimary();
                 return;
             }
 
-            // Weder Primary erreichbar noch selbst Bind erfolgreich (kollidiert gerade mit
-            // einer zeitgleich anlaufenden weiteren Sitzung) - zufälliger Backoff wie beim
-            // Edit-Lock-Kollisionsfall (AppConstants.EditLockCollisionBackoff), dann erneut
-            // versuchen.
+            // Weder Primary erreichbar noch selbst Bind erfolgreich: nie still als Normalfall behandeln.
+            // Wachsender Abstand, damit ein dauerhaft belegter Port nicht zum Dauer-Polling wird.
+            var wait = backoff.Naechster();
+            warned = true;
+            PortBindung.MeldeBelegtOhneAntwort(LogModul, port, _tcpListener.LastBindError, backoff.Versuche);
             try
             {
-                await Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.Next(500, 2000)), ct);
+                await Task.Delay(wait, ct);
             }
             catch (OperationCanceledException)
             {

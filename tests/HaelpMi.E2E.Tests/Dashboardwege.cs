@@ -309,6 +309,9 @@ internal static class Dashboardwege
         await KlickeZeilenKnopfAsync(seite, c, "Gerät löschen");
         await WarteBisAsync(() => LiesGeraete().All(d => d.DeviceId != c), SpeicherTimeout, "C steht nach „Gerät löschen“ noch in devices.json.");
         await WarteAufSigniertenStatusAsync(c, s => s.DeletedAtUtc is not null, "C gelöscht");
+        // #351: „Gerät löschen“ steht im signierten Protokoll von Zulassen und Sperren.
+        var eintrag = LiesConfig()?.DeviceApprovalLog.Entries.LastOrDefault(e => e.DeviceId == c);
+        Assert.True(eintrag is { Action: DeviceApprovalAction.Delete }, $"Das Protokoll enthält keinen Eintrag „Delete“ für C (letzter Eintrag: {eintrag?.Action.ToString() ?? "keiner"}).");
         BeendeKonfiguration();
     }
 

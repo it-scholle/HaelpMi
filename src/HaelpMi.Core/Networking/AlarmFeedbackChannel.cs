@@ -21,8 +21,10 @@ namespace HaelpMi.Core.Networking;
 /// </summary>
 public sealed class AlarmFeedbackChannel : IAsyncDisposable
 {
+    private const string LogModul = "Alarmrückmeldung";
     private readonly Func<LiveIdentity> _identityProvider;
     private readonly Action<string>? _audit;
+    private SocketError _lastBindError;
 
     private TcpListener? _listener;
     private CancellationTokenSource? _acceptCts;
@@ -70,8 +72,9 @@ public sealed class AlarmFeedbackChannel : IAsyncDisposable
             _listener.Start();
             return true;
         }
-        catch (SocketException)
+        catch (SocketException ex)
         {
+            _lastBindError = ex.SocketErrorCode;
             // Normalfall für jede Sitzung außer der zuerst gestarteten Primary bei Fast
             // User Switching (siehe Klassenkommentar) - kein Fehler, AlarmFeedbackChannel
             // fängt dieses false ab und verbindet stattdessen als Satellite.
@@ -93,6 +96,8 @@ public sealed class AlarmFeedbackChannel : IAsyncDisposable
 
     private async Task RunAsSatelliteAsync(int port, CancellationToken ct)
     {
+        var backoff = new BindBackoff(AppConstants.PortBindBackoff.Start, AppConstants.PortBindBackoff.Obergrenze);
+        var warned = false;
         while (!ct.IsCancellationRequested)
         {
             await using var client = new AlarmFeedbackRelayClient();
@@ -104,6 +109,9 @@ public sealed class AlarmFeedbackChannel : IAsyncDisposable
             var connected = await client.TryConnectAsync(TimeSpan.FromSeconds(5), ct);
             if (connected)
             {
+                backoff = new BindBackoff(AppConstants.PortBindBackoff.Start, AppConstants.PortBindBackoff.Obergrenze);
+                warned = false;
+                PortBindung.MeldeBelegtMitPrimary(LogModul, port, _lastBindError);
                 _relayClient = client;
                 _audit?.Invoke("Alarm-Feedback-Satellite-Instanz verbunden, empfängt Rückmeldungen über lokalen Relay-Kanal.");
 
@@ -128,16 +136,22 @@ public sealed class AlarmFeedbackChannel : IAsyncDisposable
 
             if (TryBindListener(port))
             {
+                if (warned)
+                {
+                    PortBindung.MeldeGebunden(LogModul, port, backoff.Versuche + 1);
+                }
+
                 PromoteToPrimary();
                 return;
             }
 
-            // Weder Primary erreichbar noch selbst Bind erfolgreich - zufälliger Backoff
-            // wie beim Edit-Lock-Kollisionsfall (AppConstants.EditLockCollisionBackoff),
-            // dann erneut versuchen.
+            // Weder Primary erreichbar noch selbst Bind erfolgreich: nie still als Normalfall behandeln.
+            var wait = backoff.Naechster();
+            warned = true;
+            PortBindung.MeldeBelegtOhneAntwort(LogModul, port, _lastBindError, backoff.Versuche);
             try
             {
-                await Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.Next(500, 2000)), ct);
+                await Task.Delay(wait, ct);
             }
             catch (OperationCanceledException)
             {

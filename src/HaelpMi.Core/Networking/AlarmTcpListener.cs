@@ -114,6 +114,9 @@ public sealed class AlarmTcpListener : IAsyncDisposable
 
     public event EventHandler<AlarmReceivedEventArgs>? AlarmReceived;
 
+    /// <summary>Fehlercode des letzten gescheiterten <see cref="Start"/>; ob das ein Normalfall ist, entscheidet der Aufrufer (<see cref="AlarmChannel"/>).</summary>
+    public SocketError LastBindError { get; private set; }
+
     /// <param name="isOwnDeviceLicenseDisabled">
     /// Issue #59/#60: liefert true, solange dieses Gerät lizenzüberschritten ist - eine
     /// eingehende Verbindung wird dann sofort ohne Antwort geschlossen (nicht gelesen, kein
@@ -156,8 +159,9 @@ public sealed class AlarmTcpListener : IAsyncDisposable
             _listener = new TcpListener(IPAddress.Any, port);
             _listener.Start();
         }
-        catch (SocketException)
+        catch (SocketException ex)
         {
+            LastBindError = ex.SocketErrorCode;
             // Seit Issue #9 (Fast User Switching) der Normalfall für jede Sitzung außer der
             // zuerst gestarteten Primary, nicht mehr zwingend ein Fehler - AlarmChannel
             // fängt dieses false ab und verbindet stattdessen als Satellite über den
