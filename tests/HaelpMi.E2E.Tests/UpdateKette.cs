@@ -2,7 +2,10 @@ using System.Text.Json;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
+using System.IO.Pipes;
+using HaelpMi.Core.Ipc;
 using HaelpMi.Core.UpdateArea;
+using HaelpMi.Core.UpdateService;
 using Xunit;
 using static HaelpMi.E2E.Tests.HaelpMiApp;
 using static HaelpMi.E2E.Tests.ZweiGeraete;
@@ -194,6 +197,125 @@ internal static class UpdateKette
         }
 
         BeendeKonfiguration();
+    }
+
+    // ------------------------------------------------------------------ Agent-Schnittstelle des Dashboards (ohne Fenster)
+
+    // Nach „Für alle PCs freigeben“ zeigt das Dashboard nur noch „Verteilung anhalten“ und kein Einlesen mehr; T50 ff. nehmen darum
+    // dieselben Aktionen über die Schnittstelle, die auch das Dashboard benutzt (UpdateAreaClient). T49 bleibt der Kundenweg.
+    internal static readonly UpdateAreaClient Bereich = new(new IpcClient());
+
+    public static async Task<UpdateAreaReply> SendeAsync(UpdateAreaRequest anfrage, string was)
+    {
+        var antwort = await Bereich.SendAsync(anfrage);
+        Assert.True(antwort is not null, $"{was}: Der Agent antwortet nicht auf der Schnittstelle des Dashboards.");
+        return antwort!;
+    }
+
+    /// <summary>Prüft Dateien wie das Einlese-Fenster, ohne etwas abzulegen.</summary>
+    public static Task<UpdateAreaReply> PruefeDateienAsync(string manifest, string exe, string was) =>
+        SendeAsync(new UpdateAreaRequest(UpdateAreaAction.CheckFiles, manifest, exe), was);
+
+    /// <summary>Liest ein Paket (und optional dessen Brückenversion) ein; scheitert, wenn der Agent es ablehnt.</summary>
+    public static async Task LiesEinAsync(Paket paket, Paket? bruecke = null)
+    {
+        var antwort = await SendeAsync(new UpdateAreaRequest(UpdateAreaAction.ImportFiles, paket.Manifest, paket.Exe, bruecke?.Manifest, bruecke?.Exe),
+            $"Einlesen von {paket.Name}");
+        Assert.True(antwort.Ok, $"Der Agent lehnt das Einlesen von Paket '{paket.Name}' ({paket.Version}) ab: {antwort.Code} ({antwort.Detail}).");
+    }
+
+    public static async Task FuehreAusAsync(UpdateAreaAction aktion, string was)
+    {
+        var antwort = await SendeAsync(new UpdateAreaRequest(aktion), was);
+        Assert.True(antwort.Ok, $"{was}: Der Agent lehnt ab: {antwort.Code} ({antwort.Detail}).");
+    }
+
+    // ------------------------------------------------------------------ Update-Dienst
+
+    public static async Task<ServiceStatus> DienstStatusAsync()
+    {
+        var status = await new UpdateServiceClient().GetStatusAsync();
+        Assert.True(status is not null, "Der Update-Dienst antwortet nicht auf „Status“.");
+        return status!;
+    }
+
+    internal static ServiceStatus? TryStatus()
+    {
+        try
+        {
+            return new UpdateServiceClient().GetStatusAsync().GetAwaiter().GetResult();
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Wartet auf das Ende eines gescheiterten Updates: Der Dienst meldet den Fehlschlag der Version, das Journal ist abgeräumt
+    /// (<c>UpdatePhase</c> leer) und der alte Stand läuft wieder (Registry-Eintrag, Programmdateien, Dienst, Agent).
+    /// </summary>
+    public static async Task<ServiceStatus> WarteAufRueckwegAsync(string fehlerVersion, string alteVersion, string wer)
+    {
+        ServiceStatus? status = null;
+        await WarteBisAsync(() =>
+        {
+            status = TryStatus();
+            return status is { UpdatePhase: null, LastResult: { Success: false } letzte } && letzte.Version == fehlerVersion;
+        }, EigenesUpdate, () => $"{wer}: Der Rückweg von {fehlerVersion} ist nach {EigenesUpdate} nicht abgeschlossen (Dienst: {DienstZustand()}, Phase: {status?.UpdatePhase}, Ergebnis: {status?.LastResult}).");
+        await WarteBisAsync(() => Prozess.LaeuftInEigenerSitzung(AgentProzess), TimeSpan.FromMinutes(3), $"{wer}: Nach dem Rückweg läuft kein Agent in der Sitzung des Tests.");
+        Assert.Equal(alteVersion, InstallierteVersion());
+        Assert.Equal(alteVersion, AgentDateiVersion());
+        Assert.Equal(alteVersion, status!.InstalledVersion);
+        Assert.Contains(fehlerVersion, status.FailedVersions);
+        Assert.Equal("Running", DienstZustand());
+        return status;
+    }
+
+    /// <summary>Die höchste angenommene Freigabe dieses PCs (Epoche, Nummer) laut Dienst.</summary>
+    public static (long Epoche, long Nummer) FreigabeStand(ServiceStatus status) => (status.ApprovalEpoch, status.ApprovalNumber);
+
+    /// <summary>Die Freigabe, die dieser Agent zuletzt angenommen hat (Umschlag aus seinem Datenordner), als Vorlage für Wiederholungsangriffe.</summary>
+    public static byte[] LiesGeltendeFreigabe()
+    {
+        var datei = Path.Combine(HaelpMi.Core.Storage.AppPaths.RootFolder, "update", "approval.json");
+        using var doc = JsonDocument.Parse(File.ReadAllText(datei));
+        var feld = doc.RootElement.TryGetProperty("Envelope", out var gross) ? gross : doc.RootElement.GetProperty("envelope");
+        return Convert.FromBase64String(feld.GetString()!);
+    }
+
+    /// <summary>Letzte Zeilen des Audit-Protokolls des Dienstes (nur für SYSTEM und Administratoren lesbar; der Runner ist erhöht).</summary>
+    public static string DienstAudit(int zeilen = 40) => Prozess.PowerShell(
+        $"$f = Join-Path $env:ProgramFiles 'HaelpMi-Update\\audit.log'; if (Test-Path $f) {{ Get-Content $f -Tail {zeilen} -Encoding UTF8 }} else {{ 'audit.log fehlt' }}");
+
+    /// <summary>Eine Verbindung, die ein Angreifer ohne den Agent aufbaut: nur Rahmen, wie sie auf der Pipe vorgesehen sind (oder nicht).</summary>
+    public static async Task<NamedPipeClientStream> OeffnePipeAsync(string server = ".")
+    {
+        var pipe = new NamedPipeClientStream(server, HaelpMi.Core.Models.AppConstants.UpdateServiceIpcPipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        await pipe.ConnectAsync(10_000);
+        return pipe;
+    }
+
+    // ------------------------------------------------------------------ Hilfen für Aus- und Einschalten (T50, T52)
+
+    /// <summary>Simuliert „PC aus“ für den Update-Weg: Agent und Update-Dienst werden beendet, der PC bleibt als Gerät im Netz stumm.</summary>
+    public static void SchalteAus()
+    {
+        Prozess.Beenden(AgentProzess);
+        Prozess.Ausfuehren("sc.exe", "stop HaelpMiUpdateService", TimeSpan.FromSeconds(60));
+        var frist = DateTime.UtcNow.AddSeconds(30);
+        while (DienstZustand() == "Running" && DateTime.UtcNow < frist)
+        {
+            Thread.Sleep(1000);
+        }
+
+        Assert.NotEqual("Running", DienstZustand());
+    }
+
+    public static async Task SchalteEinAsync(string geraet)
+    {
+        StelleDienstSicher(geraet.ToUpperInvariant());
+        await StarteAgentAsync();
     }
 
     // ------------------------------------------------------------------ B und C
