@@ -142,13 +142,13 @@ internal static class UpdateKette
     public static async Task LiesPaketEinAsync(HaelpMiApp app, DashboardSeite seite, Paket paket, string erwartung = "")
     {
         (await WarteAufAufgabeAsync(seite, UpdateTexts.Get("Btn.Import"), TimeSpan.FromSeconds(90))).AsButton().Invoke();
-        var fenster = app.WarteAuf(() => app.FindeFensterMitKind(KonfigProzess, "PrimaryButton", "FilePanel"), "Einlese-Fenster für Update-Dateien", Frist);
+        var fenster = app.WarteAuf(() => app.FindeFensterMitKind(KonfigProzess, "PrimaryButton", "CancelButton"), "Einlese-Fenster für Update-Dateien", Frist);
         await WaehleDateiAsync(app, fenster, "FilePanel_Import.File1", paket.Exe);
         await WaehleDateiAsync(app, fenster, "FilePanel_Import.File2", paket.Manifest);
         await WarteBisAsync(() => Element(fenster, "PrimaryButton").IsEnabled, TimeSpan.FromSeconds(60),
             () => $"„{UpdateTexts.Get("Btn.Import")}“ bleibt gesperrt, die Prüfung der Dateien meldet: {NameVon(fenster, "StatusText")}");
         Element(fenster, "PrimaryButton").AsButton().Invoke();
-        await WarteBisAsync(() => app.FindeFensterMitKind(KonfigProzess, "PrimaryButton", "FilePanel") is null, TimeSpan.FromSeconds(60),
+        await WarteBisAsync(() => app.FindeFensterMitKind(KonfigProzess, "PrimaryButton", "CancelButton") is null, TimeSpan.FromSeconds(60),
             () => $"Das Einlese-Fenster schließt sich nach dem Einlesen nicht, Meldung: {NameVon(fenster, "StatusText")}");
     }
 
