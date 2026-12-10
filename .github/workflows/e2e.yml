@@ -478,6 +478,45 @@ jobs:
               exit 0
           }
           if ($code) { exit $code }
+      # Nur lesen (#352): Sammelt, was zum Fehler 1053 des Update-Dienstes nötig ist. Ändert weder Dienst noch Defender-Einstellungen.
+      - name: Dienst-Diagnose (nur lesen)
+        if: always()
+        continue-on-error: true
+        run: |
+          $out = Join-Path $env:HAELPMI_E2E_DIR 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $datei = Join-Path $out 'dienst-diagnose.txt'
+          $name = 'HaelpMiUpdateService'
+          & {
+              "== sc query";     sc.exe query $name
+              "== sc qc";        sc.exe qc $name
+              "== sc qfailure";  sc.exe qfailure $name
+              "== Prozess (Startzeit)"
+              Get-CimInstance Win32_Process -Filter "Name='HaelpMi.UpdateService.exe'" | Select-Object ProcessId, CreationDate, ExecutablePath | Format-List | Out-String
+              "== Ereignisprotokoll System/Application (Dienst, SCM, Defender-Bezug)"
+              Get-WinEvent -FilterHashtable @{ LogName = 'System', 'Application'; StartTime = (Get-Date).AddHours(-3) } -ErrorAction SilentlyContinue |
+                  Where-Object { $_.Message -match 'HaelpMi' -or ($_.ProviderName -eq 'Service Control Manager' -and $_.Id -in 7000, 7009, 7011, 7022, 7023, 7024, 7031, 7034, 7036) } |
+                  Sort-Object TimeCreated | ForEach-Object { '{0:o} {1} {2}: {3}' -f $_.TimeCreated, $_.ProviderName, $_.Id, ($_.Message -replace '\s+', ' ') }
+              "== Defender: Betriebsprotokoll (Erkennungen, Scans, Cloud) – nur lesen"
+              Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; StartTime = (Get-Date).AddHours(-3) } -ErrorAction SilentlyContinue |
+                  Sort-Object TimeCreated | Select-Object -First 80 | ForEach-Object { '{0:o} {1}: {2}' -f $_.TimeCreated, $_.Id, (($_.Message -replace '\s+', ' ') -replace '^(.{300}).*$', '$1') }
+              "== Get-MpComputerStatus (nur lesen)"
+              Get-MpComputerStatus -ErrorAction SilentlyContinue | Select-Object RealTimeProtectionEnabled, AMServiceEnabled, AntivirusEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated, BehaviorMonitorEnabled, IoavProtectionEnabled, OnAccessProtectionEnabled, NISEnabled | Format-List | Out-String
+              "== Get-MpPreference Cloud (nur lesen)"
+              Get-MpPreference -ErrorAction SilentlyContinue | Select-Object MAPSReporting, CloudBlockLevel, CloudExtendedTimeout, SubmitSamplesConsent | Format-List | Out-String
+              "== Get-MpThreatDetection (nur lesen)"
+              Get-MpThreatDetection -ErrorAction SilentlyContinue | Format-List | Out-String
+              "== Signatur und Herkunftsmarke der Dienst-Datei"
+              $exe = Join-Path $env:ProgramFiles 'HaelpMi\HaelpMi.UpdateService.exe'
+              Get-AuthenticodeSignature -LiteralPath $exe -ErrorAction SilentlyContinue | Select-Object Status, StatusMessage | Format-List | Out-String
+              Get-Item -LiteralPath $exe -Stream * -ErrorAction SilentlyContinue | Select-Object Stream, Length | Format-Table | Out-String
+              "== Internetzugang (Namensauflösung, Zeit)"
+              Measure-Command { Resolve-DnsName 'www.microsoft.com' -ErrorAction SilentlyContinue | Out-Null } | Select-Object TotalSeconds | Format-List | Out-String
+              "== Dienst-Log (HaelpMi-Update)"
+              Get-Content -LiteralPath (Join-Path $env:ProgramFiles 'HaelpMi-Update\service.log') -ErrorAction SilentlyContinue
+              "== crash.log (HaelpMi-Update)"
+              Get-Content -LiteralPath (Join-Path $env:ProgramFiles 'HaelpMi-Update\crash.log') -ErrorAction SilentlyContinue
+          } *>&1 | Out-File -LiteralPath $datei -Encoding utf8 -Width 4096
       # Beendet das Relay auf dem Orchestrator, auch nach einem Fehlschlag.
       - name: Ende melden
         if: always()
