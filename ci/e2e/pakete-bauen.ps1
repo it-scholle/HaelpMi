@@ -39,7 +39,7 @@ function NutzlastMitVersion([string] $Version) {
     $ziel = Join-Path $env:RUNNER_TEMP "nutzlast-$Version"
     if (-not (Test-Path -LiteralPath $ziel)) {
         foreach ($p in 'HaelpMi.Agent', 'HaelpMi.Config', 'HaelpMi.Notify', 'HaelpMi.UpdateService') {
-            dotnet publish "$Quelle/src/$p/$p.csproj" -c Release -r win-x64 -p:Platform=x64 -p:Version=$Version --self-contained true -p:PublishReadyToRun=true -o $ziel
+            dotnet publish "$Quelle/src/$p/$p.csproj" -c Release -r win-x64 -p:Platform=x64 -p:Version=$Version --self-contained true -p:PublishReadyToRun=true -o $ziel | Out-Host
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
         }
     }
