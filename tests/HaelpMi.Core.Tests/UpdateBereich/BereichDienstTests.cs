@@ -207,6 +207,99 @@ public sealed class BereichDienstTests : IDisposable
         Assert.Equal("1.0.1", s.OwnFailedVersion);
     }
 
+    private async Task ReleaseToAll(string version = "1.0.1")
+    {
+        await Import(version);
+        _k.Admin.InstalledVersion = version;
+        Assert.Equal(UpdateAreaCode.Ok, (await _k.Send(UpdateAreaAction.ApproveAll)).Code);
+    }
+
+    [Fact]
+    public async Task LaufendeVerteilung_ZeigtWeiterDieAufgabeAnhalten_UndErlaubtNeuesEinlesen()
+    {
+        await ReleaseToAll();
+
+        var s = await _k.Snapshot();
+        var view = UpdateAreaView.Build(s);
+
+        Assert.Equal(UpdateTask.Running, s.Task);
+        Assert.Equal("stop", view.ButtonId);
+        Assert.Equal("import", view.SecondaryButtonId);
+    }
+
+    [Fact]
+    public async Task NeuereVersionNachFuerAlleFreigeben_WirdAlsNeueAufgabeAngeboten()
+    {
+        await ReleaseToAll("1.0.0");
+
+        await Import("1.0.1");
+        var s = await _k.Snapshot();
+
+        Assert.Equal("1.0.1", s.NewestImported);
+        Assert.Equal(UpdateTask.UpdateThisPc, s.Task);
+        Assert.Equal("this-pc", UpdateAreaView.Build(s).ButtonId);
+    }
+
+    [Fact]
+    public async Task NeuereVersion_NachDemEigenenUpdate_FuehrtZuFuerAlleFreigeben()
+    {
+        await ReleaseToAll("1.0.0");
+        await Import("1.0.1");
+        Assert.Equal(UpdateAreaCode.Ok, (await _k.Send(UpdateAreaAction.ApproveThisPc)).Code);
+        _k.Admin.InstalledVersion = "1.0.1";
+
+        var s = await _k.Snapshot();
+
+        Assert.Equal(UpdateTask.ApproveAll, s.Task);
+        var all = await _k.Send(UpdateAreaAction.ApproveAll);
+        Assert.Equal(UpdateTask.Running, all.Snapshot!.Task);
+        Assert.Equal("1.0.1", all.Snapshot.Release!.Version);
+    }
+
+    [Fact]
+    public async Task AngehalteneVerteilung_LaesstNeuesEinlesenZu()
+    {
+        await ReleaseToAll("1.0.0");
+        await _k.Send(UpdateAreaAction.Stop);
+
+        var view = UpdateAreaView.Build(await _k.Snapshot());
+        Assert.Equal("import", view.SecondaryButtonId);
+
+        await Import("1.0.1");
+        Assert.Equal(UpdateTask.UpdateThisPc, (await _k.Snapshot()).Task);
+    }
+
+    [Fact]
+    public async Task VonSelbstAngehalteneVerteilung_LaesstNeuesEinlesenZuUndWechseltDannDieAufgabe()
+    {
+        await ReleaseToAll("1.0.0");
+        _k.Admin.Halt.Halt(_k.Admin.Approvals.Current()!.Approval, "1.0.0", 3);
+        Assert.Equal("import", UpdateAreaView.Build(await _k.Snapshot()).SecondaryButtonId);
+
+        await Import("1.0.1");
+
+        Assert.Equal(UpdateTask.UpdateThisPc, (await _k.Snapshot()).Task);
+    }
+
+    [Fact]
+    public async Task FehlgeschlagenesNeuesUpdate_VerlangtWiederNeueDateien()
+    {
+        await ReleaseToAll("1.0.0");
+        await Import("1.0.1");
+        _k.Admin.FailedVersions.Add("1.0.1");
+
+        Assert.Equal(UpdateTask.ReadFiles, (await _k.Snapshot()).Task);
+    }
+
+    [Fact]
+    public async Task OhneAdminRecht_GibtEsKeinenZusatzknopf()
+    {
+        await ReleaseToAll();
+        var view = UpdateAreaView.Build((await _k.Snapshot()) with { CanAdminister = false, Task = UpdateTask.NoAdmin });
+
+        Assert.Null(view.SecondaryButtonId);
+    }
+
     // ------------------------------------------------------------------ Einlesen
 
     [Fact]
