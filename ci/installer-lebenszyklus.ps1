@@ -110,11 +110,13 @@ function PruefeDienst([string] $Wo) {
     Pruefe (WarteBisDienstLaeuft) "$Wo`: Update-Dienst läuft"
     $dienstPid = (DienstWmi).ProcessId
     Pruefe ($dienstPid -gt 0) "$Wo`: Dienstprozess hat eine Prozess-ID"
+    # Windows vergibt Prozess-IDs schnell wieder; erst die ID zusammen mit der Startzeit kennzeichnet einen Prozess eindeutig.
+    $dienstProzess = "$dienstPid@" + (Get-Process -Id $dienstPid -ErrorAction Stop).StartTime.ToUniversalTime().ToString('o')
     # Der Dienst legt seinen Pipe-Server beim Start an; ohne sie wäre er gestartet, aber nutzlos.
     $bis = (Get-Date).AddSeconds(30)
     while (-not ([IO.Directory]::GetFiles('\\.\pipe\') -contains '\\.\pipe\HaelpMi.UpdateService.Ipc') -and (Get-Date) -lt $bis) { Start-Sleep 1 }
     Pruefe ([IO.Directory]::GetFiles('\\.\pipe\') -contains '\\.\pipe\HaelpMi.UpdateService.Ipc') "$Wo`: die Pipe des Dienstes ist da"
-    $dienstPid
+    $dienstProzess
 }
 # Im Ordner des Dienstes dürfen nur SYSTEM und Administratoren Rechte haben, auch an seinen Dateien.
 function PruefeUpdateOrdner([string] $Wo) {
@@ -192,7 +194,7 @@ KeineBeitrittsschluessel
 foreach ($nutzer in 'hm-dashboard', 'hm-größe') { Pruefe ((AlsNutzer $nutzer $geraeteName) -eq 0) "$nutzer kann mit dem Geräteschlüssel signieren, ihn aber nicht exportieren" }
 
 # Update-Dienst gleich nach der Neuinstallation (auch User-PCs brauchen ihn: Der Agent reicht Pakete an den lokalen Dienst).
-$dienstPid1 = PruefeDienst '01-user'
+$dienstProzess1 = PruefeDienst '01-user'
 PruefeUpdateOrdner '01-user'
 PruefeKeineFirewallRegelFuerDenDienst
 Pruefe (@((Get-Acl $daten).Access | Where-Object { $_.IdentityReference.Value -eq 'BUILTIN\Users' -and $_.FileSystemRights -match 'Modify' }).Count -gt 0) 'Datenordner bleibt für Nutzer beschreibbar (der Dienst ändert nichts daran)'
@@ -210,8 +212,8 @@ Pruefe ((Get-Content "$app\installed-by.json" -Raw | ConvertFrom-Json).Installin
 Pruefe ((AlsNutzer 'hm-dashboard' $adminName) -eq 0) 'das bestätigte Konto kann mit dem Admin-Schlüssel signieren, ihn aber nicht exportieren'
 Pruefe ((AlsNutzer 'hm-größe' $adminName) -eq 3) 'ein anderer Standardnutzer kann den Admin-Schlüssel nicht nutzen'
 KeineBeitrittsschluessel
-$dienstPid2 = PruefeDienst '02-admin'
-Pruefe ($dienstPid2 -ne $dienstPid1) 'Upgrade über eine 0.48.x-Installation: Dienst wurde gestoppt, ersetzt und neu gestartet'
+$dienstProzess2 = PruefeDienst '02-admin'
+Pruefe ($dienstProzess2 -ne $dienstProzess1) 'Upgrade über eine 0.48.x-Installation: Dienst wurde gestoppt, ersetzt und neu gestartet'
 PruefeUpdateOrdner '02-admin'
 Pruefe ((Get-FileHash "$updateOrdner\bestand.txt").Hash -eq $updateBestand) 'Upgrade behält den Inhalt von HaelpMi-Update'
 
