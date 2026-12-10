@@ -65,3 +65,31 @@ Update in beiden Sitzungen: nur im Handtest (V3).
 2. Nach Freigabe von V1: Paketbau im Workflow (1.0.0, 1.0.1, defekt, Brücke) und T49, T50, T51, T53, T57, T58, T59.
 3. T52, T54, T55, T60, T61, T62, T63 danach.
 4. Generalprobe und Handtest-Anleitung (Schritt 3) unabhängig davon.
+
+## Umsetzungsstand (Stand 2026-12-10, `develop` v0.48.39)
+
+V1 ist freigegeben und umgesetzt: Test-Anbieterschlüssel nur für Test-Installer, Wegwerf-Paare pro Lauf im Workflow, kein Secret
+(Entscheidung `docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`, Test `TestAnbieterSchluesselTests`). Abweichung von der
+Nummerierung oben: Die Deinstallation nach Auto-Update heißt **T64**, weil T57 durch #347 vergeben ist. Pakete: gut (T49), defekt (T53),
+defekt2 (T62), sprung (T54), fremd (T58), bruecke und nachbruecke (T52), alt (T59).
+
+| Nr. | Stand | Bemerkung |
+|---|---|---|
+| T49 bis T54 | coded, Lauf offen | T49 über die Fenster, T50 bis T54 über die Schnittstelle des Dashboards (siehe Produktbefund) |
+| T55 | nicht gebaut, Handtest | V2: Ein Hart-Aus mitten im Lauf kappt den Runner auf der VM; ein Rendezvous-Relay reicht dafür nicht, die VM müsste von außen geführt werden (neuer Kanal zwischen Test und PVE). Vorschlag: eigener Auftrag oder Handtest „Stromausfall“ |
+| T56 echter Fall | coded, Lauf offen | Alarmfenster auf B ist bei der Freigabe offen; der Zwei-Sitzungen-Teil bleibt Handtest (V3). Der Stellvertreter (Priorität 95) bleibt |
+| T58, T59, T60, T63 | coded, Lauf offen | Prüfung am Agent und am Dienst, Grund im Audit-Protokoll des Dienstes. T60 „an einen frisch installierten PC“ nur als Unit-Test des Aktualitätsnachweises |
+| T61 | nicht gebaut, Handtest | V4: Die Sperre signiert die Kundenwurzel; ihr geheimer Teil liegt nur in Vaultwarden, nicht im CI. Ein zweiter Admin-PC wäre mit dem Weg von T38 machbar |
+| T62 | coded, Lauf offen | Junctions im Datenordner der Nutzer vor Update und Rückweg (Paket „defekt2“, Sprung über eine Version) |
+| T64 | coded, Lauf offen | Teil von T37 auf C |
+
+Reihenfolge im Lauf (A): T49 (190), T58, T59, T63, T53, T62, T60, T54 (197), T52, T51, danach T37 (299; vorher 167, das mit C als
+Gegenstelle von T49 nicht zusammenging). C ist seit T19 still; T49 startet seinen Agent.
+
+### Produktbefund (nicht Teil von #325)
+
+Nach „Für alle PCs freigeben“ zeigt der Reiter „Updates“ dauerhaft „Verteilung anhalten“ (`UpdateAreaService.ChooseTask`: Freigabe für
+alle, nicht angehalten, ergibt die Aufgabe „Running“). Neue Update-Dateien einlesen geht danach im Dashboard nicht mehr; auch nach dem
+Anhalten zeigt die Aufgabe nur „Für alle PCs freigeben“ für dieselbe Version. Einlesen geht nur nach einem eigenen Fehlschlag. Ein zweites
+Release im Kundenweg ist damit nicht erreichbar. T50 ff. nehmen darum dieselben Aktionen über `UpdateAreaClient` (Schnittstelle zwischen
+Dashboard und Agent); nur T49 geht über die Fenster.

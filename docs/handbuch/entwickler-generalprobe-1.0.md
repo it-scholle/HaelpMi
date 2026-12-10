@@ -15,7 +15,7 @@ Dieselbe Kette (0.46.1 → 1.0.0 → 1.0.1) wird zweimal durchgespielt, auf getr
 
 | Lauf | Wer | VMs | Zweck |
 |---|---|---|---|
-| Generalprobe | automatisiert (`generalprobe.yml`, Grundgerüst; Rest braucht V1 der Lückenanalyse) | E2E-VMs 9101 (A, Admin), 9102 (B, User), 9103 (C, User) auf pve-nzxt, Gruppe `e2e`, Zuordnung in `ci/e2e/geraete.json` | Beweis, dass ein Kunde ohne Handgriff an B und C von 0.46.1 über 1.0.0 auf 1.0.1 kommt |
+| Generalprobe | automatisiert (`generalprobe.yml`: Stufe 1 und der volle E2E-Lauf) | E2E-VMs 9101 (A, Admin), 9102 (B, User), 9103 (C, User) auf pve-nzxt, Gruppe `e2e`, Zuordnung in `ci/e2e/geraete.json` | Beweis, dass ein Kunde ohne Handgriff an B und C von 0.46.1 über 1.0.0 auf 1.0.1 kommt |
 | Handtest | von Hand, mit Protokoll | Handtest-VMs 9110 (Admin), 9111 (User), 9112 (User); gehören nicht zum E2E-Workflow | Vorstufe zur Abnahme durch den Repo-Owner; prüft, was die Automatik nicht sieht (zwei Windows-Sitzungen, Bedienung am Bildschirm) |
 
 In den Schritten unten heißen die Geräte A (Admin), B und C (User); im Handtest sind das 9110, 9111 und 9112, in der Generalprobe 9101,
@@ -69,15 +69,15 @@ von Alarm-Fenstern und dem Bestätigen des Update-Hinweises („Später“ darf 
 Erfolg: Schritte 6 bis 10 ohne Handgriff an B und C. Ein Handgriff macht den Handtest ungültig; Ursache beheben und von Schritt 1
 neu beginnen (VM zurücksetzen).
 
-## Automatisierte Generalprobe (Grundgerüst)
+## Automatisierte Generalprobe
 
 `.github/workflows/generalprobe.yml` (nur `workflow_dispatch`, braucht die Datei im Default-Branch) führt die Kette auf den E2E-VMs aus:
 
 | Stufe | Inhalt | Stand |
 |---|---|---|
 | 1 | 0.46.1 → 1.0.0, Admin zuerst, Alarm in jedem Zwischenstand: startet `e2e.yml` mit `Bereich=Migration` auf `a,b` (T42) | gebaut |
-| 2 | Pakete bauen und mit dem Test-Anbieterschlüssel signieren (1.0.1, defekt, Brücke), Auto-Update 1.0.0 → 1.0.1 ohne Handgriff an B und C (T49 bis T54) | TODO, wartet auf V1 (Freigabe Test-Anbieterschlüssel, `docs/plan/ap8-e2e-luckenanalyse.md`) |
-| 3 | Zusatzläufe C aus, Rückweg, Stromausfall, Deinstallation (T50, T53, T55, T57) | TODO, T55 wartet auf V2 (Hart-Aus-Kanal) |
+| 2 und 3 | Der volle E2E-Lauf auf `a,b,c` (derselbe Workflow, dieselben VMs): Pakete werden im Build gebaut und mit Wegwerf-Anbieterschlüsseln signiert; Auto-Update ohne Handgriff an B und C (T49), C aus (T50), neuer PC (T51), Brückenversion (T52), Rückweg (T53), Sprung und Konfigänderung (T54), Alarm während der Verteilung (T56), Angriffe (T58 bis T60, T62, T63), Deinstallation nach Auto-Update (T64). Die Fälle stehen in `docs/wissen/test-strategie.md`, Abschnitt H | gebaut |
+| – | Stromausfall (T55), gesperrter Admin (T61) | nicht automatisiert, Handtest (Abschnitt „Zusatzläufe“) |
 
 Die Zwei-Sitzungen-Prüfung bleibt Handtest (V3).
 
@@ -89,10 +89,11 @@ Die Zwei-Sitzungen-Prüfung bleibt Handtest (V3).
   anmelden, dann „Benutzer wechseln“, die erste Sitzung bleibt getrennt. Update 1.0.1 verteilen. Erwartung: In **beiden** Sitzungen
   läuft danach `HaelpMi.Agent.exe` (`tasklist /v` bzw. Task-Manager → Benutzer), Alarm erreicht die aktive Sitzung; in der
   getrennten Sitzung zeigt sich nach dem Zurückwechseln kein zweiter Agent.
-- **Rückweg:** defektes, echt signiertes 1.0.2-Testpaket nur auf A freigeben. Erwartung: Selbsttest schlägt fehl, Rückweg auf 1.0.1,
+- **Rückweg, Stromausfall (T55):** defektes, echt signiertes 1.0.2-Testpaket nur auf A freigeben. Erwartung: Selbsttest schlägt fehl, Rückweg auf 1.0.1,
   Meldung im Dashboard auf A, Registry-Eintrag der Version wieder 1.0.1, Journal abgeschlossen. Danach A hart ausschalten (PVE „Stop“)
   mitten im Update, einschalten: nach dem Start läuft 1.0.1 oder 1.0.2 vollständig, nie ein Mischstand.
-- **Deinstallation nach Auto-Update:** auf B über das Startmenü „HälpMi entfernen“ mit „Daten entfernen“. Erwartung: Programmordner,
+- **Gesperrter Admin (T61):** zweiten Admin-PC einrichten (Admin-Setup auf B), per Sicherheitsliste sperren, dann von ihm ein Update freigeben. Erwartung: A, B und C nehmen die Freigabe nicht an, Meldung im Reiter „Updates“.
+- **Deinstallation nach Auto-Update** (automatisiert in T64): auf B über das Startmenü „HälpMi entfernen“ mit „Daten entfernen“. Erwartung: Programmordner,
   `%ProgramData%\HaelpMi`, Autostart-Aufgabe, Dienst `HaelpMiUpdateService`, `Programme\HaelpMi-Update` und
   Agent-Prozess sind weg.
 

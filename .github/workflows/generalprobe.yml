@@ -1,7 +1,7 @@
 name: Generalprobe
 run-name: "Generalprobe ${{ inputs.stand || github.ref_name }}"
 
-# Grundgerüst für die automatisierte Generalprobe der Update-Kette 0.46.1 -> 1.0.0 -> 1.0.1 (#325, AP 8) auf den E2E-VMs.
+# Automatisierte Generalprobe der Update-Kette 0.46.1 -> 1.0.0 -> 1.0.1 (#325, AP 8) auf den E2E-VMs.
 # Dokumentation und Abgrenzung zum Handtest: docs/handbuch/entwickler-generalprobe-1.0.md.
 # Läuft nur per workflow_dispatch und nur aus diesem Repo; GitHub startet Workflows nur, wenn die Datei im Default-Branch liegt.
 on:
@@ -54,15 +54,35 @@ jobs:
           echo "E2E-Lauf: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$lauf" >> "$GITHUB_STEP_SUMMARY"
           gh run watch "$lauf" --repo "$GITHUB_REPOSITORY" --exit-status
 
-  # TODO(V1): Stufe 2 und 3 (Pakete bauen und signieren, T49 bis T54, T55, T57). Voraussetzung ist der Test-Anbieterschlüssel
-  # (nur in Test-Installern vertraut, Freigabe des Auftraggebers), siehe docs/plan/ap8-e2e-luckenanalyse.md. Bis dahin
-  # gilt diese Generalprobe nur für Stufe 1 und sagt das in der Summary.
+  # Stufen 2 und 3: Der volle E2E-Lauf auf a,b,c enthält Auto-Update, Brücke, Rückweg, Angriffe und die Deinstallation danach
+  # (T49 bis T64, docs/wissen/test-strategie.md Abschnitt H). Die Pakete baut e2e.yml mit Wegwerf-Anbieterschlüsseln, es gibt kein Secret.
   stufen-2-und-3:
-    name: Stufen 2 und 3 - Auto-Update und Zusatzläufe (noch nicht gebaut)
+    name: Stufen 2 und 3 - Auto-Update, Zusatzläufe, Angriffe (T49 bis T64)
     needs: stufe-1-migration
+    if: github.repository == 'it-scholle/HaelpMi'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STAND: ${{ inputs.stand }}
     steps:
-      - name: Hinweis
+      - name: Voller E2E-Lauf auf a,b,c starten und abwarten
         run: |
-          echo "Stufen 2 und 3 sind noch nicht gebaut (TODO V1, Test-Anbieterschlüssel). Diese Generalprobe ist nur für Stufe 1 gültig." >> "$GITHUB_STEP_SUMMARY"
+          if [[ ! "$STAND" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+              echo "::error::Ungültige Eingabe für stand."
+              exit 1
+          fi
+          vorher="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow e2e.yml --event workflow_dispatch --branch "$STAND" --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
+          gh workflow run e2e.yml --repo "$GITHUB_REPOSITORY" --ref "$STAND" -f vms='a,b,c'
+          lauf="$vorher"
+          for _ in $(seq 1 12); do
+              sleep 10
+              lauf="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow e2e.yml --event workflow_dispatch --branch "$STAND" --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
+              [[ "$lauf" != "$vorher" ]] && break
+          done
+          [[ "$lauf" != "$vorher" ]] || { echo "::error::Der neue E2E-Lauf erscheint nicht in der Liste."; exit 1; }
+          echo "E2E-Lauf Stufen 2 und 3: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$lauf" >> "$GITHUB_STEP_SUMMARY"
+          gh run watch "$lauf" --repo "$GITHUB_REPOSITORY" --exit-status

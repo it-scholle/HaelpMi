@@ -338,6 +338,32 @@ internal static class UpdateKette
         await StarteAgentAsync();
     }
 
+    // ------------------------------------------------------------------ T64
+
+    /// <summary>T64 vorher: C steht nach dem Auto-Update auf der Zielversion, der Agent läuft; der Deinstaller bekommt also einen aktualisierten PC.</summary>
+    public static async Task PruefeVorDeinstallationNachUpdateAsync()
+    {
+        var ziel = (await Rendezvous.WaitForAsync("t52-ziel", ZweiGeraete.GegenseiteTimeout)).Trim();
+        Assert.Equal(ziel, InstallierteVersion());
+        Assert.True(Prozess.LaeuftInEigenerSitzung(AgentProzess), "T64: Der Agent läuft vor der Deinstallation nicht.");
+        Assert.Equal("Running", DienstZustand());
+    }
+
+    /// <summary>T64 nachher: Update-Dienst, Aufgabe zum Fortsetzen, Programme und Prozesse sind weg, auch die des Update-Weges.</summary>
+    public static void PruefeNachDeinstallationNachUpdate()
+    {
+        Assert.Equal("fehlt", DienstZustand());
+        var aufgabe = Prozess.Ausfuehren("schtasks.exe", "/Query /TN \"HaelpMiUpdateResume\"");
+        Assert.True(aufgabe.ExitCode != 0, "T64: Die Aufgabe „HaelpMiUpdateResume“ existiert nach der Deinstallation noch.");
+        Assert.False(Directory.Exists(E2EUmgebung.ProgrammOrdner) && Directory.EnumerateFiles(E2EUmgebung.ProgrammOrdner, "HaelpMi.*.exe").Any(),
+            $"T64: Im Programmordner {E2EUmgebung.ProgrammOrdner} liegen nach der Deinstallation noch Programmdateien.");
+        foreach (var name in new[] { "HaelpMi.Agent", "HaelpMi.Config", "HaelpMi.UpdateService" })
+        {
+            Assert.False(Prozess.LaeuftInEigenerSitzung(name) || System.Diagnostics.Process.GetProcessesByName(name).Length > 0,
+                $"T64: Der Prozess {name} läuft nach der Deinstallation noch.");
+        }
+    }
+
     // ------------------------------------------------------------------ B und C
 
     /// <summary>B und C: Kein Handgriff, nur Warten, bis die neue Version da ist; dann stimmen Dienst, Agent und Signal.</summary>
