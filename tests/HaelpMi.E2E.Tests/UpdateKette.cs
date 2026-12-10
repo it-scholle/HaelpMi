@@ -230,6 +230,26 @@ internal static class UpdateKette
         Assert.True(antwort.Ok, $"{was}: Der Agent lehnt ab: {antwort.Code} ({antwort.Detail}).");
     }
 
+    /// <summary>„Nur diesen PC aktualisieren“ über die Schnittstelle und warten, bis dieser PC auf der Version des Pakets läuft.</summary>
+    public static async Task GibDiesemPcFreiUndWarteAsync(Paket paket, string wer, TimeSpan? frist = null)
+    {
+        // Der Agent endet für die Installation; ob seine Antwort noch ankommt, ist offen. Entscheidend ist, dass der Dienst das Update annimmt.
+        var antwort = await Bereich.SendAsync(new UpdateAreaRequest(UpdateAreaAction.ApproveThisPc));
+        if (antwort is not null)
+        {
+            Assert.True(antwort.Ok, $"{wer}: „Nur diesen PC aktualisieren“ wird abgelehnt: {antwort.Code} ({antwort.Detail}).");
+        }
+
+        await UpdateRueckweg.WarteAufUpdateStartAsync(paket.Version, wer);
+        await WarteAufVersionAsync(paket.Version, frist ?? EigenesUpdate, wer);
+        await WarteAufAgentAsync(TimeSpan.FromMinutes(2));
+    }
+
+    /// <summary>Wartet, bis die übernommene Konfiguration dieses PCs das erste Alarm-Profil mit diesem Text enthält.</summary>
+    public static Task WarteAufProfilTextAsync(string text, TimeSpan frist, string wer) =>
+        WarteBisAsync(() => LiesConfig()?.AlarmProfiles.FirstOrDefault()?.Text == text, frist,
+            () => $"{wer}: Die Konfiguration mit dem Profiltext „{text}“ ist nach {frist} nicht angekommen (Stand: {LiesEinstellungen()?.AppliedConfigVersion}, Text: {LiesConfig()?.AlarmProfiles.FirstOrDefault()?.Text}).");
+
     // ------------------------------------------------------------------ Update-Dienst
 
     public static async Task<ServiceStatus> DienstStatusAsync()
@@ -324,6 +344,12 @@ internal static class UpdateKette
     public static async Task WarteAufAutomatischesUpdateAsync(string geraet, string zielVersionMarke)
     {
         StelleDienstSicher(geraet.ToUpperInvariant());
+        // C ist seit T19 still: ohne laufenden Agent kommt weder die Freigabe an noch holt er das Paket.
+        if (!Prozess.LaeuftInEigenerSitzung(AgentProzess))
+        {
+            await StarteAgentAsync();
+        }
+
         Rendezvous.Signal($"{Praefix}-{geraet}-id", EigeneDeviceId().ToString());
         var ziel = (await Rendezvous.WaitForAsync(zielVersionMarke, TimeSpan.FromMinutes(25))).Trim();
         await WarteAufVersionAsync(ziel, Verteilung, geraet.ToUpperInvariant());
