@@ -12,7 +12,7 @@ public partial class GeraetATests
     /// dazwischen. Die Verteilung eines Update-Pakets (T49 ff.) braucht den Test-Anbieterschlüssel und kommt dazu; bis dahin
     /// steht die Konfigurationsverteilung für sie. Gegenstück: GeraetBTests.T56_Alarm_WaehrendDerVerteilung.
     /// </summary>
-    [Fact, TestPriority(61), Trait("Teil", ZweiGeraete.Teil), Trait("Bereich", "Verteilung")]
+    [Fact, TestPriority(95), Trait("Teil", ZweiGeraete.Teil), Trait("Bereich", "Verteilung")]
     public Task T56_Alarm_WaehrendDerVerteilung() =>
         Artefakte.SichereAsync(nameof(T56_Alarm_WaehrendDerVerteilung), async () =>
         {

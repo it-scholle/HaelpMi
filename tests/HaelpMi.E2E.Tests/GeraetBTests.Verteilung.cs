@@ -9,7 +9,7 @@ namespace HaelpMi.E2E.Tests;
 public partial class GeraetBTests
 {
     /// <summary>Gegenstück: GeraetATests.T56_Alarm_WaehrendDerVerteilung.</summary>
-    [Fact, TestPriority(61), Trait("Teil", ZweiGeraete.Teil), Trait("Bereich", "Verteilung")]
+    [Fact, TestPriority(95), Trait("Teil", ZweiGeraete.Teil), Trait("Bereich", "Verteilung")]
     public Task T56_Alarm_WaehrendDerVerteilung() =>
         Artefakte.SichereAsync(nameof(T56_Alarm_WaehrendDerVerteilung), async () =>
         {
