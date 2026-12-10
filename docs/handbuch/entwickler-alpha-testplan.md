@@ -305,6 +305,8 @@ einen versehentlich scharf bleibenden Testmodus.
 
 ## Test 9: Update-Pipeline — ⚠️ mit Vorsicht, das ist der riskanteste Teil
 
+> **Überholt für 1.0.** Dieser Test beschreibt den früheren Ablauf mit Dateitausch (Swap). Der ist nicht mehr vorgesehen (`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`). Für den neuen Weg (Update-Dienst, Selbsttest, Rückweg) gilt `docs/wissen/update-dienst.md`; seine Handtests (Benutzer wechseln, Stromausfall, defektes Paket) kommen mit AP 8 (#325). Den Rest dieses Abschnitts einschließlich Test 9a bis 9d (Swap, Install-StartTest-ConfirmSwap, „Update erstellen“) nicht mehr ausführen.
+
 **Nur auf Wegwerf-VMs testen, nie auf einem Gerät mit wichtigen Daten.** Das ist
 selbstmodifizierende Software mit einem Windows-Dienst mit Systemrechten - genau der
 Teil, den ich am wenigsten selbst verifizieren konnte.

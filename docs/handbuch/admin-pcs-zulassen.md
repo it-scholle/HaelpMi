@@ -5,8 +5,8 @@ kapitel: Verwaltung
 reihenfolge: 20
 zielgruppe: admin
 ab_version: 1.0.0
-schlagworte: [zulassen, sperren, prüfwörter, erstbestätigung, gerät verändert]
-siehe_auch: [entwickler-alpha-testplan]
+schlagworte: [zulassen, sperren, prüfwörter, erstbestätigung, gerät verändert, admin-pc]
+siehe_auch: [admin-updates, admin-installer-passwort, entwickler-alpha-testplan]
 ---
 
 # PCs zulassen und sperren
@@ -14,6 +14,13 @@ siehe_auch: [entwickler-alpha-testplan]
 Im Dashboard unter „Geräte / Lizenz“ steht bei jedem PC in der Spalte „Zulassung“, ob er zugelassen ist. Der Alarm funktioniert auch auf
 PCs, die noch nicht zugelassen sind. Die Zulassung entscheidet nur, ob ein PC bei Updates mitzählt und sich bei der Deinstallation selbst
 abmelden kann. Zulassen und Sperren geht nur an einem PC mit Admin-Rechten.
+
+## Welche PCs es betrifft
+
+- **User-PCs** lassen Sie zu, nachdem Sie die Prüfwörter verglichen haben (unten).
+- **Admin-PCs:** Als Admin-PC gilt in der Liste nur der PC, an dem Sie gerade arbeiten. Ein anderer PC, der sich als Admin meldet, steht als „noch nicht zugelassen“,
+  weil sich die Rolle eines fremden PCs im Dashboard noch nicht prüfen lässt. Das ist gewollt vorsichtig. Auf dem Alarm und auf die Einstellungen hat es keine Wirkung; ein richtiger Admin-PC bleibt in dieser Spalte unbestätigt, bis die Prüfung der Admin-Rolle fertig ist.
+- Ein PC kann sich nicht selbst zulassen oder sperren.
 
 ## Einstellungen zum ersten Mal bestätigen
 
@@ -27,7 +34,7 @@ vorkommt, wählen Sie „Nichts ändern“ und fragen Ihre IT.
 2. Lesen Sie der Person am PC die 6 Prüfwörter vor. Die Person öffnet dazu das HälpMi-Symbol unten rechts neben der Uhr und wählt „Info“.
 3. Stimmen die Wörter genau überein, wählen Sie „Ja, sie stimmt überein.“ und „<Name> zulassen“. Sonst wählen Sie „Später entscheiden“.
 
-Mit dem Umschalter „Wörter | Emojis | Zeichen“ ändern Sie die Darstellung. Wörter sind der Standard. Bis zu 5 offene PCs lassen sich mit
+Mit dem Umschalter „Wörter | Emojis | Zeichen“ ändern Sie die Darstellung. Wörter sind der Standard. Die Liste der Prüfwörter ist noch ein Entwurf und kann sich vor der Freigabe von 1.0 noch ändern; bis dahin gilt: Vergleichen Sie, was Dashboard und PC anzeigen. Bis zu 5 offene PCs lassen sich mit
 „Alle angezeigten zulassen“ gemeinsam zulassen; dabei sehen Sie jeden PC mit seinen Prüfwörtern.
 
 ## „Gerät hat sich verändert“
@@ -42,4 +49,4 @@ Bei einem gesperrten PC steht „<Name> wieder zulassen …“. Es gelten diesel
 
 ## Liste aller Änderungen
 
-Der Reiter „Änderungen“ zeigt, wer wann was geändert hat, auch jedes Zulassen und Sperren mit Prüfwörtern und Prüfnummer des PCs.
+Der Reiter „Änderungen“ zeigt, wer wann was geändert hat, auch jedes Zulassen und Sperren mit Prüfwörtern und Prüfnummer des PCs. Aus Datenschutzgründen steht dort der Rechnername des Admin-PCs, nicht das Windows-Konto der Person. Fehlgeschlagene Versuche stehen nicht in dieser Liste, sondern nur im lokalen Protokoll des PCs.
