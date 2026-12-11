@@ -315,6 +315,11 @@ public sealed class ServiceImagePolicyTests : IDisposable
     private ServiceImagePolicy Policy(string trustedRoot, bool protectedFolders = true) =>
         new(trustedRoot, PipePeer.CanonicalPath, _ => protectedFolders);
 
+    // CanonicalPath öffnet nur Dateien; der Ordner folgt aus dem kanonischen Pfad einer Datei darin.
+    private string CanonicalRoot => Path.GetDirectoryName(Path.GetDirectoryName(Canonical(_service)))!;
+
+    private string Folder(string file) => Path.GetDirectoryName(Canonical(file))!;
+
     private string Canonical(string path) => PipePeer.CanonicalPath(path)!;
 
     [Fact]
@@ -322,7 +327,7 @@ public sealed class ServiceImagePolicyTests : IDisposable
     {
         var path = Canonical(_service);
 
-        var (trusted, reason) = Policy(Canonical(_root)).Check(path, path, 7, 7);
+        var (trusted, reason) = Policy(CanonicalRoot).Check(path, path, 7, 7);
 
         Assert.True(trusted, reason);
     }
@@ -330,7 +335,7 @@ public sealed class ServiceImagePolicyTests : IDisposable
     [Fact]
     public void AndererPfad_WirdAbgelehnt()
     {
-        var (trusted, _) = Policy(Canonical(_root)).Check(Canonical(Path.Combine(_root, "Fremd", "evil.exe")), Canonical(_service), 7, 7);
+        var (trusted, _) = Policy(CanonicalRoot).Check(Canonical(Path.Combine(_root, "Fremd", "evil.exe")), Canonical(_service), 7, 7);
 
         Assert.False(trusted);
     }
@@ -340,7 +345,7 @@ public sealed class ServiceImagePolicyTests : IDisposable
     {
         var path = Canonical(_service);
 
-        var (trusted, reason) = Policy(Canonical(Path.Combine(_root, "Fremd"))).Check(path, path, 7, 7);
+        var (trusted, reason) = Policy(Folder(Path.Combine(_root, "Fremd", "evil.exe"))).Check(path, path, 7, 7);
 
         Assert.False(trusted);
         Assert.Contains("Programme-Ordner", reason);
@@ -351,7 +356,7 @@ public sealed class ServiceImagePolicyTests : IDisposable
     {
         var path = Canonical(_service);
 
-        var (trusted, _) = Policy(Canonical(Path.Combine(_root, "Haelp"))).Check(path, path, 7, 7);
+        var (trusted, _) = Policy(Path.Combine(CanonicalRoot, "Haelp")).Check(path, path, 7, 7);
 
         Assert.False(trusted);
     }
@@ -363,8 +368,8 @@ public sealed class ServiceImagePolicyTests : IDisposable
         Assert.Equal(0, Run("mklink /J \"" + link + "\" \"" + Path.Combine(_root, "HaelpMi") + "\""));
         var viaLink = Path.Combine(link, "HaelpMi.UpdateService.exe");
 
-        var (trusted, _) = Policy(Canonical(_root)).Check(viaLink, viaLink, 7, 7);
-        var (asActual, _) = Policy(Canonical(_root)).Check(viaLink, Canonical(_service), 7, 7);
+        var (trusted, _) = Policy(CanonicalRoot).Check(viaLink, viaLink, 7, 7);
+        var (asActual, _) = Policy(CanonicalRoot).Check(viaLink, Canonical(_service), 7, 7);
 
         Assert.False(trusted);
         Assert.False(asActual);
@@ -374,8 +379,8 @@ public sealed class ServiceImagePolicyTests : IDisposable
     public void Kurzname_WirdAbgelehnt()
     {
         var longPath = Canonical(_service);
-        var shortName = Path.Combine(Canonical(_root), "HAELPM~1", "HAELPM~1.EXE");
-        var policy = new ServiceImagePolicy(Canonical(_root), p => p == shortName ? longPath : PipePeer.CanonicalPath(p), _ => true);
+        var shortName = Path.Combine(CanonicalRoot, "HAELPM~1", "HAELPM~1.EXE");
+        var policy = new ServiceImagePolicy(CanonicalRoot, p => p == shortName ? longPath : PipePeer.CanonicalPath(p), _ => true);
 
         var (trusted, _) = policy.Check(shortName, longPath, 7, 7);
 
@@ -386,7 +391,7 @@ public sealed class ServiceImagePolicyTests : IDisposable
     public void NichtLesbarerProzess_UndNichtLesbareDienstkonfiguration_WerdenAbgelehnt()
     {
         var path = Canonical(_service);
-        var policy = Policy(Canonical(_root));
+        var policy = Policy(CanonicalRoot);
 
         Assert.False(policy.Check(null, path, 7, 7).Trusted);
         Assert.False(policy.Check(path, null, 7, 7).Trusted);
@@ -398,8 +403,8 @@ public sealed class ServiceImagePolicyTests : IDisposable
     {
         var path = Canonical(_service);
 
-        Assert.True(Policy(Canonical(_root)).Check(path.ToUpperInvariant(), path, 7, 7).Trusted);
-        Assert.True(Policy(Canonical(_root).ToUpperInvariant()).Check(path, path, 7, 7).Trusted);
+        Assert.True(Policy(CanonicalRoot).Check(path.ToUpperInvariant(), path, 7, 7).Trusted);
+        Assert.True(Policy(CanonicalRoot.ToUpperInvariant()).Check(path, path, 7, 7).Trusted);
     }
 
     [Fact]
@@ -408,7 +413,7 @@ public sealed class ServiceImagePolicyTests : IDisposable
         var path = Canonical(_service);
         GrantUsersModify(_root);
 
-        var (trusted, reason) = new ServiceImagePolicy(Canonical(_root), PipePeer.CanonicalPath, ServiceImagePolicy.OnlyAdministratorsCanWrite).Check(path, path, 7, 7);
+        var (trusted, reason) = new ServiceImagePolicy(CanonicalRoot, PipePeer.CanonicalPath, ServiceImagePolicy.OnlyAdministratorsCanWrite).Check(path, path, 7, 7);
 
         Assert.False(trusted);
         Assert.Contains("beschreibbar", reason);
@@ -428,7 +433,7 @@ public sealed class ServiceImagePolicyTests : IDisposable
     public void ProzessDerNichtDerLaufendeDienstIst_WirdAbgelehnt_AuchBeiRichtigemPfad()
     {
         var path = Canonical(_service);
-        var policy = Policy(Canonical(_root));
+        var policy = Policy(CanonicalRoot);
 
         Assert.False(policy.Check(path, path, 7, 8).Trusted);
         Assert.False(policy.Check(path, path, 7, null).Trusted);
