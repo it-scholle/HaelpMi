@@ -563,7 +563,10 @@ public sealed class UpdateAreaService
             return UpdateTask.Resign;
         }
 
-        if (s.Release is { AllDevices: true, Stopped: false })
+        // Eine neuere eingelesene Version löst die laufende Verteilung der alten ab: Ihre Freigabe ersetzt die geltende.
+        var newerThanRelease = s.Release is { } release && s.NewestImported is { } imported
+            && VersionComparer.Instance.Compare(imported, release.Version) > 0;
+        if (s.Release is { AllDevices: true, Stopped: false } && !newerThanRelease)
         {
             return s.AutoHalt is not null ? UpdateTask.AutoHalted : UpdateTask.Running;
         }

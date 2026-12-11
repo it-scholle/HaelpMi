@@ -81,6 +81,7 @@ public partial class UpdatesTab : UserControl
         {
             TaskText.Text = UpdateTexts.Get("Overview.Loading");
             TaskButton.Visibility = Visibility.Collapsed;
+            SecondaryTaskButton.Visibility = Visibility.Collapsed;
         }
 
         var ok = await RefreshAsync();
@@ -117,6 +118,7 @@ public partial class UpdatesTab : UserControl
             {
                 TaskText.Text = UpdateTexts.Get("Overview.ServiceNote");
                 TaskButton.Visibility = Visibility.Collapsed;
+                SecondaryTaskButton.Visibility = Visibility.Collapsed;
             }
 
             return false;
@@ -152,6 +154,9 @@ public partial class UpdatesTab : UserControl
         TaskButton.Visibility = view.ButtonId is null || !snapshot.CanAdminister ? Visibility.Collapsed : Visibility.Visible;
         TaskButton.Content = view.ButtonText;
         AutomationProperties.SetName(TaskButton, view.ButtonText ?? "");
+        SecondaryTaskButton.Visibility = view.SecondaryButtonId is null ? Visibility.Collapsed : Visibility.Visible;
+        SecondaryTaskButton.Content = view.SecondaryButtonText;
+        AutomationProperties.SetName(SecondaryTaskButton, view.SecondaryButtonText ?? "");
         FailedHintButton.Visibility = view.ThisPcFailedHint ? Visibility.Visible : Visibility.Collapsed;
         FailedHintButton.Content = UpdateTexts.Get("Btn.ViewFailed");
         AutomationProperties.SetName(FailedHintButton, UpdateTexts.Get("Btn.ViewFailed"));
@@ -253,6 +258,21 @@ public partial class UpdatesTab : UserControl
         try
         {
             if (_snapshot is { } s && _view?.ButtonId is { } id)
+            {
+                await RunTaskAsync(s, id);
+            }
+        }
+        catch (Exception ex)
+        {
+            ActionErrorHandler.Show(_owner, "Updates.Aufgabe", ex);
+        }
+    }
+
+    private async void SecondaryTaskButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (_snapshot is { } s && _view?.SecondaryButtonId is { } id)
             {
                 await RunTaskAsync(s, id);
             }
