@@ -32,6 +32,17 @@ unverändert, auch zwischen PCs mit alter und neuer Version.
 
 Aktualisieren Sie die **Admin-PCs vor den anderen**: Einstellungen, die ein PC mit 0.46.1 sendet, nimmt ein PC mit 1.0 nicht mehr an. PCs mit 0.46.1 bekommen die Einstellungen eines Admin-PCs mit 1.0 weiterhin in der alten Form, sofern sie hineinpassen (Deaktivierungen schickt das Dashboard zusätzlich auf dem alten Weg); ist die Einstellung dafür zu groß, warnt das Dashboard.
 
+## Windows-Warnung bei der Installation (SmartScreen)
+
+HälpMi 1.0 hat noch keine Windows-Codesignatur („Authenticode“); ein Zertifikat kommt später. Windows kennt den Herausgeber der Installer daher nicht. Das ist erwartet.
+Programm-Updates sind davon unabhängig durch den Schlüssel des Anbieters und die Freigabe eines Admins geschützt.
+
+- Bei der Installation kann die Meldung „Der Computer wurde durch Windows geschützt“ erscheinen, die Windows-Abfrage nennt den Herausgeber „Unbekannt“. Weg: **„Weitere Informationen“** → **„Trotzdem ausführen“**, dann die Abfrage mit „Ja“ bestätigen. Das gilt für jeden PC, auch bei der Umstellung von Hand.
+- Nur Installer vom Installationspartner verwenden, das Passwort getrennt davon übergeben.
+- Ausführlich: „Admin-Installer mit Passwort“, Abschnitt „Windows-Warnung bei der Installation (SmartScreen)“. Wer per Softwareverteilung installiert, muss unsignierte Installer zulassen.
+- Virenscanner: Für `C:\Program Files\HaelpMi` und `C:\Program Files\HaelpMi-Update` empfehlen wir eine Ausnahme.
+- Ein signierter Installer ist für eine spätere Version geplant.
+
 ## Was sich ändert
 
 | | 0.46.1 | 1.0 |

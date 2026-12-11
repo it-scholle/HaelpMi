@@ -104,17 +104,18 @@ unvollständig geschriebene, nicht lesbare Datei gilt sofort als ungültig, ohne
 ### 7. Zahl der Arbeitsplätze
 
 7.1 Jedes Gerät, das HälpMi in der Kundengruppe nutzt, belegt einen Platz, auch ein Gerät mit Admin-Rolle. Als deinstalliert
-markierte Geräte belegen ihren Platz weiter (außer sie waren vorher deaktiviert), bis ein Admin sie im Dashboard löscht. Deaktivierte Geräte (7.3) belegen keinen.
+markierte Geräte belegen ihren Platz weiter (außer sie waren vorher deaktiviert), bis ein Admin sie im Dashboard löscht. Deaktivierte Geräte (7.3), auch ein deaktiviertes Admin-Gerät, belegen keinen.
 
 7.2 Geräte mit Admin-Rolle sind immer aktiv und werden nie wegen der Platzzahl gesperrt, auch nicht ohne gültige Lizenz;
-sie zählen aber mit (Ausnahme: ein Admin-Gerät deaktiviert sich selbst, 7.3). Die Platzzahl begrenzt damit die Geräte ohne Admin-Rolle: Sie bekommen die Plätze, die nach Abzug der
+sie zählen aber mit (Ausnahme: ein Admin-Gerät, das sich an sich selbst deaktiviert hat, 7.3). Die Platzzahl begrenzt damit die Geräte ohne Admin-Rolle: Sie bekommen die Plätze, die nach Abzug der
 Admin-Geräte übrig sind, in der Reihenfolge ihrer ersten Anmeldung. Die zuletzt angemeldeten sind gesperrt, sie senden
 und empfangen keine Alarme und zeigen den Hinweis „Lizenz ausgeschöpft“ mit dem Weg zur Lösung (ein Admin aktiviert das Gerät im Dashboard, sobald ein Platz frei ist, oder spielt eine größere Lizenz ein). Kommt ein weiteres Admin-Gerät hinzu, kann dadurch das zuletzt angemeldete,
 bisher aktive Gerät ohne Admin-Rolle seinen Platz verlieren.
 
-7.3 Ein Admin kann im Dashboard Geräte aktivieren und deaktivieren. Ein deaktiviertes Gerät belegt keinen Platz und sendet
-und empfängt nicht. Ein weiteres Gerät lässt sich nur aktivieren, wenn noch ein Platz frei ist. Bei als deinstalliert markierten Geräten ist der Schalter gesperrt. Ein Admin-Gerät kann nur
-sein Besitzer selbst deaktivieren; es bleibt dann im Dashboard bedienbar.
+7.3 Ein Admin kann im Dashboard Geräte aktivieren und deaktivieren. Ein deaktiviertes Gerät, auch ein Admin-Gerät, belegt keinen Platz und sendet
+und empfängt nicht. Ein weiteres Gerät lässt sich nur aktivieren, wenn noch ein Platz frei ist. Bei als deinstalliert markierten Geräten ist der Schalter gesperrt. Ein Admin-Gerät lässt sich nur an diesem Gerät selbst
+deaktivieren, im dort geöffneten Dashboard, nicht von einem anderen Admin-Gerät aus. Das Dashboard bleibt dort nutzbar, damit das Gerät wieder
+aktiviert werden kann. Im Programm heißt der Zustand „Gerät deaktiviert“. Admin-Geräte, die nicht deaktiviert sind, zählen weiter mit (7.2).
 
 7.4 Beim Paket XL gibt es keine Obergrenze.
 
@@ -230,11 +231,11 @@ Pfade relativ zu `src/`. Tests: `tests/HaelpMi.Core.Tests/`.
 
 ## Teil 4 – Offene Punkte (Klärung durch die Projektleitung)
 
-- **A – Begriff Arbeitsplatz (Widerspruch zu #354):** Das Ticket sieht vor, dass ein reiner Admin-Rechner kein Arbeitsplatz
-  ist und erst beim Auslösen oder Empfangen von Alarmen zählt. Im Code zählt jedes Gerät mit Admin-Rolle immer zum
-  Kontingent, ist immer aktiv und wird nie gesperrt (`LicenseLimitGuard.EffectiveOverride`; Nutzerentscheidung 07.09.2026
-  laut Code-Kommentar). Eine Unterscheidung „nur Administration“ gibt es nicht. Die Anlage beschreibt den Code-Stand
-  (Abschnitte 7.1, 7.2). Soll das Ticket gelten, ist das eine Code-Änderung.
+- **A – Begriff Arbeitsplatz (geklärt, #368):** Das Ticket #354 sah vor, dass ein reiner Admin-Rechner kein Arbeitsplatz ist.
+  Entscheidung der Projektleitung: Der Vertrag bleibt, wie er ist. Jedes Admin-Gerät, das nicht deaktiviert ist, zählt weiter
+  zum Kontingent, ist immer aktiv und wird nie gesperrt. Ein Admin-Gerät lässt sich nur an diesem Gerät selbst im dort geöffneten
+  Dashboard deaktivieren; dann belegt es keinen Platz, sendet und empfängt nicht, das Dashboard bleibt nutzbar (7.3,
+  Zustand „Gerät deaktiviert“, `LicenseBlockTexts`). Eine Unterscheidung „nur Administration“ gibt es nicht.
 - **B – Gelöschte Geräte:** Geklärt durch Review: als deinstalliert markierte Geräte belegen weiter einen Platz, bis ein
   Admin sie löscht (7.1). Ob das gewollt ist, entscheidet die Projektleitung; ein Test dafür fehlt.
 - **C – Laufender Alarm bei Sperre:** Die Sperrprüfung sitzt beim Auslösen (`TriggerAlarmProfile`) und beim Selbsttest.

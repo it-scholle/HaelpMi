@@ -44,6 +44,22 @@ Ein PC kann sich nicht selbst zulassen oder sperren.
 - Die Passwortdatei enthält in der ersten Zeile das Passwort und soll nur das ausführende Konto lesen dürfen. Löschen Sie sie nach dem Lauf. Das Passwort nicht mit `/PASSWORD=` übergeben: Inno Setup schreibt die Kommandozeile ins Setup-Log, dort stünde das Passwort im Klartext. Haben Sie das früher getan, löschen Sie die alten Logs (`%TEMP%\Setup Log*.txt` und Ihre `/LOG`-Dateien).
 - Exit-Code 20 bedeutet: HälpMi ist installiert, aber Schlüssel oder Ausweise fehlen. Der Grund steht im Setup-Log; meist hilft ein erneuter Lauf.
 
+## Windows-Warnung bei der Installation (SmartScreen)
+
+HälpMi 1.0 hat noch keine Windows-Codesignatur („Authenticode“). Windows kennt den Herausgeber der Installer deshalb nicht und warnt davor. Das ist erwartet und kein Zeichen für eine Beschädigung oder einen Angriff.
+
+**Warum:** Die Installer (Admin-Installer und User-Installer) sind nicht von einem bei Windows bekannten Herausgeber signiert. Ein Zertifikat dafür kommt später. Das ist etwas anderes als der Schutz der Updates: Programm-Updates sind durch den Schlüssel des Anbieters und Ihre Freigabe geschützt (siehe „Updates verteilen“) und von der Windows-Warnung nicht betroffen.
+
+**Woran Sie es erkennen:**
+- Ein blaues Fenster „Der Computer wurde durch Windows geschützt“ (SmartScreen). Klicken Sie auf **„Weitere Informationen“**, dann auf **„Trotzdem ausführen“**.
+- Die Windows-Abfrage nach Administratorrechten nennt als Herausgeber „Unbekannt“ („Unbekannter Herausgeber“). Wenn Sie den Installer von Ihrem Installationspartner erhalten haben, bestätigen Sie mit „Ja“.
+- Die Warnung erscheint vor allem bei Dateien, die per Mail oder Download auf den PC gekommen sind. Wird die Datei direkt von einem Datenträger oder Netzlaufwerk gestartet, bleibt sie oft aus.
+
+**Vorab prüfen:** Nehmen Sie den Installer nur von Ihrem Installationspartner entgegen und übergeben Sie das Passwort getrennt davon (siehe oben „Aufbewahren“). Im Zweifel fragen Sie dort nach, bevor Sie „Trotzdem ausführen“ wählen.
+
+**Softwareverteilung und Virenscanner:** Wer HälpMi mit einem Verteilprogramm installiert (siehe „Stille Installation“), bekommt keine Abfrage; die Richtlinie der Verteilung muss unsignierte Installer zulassen. Ein Virenscanner kann den Installer oder die Programme melden. Wir empfehlen, für `C:\Program Files\HaelpMi` und `C:\Program Files\HaelpMi-Update` eine Ausnahme einzurichten. Verändern Sie dazu nichts an den Dateien selbst.
+
+**Später:** Ein signierter Installer ist für eine spätere Version geplant. Dann entfällt die Warnung.
 ## Ein Hinweis zum eingebauten Administratorkonto
 
 Wird HälpMi mit dem **eingebauten Windows-Administratorkonto** (Konto „Administrator“) benutzt, gibt es dort kein eingeschränktes Konto: Das Hintergrundprogramm
