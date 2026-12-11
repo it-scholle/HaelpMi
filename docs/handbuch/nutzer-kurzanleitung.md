@@ -69,7 +69,7 @@ Kommt nichts an, zeigt HälpMi eine Meldung mit dem Grund. Dann wenden Sie sich 
 Das Menü des HälpMi-Symbols (Rechtsklick) hat weitere Punkte. Für den Alltag brauchen Sie sie nicht:
 
 - **„Über HälpMi“:** zeigt die Version.
-- **„Info“:** zeigt Prüfwörter für Ihren PC. Ihr Admin fragt danach, wenn er Ihren PC freischaltet. Sonst nicht nötig.
+- **„Info“:** zeigt Prüfwörter (oder Emojis bzw. Zeichen) für Ihren PC. Ihr Admin fragt danach, wenn er Ihren PC freischaltet. Sonst nicht nötig.
 - **„Dashboard öffnen“:** sehen nur Admins.
 
 In „HälpMi konfigurieren“ können Sie außerdem den **Signalton** für eingehende Alarme auswählen.
@@ -84,8 +84,8 @@ In allen Fällen unten ist Ihr Admin die richtige Stelle. Bei einem echten Notfa
 
 | Sie sehen | Das bedeutet | Das tun Sie |
 |---|---|---|
-| **„Kein Empfänger eingestellt!“** und „Ein Admin muss im Dashboard Empfänger für dieses Profil einrichten.“ | Ihr Alarm geht an niemanden. Das Fenster schließt sich nach einigen Sekunden. („Dashboard“ ist die Verwaltungsseite Ihres Admins, „Profil“ ist Ihr Alarm mit Tastenkürzel und Empfängern.) | Admin informieren. Er richtet die Empfänger ein. |
-| **„Wartung erforderlich“** und „… (Code H-00). Bitte die IT informieren.“ | Der Alarm hat niemanden erreicht. Die Meldung nennt absichtlich nicht „HälpMi“, damit Umstehende nichts merken. | Admin oder IT informieren und den Code H-00 nennen. |
+| **„Kein Empfänger eingestellt!“** und „Info: Ein Admin muss im Dashboard Empfänger für dieses Profil einrichten.“ | Ihr Alarm geht an niemanden. Das Fenster schließt sich nach einigen Sekunden. („Dashboard“ ist die Verwaltungsseite Ihres Admins, „Profil“ ist Ihr Alarm mit Tastenkürzel und Empfängern.) | Admin informieren. Er richtet die Empfänger ein. |
+| **„Wartung erforderlich“** (eine Windows-Meldung, kein rotes Fenster) und „Ein Hintergrunddienst konnte eine Meldung nicht zustellen (Code H-00). Bitte die IT informieren.“ | Der Alarm hat niemanden erreicht. Die Meldung nennt absichtlich nicht „HälpMi“, damit Umstehende nichts merken. | Admin oder IT informieren und den Code H-00 nennen. |
 | **„Keine gültige Lizenz“** | Für Ihren PC fehlt die Nutzungserlaubnis („Lizenz“). Er kann keine Alarme senden oder empfangen. | Admin informieren. Er trägt die Lizenz ein. |
 | **„Lizenz ausgeschöpft“** | Es sind mehr PCs angemeldet, als die Lizenz erlaubt. Ihr PC ist deshalb gesperrt. | Admin informieren. Er schaltet den PC frei oder besorgt eine größere Lizenz. |
 | **„Gerät deaktiviert“** | Ein Admin hat Ihren PC ausgeschaltet. | Admin informieren. Er kann den PC wieder einschalten. |
@@ -101,7 +101,7 @@ Diese Angaben dienen der Prüfung der Seite. Sie gehören nicht in die Fassung f
 | Tastenkürzel, kein Standard, vom Admin je Alarm-Profil | `HaelpMi.Core/Models/AlarmProfile.cs` (`Hotkey`, nullable); Festlegung `HaelpMi.UI/Windows/AdminDashboardWindow.xaml.cs` (`ProfileHotkeyBox`, „Kein Tastenkürzel“); Registrierung `HaelpMi.Core/Interop/GlobalHotkey.cs`, `HaelpMi.Agent/App.xaml.cs` (`RegisterHotkeysFromConfig`, `OnProfileHotkeyPressed`); Anzeige `HaelpMi.UI/Windows/ConfigWindow.xaml` („Meine Alarme“, „Tastenkürzel“); Schreibweise „Strg“ in `HotkeyDefinition.Format()` |
 | Absender-Fenster, Texte, „Empfangen: x von y“, „Auf dem Weg:“, „Abbrechen“, „Alarm beendet“ | `HaelpMi.UI/Windows/SenderStatusWindow.xaml(.cs)`, `HaelpMi.Core/Sending/SenderStatusTexts.cs` |
 | Fenster bleibt 3 Minuten (nach Ende), 6 Sekunden (ohne Empfänger), bei „Abbrechen“ sofort weg | `AppConstants.SenderStatusBannerAutoCloseAfterFinish`, `SenderStatusNoRecipientsAutoClose`; `SenderStatusWindow.Session_Finished` |
-| Alarm empfangen: rotes Fenster, Inhalt, Knöpfe, Schließen erst ab Schwellwert, Wiederöffnen, 1 Minute Auto-Close | `HaelpMi.UI/Windows/AlarmPopupWindow.xaml(.cs)`, `AppConstants.AlarmAutoCloseAfterLastSignal`; Schwelle `AlarmCloseGate`; Vordergrund `HaelpMi.Core/Interop/ForegroundHelper` |
+| Alarm empfangen: rotes Fenster, Inhalt, Knöpfe, Schließen erst ab Schwellwert, Wiederöffnen, 1 Minute Auto-Close | `HaelpMi.UI/Windows/AlarmPopupWindow.xaml(.cs)`, `AppConstants.AlarmAutoCloseAfterLastSignal`; Schwelle `HaelpMi.Core/Sending/AlarmCloseGate.cs`; Vordergrund `HaelpMi.Core/Interop/ForegroundHelper` |
 | Signalton auf allen Lautsprechern, auch bei Stummschaltung | Text in `AlarmPopupWindow.xaml`; `HaelpMi.Core/Audio/MultiDeviceAlarmPlayer.cs`, `AlarmFlowCoordinator.PlaySoundAsync` |
 | Signalton wählbar | `HaelpMi.UI/Windows/ConfigWindow.xaml` („Signalton (eingehend)“) |
 | Namen der „Bin unterwegs“-Antworten nur beim Auslöser, Zahl bei Empfängern | `SenderStatusWindow.ApplyStatus` (`OnTheWayNames`); `AlarmPopupWindow.UpdateThresholdStatus` |
