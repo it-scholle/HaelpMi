@@ -10,11 +10,11 @@ namespace HaelpMi.Core.UpdateService.Windows;
 /// </summary>
 public sealed class ServiceImagePolicy(string trustedRoot, Func<string, string?> canonicalize, Func<string, bool> isWriteProtected)
 {
-    /// <param name="actualImage">Programmdatei des Prozesses am anderen Ende der Pipe, vom Betriebssystem gemeldet.</param>
+    /// <param name="actualImage">Programmdatei des Prozesses am anderen Ende der Pipe, vom Betriebssystem gemeldet; <c>null</c>, wenn der Zugriff darauf verweigert wurde (dann gilt bei passender Prozess-ID das Programm aus der Dienstkonfiguration).</param>
     /// <param name="expectedImage">Programmdatei aus der Dienstkonfiguration; <c>null</c>, wenn sie nicht lesbar ist.</param>
-    /// <returns>Ob die Gegenstelle der Dienst ist; sonst der Grund für die Ablehnung.</returns>
     /// <param name="serverProcessId">Prozess-ID am anderen Ende der Pipe.</param>
     /// <param name="serviceProcessId">Prozess-ID, die die Dienstverwaltung für den laufenden Dienst meldet; <c>null</c>, wenn er nicht läuft.</param>
+    /// <returns>Ob die Gegenstelle der Dienst ist; sonst der Grund für die Ablehnung.</returns>
     public (bool Trusted, string Reason) Check(string? actualImage, string? expectedImage, uint serverProcessId, uint? serviceProcessId)
     {
         // Ein anderer Nutzer könnte die unveränderte Programmdatei selbst starten (Pfad und Rechte stimmen dann): Nur der Prozess,
@@ -24,14 +24,16 @@ public sealed class ServiceImagePolicy(string trustedRoot, Func<string, string?>
             return (false, "Der Prozess der Gegenstelle ist nicht der laufende Update-Dienst.");
         }
 
-        if (string.IsNullOrWhiteSpace(actualImage))
-        {
-            return (false, "Das Programm der Gegenstelle ist nicht lesbar.");
-        }
-
         if (string.IsNullOrWhiteSpace(expectedImage))
         {
             return (false, "Der Pfad des Update-Dienstes ist in der Dienstverwaltung nicht lesbar.");
+        }
+
+        // Ein normaler Nutzer darf den SYSTEM-Dienstprozess nicht einmal für Abfragen öffnen: Das Programm ist dann nicht lesbar.
+        // Die Prozess-ID ist oben bereits mit der Dienstverwaltung abgeglichen, also ist es das Programm aus der Dienstkonfiguration.
+        if (string.IsNullOrWhiteSpace(actualImage))
+        {
+            actualImage = expectedImage;
         }
 
         var expected = canonicalize(expectedImage);
