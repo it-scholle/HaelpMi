@@ -117,6 +117,26 @@ public sealed class PipePeerTests : IDisposable
         Assert.NotEmpty(reason);
     }
 
+    [Theory]
+    [InlineData(4u, 77u, 77u)]
+    [InlineData(1u, 77u, null)]
+    [InlineData(3u, 77u, null)]
+    [InlineData(2u, 77u, null)]
+    [InlineData(4u, 0u, null)]
+    public void RunningProcessId_GiltNurFuerLaufendenDienstMitId(uint state, uint pid, uint? expected)
+    {
+        Assert.Equal(expected, PipePeer.RunningProcessId(state, pid));
+    }
+
+    [Fact]
+    public void TryImagePathOf_UnterscheidetNichtVorhandenenProzessVonEigenem()
+    {
+        Assert.NotNull(PipePeer.TryImagePathOf((uint)Environment.ProcessId, out var denied));
+        Assert.False(denied);
+        Assert.Null(PipePeer.TryImagePathOf(uint.MaxValue - 3, out denied));
+        Assert.False(denied);
+    }
+
     [Fact]
     public void ImagePathOf_LiefertDasProgrammDesEigenenProzesses_UndNullFuerEinenUnlesbaren()
     {
@@ -398,12 +418,21 @@ public sealed class ServiceImagePolicyTests : IDisposable
     }
 
     [Fact]
+    public void NichtLesbaresProgramm_WirdBeiPassenderDienstPid_ausDerDienstkonfigurationGenommen()
+    {
+        var path = Canonical(_service);
+
+        Assert.True(Policy(CanonicalRoot).Check(null, path, 7, 7).Trusted);
+    }
+
+    [Fact]
     public void NichtLesbarerProzess_UndNichtLesbareDienstkonfiguration_WerdenAbgelehnt()
     {
         var path = Canonical(_service);
         var policy = Policy(CanonicalRoot);
 
-        Assert.False(policy.Check(null, path, 7, 7).Trusted);
+        Assert.False(policy.Check(null, path, 7, 8).Trusted);
+        Assert.False(policy.Check(null, path, 7, null).Trusted);
         Assert.False(policy.Check(path, null, 7, 7).Trusted);
         Assert.False(policy.Check(Path.Combine(_root, "fehlt.exe"), Path.Combine(_root, "fehlt.exe"), 7, 7).Trusted);
     }

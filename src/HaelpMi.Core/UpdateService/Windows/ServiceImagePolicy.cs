@@ -24,14 +24,16 @@ public sealed class ServiceImagePolicy(string trustedRoot, Func<string, string?>
             return (false, "Der Prozess der Gegenstelle ist nicht der laufende Update-Dienst.");
         }
 
-        if (string.IsNullOrWhiteSpace(actualImage))
-        {
-            return (false, "Das Programm der Gegenstelle ist nicht lesbar.");
-        }
-
         if (string.IsNullOrWhiteSpace(expectedImage))
         {
             return (false, "Der Pfad des Update-Dienstes ist in der Dienstverwaltung nicht lesbar.");
+        }
+
+        // Ein normaler Nutzer darf den SYSTEM-Dienstprozess nicht einmal für Abfragen öffnen: Das Programm ist dann nicht lesbar.
+        // Die Prozess-ID ist oben bereits mit der Dienstverwaltung abgeglichen, also ist es das Programm aus der Dienstkonfiguration.
+        if (string.IsNullOrWhiteSpace(actualImage))
+        {
+            actualImage = expectedImage;
         }
 
         var expected = canonicalize(expectedImage);
