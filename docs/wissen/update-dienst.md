@@ -18,7 +18,7 @@ gebaut ist und welche Entscheidungen dabei fielen. Abruf, Freigabe im Dashboard 
 Der Agent läuft als normaler Nutzer und kann das Token des SYSTEM-Dienstes nicht öffnen. Er prüft deshalb das **Programm** hinter der Pipe
 (`PipePeer.ServerIsInstalledService`, Regeln in `ServiceImagePolicy`): Prozess-ID des Pipe-Servers → `QueryFullProcessImageName` muss exakt
 der Programmdatei aus der Dienstkonfiguration (`QueryServiceConfig`) entsprechen, kanonisch (keine Verknüpfung, kein Kurzname), unter
-`%ProgramFiles%` liegen, und weder Datei noch Ordner bis dorthin dürfen für Nicht-Administratoren schreibbar sein. Jede Unklarheit lehnt ab.
+`%ProgramFiles%` liegen, und der Prozess muss die PID haben, die die Dienstverwaltung dem laufenden Dienst zuordnet (`QueryServiceStatusEx`; sonst könnte ein anderer Nutzer die unveränderte Programmdatei selbst starten). Weder Datei noch Ordner bis dorthin dürfen für Nicht-Administratoren schreibbar sein. Jede Unklarheit lehnt ab.
 Ist das Token ausnahmsweise lesbar (Administrator), muss es zusätzlich SYSTEM sein. Die Pipe-ACL (kein `CreateNewInstance` für Fremde) bleibt.
 
 ## Orte

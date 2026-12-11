@@ -97,7 +97,7 @@ public sealed class UpdateServiceClient(string? pipeName = null, bool verifyServ
             await client.ConnectAsync(ConnectTimeout, ct);
             if (verifyServer && !PipePeer.ServerIsInstalledService(client, out var reason))
             {
-                throw new IOException($"Die Gegenstelle der Pipe ist nicht der installierte Update-Dienst: {reason}");
+                throw new IOException($"Die Gegenstelle der Pipe ist nicht der installierte Update-Dienst: {reason} Lösung: HälpMi über den Installer neu installieren (Programme-Ordner) und den Dienst „HaelpMiUpdateService“ starten.");
             }
 
             return client;

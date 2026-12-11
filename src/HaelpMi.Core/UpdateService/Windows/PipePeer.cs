@@ -56,7 +56,7 @@ public static class PipePeer
 
         var policy = new ServiceImagePolicy(
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), CanonicalPath, ServiceImagePolicy.OnlyAdministratorsCanWrite);
-        var (trusted, why) = policy.Check(ImagePathOf(id), ServiceBinaryPath(UpdateServicePaths.ServiceName));
+        var (trusted, why) = policy.Check(ImagePathOf(id), ServiceBinaryPath(UpdateServicePaths.ServiceName), id, ServiceProcessId(UpdateServicePaths.ServiceName));
         if (!trusted)
         {
             reason = why;
@@ -128,6 +128,39 @@ public static class PipePeer
         }
     }
 
+    /// <summary>Prozess-ID des laufenden Dienstes laut Dienstverwaltung; <c>null</c>, wenn er nicht läuft oder nicht lesbar ist.</summary>
+    public static uint? ServiceProcessId(string serviceName)
+    {
+        using var manager = OpenSCManager(null, null, ScManagerConnect);
+        if (manager.IsInvalid)
+        {
+            return null;
+        }
+
+        using var service = OpenService(manager, serviceName, ServiceQueryStatus);
+        if (service.IsInvalid)
+        {
+            return null;
+        }
+
+        var size = Marshal.SizeOf<ServiceStatusProcess>();
+        var memory = Marshal.AllocHGlobal(size);
+        try
+        {
+            if (!QueryServiceStatusEx(service, 0, memory, (uint)size, out _))
+            {
+                return null;
+            }
+
+            var status = Marshal.PtrToStructure<ServiceStatusProcess>(memory);
+            return status.ProcessId == 0 ? null : status.ProcessId;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(memory);
+        }
+    }
+
     /// <summary>Programmdatei des Dienstes laut Dienstverwaltung, ohne Anführungszeichen und Parameter; <c>null</c>, wenn nicht lesbar.</summary>
     public static string? ServiceBinaryPath(string serviceName)
     {
@@ -187,6 +220,24 @@ public static class PipePeer
 
     private const uint ScManagerConnect = 0x1;
     private const uint ServiceQueryConfig = 0x1;
+    private const uint ServiceQueryStatus = 0x4;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ServiceStatusProcess
+    {
+        public uint ServiceType;
+        public uint CurrentState;
+        public uint ControlsAccepted;
+        public uint Win32ExitCode;
+        public uint ServiceSpecificExitCode;
+        public uint CheckPoint;
+        public uint WaitHint;
+        public uint ProcessId;
+        public uint ServiceFlags;
+    }
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool QueryServiceStatusEx(SafeServiceHandle service, int infoLevel, IntPtr buffer, uint size, out uint needed);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct QueryServiceConfigData

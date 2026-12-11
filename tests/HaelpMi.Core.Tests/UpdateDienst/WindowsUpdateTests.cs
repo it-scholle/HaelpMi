@@ -322,7 +322,7 @@ public sealed class ServiceImagePolicyTests : IDisposable
     {
         var path = Canonical(_service);
 
-        var (trusted, reason) = Policy(Canonical(_root)).Check(path, path);
+        var (trusted, reason) = Policy(Canonical(_root)).Check(path, path, 7, 7);
 
         Assert.True(trusted, reason);
     }
@@ -330,7 +330,7 @@ public sealed class ServiceImagePolicyTests : IDisposable
     [Fact]
     public void AndererPfad_WirdAbgelehnt()
     {
-        var (trusted, _) = Policy(Canonical(_root)).Check(Canonical(Path.Combine(_root, "Fremd", "evil.exe")), Canonical(_service));
+        var (trusted, _) = Policy(Canonical(_root)).Check(Canonical(Path.Combine(_root, "Fremd", "evil.exe")), Canonical(_service), 7, 7);
 
         Assert.False(trusted);
     }
@@ -340,7 +340,7 @@ public sealed class ServiceImagePolicyTests : IDisposable
     {
         var path = Canonical(_service);
 
-        var (trusted, reason) = Policy(Canonical(Path.Combine(_root, "Fremd"))).Check(path, path);
+        var (trusted, reason) = Policy(Canonical(Path.Combine(_root, "Fremd"))).Check(path, path, 7, 7);
 
         Assert.False(trusted);
         Assert.Contains("Programme-Ordner", reason);
@@ -351,7 +351,7 @@ public sealed class ServiceImagePolicyTests : IDisposable
     {
         var path = Canonical(_service);
 
-        var (trusted, _) = Policy(Canonical(Path.Combine(_root, "Haelp"))).Check(path, path);
+        var (trusted, _) = Policy(Canonical(Path.Combine(_root, "Haelp"))).Check(path, path, 7, 7);
 
         Assert.False(trusted);
     }
@@ -363,8 +363,8 @@ public sealed class ServiceImagePolicyTests : IDisposable
         Assert.Equal(0, Run("mklink /J \"" + link + "\" \"" + Path.Combine(_root, "HaelpMi") + "\""));
         var viaLink = Path.Combine(link, "HaelpMi.UpdateService.exe");
 
-        var (trusted, _) = Policy(Canonical(_root)).Check(viaLink, viaLink);
-        var (asActual, _) = Policy(Canonical(_root)).Check(viaLink, Canonical(_service));
+        var (trusted, _) = Policy(Canonical(_root)).Check(viaLink, viaLink, 7, 7);
+        var (asActual, _) = Policy(Canonical(_root)).Check(viaLink, Canonical(_service), 7, 7);
 
         Assert.False(trusted);
         Assert.False(asActual);
@@ -373,10 +373,11 @@ public sealed class ServiceImagePolicyTests : IDisposable
     [Fact]
     public void Kurzname_WirdAbgelehnt()
     {
-        var shortName = ShortPath(Canonical(_service));
-        Assume8Dot3(shortName);
+        var longPath = Canonical(_service);
+        var shortName = Path.Combine(Canonical(_root), "HAELPM~1", "HAELPM~1.EXE");
+        var policy = new ServiceImagePolicy(Canonical(_root), p => p == shortName ? longPath : PipePeer.CanonicalPath(p), _ => true);
 
-        var (trusted, _) = Policy(Canonical(_root)).Check(shortName, Canonical(_service));
+        var (trusted, _) = policy.Check(shortName, longPath, 7, 7);
 
         Assert.False(trusted);
     }
@@ -387,9 +388,9 @@ public sealed class ServiceImagePolicyTests : IDisposable
         var path = Canonical(_service);
         var policy = Policy(Canonical(_root));
 
-        Assert.False(policy.Check(null, path).Trusted);
-        Assert.False(policy.Check(path, null).Trusted);
-        Assert.False(policy.Check(Path.Combine(_root, "fehlt.exe"), Path.Combine(_root, "fehlt.exe")).Trusted);
+        Assert.False(policy.Check(null, path, 7, 7).Trusted);
+        Assert.False(policy.Check(path, null, 7, 7).Trusted);
+        Assert.False(policy.Check(Path.Combine(_root, "fehlt.exe"), Path.Combine(_root, "fehlt.exe"), 7, 7).Trusted);
     }
 
     [Fact]
@@ -397,16 +398,17 @@ public sealed class ServiceImagePolicyTests : IDisposable
     {
         var path = Canonical(_service);
 
-        Assert.True(Policy(Canonical(_root)).Check(path.ToUpperInvariant(), path).Trusted);
-        Assert.True(Policy(Canonical(_root).ToUpperInvariant()).Check(path, path).Trusted);
+        Assert.True(Policy(Canonical(_root)).Check(path.ToUpperInvariant(), path, 7, 7).Trusted);
+        Assert.True(Policy(Canonical(_root).ToUpperInvariant()).Check(path, path, 7, 7).Trusted);
     }
 
     [Fact]
     public void FuerNutzerBeschreibbarerOrdner_WirdAbgelehnt()
     {
         var path = Canonical(_service);
+        GrantUsersModify(_root);
 
-        var (trusted, reason) = new ServiceImagePolicy(Canonical(_root), PipePeer.CanonicalPath, ServiceImagePolicy.OnlyAdministratorsCanWrite).Check(path, path);
+        var (trusted, reason) = new ServiceImagePolicy(Canonical(_root), PipePeer.CanonicalPath, ServiceImagePolicy.OnlyAdministratorsCanWrite).Check(path, path, 7, 7);
 
         Assert.False(trusted);
         Assert.Contains("beschreibbar", reason);
@@ -417,8 +419,30 @@ public sealed class ServiceImagePolicyTests : IDisposable
     {
         Assert.True(ServiceImagePolicy.OnlyAdministratorsCanWrite(Path.Combine(Environment.SystemDirectory, "cmd.exe")));
         Assert.True(ServiceImagePolicy.OnlyAdministratorsCanWrite(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)));
+        GrantUsersModify(_root);
         Assert.False(ServiceImagePolicy.OnlyAdministratorsCanWrite(_root));
         Assert.False(ServiceImagePolicy.OnlyAdministratorsCanWrite(Path.Combine(_root, "gibtsnicht")));
+    }
+
+    [Fact]
+    public void ProzessDerNichtDerLaufendeDienstIst_WirdAbgelehnt_AuchBeiRichtigemPfad()
+    {
+        var path = Canonical(_service);
+        var policy = Policy(Canonical(_root));
+
+        Assert.False(policy.Check(path, path, 7, 8).Trusted);
+        Assert.False(policy.Check(path, path, 7, null).Trusted);
+        Assert.False(policy.Check(path, path, 0, 0).Trusted);
+    }
+
+    private static void GrantUsersModify(string folder)
+    {
+        var info = new DirectoryInfo(folder);
+        var security = info.GetAccessControl();
+        security.AddAccessRule(new FileSystemAccessRule(
+            new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null), FileSystemRights.Modify,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        info.SetAccessControl(security);
     }
 
     private static int Run(string command)
@@ -427,16 +451,4 @@ public sealed class ServiceImagePolicyTests : IDisposable
         process.WaitForExit();
         return process.ExitCode;
     }
-
-    private static string ShortPath(string path)
-    {
-        var buffer = new System.Text.StringBuilder(512);
-        return GetShortPathName(path, buffer, buffer.Capacity) == 0 ? path : buffer.ToString();
-    }
-
-    private static void Assume8Dot3(string shortName) =>
-        Assert.True(shortName.Contains('~'), "Kurznamen sind auf diesem Laufwerk abgeschaltet; Test nicht aussagekräftig.");
-
-    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-    private static extern uint GetShortPathName(string longPath, System.Text.StringBuilder shortPath, int size);
 }

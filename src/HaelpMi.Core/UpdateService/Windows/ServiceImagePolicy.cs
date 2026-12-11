@@ -13,8 +13,17 @@ public sealed class ServiceImagePolicy(string trustedRoot, Func<string, string?>
     /// <param name="actualImage">Programmdatei des Prozesses am anderen Ende der Pipe, vom Betriebssystem gemeldet.</param>
     /// <param name="expectedImage">Programmdatei aus der Dienstkonfiguration; <c>null</c>, wenn sie nicht lesbar ist.</param>
     /// <returns>Ob die Gegenstelle der Dienst ist; sonst der Grund für die Ablehnung.</returns>
-    public (bool Trusted, string Reason) Check(string? actualImage, string? expectedImage)
+    /// <param name="serverProcessId">Prozess-ID am anderen Ende der Pipe.</param>
+    /// <param name="serviceProcessId">Prozess-ID, die die Dienstverwaltung für den laufenden Dienst meldet; <c>null</c>, wenn er nicht läuft.</param>
+    public (bool Trusted, string Reason) Check(string? actualImage, string? expectedImage, uint serverProcessId, uint? serviceProcessId)
     {
+        // Ein anderer Nutzer könnte die unveränderte Programmdatei selbst starten (Pfad und Rechte stimmen dann): Nur der Prozess,
+        // den die Dienstverwaltung als laufenden Dienst führt, ist es.
+        if (serviceProcessId is null || serviceProcessId == 0 || serviceProcessId != serverProcessId)
+        {
+            return (false, "Der Prozess der Gegenstelle ist nicht der laufende Update-Dienst.");
+        }
+
         if (string.IsNullOrWhiteSpace(actualImage))
         {
             return (false, "Das Programm der Gegenstelle ist nicht lesbar.");
