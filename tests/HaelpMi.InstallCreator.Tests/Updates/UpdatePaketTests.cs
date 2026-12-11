@@ -107,7 +107,7 @@ public sealed class UpdatePaketTests : IDisposable
     }
 
     [Fact]
-    public async Task EingebauterPlatzhalterSchluessel_AkzeptiertDasPaketNicht()
+    public async Task EingebauterSchluessel_AkzeptiertEinMitWegwerfschluesselSigniertesPaketNicht()
     {
         var fertig = await UpdatePaketAblauf.ErstellenAsync(Auftrag(), _ausgabe, new Quelle(), Kompilieren());
 

@@ -178,7 +178,7 @@ Alles, was sich nicht neu erzeugen lässt, liegt in Vaultwarden oder offline. Ve
 | **Reserveschlüssel** (Ed25519) | **nur offline**, getrennt von Vaultwarden (zwei verschlüsselte Datenträger an getrennten Orten) | Nur für den Notfall (Update-Schlüssel verloren oder gestohlen), Signieren mit `HaelpMi.UpdateSigner`. Die Wiederherstellung wird vor dem ersten Release und danach jährlich geübt und in `docs/wissen/anbieter-schluessel.md` vermerkt |
 | Passwort des Admin-Installers | nirgends | geht es verloren, wird ein neuer Admin-Installer gebaut |
 
-Eingebaut sind bis zur Eintragung der echten öffentlichen Schlüssel **Platzhalter**; ein Release-Build ohne die echten Schlüssel bricht ab (Release-Gate). Einrichtung und Übung: `docs/wissen/anbieter-schluessel.md`.
+Eingebaut sind bis zur Eintragung der echten öffentlichen Schlüssel **Platzhalter**; ein Release-Build ohne die echten Schlüssel bricht ab (Release-Gate). Einrichtung (Skripte `scripts/anbieter-schluessel-erzeugen.sh|.ps1` (nur außerhalb der Agenten-Umgebung, Abschnitt „Wo ausführen“) und `scripts/anbieter-schluessel-eintragen.sh`; Reihenfolge erzeugen, sichern, löschen, eintragen) und Übung: `docs/wissen/anbieter-schluessel.md`.
 Beide Anbieter-Schlüssel verloren: einmaliges Installieren von Hand auf allen PCs. Kundenwurzel gestohlen: neue Wurzel über neue Installer auf allen PCs.
 
 ## Update-Installer und Deinstallation als SYSTEM

@@ -117,6 +117,26 @@ public sealed class PipePeerTests : IDisposable
         Assert.NotEmpty(reason);
     }
 
+    [Theory]
+    [InlineData(4u, 77u, 77u)]
+    [InlineData(1u, 77u, null)]
+    [InlineData(3u, 77u, null)]
+    [InlineData(2u, 77u, null)]
+    [InlineData(4u, 0u, null)]
+    public void RunningProcessId_GiltNurFuerLaufendenDienstMitId(uint state, uint pid, uint? expected)
+    {
+        Assert.Equal(expected, PipePeer.RunningProcessId(state, pid));
+    }
+
+    [Fact]
+    public void TryImagePathOf_MeldetBeiEigenemProzessUndBeiNichtVorhandenemKeinenVerweigertenZugriff()
+    {
+        Assert.NotNull(PipePeer.TryImagePathOf((uint)Environment.ProcessId, out var denied));
+        Assert.False(denied);
+        Assert.Null(PipePeer.TryImagePathOf(uint.MaxValue - 3, out denied));
+        Assert.False(denied);
+    }
+
     [Fact]
     public void ImagePathOf_LiefertDasProgrammDesEigenenProzesses_UndNullFuerEinenUnlesbaren()
     {
