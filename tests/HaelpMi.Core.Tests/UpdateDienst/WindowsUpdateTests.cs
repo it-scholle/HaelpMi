@@ -310,7 +310,17 @@ public sealed class ServiceImagePolicyTests : IDisposable
         File.WriteAllText(Path.Combine(_root, "Fremd", "evil.exe"), "x");
     }
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose()
+    {
+        // Die Junction zuerst lösen, sonst scheitert das rekursive Löschen an ihr.
+        var link = Path.Combine(_root, "Link");
+        if (Directory.Exists(link))
+        {
+            Directory.Delete(link, recursive: false);
+        }
+
+        Directory.Delete(_root, recursive: true);
+    }
 
     private ServiceImagePolicy Policy(string trustedRoot, bool protectedFolders = true) =>
         new(trustedRoot, PipePeer.CanonicalPath, _ => protectedFolders);
