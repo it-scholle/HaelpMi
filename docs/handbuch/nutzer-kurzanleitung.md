@@ -11,73 +11,85 @@ siehe_auch: [nutzer-update-hinweis]
 
 # Kurzanleitung für Mitarbeiter
 
-HälpMi schickt bei Bedarf einen Alarm an andere Arbeitsplätze in Ihrem Haus. Sie brauchen dafür kein IT-Wissen. Diese Seite zeigt, was Sie tun und was Sie sehen.
+HälpMi schickt bei Bedarf einen Alarm an andere Arbeitsplätze in Ihrem Haus. Sie brauchen dafür kein IT-Wissen.
 
 > **HälpMi ist kein Notrufsystem.** Es setzt keinen Notruf ab und ersetzt weder den Notruf 110 oder 112 noch vorgeschriebene Melde- und Alarmwege. HälpMi ist nur eine Ergänzung.
+> Im Notfall rufen Sie wie bisher 110 oder 112.
 
-## Einen Alarm auslösen
+**Ihr Admin:** So heißt die Person in Ihrem Haus, die HälpMi einrichtet. Fragen Sie am besten schon heute, wer das bei Ihnen ist und wie Sie ihn erreichen. Bei fast jedem Problem hilft er.
 
-1. Drücken Sie das **Tastenkürzel** für Ihren Alarm. Ein Tastenkürzel ist eine feste Tastenfolge, zum Beispiel „Strg + Alt + F5“.
-2. Unten rechts auf dem Bildschirm erscheint ein kleines Fenster. Dort steht **„Alarm wird gesendet…“**.
-3. Im Fenster sehen Sie, wie viele Arbeitsplätze den Alarm schon haben: **„Empfangen: x von y“**. Antworten Kollegen mit „Bin unterwegs“, erscheinen ihre Namen unter **„Auf dem Weg:“**.
-4. Wollen Sie den Alarm stoppen, klicken Sie im Fenster auf **„Abbrechen“**.
-5. Ist der Alarm zu Ende, steht dort **„Alarm beendet“**. Das Fenster geht nach etwa 3 Minuten von selbst zu. Sie können es auch selbst schließen.
+## Vorab: Ihr Tastenkürzel nachsehen
 
-Welches Tastenkürzel Sie haben, legt Ihr **Admin** fest. Das ist die Person, die HälpMi bei Ihnen einrichtet. Es gibt kein Standard-Tastenkürzel. Ihres sehen Sie so: HälpMi-Symbol unten rechts anklicken (rechte Maustaste) → **„HälpMi konfigurieren“** → Bereich **„Meine Alarme“**, Spalte **„Tastenkürzel“**. Dort steht auch, an wen Ihr Alarm geht.
+Einen Alarm lösen Sie mit einem **Tastenkürzel** aus. Das ist eine feste Tastenfolge. Ihr Admin legt sie fest; es gibt kein Standard-Tastenkürzel. Sehen Sie am besten **jetzt** nach und merken Sie es sich oder schreiben Sie es auf:
+
+1. Klicken Sie mit der **rechten Maustaste** auf das HälpMi-Symbol unten rechts neben der Uhr. Ist es nicht zu sehen, klicken Sie dort zuerst auf den kleinen Pfeil, der weitere Symbole zeigt.
+2. Wählen Sie **„HälpMi konfigurieren“**.
+3. Unter **„Meine Alarme“** steht in der Spalte **„Tastenkürzel“** Ihre Tastenfolge. Daneben steht, an wen Ihr Alarm geht.
+
+Steht dort nichts, hat Ihr Alarm noch kein Tastenkürzel. Sagen Sie es Ihrem Admin.
 
 ## Einen Alarm empfangen
 
-Bei einem Alarm erscheint auf Ihrem Bildschirm sofort ein **rotes Fenster**, auch wenn Sie gerade ein anderes Programm benutzen. Dazu gibt es einen **Signalton**. Er kommt aus allen Lautsprechern und Kopfhörern des PCs, auch wenn der PC stummgeschaltet ist.
+Bei einem Alarm erscheint auf Ihrem Bildschirm sofort ein **rotes Fenster**, auch wenn Sie ein anderes Programm benutzen. Dazu gibt es einen **Signalton**. Er kommt aus allen Lautsprechern und Kopfhörern des PCs, auch wenn der PC stummgeschaltet ist. Eine Stummschaltung nur für HälpMi gibt es nicht.
 
 Im Fenster steht:
 
-- **Raum und Raumnummer** des Arbeitsplatzes, der den Alarm ausgelöst hat (große Schrift),
+- **Raum und Raumnummer** des Arbeitsplatzes, der den Alarm ausgelöst hat, in großer Schrift,
 - der Alarmtext,
 - klein: wer ausgelöst hat, von welchem PC und um wie viel Uhr,
 - wie viele Personen schon unterwegs sind.
 
 Sie haben zwei Knöpfe:
 
-- **„Bin unterwegs“:** Sie melden zurück, dass Sie helfen. Die Person, die den Alarm ausgelöst hat, sieht dann Ihren Namen unter „Auf dem Weg:“. Die anderen Empfänger sehen nur die Zahl der Personen, die unterwegs sind.
-- **„Schließen“:** Dieser Knopf ist zuerst grau. Er geht erst an, wenn genug Kollegen „Bin unterwegs“ gemeldet haben. Wie viele das sind, steht im Fenster („… noch x bis das Fenster schließbar wird“). Das stellt Ihr Admin ein.
+- **„Bin unterwegs“:** Sie melden, dass Sie helfen. Die Person, die den Alarm ausgelöst hat, sieht dann Ihren Namen. Die anderen Empfänger sehen nur, wie viele Personen unterwegs sind.
+- **„Schließen“:** Dieser Knopf ist am Anfang grau. Das ist Absicht und kein Fehler. Er geht erst an, wenn genug Kollegen „Bin unterwegs“ gemeldet haben. Wie viele noch fehlen, steht im Fenster. Die Zahl stellt Ihr Admin ein.
 
-Löst die Person den Alarm noch einmal aus, erscheint das Fenster erneut. Eine Minute nach dem letzten Signal schließt sich das Fenster von selbst.
+Das Fenster schließt sich außerdem von selbst, eine Minute nachdem der Alarm zuletzt bei Ihnen angekommen ist. Wird der Alarm noch einmal gesendet, erscheint das Fenster erneut.
 
-## Testen, ob alles funktioniert („Selbsttest“)
+## Einen Alarm auslösen
 
-Mit dem **Selbsttest** schicken Sie einen Probealarm nur an Ihren eigenen PC. So prüfen Sie, ob Fenster und Ton bei Ihnen funktionieren.
+1. Drücken Sie Ihr Tastenkürzel.
+2. Unten rechts erscheint ein kleines Fenster mit **„Alarm wird gesendet…“**.
+3. Dort steht auch **„Empfangen: x von y“**. y ist die Zahl der Arbeitsplätze, an die Ihr Alarm geht. x ist die Zahl, bei denen er schon angekommen ist. Wer „Bin unterwegs“ meldet, erscheint mit Namen unter **„Auf dem Weg:“**.
+4. Mit **„Abbrechen“** stoppen Sie den Alarm, zum Beispiel bei einem Versehen.
+5. Am Ende steht dort **„Alarm beendet“**. Das Fenster schließt sich nach etwa 3 Minuten von selbst. Sie können es auch selbst schließen.
 
-1. HälpMi-Symbol unten rechts anklicken (rechte Maustaste) → **„HälpMi konfigurieren“**.
-2. Auf **„Selbsttest“** klicken.
-3. Es erscheinen das rote Alarmfenster und der Ton. Klicken Sie auf **„Bin unterwegs“**, dann können Sie das Fenster schließen.
+## Probealarm („Selbsttest“)
 
-Kommt nichts an, zeigt HälpMi eine Meldung mit dem Grund, zum Beispiel: „Es gibt noch kein Alarm-Profil“. Dann wenden Sie sich an Ihren Admin.
+Der Selbsttest schickt einen Probealarm **nur an Ihren eigenen PC**. Andere merken nichts. So prüfen Sie, ob Fenster und Ton bei Ihnen funktionieren.
 
-## Das HälpMi-Symbol unten rechts
+1. Rechtsklick auf das HälpMi-Symbol → **„HälpMi konfigurieren“**.
+2. Klick auf **„Selbsttest“**.
+3. Das rote Fenster und der Ton erscheinen. Klicken Sie auf „Bin unterwegs“, dann können Sie das Fenster schließen.
 
-HälpMi läuft im Hintergrund. Sie erkennen es am Symbol unten rechts neben der Uhr. Mit der **rechten Maustaste** öffnet sich ein Menü:
+Kommt nichts an, zeigt HälpMi eine Meldung mit dem Grund. Dann wenden Sie sich an Ihren Admin.
 
-- **„HälpMi konfigurieren“:** Hier sehen Sie Ihren Raum, Ihr Tastenkürzel und den Selbsttest. Ein Doppelklick auf das Symbol öffnet dasselbe. Sie können hier auch den **Signalton** für eingehende Alarme auswählen.
-- **„Dashboard öffnen“:** Das sehen nur Admins.
-- **„Über HälpMi“:** Zeigt die Version.
-- **„Info“:** Zeigt Prüfwörter für Ihren PC. Ihr Admin fragt danach, wenn er Ihren PC neu zulässt. Sonst brauchen Sie diese Seite nicht.
+## Was bedeuten die anderen Menüpunkte?
 
-Eine Stummschaltung nur für HälpMi gibt es nicht. Der Signalton kommt immer.
+Das Menü des HälpMi-Symbols (Rechtsklick) hat weitere Punkte. Für den Alltag brauchen Sie sie nicht:
+
+- **„Über HälpMi“:** zeigt die Version.
+- **„Info“:** zeigt Prüfwörter für Ihren PC. Ihr Admin fragt danach, wenn er Ihren PC freischaltet. Sonst nicht nötig.
+- **„Dashboard öffnen“:** sehen nur Admins.
+
+In „HälpMi konfigurieren“ können Sie außerdem den **Signalton** für eingehende Alarme auswählen.
 
 ## Update-Hinweis
 
-Von Zeit zu Zeit erscheint ein Hinweis, dass HälpMi aktualisiert werden soll. Was Sie dann tun können, steht auf der Seite [Update-Hinweis am PC](nutzer-update-hinweis.md).
+Manchmal erscheint der Hinweis, dass HälpMi aktualisiert werden soll. Sie können wählen, ob jetzt oder später. Mehr dazu: [Update-Hinweis am PC](nutzer-update-hinweis.md).
 
 ## Was tun, wenn nichts passiert?
 
+In allen Fällen unten ist Ihr Admin die richtige Stelle. Bei einem echten Notfall warten Sie nicht auf HälpMi: rufen Sie laut um Hilfe oder rufen Sie 110 oder 112.
+
 | Sie sehen | Das bedeutet | Das tun Sie |
 |---|---|---|
-| **„Kein Empfänger eingestellt!“** mit dem Zusatz „Ein Admin muss im Dashboard Empfänger für dieses Profil einrichten.“ | Ihr Alarm geht an niemanden. Das Fenster schließt sich nach einigen Sekunden. | Admin ansprechen. Er richtet die Empfänger ein. |
-| **„Wartung erforderlich“** mit „… (Code H-00). Bitte die IT informieren.“ | Der Alarm konnte niemanden erreichen. Der Hinweis nennt absichtlich nicht „HälpMi“, damit Umstehende nichts merken. | Die IT informieren und den Code H-00 nennen. |
-| **„Keine gültige Lizenz“** | Ihr PC hat keine gültige Lizenz. Er kann keine Alarme senden oder empfangen. | Admin ansprechen. Er spielt eine Lizenz ein. |
-| **„Lizenz ausgeschöpft“** | Es sind mehr PCs angemeldet, als die Lizenz erlaubt. Ihr PC ist gesperrt. | Admin ansprechen. Er schaltet den PC frei oder spielt eine größere Lizenz ein. |
-| **„Gerät deaktiviert“** | Ein Admin hat Ihren PC abgeschaltet. | Admin ansprechen. Er kann den PC wieder einschalten. |
-| Das Tastenkürzel tut nichts | Eventuell nutzt ein anderes Programm dieselbe Tastenfolge, oder Ihr Alarm hat noch kein Tastenkürzel. | Unter „Meine Alarme“ nachsehen (siehe oben), sonst Admin ansprechen. |
+| **„Kein Empfänger eingestellt!“** und „Ein Admin muss im Dashboard Empfänger für dieses Profil einrichten.“ | Ihr Alarm geht an niemanden. Das Fenster schließt sich nach einigen Sekunden. („Dashboard“ ist die Verwaltungsseite Ihres Admins, „Profil“ ist Ihr Alarm mit Tastenkürzel und Empfängern.) | Admin informieren. Er richtet die Empfänger ein. |
+| **„Wartung erforderlich“** und „… (Code H-00). Bitte die IT informieren.“ | Der Alarm hat niemanden erreicht. Die Meldung nennt absichtlich nicht „HälpMi“, damit Umstehende nichts merken. | Admin oder IT informieren und den Code H-00 nennen. |
+| **„Keine gültige Lizenz“** | Für Ihren PC fehlt die Nutzungserlaubnis („Lizenz“). Er kann keine Alarme senden oder empfangen. | Admin informieren. Er trägt die Lizenz ein. |
+| **„Lizenz ausgeschöpft“** | Es sind mehr PCs angemeldet, als die Lizenz erlaubt. Ihr PC ist deshalb gesperrt. | Admin informieren. Er schaltet den PC frei oder besorgt eine größere Lizenz. |
+| **„Gerät deaktiviert“** | Ein Admin hat Ihren PC ausgeschaltet. | Admin informieren. Er kann den PC wieder einschalten. |
+| Das Tastenkürzel tut nichts | Vielleicht nutzt ein anderes Programm dieselbe Tastenfolge, oder Ihr Alarm hat noch kein Tastenkürzel. | Unter „Meine Alarme“ nachsehen (siehe oben), sonst Admin informieren. |
 
 ## Für Entwickler: Fundstellen im Code
 
