@@ -38,7 +38,7 @@ HälpMi 1.0 hat noch keine Windows-Codesignatur („Authenticode“); ein Zertif
 Programm-Updates sind davon unabhängig durch den Schlüssel des Anbieters und die Freigabe eines Admins geschützt.
 
 - Bei der Installation kann die Meldung „Der Computer wurde durch Windows geschützt“ erscheinen, die Windows-Abfrage nennt den Herausgeber „Unbekannt“. Weg: **„Weitere Informationen“** → **„Trotzdem ausführen“**, dann die Abfrage mit „Ja“ bestätigen. Das gilt für jeden PC, auch bei der Umstellung von Hand.
-- Nur Installer vom Installationspartner verwenden, das Passwort getrennt davon übergeben.
+- Nur Installer vom Installationspartner auf dem vereinbarten Weg verwenden, das Passwort getrennt davon. Eine Prüfsumme zum Vergleich gibt es in 1.0 nicht; bei Zweifel zur Herkunft beim Installationspartner nachfragen.
 - Ausführlich: „Admin-Installer mit Passwort“, Abschnitt „Windows-Warnung bei der Installation (SmartScreen)“. Wer per Softwareverteilung installiert, muss unsignierte Installer zulassen.
 - Virenscanner: Für `C:\Program Files\HaelpMi` und `C:\Program Files\HaelpMi-Update` empfehlen wir eine Ausnahme.
 - Ein signierter Installer ist für eine spätere Version geplant.
