@@ -13,6 +13,14 @@ gebaut ist und welche Entscheidungen dabei fielen. Abruf, Freigabe im Dashboard 
 | Windows | `src/HaelpMi.Core/UpdateService/Windows` | Dateien, Registry, Dienst, Aufgabenplanung, Sitzungen, Pipe-Rechte, RedirectionGuard |
 | Agent | `UpdateServiceClient`, `UpdateReadyReporter`, `App.MeldeUpdateBereitAsync` | Ruft den Dienst, meldet nach einem Update „bereit“ |
 
+## Prüfung der Gegenstelle (Agent → Dienst, #373)
+
+Der Agent läuft als normaler Nutzer und kann das Token des SYSTEM-Dienstes nicht öffnen. Er prüft deshalb das **Programm** hinter der Pipe
+(`PipePeer.ServerIsInstalledService`, Regeln in `ServiceImagePolicy`): Prozess-ID des Pipe-Servers → `QueryFullProcessImageName` muss exakt
+der Programmdatei aus der Dienstkonfiguration (`QueryServiceConfig`) entsprechen, kanonisch (keine Verknüpfung, kein Kurzname), unter
+`%ProgramFiles%` liegen, und der Prozess muss die PID haben, die die Dienstverwaltung dem laufenden Dienst zuordnet (`QueryServiceStatusEx`; sonst könnte ein anderer Nutzer die unveränderte Programmdatei selbst starten). Weder Datei noch Ordner bis dorthin dürfen für Nicht-Administratoren schreibbar sein. Jede Unklarheit lehnt ab.
+Ist das Token ausnahmsweise lesbar (Administrator), muss es zusätzlich SYSTEM sein. Die Pipe-ACL (kein `CreateNewInstance` für Fremde) bleibt.
+
 ## Orte
 
 Alles Folgende liegt unter „Programme“ (`UpdateServicePaths`), schreibbar nur für SYSTEM und Administratoren. Der Dienst prüft die Rechte
