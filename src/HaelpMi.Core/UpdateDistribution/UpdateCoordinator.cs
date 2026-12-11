@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HaelpMi.Core.Networking.Protocol;
+using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.UpdateService;
 using HaelpMi.Core.Updates;
 using HaelpMi.Core.Vertrauen;
@@ -190,6 +191,7 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
 
         if (await d.Service.GetStatusAsync(ct) is not { UpdatesPossible: true } status)
         {
+            BetriebsLog.Warnung("Update", "Der Update-Dienst nimmt keine Updates an (nicht erreichbar, Vertrauensliste fehlt oder Ordner unsicher).");
             return new RunResult(RunStep.ServiceUnavailable);
         }
 

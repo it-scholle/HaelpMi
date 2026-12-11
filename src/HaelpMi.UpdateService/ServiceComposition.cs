@@ -53,6 +53,7 @@ internal sealed class ServiceComposition
         {
             if (!Directory.Exists(folder))
             {
+                Log.Error("Start", $"Der Ordner {folder} fehlt, Updates werden verweigert.");
                 return "Programmordner";
             }
 
