@@ -54,12 +54,26 @@ public static class PipePeer
             return false;
         }
 
+        var image = TryImagePathOf(id, out var accessDenied);
+        if (image is null && !accessDenied)
+        {
+            reason = "Das Programm der Gegenstelle ist nicht abfragbar (Prozess beendet oder Fehler).";
+            return false;
+        }
+
         var policy = new ServiceImagePolicy(
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), CanonicalPath, ServiceImagePolicy.OnlyAdministratorsCanWrite);
-        var (trusted, why) = policy.Check(ImagePathOf(id), ServiceBinaryPath(UpdateServicePaths.ServiceName), id, ServiceProcessId(UpdateServicePaths.ServiceName));
+        var (trusted, why) = policy.Check(image, ServiceBinaryPath(UpdateServicePaths.ServiceName), id, ServiceProcessId(UpdateServicePaths.ServiceName));
         if (!trusted)
         {
             reason = why;
+            return false;
+        }
+
+        // Kurzes Zeitfenster zwischen den Abfragen: Pipe-Server und laufender Dienst müssen auch danach noch derselbe Prozess sein.
+        if (!GetNamedPipeServerProcessId(client.SafePipeHandle, out var idAfter) || idAfter != id || ServiceProcessId(UpdateServicePaths.ServiceName) != id)
+        {
+            reason = "Der Prozess der Gegenstelle hat sich während der Prüfung geändert.";
             return false;
         }
 
@@ -96,11 +110,19 @@ public static class PipePeer
     }
 
     /// <summary>Programmdatei eines Prozesses; <c>null</c>, wenn er nicht (mehr) lesbar ist.</summary>
-    public static string? ImagePathOf(uint processId)
+    public static string? ImagePathOf(uint processId) => TryImagePathOf(processId, out _);
+
+    /// <summary>
+    /// Wie <see cref="ImagePathOf"/>; <paramref name="accessDenied"/> unterscheidet „Zugriff verweigert“ (der Regelfall bei einem
+    /// SYSTEM-Prozess und normalem Nutzer) von allen anderen Fehlern.
+    /// </summary>
+    public static string? TryImagePathOf(uint processId, out bool accessDenied)
     {
+        accessDenied = false;
         using var process = OpenProcess(ProcessQueryLimitedInformation, false, processId);
         if (process.IsInvalid)
         {
+            accessDenied = Marshal.GetLastWin32Error() == ErrorAccessDenied;
             return null;
         }
 
@@ -160,13 +182,17 @@ public static class PipePeer
             }
 
             var status = Marshal.PtrToStructure<ServiceStatusProcess>(memory);
-            return status.ProcessId == 0 ? null : status.ProcessId;
+            return RunningProcessId(status.CurrentState, status.ProcessId);
         }
         finally
         {
             Marshal.FreeHGlobal(memory);
         }
     }
+
+    /// <summary>Prozess-ID aus dem Dienststatus, nur wenn der Dienst läuft; sonst könnte eine wiederverwendete ID passen.</summary>
+    public static uint? RunningProcessId(uint currentState, uint processId) =>
+        currentState == ServiceRunning && processId != 0 ? processId : null;
 
     /// <summary>Programmdatei des Dienstes laut Dienstverwaltung, ohne Anführungszeichen und Parameter; <c>null</c>, wenn nicht lesbar.</summary>
     public static string? ServiceBinaryPath(string serviceName)
@@ -225,6 +251,8 @@ public static class PipePeer
         return exe < 0 ? null : text[..(exe + 4)];
     }
 
+    private const uint ServiceRunning = 4;
+    private const int ErrorAccessDenied = 5;
     private const uint ScManagerConnect = 0x1;
     private const uint ServiceQueryConfig = 0x1;
     private const uint ServiceQueryStatus = 0x4;
