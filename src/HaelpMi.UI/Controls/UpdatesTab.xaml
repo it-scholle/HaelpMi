@@ -27,6 +27,8 @@
                     <DockPanel Margin="0,4,0,0" LastChildFill="True">
                         <Button x:Name="TaskButton" DockPanel.Dock="Right" Padding="16,7" Margin="12,0,0,0" VerticalAlignment="Top"
                                 Style="{StaticResource AccentButtonStyle}" Click="TaskButton_Click" />
+                        <Button x:Name="SecondaryTaskButton" DockPanel.Dock="Right" Padding="16,7" Margin="12,0,0,0" VerticalAlignment="Top"
+                                Visibility="Collapsed" Click="SecondaryTaskButton_Click" />
                         <TextBlock x:Name="TaskText" TextWrapping="Wrap" FontSize="14" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                     </DockPanel>
                     <ProgressBar x:Name="BusyBar" IsIndeterminate="True" Height="4" Margin="0,8,0,0" Visibility="Collapsed" />

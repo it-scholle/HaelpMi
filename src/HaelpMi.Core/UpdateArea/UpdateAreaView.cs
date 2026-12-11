@@ -28,7 +28,9 @@ public sealed record UpdateAreaViewModel(
     string NoDistributionText,
     IReadOnlyList<PcRowView> Rows,
     IReadOnlyList<string> Technical,
-    bool ThisPcFailedHint);
+    bool ThisPcFailedHint,
+    string? SecondaryButtonId = null,
+    string? SecondaryButtonText = null);
 
 public static class UpdateAreaView
 {
@@ -50,8 +52,13 @@ public static class UpdateAreaView
             allDevices || s.Release is { Stopped: true } || s.AutoHalt is not null, T("Overview.NoDistribution"),
             [.. s.Rows.Select(r => RowView(s, r))],
             [.. s.TechnicalLines],
-            s.OwnFailedVersion is not null && s.OwnFailedVersion == s.NewestImported);
+            s.OwnFailedVersion is not null && s.OwnFailedVersion == s.NewestImported,
+            CanReadMore(s) ? "import" : null, CanReadMore(s) ? T("Btn.Import") : null);
     }
+
+    /// <summary>Neue Update-Dateien lassen sich einlesen, auch wenn die Aufgabe gerade etwas anderes ist (laufende oder angehaltene Verteilung, Freigabe offen).</summary>
+    private static bool CanReadMore(UpdateAreaSnapshot s) =>
+        s.CanAdminister && s.Task is UpdateTask.Running or UpdateTask.AutoHalted or UpdateTask.UpdateThisPc or UpdateTask.ApproveAll;
 
     private static (string Text, string? ButtonId, string? ButtonText) Task(UpdateAreaSnapshot s) => s.Task switch
     {
