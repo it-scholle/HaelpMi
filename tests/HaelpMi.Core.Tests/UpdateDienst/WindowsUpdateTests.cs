@@ -398,12 +398,21 @@ public sealed class ServiceImagePolicyTests : IDisposable
     }
 
     [Fact]
+    public void NichtLesbaresProgramm_WirdBeiPassenderDienstPid_ausDerDienstkonfigurationGenommen()
+    {
+        var path = Canonical(_service);
+
+        Assert.True(Policy(CanonicalRoot).Check(null, path, 7, 7).Trusted);
+    }
+
+    [Fact]
     public void NichtLesbarerProzess_UndNichtLesbareDienstkonfiguration_WerdenAbgelehnt()
     {
         var path = Canonical(_service);
         var policy = Policy(CanonicalRoot);
 
-        Assert.False(policy.Check(null, path, 7, 7).Trusted);
+        Assert.False(policy.Check(null, path, 7, 8).Trusted);
+        Assert.False(policy.Check(null, path, 7, null).Trusted);
         Assert.False(policy.Check(path, null, 7, 7).Trusted);
         Assert.False(policy.Check(Path.Combine(_root, "fehlt.exe"), Path.Combine(_root, "fehlt.exe"), 7, 7).Trusted);
     }
