@@ -12,8 +12,19 @@ signer="$repo/src/HaelpMi.UpdateSigner"
 
 abbruch() { echo "Abbruch: $1" >&2; exit 1; }
 
+# Umgebung bereinigen: nur feste Systempfade, keine Einhängepunkte für Build, Laufzeit und Pakete von außen.
+dotnet_pfad="$(command -v dotnet || true)"
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+for v in $(compgen -e | grep -E '^(DOTNET_|NUGET_|MSBUILD|COMPlus_|CORECLR_|LD_|DYLD_)' || true); do unset "$v"; done
+unset BASH_ENV ENV
+
 # Fail-closed: Die privaten Schlüssel dürfen nur dort entstehen, wo kein KI-Agent mitliest oder das Skript vorher verändern konnte.
 # HAELPMI_SCHLUESSEL_NUR_TEST=1 schaltet das ab und ist nur für ci/anbieter-schluessel-skripte-pruefen.sh mit Wegwerfschlüsseln gedacht.
+# Gruppen, die auf Systemen mit Administratoren üblich und nicht Agenten sind: gid 0 (root/wheel), unter macOS zusätzlich admin (80) und staff (20).
+erlaubte_gruppen=(! -gid 0)
+[ "$(uname -s)" != Darwin ] || erlaubte_gruppen=(! -gid 0 ! -gid 80 ! -gid 20)
+
 pruefe_umgebung() {
   if [ "${HAELPMI_SCHLUESSEL_NUR_TEST:-}" = 1 ]; then
     echo "Warnung: Testmodus ohne Umgebungsprüfung; nur mit Wegwerfschlüsseln verwenden." >&2
@@ -39,16 +50,25 @@ pruefe_umgebung() {
   meins="${meins%%$'\n'*}"
   [ -z "$meins" ] || abbruch "$meins gehört nicht $ich oder ist für andere beschreibbar. Frisch klonen (git clone) und nicht aus einem geteilten Ordner arbeiten."
   # .NET-Installation: Wer sie ändern kann, kann den Schlüsselcode ändern.
-  local d l droot
-  d="$(command -v dotnet)" || abbruch "Das .NET SDK (dotnet) fehlt."
+  local d l droot a
+  [ -n "$dotnet_pfad" ] || abbruch "Das .NET SDK (dotnet) fehlt."
+  d="$dotnet_pfad"
   while [ -L "$d" ]; do
     l="$(readlink "$d")"
     case "$l" in /*) d="$l" ;; *) d="$(dirname "$d")/$l" ;; esac
   done
   droot="$(cd "$(dirname "$d")" && pwd -P)"
-  meins="$(find "$droot" \( -perm -002 -o \( -perm -020 ! -group root ! -group wheel ! -group admin ! -group staff \) \) ! -type l -print)" || abbruch "Die Rechteprüfung von $droot ist fehlgeschlagen."
+  meins="$(find "$droot" \( -perm -002 -o \( -perm -020 "${erlaubte_gruppen[@]}" \) \) ! -type l -print)" || abbruch "Die Rechteprüfung von $droot ist fehlgeschlagen."
   meins="${meins%%$'\n'*}"
   [ -z "$meins" ] || abbruch ".NET in $droot ist für andere Benutzer beschreibbar (zuerst $meins). Ein eigenes SDK im eigenen Home verwenden (docs/wissen/anbieter-schluessel.md)."
+  # Übergeordnete Ordner: Wer dort schreiben darf, tauscht den Ordner nach der Prüfung aus oder legt eine Build-Konfiguration ab, die von oben mitgelesen wird.
+  for a in "$repo" "$droot"; do
+    while [ "$a" != / ]; do
+      a="$(dirname "$a")"
+      meins="$(find "$a" -maxdepth 0 \( -perm -002 -o \( -perm -020 "${erlaubte_gruppen[@]}" \) \) -print)" || abbruch "Die Rechteprüfung von $a ist fehlgeschlagen."
+      [ -z "$meins" ] || abbruch "Der übergeordnete Ordner $a ist für andere Benutzer beschreibbar. Checkout und SDK direkt im eigenen Home ablegen (z. B. /root)."
+    done
+  done
 }
 pruefe_umgebung
 
@@ -79,7 +99,7 @@ if [ "${1:-}" = "--loeschen" ]; then
 fi
 
 [ $# -le 1 ] || abbruch "Verwendung: $0 [ausgabeordner]"
-command -v dotnet >/dev/null || abbruch "Das .NET SDK (dotnet) fehlt."
+[ -n "$dotnet_pfad" ] || abbruch "Das .NET SDK (dotnet) fehlt."
 
 if [ $# -eq 1 ]; then
   ausgabe="$(aufloesen "$1")"
@@ -106,8 +126,8 @@ fi
 umask 077
 erzeuge() {
   local name="$1" meldung kennung
-  meldung="$(dotnet run --project "$signer" -c Release -- genkey "$ausgabe/$name-privat.txt" "$ausgabe/$name-oeffentlich.txt")" \
-    || abbruch "Erzeugen von $name fehlgeschlagen."
+  meldung="$("$dotnet_pfad" run --project "$signer" -c Release -p:UseSharedCompilation=false -- genkey "$ausgabe/$name-privat.txt" "$ausgabe/$name-oeffentlich.txt")" \
+    || abbruch "Erzeugen von $name fehlgeschlagen. Schon angelegte Dateien in $ausgabe mit --loeschen entfernen."
   kennung="$(printf '%s\n' "$meldung" | sed -n 's/^Kennung: //p')"
   [ -n "$kennung" ] || abbruch "Keine Kennung für $name erhalten."
   echo "$kennung"

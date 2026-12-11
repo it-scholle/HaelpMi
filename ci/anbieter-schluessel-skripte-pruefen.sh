@@ -23,6 +23,13 @@ for n in update reserve; do [ -s "$aus/$n-privat.txt" ] && [ -s "$aus/$n-oeffent
 for n in update reserve; do grep -qF "$(cat "$aus/$n-privat.txt")" "$tmp/erzeugt.txt" && fehler "privater Wert ($n) in der Ausgabe"; done
 grep -qF "$(cat "$aus/update-oeffentlich.txt")" "$tmp/erzeugt.txt" || fehler "öffentlicher Wert fehlt in der Ausgabe"
 
+if command -v openssl >/dev/null; then
+  for n in update reserve; do
+    abgeleitet="$( { printf '\x30\x2e\x02\x01\x00\x30\x05\x06\x03\x2b\x65\x70\x04\x22\x04\x20'; base64 -d < "$aus/$n-privat.txt"; } | openssl pkey -inform DER -pubout -outform DER | tail -c 32 | base64 | tr -d '\n')"
+    [ "$abgeleitet" = "$(tr -d ' \r\n' < "$aus/$n-oeffentlich.txt")" ] || fehler "$n: öffentlicher Wert passt nicht zum privaten (openssl-Gegenprobe)"
+  done
+fi
+
 muss_scheitern "nicht leerer Ordner" "$erz" "$aus"
 muss_scheitern "Ordner im Repo" "$erz" "$repo/schluessel-test"
 

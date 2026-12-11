@@ -56,9 +56,10 @@ muss er dort eingespeist werden statt in die Produktivdatei.
 Alle Entwickler-Sessions (KI-Agenten) laufen auf dem Entwicklungsserver unter eigenen Benutzern (`claude`, `claude-zs`, `leitstand`,
 `leitstand-persona`) und könnten private Schlüssel lesen, solange sie irgendwo auf diesem Benutzer-Zugriff liegen, auch im Arbeitsspeicher
 (`/dev/shm`). Das Erzeugen-Skript bricht deshalb ab, wenn es als Agenten-Benutzer läuft, wenn Home, aktueller Ordner oder Checkout zur
-Agenten-Umgebung gehören (`/home/claude*`, `/var/lib/leitstand*`, `/opt/HaelpMi`), wenn der Benutzer in einer Agenten-Gruppe ist, wenn Checkout
-oder .NET-Installation für andere Benutzer beschreibbar sind (ein manipuliertes Skript oder SDK könnte sonst Schlüssel abgreifen) oder wenn eine
-Prüfung nicht durchläuft. Der Schalter `HAELPMI_SCHLUESSEL_NUR_TEST=1` hebt das auf und gehört nur in die CI-Prüfung mit Wegwerfschlüsseln.
+Agenten-Umgebung gehören (`/home/claude*`, `/var/lib/leitstand*`, `/opt/HaelpMi`), wenn der Benutzer in einer Agenten-Gruppe ist, wenn Checkout,
+.NET-Installation oder einer ihrer übergeordneten Ordner für andere Benutzer beschreibbar sind (ein manipuliertes Skript oder SDK könnte sonst
+Schlüssel abgreifen; deshalb nie unter `/tmp` oder `/opt` klonen, sondern direkt im eigenen Home) oder wenn eine Prüfung nicht durchläuft.
+Das Skript setzt außerdem einen festen `PATH` und entfernt `DOTNET_*`, `NUGET_*`, `MSBUILD*` und ähnliche Umgebungsvariablen. Der Schalter `HAELPMI_SCHLUESSEL_NUR_TEST=1` hebt das auf und gehört nur in die CI-Prüfung mit Wegwerfschlüsseln.
 
 Vorgesehene Wege:
 
@@ -68,6 +69,17 @@ Vorgesehene Wege:
   `/dev/shm/<zufällig>` (700 root). Das .NET-SDK des Servers (`/opt/dotnet`) ist für die Gruppe der Entwickler beschreibbar; das Skript
   lehnt es deshalb ab. Für (b) ein eigenes SDK unter `/root/dotnet` installieren (offizielles `dotnet-install.sh`). Die Dateien müssen
   danach per `scp -O` auf den eigenen Rechner (Standard-`scp` kürzt still) in einen verschlüsselten Ordner, dann `--loeschen` auf dem Server.
+
+Die Prüfsumme der Skripte schützt nicht den Quellcode, den `dotnet run` baut (`src/HaelpMi.UpdateSigner`, `UpdateManifestFormat.cs`,
+`Directory.Build.props`). Maßgeblich ist deshalb der Commit: Den Merge-Commit auf github.com ansehen (nicht nur dem Bericht glauben) und
+auschecken. Nach dem Erzeugen prüft die Gegenprobe ohne dotnet, dass öffentlicher und privater Wert zusammengehören (nur Dateien, es wird
+nichts ausgegeben):
+
+    for n in update reserve; do { printf '\x30\x2e\x02\x01\x00\x30\x05\x06\x03\x2b\x65\x70\x04\x22\x04\x20'; base64 -d < $n-privat.txt; } | openssl pkey -inform DER -pubout -outform DER | tail -c 32 | base64 | diff -w - <(cat $n-oeffentlich.txt; echo) >/dev/null && echo "$n ok"; done
+
+(im Ausgabeordner, mit bash; jede Zeile `update ok` und `reserve ok` muss erscheinen).
+Beim Eintragen (Schritt 5) und bei jedem Release die Kennung und den öffentlichen Wert in `EingebauteAnbieterSchluessel.cs` mit der eigenen
+Aufzeichnung (Vaultwarden) vergleichen: Das Release-Gate prüft nur „kein Platzhalter“, nicht „der richtige Schlüssel“.
 
 In beiden Wegen: nie aus einem Worktree unter `/opt/HaelpMi/.claude/worktrees`; immer frisch von GitHub klonen, den freigegebenen Commit
 auschecken und die Prüfsummen (`sha256sum`) der beiden Skripte mit den im PR bzw. Bericht genannten vergleichen, bevor etwas ausgeführt wird.
