@@ -63,7 +63,7 @@ public sealed class PipePeerTests : IDisposable
     }
 
     [Fact]
-    public async Task ClientProzessId_IstDieDesVerbundenenProzesses_UndDerTestServerLaeuftNichtAlsSystem()
+    public async Task ClientProzessId_IstDieDesVerbundenenProzesses()
     {
         await using var server = CreateServer(first: true);
         await using var client = new NamedPipeClientStream(".", _name, PipeDirection.InOut, PipeOptions.Asynchronous);
@@ -72,7 +72,6 @@ public sealed class PipePeerTests : IDisposable
         await connecting;
 
         Assert.Equal(Environment.ProcessId, PipePeer.ClientProcessId(server));
-        Assert.Equal(WindowsIdentity.GetCurrent().IsSystem, PipePeer.ServerRunsAsSystem(client));
     }
 
     [Fact]
@@ -86,7 +85,7 @@ public sealed class PipePeerTests : IDisposable
             await handler.Handler.HandleAsync(server, new ClientInfo(PipePeer.ClientProcessId(server)), CancellationToken.None);
         });
 
-        var client = new UpdateServiceClient(_name, requireSystem: false);
+        var client = new UpdateServiceClient(_name, verifyServer: false);
         var status = await client.GetStatusAsync();
         await serving;
 
@@ -94,19 +93,45 @@ public sealed class PipePeerTests : IDisposable
     }
 
     [Fact]
-    public async Task Client_MitSystemPflicht_LehntEinenServerAbDerNichtSystemIst()
+    public async Task Client_MitPruefung_LehntEinenServerAbDerNichtDerInstallierteDienstIst()
     {
-        if (WindowsIdentity.GetCurrent().IsSystem)
-        {
-            return;
-        }
-
         await using var server = CreateServer(first: true);
         var accepting = server.WaitForConnectionAsync();
 
-        await Assert.ThrowsAsync<IOException>(() => new UpdateServiceClient(_name, requireSystem: true).GetStatusAsync());
+        var error = await Assert.ThrowsAsync<IOException>(() => new UpdateServiceClient(_name, verifyServer: true).GetStatusAsync());
         await accepting;
+
+        Assert.Contains("nicht der installierte Update-Dienst", error.Message);
     }
+
+    [Fact]
+    public async Task ServerIsInstalledService_LehntDenTestprozessAb_AuchWennDerDienstNichtInstalliertIst()
+    {
+        await using var server = CreateServer(first: true);
+        await using var client = new NamedPipeClientStream(".", _name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        var connecting = server.WaitForConnectionAsync();
+        await client.ConnectAsync(5000);
+        await connecting;
+
+        Assert.False(PipePeer.ServerIsInstalledService(client, out var reason));
+        Assert.NotEmpty(reason);
+    }
+
+    [Fact]
+    public void ImagePathOf_LiefertDasProgrammDesEigenenProzesses_UndNullFuerEinenUnlesbaren()
+    {
+        Assert.Equal(Environment.ProcessPath, PipePeer.ImagePathOf((uint)Environment.ProcessId), ignoreCase: true);
+        Assert.Null(PipePeer.ImagePathOf(uint.MaxValue - 3));
+    }
+
+    [Theory]
+    [InlineData("\"C:\\Program Files\\HaelpMi\\a.exe\"", "C:\\Program Files\\HaelpMi\\a.exe")]
+    [InlineData("\"C:\\Program Files\\HaelpMi\\a.exe\" --x", "C:\\Program Files\\HaelpMi\\a.exe")]
+    [InlineData("C:\\Program Files\\HaelpMi\\a.exe -k", "C:\\Program Files\\HaelpMi\\a.exe")]
+    [InlineData("\"C:\\offen.exe", null)]
+    [InlineData("", null)]
+    public void ExecutableOf_LiefertNurDenDateipfad(string commandLine, string? expected) =>
+        Assert.Equal(expected, PipePeer.ExecutableOf(commandLine));
 
     private NamedPipeServerStream CreateServer(bool first) =>
         NamedPipeServerStreamAcl.Create(
@@ -266,5 +291,179 @@ public sealed class WindowsMirrorTests : IDisposable
         process.StandardOutput.ReadToEnd();
         process.WaitForExit();
         Assert.Equal(0, process.ExitCode);
+    }
+}
+
+
+/// <summary>Prüfung des Programms hinter der Pipe: richtiger Pfad ja, alles andere nein.</summary>
+public sealed class ServiceImagePolicyTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "HaelpMiImg" + Guid.NewGuid().ToString("N"));
+    private readonly string _service;
+
+    public ServiceImagePolicyTests()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "HaelpMi"));
+        Directory.CreateDirectory(Path.Combine(_root, "Fremd"));
+        _service = Path.Combine(_root, "HaelpMi", "HaelpMi.UpdateService.exe");
+        File.WriteAllText(_service, "x");
+        File.WriteAllText(Path.Combine(_root, "Fremd", "evil.exe"), "x");
+    }
+
+    public void Dispose()
+    {
+        // Die Junction zuerst lösen, sonst scheitert das rekursive Löschen an ihr.
+        var link = Path.Combine(_root, "Link");
+        if (Directory.Exists(link))
+        {
+            Directory.Delete(link, recursive: false);
+        }
+
+        Directory.Delete(_root, recursive: true);
+    }
+
+    private ServiceImagePolicy Policy(string trustedRoot, bool protectedFolders = true) =>
+        new(trustedRoot, PipePeer.CanonicalPath, _ => protectedFolders);
+
+    // CanonicalPath öffnet nur Dateien; der Ordner folgt aus dem kanonischen Pfad einer Datei darin.
+    private string CanonicalRoot => Path.GetDirectoryName(Path.GetDirectoryName(Canonical(_service)))!;
+
+    private string Folder(string file) => Path.GetDirectoryName(Canonical(file))!;
+
+    private string Canonical(string path) => PipePeer.CanonicalPath(path)!;
+
+    [Fact]
+    public void RichtigerPfad_WirdAkzeptiert()
+    {
+        var path = Canonical(_service);
+
+        var (trusted, reason) = Policy(CanonicalRoot).Check(path, path, 7, 7);
+
+        Assert.True(trusted, reason);
+    }
+
+    [Fact]
+    public void AndererPfad_WirdAbgelehnt()
+    {
+        var (trusted, _) = Policy(CanonicalRoot).Check(Canonical(Path.Combine(_root, "Fremd", "evil.exe")), Canonical(_service), 7, 7);
+
+        Assert.False(trusted);
+    }
+
+    [Fact]
+    public void PfadAusserhalbDesProgrammeOrdners_WirdAbgelehnt()
+    {
+        var path = Canonical(_service);
+
+        var (trusted, reason) = Policy(Folder(Path.Combine(_root, "Fremd", "evil.exe"))).Check(path, path, 7, 7);
+
+        Assert.False(trusted);
+        Assert.Contains("Programme-Ordner", reason);
+    }
+
+    [Fact]
+    public void ProgrammeOrdnerMitGleichemPraefix_GiltNichtAlsInnerhalb()
+    {
+        var path = Canonical(_service);
+
+        var (trusted, _) = Policy(Path.Combine(CanonicalRoot, "Haelp")).Check(path, path, 7, 7);
+
+        Assert.False(trusted);
+    }
+
+    [Fact]
+    public void Junction_WirdAbgelehnt()
+    {
+        var link = Path.Combine(_root, "Link");
+        Assert.Equal(0, Run("mklink /J \"" + link + "\" \"" + Path.Combine(_root, "HaelpMi") + "\""));
+        var viaLink = Path.Combine(link, "HaelpMi.UpdateService.exe");
+
+        var (trusted, _) = Policy(CanonicalRoot).Check(viaLink, viaLink, 7, 7);
+        var (asActual, _) = Policy(CanonicalRoot).Check(viaLink, Canonical(_service), 7, 7);
+
+        Assert.False(trusted);
+        Assert.False(asActual);
+    }
+
+    [Fact]
+    public void Kurzname_WirdAbgelehnt()
+    {
+        var longPath = Canonical(_service);
+        var shortName = Path.Combine(CanonicalRoot, "HAELPM~1", "HAELPM~1.EXE");
+        var policy = new ServiceImagePolicy(CanonicalRoot, p => p == shortName ? longPath : PipePeer.CanonicalPath(p), _ => true);
+
+        var (trusted, _) = policy.Check(shortName, longPath, 7, 7);
+
+        Assert.False(trusted);
+    }
+
+    [Fact]
+    public void NichtLesbarerProzess_UndNichtLesbareDienstkonfiguration_WerdenAbgelehnt()
+    {
+        var path = Canonical(_service);
+        var policy = Policy(CanonicalRoot);
+
+        Assert.False(policy.Check(null, path, 7, 7).Trusted);
+        Assert.False(policy.Check(path, null, 7, 7).Trusted);
+        Assert.False(policy.Check(Path.Combine(_root, "fehlt.exe"), Path.Combine(_root, "fehlt.exe"), 7, 7).Trusted);
+    }
+
+    [Fact]
+    public void GrossUndKleinschreibung_SindGleich()
+    {
+        var path = Canonical(_service);
+
+        Assert.True(Policy(CanonicalRoot).Check(path.ToUpperInvariant(), path, 7, 7).Trusted);
+        Assert.True(Policy(CanonicalRoot.ToUpperInvariant()).Check(path, path, 7, 7).Trusted);
+    }
+
+    [Fact]
+    public void FuerNutzerBeschreibbarerOrdner_WirdAbgelehnt()
+    {
+        var path = Canonical(_service);
+        GrantUsersModify(_root);
+
+        var (trusted, reason) = new ServiceImagePolicy(CanonicalRoot, PipePeer.CanonicalPath, ServiceImagePolicy.OnlyAdministratorsCanWrite).Check(path, path, 7, 7);
+
+        Assert.False(trusted);
+        Assert.Contains("beschreibbar", reason);
+    }
+
+    [Fact]
+    public void WindowsOrdner_GiltAlsNurVonAdministratorenBeschreibbar_DerTempOrdnerNicht()
+    {
+        Assert.True(ServiceImagePolicy.OnlyAdministratorsCanWrite(Path.Combine(Environment.SystemDirectory, "cmd.exe")));
+        Assert.True(ServiceImagePolicy.OnlyAdministratorsCanWrite(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)));
+        GrantUsersModify(_root);
+        Assert.False(ServiceImagePolicy.OnlyAdministratorsCanWrite(_root));
+        Assert.False(ServiceImagePolicy.OnlyAdministratorsCanWrite(Path.Combine(_root, "gibtsnicht")));
+    }
+
+    [Fact]
+    public void ProzessDerNichtDerLaufendeDienstIst_WirdAbgelehnt_AuchBeiRichtigemPfad()
+    {
+        var path = Canonical(_service);
+        var policy = Policy(CanonicalRoot);
+
+        Assert.False(policy.Check(path, path, 7, 8).Trusted);
+        Assert.False(policy.Check(path, path, 7, null).Trusted);
+        Assert.False(policy.Check(path, path, 0, 0).Trusted);
+    }
+
+    private static void GrantUsersModify(string folder)
+    {
+        var info = new DirectoryInfo(folder);
+        var security = info.GetAccessControl();
+        security.AddAccessRule(new FileSystemAccessRule(
+            new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null), FileSystemRights.Modify,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        info.SetAccessControl(security);
+    }
+
+    private static int Run(string command)
+    {
+        using var process = Process.Start(new ProcessStartInfo("cmd.exe", "/C " + command) { UseShellExecute = false, CreateNoWindow = true })!;
+        process.WaitForExit();
+        return process.ExitCode;
     }
 }

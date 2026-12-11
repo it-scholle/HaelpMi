@@ -9,10 +9,10 @@ namespace HaelpMi.Core.UpdateService;
 public sealed record ServiceReply(bool Ok, RejectionKind? Rejection, byte[] Payload);
 
 /// <summary>
-/// Gegenstelle des Dienstes im Agent (und im Helfer). Prüft vor jeder Nachricht, dass am anderen Ende SYSTEM läuft; sonst
+/// Gegenstelle des Dienstes im Agent (und im Helfer). Prüft vor jeder Nachricht, dass am anderen Ende der installierte Dienst läuft; sonst
 /// könnte ein anderer Prozess den Pipe-Namen belegen und Pakete, Freigaben und Einmalwerte abfangen.
 /// </summary>
-public sealed class UpdateServiceClient(string? pipeName = null, bool requireSystem = true)
+public sealed class UpdateServiceClient(string? pipeName = null, bool verifyServer = true)
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
     private readonly string _pipeName = pipeName ?? AppConstants.UpdateServiceIpcPipeName;
@@ -91,13 +91,13 @@ public sealed class UpdateServiceClient(string? pipeName = null, bool requireSys
 
     private async Task<NamedPipeClientStream> ConnectAsync(CancellationToken ct)
     {
-        var client = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        var client = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous, System.Security.Principal.TokenImpersonationLevel.Identification);
         try
         {
             await client.ConnectAsync(ConnectTimeout, ct);
-            if (requireSystem && !PipePeer.ServerRunsAsSystem(client))
+            if (verifyServer && !PipePeer.ServerIsInstalledService(client, out var reason))
             {
-                throw new IOException("Die Gegenstelle der Pipe läuft nicht als SYSTEM.");
+                throw new IOException($"Die Gegenstelle der Pipe ist nicht der installierte Update-Dienst: {reason} Lösung: HälpMi über den Installer neu installieren (Programme-Ordner) und den Dienst „HaelpMiUpdateService“ starten.");
             }
 
             return client;
