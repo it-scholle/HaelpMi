@@ -1,6 +1,6 @@
 # Datenblatt HälpMi 1.0 – Vorlage für die Website
 
-Stand: 2026-12-11, geschrieben nach dem Stand von `develop` v0.48.46 (Änderungen danach nur Doku). Die Vorlage ist ein **Entwurf**: Sie ist noch nicht
+Stand: 2026-12-11, geschrieben nach dem Stand von `develop` v0.48.46; v0.48.47 ändert nur Doku. Die Vorlage ist ein **Entwurf**: Sie ist noch nicht
 vom Repo-Owner freigegeben, und die Generalprobe der Updates unter Windows (#325) steht noch aus.
 
 Zweck: Das Datenblatt auf der Website (Seite `haelpmi-datenblatt`, Repo der Website, gepflegt von Lio) soll für HälpMi 1.0 überarbeitet

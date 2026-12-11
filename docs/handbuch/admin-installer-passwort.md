@@ -58,9 +58,9 @@ Ein PC kann sich nicht selbst zulassen oder sperren.
 **Updates sind etwas anderes:** Updates, die Sie im Dashboard einlesen, installiert ein PC nur, wenn sie mit dem Schlüssel des Anbieters signiert sind **und** ein Admin-PC sie freigegeben hat (siehe „Updates verteilen“). Dafür gibt es keine Windows-Warnung. Das schützt die Updates, nicht den ersten Installer.
 
 **Für die IT:**
-- Softwareverteilung: Die stille Installation (siehe unten „Stille Installation“) zeigt keine Warnung. Erlaubt Ihre Richtlinie nur signierte Programme (z. B. AppLocker, WDAC oder eine Signaturpflicht im Verteilprogramm), lehnt sie die unsignierten Installer ab, solange es keine Signatur gibt. Die Datei lässt sich einzeln entsperren (Rechtsklick → Eigenschaften → „Zulassen“).
+- Softwareverteilung: Die stille Installation (siehe unten „Stille Installation“) zeigt in der Regel keine Warnung. Erlaubt Ihre Richtlinie nur signierte Programme (z. B. AppLocker, WDAC oder eine Signaturpflicht im Verteilprogramm), lehnt sie die unsignierten Installer ab, solange es keine Signatur gibt. Die Datei lässt sich einzeln entsperren (Rechtsklick → Eigenschaften → „Zulassen“).
 - Virenscanner: Wir empfehlen eine Ausnahme für die Ordner `C:\Program Files\HaelpMi` und `C:\Program Files\HaelpMi-Update`. Netzwerkports und Firewall-Regeln stehen in `docs/betrieb.md` (Installation und Start).
-- Ob die einzelnen Programmdateien in den Ordnern signiert sind, gilt für 1.0 dasselbe: nein, sie tragen keine Windows-Codesignatur.
+- Auch die Programmdateien in den Ordnern tragen in 1.0 keine Windows-Codesignatur.
 
 ## Ein Hinweis zum eingebauten Administratorkonto
 
