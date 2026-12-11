@@ -26,6 +26,19 @@ function Test-ImRepo([string]$Pfad) {
     return ($voll + '\').StartsWith($repo + '\', [StringComparison]::OrdinalIgnoreCase)
 }
 
+# Fail-closed: Private Schlüssel nie in der Umgebung von KI-Agenten erzeugen (sie könnten sie lesen).
+if ($env:HAELPMI_SCHLUESSEL_NUR_TEST -ne '1') {
+    $agentenPfade = '/home/claude', '/var/lib/leitstand', '/opt/HaelpMi'
+    $orte = @($HOME, $env:USERPROFILE, $env:HOME, (Get-Location).Path, $repo) | Where-Object { $_ }
+    foreach ($ort in $orte) {
+        foreach ($muster in $agentenPfade) {
+            if (([string]$ort).Replace('\', '/').StartsWith($muster)) { Stop-Mit "$ort gehört zur Agenten-Umgebung. Nur aus einem frischen Checkout im eigenen Benutzerprofil ausführen (docs/wissen/anbieter-schluessel.md)." }
+        }
+    }
+    $benutzer = [Environment]::UserName
+    if ($benutzer -match '^(claude|leitstand)') { Stop-Mit "Läuft als KI-Agent-Benutzer ($benutzer). Private Schlüssel nie hier erzeugen." }
+}
+
 if ($Loeschen) {
     $ordner = [IO.Path]::GetFullPath($Loeschen)
     if (-not (Test-Path -LiteralPath $ordner -PathType Container)) { Stop-Mit "$ordner ist kein Ordner." }

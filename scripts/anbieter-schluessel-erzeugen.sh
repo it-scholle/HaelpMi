@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Erzeugt die beiden Anbieter-Schlüsselpaare (Update, Reserve) in einem neuen, leeren Ausgabeordner außerhalb des Repos.
 # Gibt nur öffentliche Werte und Kennungen aus, nie private. Ablauf und Hintergrund: docs/wissen/anbieter-schluessel.md.
+# Bricht ab, wenn es als KI-Agent-Benutzer läuft oder wenn Skript, Quellcode oder .NET-Installation für andere Benutzer beschreibbar sind.
 #
 #   scripts/anbieter-schluessel-erzeugen.sh [ausgabeordner]
 #   scripts/anbieter-schluessel-erzeugen.sh --loeschen <ausgabeordner>
@@ -10,6 +11,46 @@ repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 signer="$repo/src/HaelpMi.UpdateSigner"
 
 abbruch() { echo "Abbruch: $1" >&2; exit 1; }
+
+# Fail-closed: Die privaten Schlüssel dürfen nur dort entstehen, wo kein KI-Agent mitliest oder das Skript vorher verändern konnte.
+# HAELPMI_SCHLUESSEL_NUR_TEST=1 schaltet das ab und ist nur für ci/anbieter-schluessel-skripte-pruefen.sh mit Wegwerfschlüsseln gedacht.
+pruefe_umgebung() {
+  if [ "${HAELPMI_SCHLUESSEL_NUR_TEST:-}" = 1 ]; then
+    echo "Warnung: Testmodus ohne Umgebungsprüfung; nur mit Wegwerfschlüsseln verwenden." >&2
+    return 0
+  fi
+  local ich gruppen pfad meins
+  ich="$(id -un 2>/dev/null)" || abbruch "Der Benutzername ist nicht bestimmbar."
+  gruppen="$(id -Gn 2>/dev/null)" || abbruch "Die Gruppen des Benutzers sind nicht bestimmbar."
+  [ -n "$ich" ] && [ -n "${HOME:-}" ] || abbruch "Benutzername oder HOME ist leer."
+  case "$ich" in
+    claude|claude-*|leitstand|leitstand-*) abbruch "Läuft als KI-Agent-Benutzer ($ich). Private Schlüssel nie hier erzeugen: Agenten könnten sie lesen. Siehe docs/wissen/anbieter-schluessel.md (Wo ausführen)." ;;
+  esac
+  for pfad in "$HOME" "$PWD" "$repo"; do
+    case "$pfad/" in
+      /home/claude*|/var/lib/leitstand*|/opt/HaelpMi/*) abbruch "$pfad gehört zur Agenten-Umgebung. Skript nur aus einem frischen Checkout im eigenen Home ausführen (docs/wissen/anbieter-schluessel.md)." ;;
+    esac
+  done
+  case " $gruppen " in
+    *" optdev "*|*" claude "*|*" claude-"*|*" leitstand"*|*" mona "*) abbruch "Der Benutzer $ich gehört zu einer Agenten-Gruppe ($gruppen)." ;;
+  esac
+  # Skript und Quellcode: Alles im Checkout gehört dem ausführenden Benutzer und ist für andere nicht beschreibbar.
+  meins="$(find "$repo" \( ! -user "$(id -u)" -o -perm -020 -o -perm -002 \) ! -type l -print)" || abbruch "Die Rechteprüfung von $repo ist fehlgeschlagen."
+  meins="${meins%%$'\n'*}"
+  [ -z "$meins" ] || abbruch "$meins gehört nicht $ich oder ist für andere beschreibbar. Frisch klonen (git clone) und nicht aus einem geteilten Ordner arbeiten."
+  # .NET-Installation: Wer sie ändern kann, kann den Schlüsselcode ändern.
+  local d l droot
+  d="$(command -v dotnet)" || abbruch "Das .NET SDK (dotnet) fehlt."
+  while [ -L "$d" ]; do
+    l="$(readlink "$d")"
+    case "$l" in /*) d="$l" ;; *) d="$(dirname "$d")/$l" ;; esac
+  done
+  droot="$(cd "$(dirname "$d")" && pwd -P)"
+  meins="$(find "$droot" \( -perm -002 -o \( -perm -020 ! -group root ! -group wheel ! -group admin ! -group staff \) \) ! -type l -print)" || abbruch "Die Rechteprüfung von $droot ist fehlgeschlagen."
+  meins="${meins%%$'\n'*}"
+  [ -z "$meins" ] || abbruch ".NET in $droot ist für andere Benutzer beschreibbar (zuerst $meins). Ein eigenes SDK im eigenen Home verwenden (docs/wissen/anbieter-schluessel.md)."
+}
+pruefe_umgebung
 
 # Pfad ohne Existenzpflicht auflösen (realpath -m gibt es unter macOS nicht überall).
 aufloesen() {
@@ -56,6 +97,7 @@ liegt_im_repo "$ausgabe" && abbruch "Der Ausgabeordner liegt im Repo ($repo). Pr
 if [ -e "$ausgabe" ]; then
   [ -d "$ausgabe" ] || abbruch "$ausgabe existiert und ist kein Ordner."
   [ -z "$(ls -A "$ausgabe")" ] || abbruch "$ausgabe ist nicht leer. Bitte einen neuen, leeren Ordner angeben."
+  [ -z "$(find "$ausgabe" -maxdepth 0 ! -user "$(id -u)" -print)" ] || abbruch "$ausgabe gehört einem anderen Benutzer."
   chmod 700 "$ausgabe"
 else
   mkdir -m 700 "$ausgabe"

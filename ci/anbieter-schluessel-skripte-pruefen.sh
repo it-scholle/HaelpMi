@@ -9,6 +9,11 @@ fehler() { echo "FEHLER: $1" >&2; exit 1; }
 muss_scheitern() { local was="$1"; shift; if "$@" >"$tmp/aus.txt" 2>&1; then fehler "$was wurde nicht abgelehnt"; fi; grep -q '^Abbruch' "$tmp/aus.txt" || { cat "$tmp/aus.txt"; fehler "$was: kein erwarteter Abbruch"; }; }
 
 erz="$repo/scripts/anbieter-schluessel-erzeugen.sh"
+# Ohne Testmodus muss das Skript in der Agenten-Umgebung abbrechen und darf dabei nichts anlegen.
+muss_scheitern "Agenten-Home" env -u HAELPMI_SCHLUESSEL_NUR_TEST HOME=/home/claude-pruefung "$erz" "$tmp/agent"
+[ ! -e "$tmp/agent" ] || fehler "Ausgabeordner trotz Abbruch angelegt"
+muss_scheitern "Agenten-Home (--loeschen)" env -u HAELPMI_SCHLUESSEL_NUR_TEST HOME=/var/lib/leitstand-pruefung "$erz" --loeschen "$tmp"
+export HAELPMI_SCHLUESSEL_NUR_TEST=1
 ein="$repo/scripts/anbieter-schluessel-eintragen.sh"
 aus="$tmp/ausgabe"
 
