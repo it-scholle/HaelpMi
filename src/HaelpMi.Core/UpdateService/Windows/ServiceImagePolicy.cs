@@ -10,11 +10,11 @@ namespace HaelpMi.Core.UpdateService.Windows;
 /// </summary>
 public sealed class ServiceImagePolicy(string trustedRoot, Func<string, string?> canonicalize, Func<string, bool> isWriteProtected)
 {
-    /// <param name="actualImage">Programmdatei des Prozesses am anderen Ende der Pipe, vom Betriebssystem gemeldet.</param>
+    /// <param name="actualImage">Programmdatei des Prozesses am anderen Ende der Pipe, vom Betriebssystem gemeldet; <c>null</c>, wenn der Zugriff darauf verweigert wurde (dann gilt bei passender Prozess-ID das Programm aus der Dienstkonfiguration).</param>
     /// <param name="expectedImage">Programmdatei aus der Dienstkonfiguration; <c>null</c>, wenn sie nicht lesbar ist.</param>
-    /// <returns>Ob die Gegenstelle der Dienst ist; sonst der Grund für die Ablehnung.</returns>
     /// <param name="serverProcessId">Prozess-ID am anderen Ende der Pipe.</param>
     /// <param name="serviceProcessId">Prozess-ID, die die Dienstverwaltung für den laufenden Dienst meldet; <c>null</c>, wenn er nicht läuft.</param>
+    /// <returns>Ob die Gegenstelle der Dienst ist; sonst der Grund für die Ablehnung.</returns>
     public (bool Trusted, string Reason) Check(string? actualImage, string? expectedImage, uint serverProcessId, uint? serviceProcessId)
     {
         // Ein anderer Nutzer könnte die unveränderte Programmdatei selbst starten (Pfad und Rechte stimmen dann): Nur der Prozess,

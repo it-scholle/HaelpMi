@@ -129,7 +129,7 @@ public sealed class PipePeerTests : IDisposable
     }
 
     [Fact]
-    public void TryImagePathOf_UnterscheidetNichtVorhandenenProzessVonEigenem()
+    public void TryImagePathOf_MeldetBeiEigenemProzessUndBeiNichtVorhandenemKeinenVerweigertenZugriff()
     {
         Assert.NotNull(PipePeer.TryImagePathOf((uint)Environment.ProcessId, out var denied));
         Assert.False(denied);
