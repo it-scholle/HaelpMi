@@ -3,6 +3,7 @@ using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Text;
 using Microsoft.Win32.SafeHandles;
 
 namespace HaelpMi.Core.UpdateService.Windows;
@@ -39,20 +40,45 @@ public static class PipePeer
     }
 
     /// <summary>
-    /// Ob am anderen Ende der Pipe der Dienst als SYSTEM läuft. Der Agent prüft das vor jeder Nachricht: Sonst könnte ein Prozess
-    /// eines normalen Nutzers den Pipe-Namen belegen, bevor der Dienst läuft, und Pakete und Meldungen abfangen.
+    /// Ob am anderen Ende der Pipe der installierte Update-Dienst läuft. Der Agent prüft das vor jeder Nachricht: Sonst könnte ein
+    /// Prozess eines normalen Nutzers den Pipe-Namen belegen, bevor der Dienst läuft, und Pakete und Meldungen abfangen.
+    /// Geprüft wird das Programm des Prozesses (Pfad aus der Dienstverwaltung, im Programme-Ordner, nur von Administratoren
+    /// beschreibbar), nie das Token: Ein normaler Nutzer darf das Token eines SYSTEM-Prozesses nicht öffnen.
     /// </summary>
-    public static bool ServerRunsAsSystem(NamedPipeClientStream client)
+    public static bool ServerIsInstalledService(NamedPipeClientStream client, out string reason)
     {
+        reason = "";
         if (!GetNamedPipeServerProcessId(client.SafePipeHandle, out var id))
         {
+            reason = "Der Prozess der Gegenstelle ist nicht ermittelbar.";
             return false;
         }
 
-        using var process = OpenProcess(ProcessQueryLimitedInformation, false, id);
+        var policy = new ServiceImagePolicy(
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), CanonicalPath, ServiceImagePolicy.OnlyAdministratorsCanWrite);
+        var (trusted, why) = policy.Check(ImagePathOf(id), ServiceBinaryPath(UpdateServicePaths.ServiceName));
+        if (!trusted)
+        {
+            reason = why;
+            return false;
+        }
+
+        // Zusätzlich, nie als Ersatz: Ist das Token lesbar (Administrator), muss es SYSTEM sein.
+        if (TryReadIsSystem(id) == false)
+        {
+            reason = "Der Prozess der Gegenstelle läuft nicht als SYSTEM.";
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool? TryReadIsSystem(uint processId)
+    {
+        using var process = OpenProcess(ProcessQueryLimitedInformation, false, processId);
         if (process.IsInvalid || !OpenProcessToken(process, TokenQuery, out var token))
         {
-            return false;
+            return null;
         }
 
         using (token)
@@ -61,6 +87,143 @@ public static class PipePeer
             return identity.User?.IsWellKnown(WellKnownSidType.LocalSystemSid) == true;
         }
     }
+
+    /// <summary>Programmdatei eines Prozesses; <c>null</c>, wenn er nicht (mehr) lesbar ist.</summary>
+    public static string? ImagePathOf(uint processId)
+    {
+        using var process = OpenProcess(ProcessQueryLimitedInformation, false, processId);
+        if (process.IsInvalid)
+        {
+            return null;
+        }
+
+        var buffer = new StringBuilder(1024);
+        var size = buffer.Capacity;
+        return QueryFullProcessImageName(process, 0, buffer, ref size) ? buffer.ToString(0, size) : null;
+    }
+
+    /// <summary>
+    /// Endgültiger Pfad der Datei ohne Verknüpfungen, in langer Schreibweise; <c>null</c>, wenn sie sich nicht öffnen lässt.
+    /// Ein Pfad mit Verknüpfung oder Kurzname weicht davon ab und wird vom Aufrufer abgelehnt.
+    /// </summary>
+    public static string? CanonicalPath(string path)
+    {
+        try
+        {
+            using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var buffer = new StringBuilder(1024);
+            var length = GetFinalPathNameByHandle(handle, buffer, (uint)buffer.Capacity, 0);
+            if (length == 0 || length >= buffer.Capacity)
+            {
+                return null;
+            }
+
+            var result = buffer.ToString();
+            return result.StartsWith(@"\\?\UNC\", StringComparison.Ordinal) ? null
+                : result.StartsWith(@"\\?\", StringComparison.Ordinal) ? result[4..] : result;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Programmdatei des Dienstes laut Dienstverwaltung, ohne Anführungszeichen und Parameter; <c>null</c>, wenn nicht lesbar.</summary>
+    public static string? ServiceBinaryPath(string serviceName)
+    {
+        using var manager = OpenSCManager(null, null, ScManagerConnect);
+        if (manager.IsInvalid)
+        {
+            return null;
+        }
+
+        using var service = OpenService(manager, serviceName, ServiceQueryConfig);
+        if (service.IsInvalid)
+        {
+            return null;
+        }
+
+        QueryServiceConfig(service, IntPtr.Zero, 0, out var needed);
+        if (needed == 0 || needed > 8192)
+        {
+            return null;
+        }
+
+        var memory = Marshal.AllocHGlobal((int)needed);
+        try
+        {
+            if (!QueryServiceConfig(service, memory, needed, out _))
+            {
+                return null;
+            }
+
+            var config = Marshal.PtrToStructure<QueryServiceConfigData>(memory);
+            return ExecutableOf(Marshal.PtrToStringUni(config.BinaryPathName));
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(memory);
+        }
+    }
+
+    /// <summary>Der Dateipfad aus einer Kommandozeile wie <c>"C:\Pfad\x.exe" /parameter</c>.</summary>
+    public static string? ExecutableOf(string? commandLine)
+    {
+        var text = commandLine?.Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            return null;
+        }
+
+        if (text[0] == '"')
+        {
+            var end = text.IndexOf('"', 1);
+            return end > 1 ? text[1..end] : null;
+        }
+
+        var exe = text.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+        return exe < 0 ? null : text[..(exe + 4)];
+    }
+
+    private const uint ScManagerConnect = 0x1;
+    private const uint ServiceQueryConfig = 0x1;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct QueryServiceConfigData
+    {
+        public uint ServiceType;
+        public uint StartType;
+        public uint ErrorControl;
+        public IntPtr BinaryPathName;
+        public IntPtr LoadOrderGroup;
+        public uint TagId;
+        public IntPtr Dependencies;
+        public IntPtr ServiceStartName;
+        public IntPtr DisplayName;
+    }
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeServiceHandle OpenSCManager(string? machine, string? database, uint access);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeServiceHandle OpenService(SafeServiceHandle manager, string name, uint access);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool QueryServiceConfig(SafeServiceHandle service, IntPtr config, uint size, out uint needed);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool CloseServiceHandle(IntPtr handle);
+
+    private sealed class SafeServiceHandle() : SafeHandleZeroOrMinusOneIsInvalid(true)
+    {
+        protected override bool ReleaseHandle() => CloseServiceHandle(handle);
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool QueryFullProcessImageName(SafeProcessHandle process, uint flags, StringBuilder name, ref int size);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint GetFinalPathNameByHandle(SafeFileHandle file, StringBuilder path, uint size, uint flags);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint processId);
