@@ -263,8 +263,13 @@ public class UpdateManifestTests
         Assert.Contains("HaelpMiPlatzhalterPruefen", projekt);
         Assert.Contains("public const bool IstPlatzhalter = false;", projekt);
         // Das Umschalten des Flags allein darf das Gate nicht öffnen: Die Platzhalterwerte stehen als Sperre im Gate.
-        Assert.Contains(EingebauteAnbieterSchluessel.Update, projekt);
-        Assert.Contains(EingebauteAnbieterSchluessel.Reserve, projekt);
+        // Fest eingetragen, weil EingebauteAnbieterSchluessel nach der Eintragung der echten Schlüssel andere Werte trägt.
+        Assert.Contains("Eo0g8n1C4kQY1K0d4FCn3oQR1+0VOLLsoyhIhs9xdnY=", projekt);
+        Assert.Contains("xkirybVtkiaAbfjWr19AMDz0m69I2oxF+u76pY6MidI=", projekt);
+        // Die Vorlagen, mit denen die CI das Gate beweist (ci/release-gate-pruefen.sh), tragen dieselbe Zeile.
+        var vorlagen = Path.Combine(RepoWurzel(), "ci", "release-gate");
+        Assert.Contains("public const bool IstPlatzhalter = true;", File.ReadAllText(Path.Combine(vorlagen, "platzhalter.cs.txt")));
+        Assert.Contains("public const bool IstPlatzhalter = false;", File.ReadAllText(Path.Combine(vorlagen, "wegwerf-eingetragen.cs.txt")));
     }
 
     [Fact]
