@@ -13,7 +13,7 @@ Dieses Repo ist öffentlich. Deshalb stehen hier **keine Kundennamen, Preise und
 
 Nicht Teil von 1.0 und deshalb **nicht im Datenblatt**: signierte Alarme, Quittungen und Rückmeldungen, Sperren durch den Anbieter,
 Verschlüsselung des Netzverkehrs und die Lizenzsperre nach Ablauf der Frist (#353). Beleg: `docs/release-notes/1.0.0.md`
-(„Bekannte Einschränkungen und Restrisiken bis 1.1“), `docs/STATUS.md` („Beschlossen am 2026-12-07“). Die Vorlage nennt dafür keine Termine
+(Abschnitt „Bekannte Einschränkungen und Restrisiken“), `docs/STATUS.md` („Beschlossen am 2026-12-07“). Die Vorlage nennt dafür keine Termine
 und keine künftigen Versionen.
 
 Die Sätze „HälpMi ist kein Notrufsystem …“ bleiben **wörtlich unverändert** (Abschnitt 1.6 und 2.6).
@@ -163,7 +163,7 @@ Unverändert, wörtlich:
 ### 2.7 Lizenz
 
 Platzhalter, bleibt bei Lio. In 1.0 gibt es **keine Lizenzsperre nach Ablauf einer Frist**; das Datenblatt macht dazu keine Aussage, ob mit oder ohne Sperre.
-Beleg für die Abgrenzung: `docs/STATUS.md` (Lizenz- und Sperrhinweise #133 ff. sind Hinweise, #353 ist nicht Teil von 1.0; Auftrag der Projektleitung vom 2026-12-11).
+Beleg für die Abgrenzung: `docs/wissen/vertrag-anlage-lizenzkontrolle.md` („D – Sperre nach Frist (#353): nicht Teil von 1.0“); die Lizenz- und Sperrhinweise #133 ff. sind nur Hinweise (`docs/STATUS.md`).
 
 ### 2.8 Kontakt
 
@@ -184,7 +184,7 @@ Beleg zum zweiten Satz: `docs/betrieb.md`, „Installation und Start“, dritter
 > - HälpMi wird immer nach `C:\Program Files\HaelpMi` installiert. Daneben legt der Installer den Ordner `C:\Program Files\HaelpMi-Update` an, der nur für das System und Administratoren zugänglich ist.
 > - Der Installer richtet den Windows-Dienst „HaelpMiUpdateService“ ein. Er startet automatisch mit Windows, läuft mit Systemrechten, installiert die freigegebenen Updates und spricht nie ins Netzwerk.
 > - **Verwaltungsrechner:** Auf jedem Rechner, der das Dashboard bietet, wird der verschlüsselte Admin-Installer mit Passwort ausgeführt. Dabei legt der Administrator fest, welches Windows-Konto das Dashboard öffnen darf.
-> - Auf Rechnern mit dem eingebauten Windows-Konto „Administrator“ läuft HälpMi nach einem Update mit erhöhten Rechten, weil es dort kein eingeschränktes Konto gibt.
+> - Ausnahme: Auf Rechnern mit dem eingebauten Windows-Konto „Administrator“ läuft HälpMi nach einem Update mit erhöhten Rechten, weil es dort kein eingeschränktes Konto gibt.
 
 | Satz | Beleg |
 |---|---|
@@ -251,7 +251,7 @@ Alle Punkte stehen so in `docs/release-notes/1.0.0.md` (Entwurf) und im Handbuch
 |---|---|---|---|
 | 1 | **Updates über das Dashboard:** Der Administrator liest ein Update ein, aktualisiert zuerst seinen Rechner und gibt es dann für alle frei. Kein Rechner installiert ohne Freigabe. | 2.2, 2.4 | `docs/handbuch/admin-updates.md`; `docs/release-notes/1.0.0.md` |
 | 2 | **Verteilung in Wellen:** nacheinander, zuerst ein Rechner, dann wachsend; nie mitten im Alarm. | 2.3, 2.4 | `docs/handbuch/admin-updates.md`, „Wie die PCs vorgehen“; `docs/architektur.md` |
-| 3 | **Anhalten:** von selbst bei 3 gescheiterten Rechnern oder 10 % der zugelassenen Rechner (was zuerst eintritt); jederzeit auch per Hand. | 2.4 | `docs/handbuch/admin-updates.md`, „Wenn etwas nicht klappt“; `docs/wissen/update-verteilung.md` |
+| 3 | **Anhalten:** von selbst bei 3 gescheiterten Rechnern oder 10 % der bestätigten (zugelassenen) Rechner (was zuerst eintritt); jederzeit auch per Hand. | 2.4 | `docs/handbuch/admin-updates.md`, „Wenn etwas nicht klappt“; `docs/wissen/update-verteilung.md` |
 | 4 | **Automatischer Rückweg** bei einem fehlgeschlagenen Update. Ob er im Alltag unter Windows zuverlässig greift, belegt erst die Generalprobe (#325). | 2.4 | `docs/handbuch/admin-updates.md`; `docs/STATUS.md` („Noch offen für 1.0“, AP 8) |
 | 5 | **Signierte Einstellungen:** Gruppen, Alarmarten, Zuordnungen, Gerätestatus und Geräteverzeichnis gelten nur mit der Signatur eines Verwaltungsrechners. | 2.2, 2.12 | `docs/wissen/signierte-konfiguration.md`; `docs/release-notes/1.0.0.md` |
 | 6 | **Rechner zulassen oder sperren** mit sechs Prüfwörtern (Wörter, Emojis oder Zeichen wählbar). Die Wortliste ist noch Entwurf. | 2.4 | `docs/handbuch/admin-pcs-zulassen.md`; `docs/wissen/pruefwoerter-liste.md` |
