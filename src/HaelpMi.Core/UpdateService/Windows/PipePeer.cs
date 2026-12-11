@@ -83,8 +83,15 @@ public static class PipePeer
 
         using (token)
         {
-            using var identity = new WindowsIdentity(token.DangerousGetHandle());
-            return identity.User?.IsWellKnown(WellKnownSidType.LocalSystemSid) == true;
+            try
+            {
+                using var identity = new WindowsIdentity(token.DangerousGetHandle());
+                return identity.User?.IsWellKnown(WellKnownSidType.LocalSystemSid) == true;
+            }
+            catch (Exception ex) when (ex is ArgumentException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                return null;
+            }
         }
     }
 

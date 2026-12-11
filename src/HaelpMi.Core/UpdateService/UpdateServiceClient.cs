@@ -91,7 +91,7 @@ public sealed class UpdateServiceClient(string? pipeName = null, bool verifyServ
 
     private async Task<NamedPipeClientStream> ConnectAsync(CancellationToken ct)
     {
-        var client = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        var client = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous, System.Security.Principal.TokenImpersonationLevel.Identification);
         try
         {
             await client.ConnectAsync(ConnectTimeout, ct);
