@@ -63,8 +63,18 @@ internal static class UpdateKette
     public static string? AgentDateiVersion() => Altstand.AgentVersion()?.ToString();
 
     /// <summary>Zustand des Update-Dienstes (Running, Stopped …) oder „fehlt“.</summary>
-    public static string DienstZustand() =>
-        Prozess.PowerShell("$d = Get-Service HaelpMiUpdateService -ErrorAction SilentlyContinue; if ($null -eq $d) { 'fehlt' } else { $d.Status.ToString() }");
+    public static string DienstZustand()
+    {
+        // sc.exe statt PowerShell: Der PowerShell-Start brauchte auf den Test-VMs zeitweise mehr als 60 s.
+        var ergebnis = Prozess.Ausfuehren("sc.exe", "query HaelpMiUpdateService", TimeSpan.FromSeconds(30));
+        var treffer = System.Text.RegularExpressions.Regex.Match(ergebnis.StdOut, @"STATE\s*:\s*\d+\s+(\w+)");
+        if (!treffer.Success)
+        {
+            return ergebnis.Ausgabe.Contains("1060", StringComparison.Ordinal) ? "fehlt" : $"unbekannt ({ergebnis.Ausgabe.Trim()})";
+        }
+
+        return string.Concat(treffer.Groups[1].Value.Split('_').Select(t => char.ToUpperInvariant(t[0]) + t[1..].ToLowerInvariant()));
+    }
 
     /// <summary>
     /// Der Installer wartet den Dienststart nicht ab; auf den Test-VMs scheitert er manchmal mit Fehler 1053 (#352). Ein einmaliger

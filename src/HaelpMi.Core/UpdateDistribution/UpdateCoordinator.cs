@@ -166,6 +166,7 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         {
             await PublishPendingResultAsync(ct);
             var result = await RunCoreAsync(ct);
+            LogStep(result);
             _waiting = result.Step is RunStep.WaitingForWave or RunStep.WaitingForAlarmEnd or RunStep.Postponed or RunStep.NoticeShown
                 or RunStep.NoSource or RunStep.ServiceRefused;
             return result;
@@ -174,6 +175,20 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         {
             _single.Release();
         }
+    }
+
+    private (RunStep Step, string? Version)? _lastLogged;
+
+    // Nur bei einem Wechsel, sonst eine Zeile je Prüfung; ohne diese Zeile ist nicht erkennbar, worauf ein PC mit ausstehendem Update wartet.
+    private void LogStep(RunResult result)
+    {
+        if (_lastLogged == (result.Step, result.Version))
+        {
+            return;
+        }
+
+        _lastLogged = (result.Step, result.Version);
+        BetriebsLog.Info("Update", $"Verteilung: Schritt {result.Step}, Version {result.Version ?? "-"}.");
     }
 
     private async Task<RunResult> RunCoreAsync(CancellationToken ct)
