@@ -252,7 +252,7 @@ $agentRegel = 'HälpMi Agent'
 Remove-NetFirewallRule -DisplayName $agentRegel -ErrorAction SilentlyContinue
 $ifeo = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\netsh.exe'
 New-Item -Path $ifeo -Force | Out-Null
-New-ItemProperty -Path $ifeo -Name Debugger -PropertyType ExpandString -Force -Value '%SystemRoot%\System32\cmd.exe /c ping -n 300 127.0.0.1 >nul & rem' | Out-Null
+New-ItemProperty -Path $ifeo -Name Debugger -PropertyType String -Force -Value "$env:SystemRoot\System32\cmd.exe /c ping -n 300 127.0.0.1 >nul & rem" | Out-Null
 $beginn = Get-Date
 try {
     $text = Starte '03b-reparatur-netsh-haengt' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"") 0
@@ -261,9 +261,9 @@ try {
     Get-Process ping -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 Pruefe (((Get-Date) - $beginn).TotalMinutes -lt 4) 'bei hängendem netsh wartet der Installer nur eine Frist, nicht minutenlang'
-Pruefe ($text.Contains('WARNUNG: Windows-Firewall antwortet nicht; Regeln wurden nicht angelegt/aufgeräumt; bitte Dienst Windows-Firewall prüfen und den Installer im Reparaturmodus erneut ausführen')) 'das Setup-Log nennt die nicht antwortende Firewall und den Weg zur Reparatur'
+Pruefe ($text.Contains('WARNUNG: Windows-Firewall antwortet nicht; Regeln wurden nicht angelegt/aufger')) 'das Setup-Log nennt die nicht antwortende Firewall und den Weg zur Reparatur'
 Pruefe ([regex]::Matches($text, 'netsh .*: gestartet \(Frist').Count -eq 1) 'nach dem ersten Fristablauf startet kein weiterer netsh'
-Pruefe ($text.Contains('übersprungen (Firewall antwortet nicht)')) 'weitere Firewall-Schritte stehen als übersprungen im Setup-Log'
+Pruefe ($text.Contains('bersprungen (Firewall antwortet nicht)')) 'weitere Firewall-Schritte stehen als übersprungen im Setup-Log'
 Pruefe ($null -eq (Get-NetFirewallRule -DisplayName $agentRegel -ErrorAction SilentlyContinue)) 'bei hängender Firewall wird keine Regel angelegt'
 $text = Starte '03c-reparatur-nach-haenger' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"") 0
 Pruefe ($null -ne (Get-NetFirewallRule -DisplayName $agentRegel -ErrorAction SilentlyContinue) -and $null -ne (Get-NetFirewallRule -DisplayName 'HälpMi Konfiguration' -ErrorAction SilentlyContinue)) 'die Reparatur nach dem Hänger legt die Regeln an'

@@ -284,7 +284,7 @@ public class LifecycleTests
         var started = DateTime.UtcNow;
 
         using (var key = Registry.LocalMachine.CreateSubKey(ifeo))
-            key.SetValue("Debugger", @"%SystemRoot%\System32\cmd.exe /c ping -n 300 127.0.0.1 >nul & rem", RegistryValueKind.ExpandString);
+            key.SetValue("Debugger", Environment.SystemDirectory + @"\cmd.exe /c ping -n 300 127.0.0.1 >nul & rem", RegistryValueKind.String);
         try
         {
             var process = ProcessRunner.StartInteractive(installerPath, "/LOG=" + hangLog);
