@@ -99,11 +99,44 @@ internal static class UpdateKette
 
     public static async Task WarteAufVersionAsync(string version, TimeSpan timeout, string wer)
     {
-        await WarteBisAsync(() => InstallierteVersion() == version && AgentDateiVersion() == version, timeout,
+        await WarteBisAsync(() =>
+            {
+                BestaetigeUpdateHinweis();
+                return InstallierteVersion() == version && AgentDateiVersion() == version;
+            }, timeout,
             () => $"{wer}: Nach {timeout} ist nicht Version {version} installiert (Registry: {InstallierteVersion()}, Agent-Datei: {AgentDateiVersion()}, Dienst: {DienstZustand()}).");
         await WarteBisAsync(() => Prozess.LaeuftInEigenerSitzung(AgentProzess), TimeSpan.FromMinutes(3),
             $"{wer}: Nach dem Update läuft kein Agent in der Sitzung des Tests.");
         Assert.Equal("Running", DienstZustand());
+    }
+
+    private static DateTime _naechsterHinweis = DateTime.MinValue;
+
+    /// <summary>
+    /// Wie der Nutzer am PC: Auf B und C zeigt der Agent vor dem Update den Hinweis „HälpMi wird aktualisiert“ und wartet auf „Jetzt aktualisieren“
+    /// (<c>UpdateGate</c>). Ohne diesen Klick beginnt die Verteilung nie.
+    /// </summary>
+    public static void BestaetigeUpdateHinweis()
+    {
+        if (DateTime.UtcNow < _naechsterHinweis)
+        {
+            return;
+        }
+
+        _naechsterHinweis = DateTime.UtcNow.AddSeconds(3);
+        try
+        {
+            using var automation = new FlaUI.UIA3.UIA3Automation();
+            var knopf = automation.GetDesktop().FindFirstDescendant(cf => cf.ByAutomationId("UpdateNowButton"));
+            if (knopf is not null && !knopf.IsOffscreen)
+            {
+                knopf.AsButton().Invoke();
+            }
+        }
+        catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or TimeoutException)
+        {
+            // Das Fenster kann zwischen Suchen und Klicken verschwinden; der nächste Durchlauf versucht es erneut.
+        }
     }
 
     // ------------------------------------------------------------------ Admin-PC
@@ -237,7 +270,8 @@ internal static class UpdateKette
     {
         // Der Agent endet für die Installation; ob seine Antwort noch ankommt, ist offen. Entscheidend ist, dass der Dienst das Update annimmt.
         var antwort = await Bereich.SendAsync(new UpdateAreaRequest(UpdateAreaAction.ApproveThisPc));
-        if (antwort is not null)
+        // „NoticeShown“: Der Agent zeigt den Hinweis „Jetzt aktualisieren“; die Wartefunktionen unten klicken ihn wie der Nutzer.
+        if (antwort is not null && antwort.Detail != "NoticeShown")
         {
             Assert.True(antwort.Ok, $"{wer}: „Nur diesen PC aktualisieren“ wird abgelehnt: {antwort.Code} ({antwort.Detail}).");
         }

@@ -59,14 +59,14 @@ von Alarm-Fenstern und dem Bestätigen des Update-Hinweises („Später“ darf 
 | 3 | A: Erstbestätigung der Einstellungen, „Alle zulassen“ nur für B und C (Prüfwörter vergleichen, falls nötig) | A | B und C stehen als zugelassen im Reiter „Geräte / Lizenz“ |
 | 4 | User-Installer 1.0.0 auf B und C ausführen (das ist die letzte Handlung an B und C) | B, C | keine Raum-Abfrage, keine Firewall-Abfrage; Agent und Dienst `HaelpMiUpdateService` vorhanden |
 | 5 | Alarm A → B, C in jedem Zwischenstand (nach Schritt 2, nach B, nach C) | A, B, C | geht |
-| 6 | **Ab hier keine Bedienung mehr an B und C.** A: Update 1.0.1 einlesen, „Nur diesen PC aktualisieren“ | A | A aktualisiert, Selbsttest ok, Dashboard öffnet |
+| 6 | **Ab hier keine Bedienung mehr an B und C, außer dem Hinweis „HälpMi wird aktualisiert“ (Schritt 8).** A: Update 1.0.1 einlesen, „Nur diesen PC aktualisieren“ | A | A aktualisiert, Selbsttest ok, Dashboard öffnet |
 | 7 | A: „Für alle PCs freigeben“ | A | Erste Welle ein PC, danach weitere; Reiter „Updates“ zeigt Stand je PC |
-| 8 | Warten, bis B und C 1.0.1 melden (Zeit notieren) | A | beide „aktuell“, keine Fehlermeldung |
+| 8 | Warten, bis B und C 1.0.1 melden (Zeit notieren). Auf B und C erscheint vorher der Hinweis „HälpMi wird aktualisiert“; „Jetzt aktualisieren“ ist die einzige erlaubte Bedienung (ohne Klick wartet der PC; erst nach dreimal „In 1 Stunde erinnern“ beginnt das Update von selbst) | A, B, C | beide „aktuell“, keine Fehlermeldung |
 | 9 | Alarm A → B, C, B → A (Profil P4), C → A | A, B, C | alle Richtungen gehen, Konfiguration unverändert (Version, Raum, Lizenz, Geräte-ID) |
 | 10 | Dateiversion `HaelpMi.Agent.exe` und `HaelpMi.UpdateService.exe` auf allen drei prüfen; genau ein Agent je Sitzung | A, B, C | 1.0.1 |
 | 11 | Audit-Log und Betriebs-Log auf A, B, C sichten (Ablageort: `docs/betrieb.md`, Abschnitt „Logs“) | A, B, C | keine FEHLER-Einträge außer erwarteten; Ergebnis des Selbsttests steht |
 
-Erfolg: Schritte 6 bis 10 ohne Handgriff an B und C. Ein Handgriff macht den Handtest ungültig; Ursache beheben und von Schritt 1
+Erfolg: Schritte 6 bis 10 ohne Handgriff an B und C außer dem Klick auf den Hinweis. Jeder andere Handgriff macht den Handtest ungültig; Ursache beheben und von Schritt 1
 neu beginnen (VM zurücksetzen).
 
 ## Automatisierte Generalprobe

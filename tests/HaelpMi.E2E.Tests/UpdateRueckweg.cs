@@ -90,6 +90,7 @@ internal static class UpdateRueckweg
         HaelpMi.Core.UpdateService.ServiceStatus? status = null;
         await HaelpMiApp.WarteBisAsync(() =>
         {
+            UpdateKette.BestaetigeUpdateHinweis();
             status = UpdateKette.TryStatus();
             return status is not null && (status.UpdatePhase is not null || status.LastResult?.Version == version || status.InstalledVersion == version);
         }, StartFrist, () => $"{wer}: Der Dienst nimmt das Update {version} nach {StartFrist} nicht an (Phase: {status?.UpdatePhase}, Ergebnis: {status?.LastResult}, Audit: {UpdateKette.DienstAudit(8)}).");
