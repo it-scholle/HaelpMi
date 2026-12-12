@@ -407,56 +407,6 @@ public class InstallerSkriptTests
         return kommentar < 0 ? zeile : zeile[..kommentar];
     }
 
-    /// <summary>Wertet die Bedingung aus dem Installer-Skript mit PowerShell aus (nur lesend, keine Firewall-Änderung).</summary>
-    [Theory]
-    [InlineData(@"{app}\HaelpMi.Agent.exe", true)]
-    [InlineData(@"{app}\HaelpMi.Config.exe", true)]
-    [InlineData(@"{APP}\HAELPMI.AGENT.EXE", true)]
-    [InlineData(@"%ProgramFiles%\HaelpMi\HaelpMi.Agent.exe", true)]
-    [InlineData(@"C:\Andere\HaelpMi.Agent.exe", false)]
-    [InlineData(@"{app}\Unter\HaelpMi.Agent.exe", false)]
-    [InlineData(@"{app}\HaelpMi.Agent.exe.alt", false)]
-    [InlineData(@"{app}\HaelpMi.UpdateService.exe", false)]
-    [InlineData(@"{app}", false)]
-    [InlineData("Any", false)]
-    [InlineData("", false)]
-    public void BlockRegel_Pfadfilter(string programm, bool entfernen)
-    {
-        var prozedur = Prozedur(InnoCode(), "EntferneBlockRegeln");
-        const string Anfang = "if (";
-        const string Ende = ") { ''entfernt: ''";
-        var ende = prozedur.IndexOf(Ende, StringComparison.Ordinal);
-        Assert.True(ende > 0, "Bedingung vor ''entfernt: '' nicht gefunden - Test an das Skript anpassen.");
-        var anfang = prozedur.LastIndexOf(Anfang, ende, StringComparison.Ordinal) + Anfang.Length;
-        var bedingung = prozedur[anfang..ende].Replace("''", "'", StringComparison.Ordinal);
-
-        var app = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "HaelpMi");
-        var kandidat = programm.Replace("{app}", app, StringComparison.Ordinal).Replace("{APP}", app.ToUpperInvariant(), StringComparison.Ordinal);
-        var skript =
-            $"$p = @('{app}\\HaelpMi.Agent.exe', '{app}\\HaelpMi.Config.exe'); " +
-            $"$a = [pscustomobject]@{{ Program = '{kandidat}' }}; " +
-            $"if ({bedingung}) {{ 'ja' }} else {{ 'nein' }}";
-
-        Assert.Equal(entfernen ? "ja" : "nein", PowerShell(skript));
-    }
-
-    private static string PowerShell(string skript)
-    {
-        var start = new System.Diagnostics.ProcessStartInfo("powershell.exe",
-            "-NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(skript)))
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        using var p = System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException("powershell.exe ließ sich nicht starten.");
-        var fehler = p.StandardError.ReadToEndAsync();
-        var ausgabe = p.StandardOutput.ReadToEnd();
-        p.WaitForExit();
-        Assert.True(p.ExitCode == 0, $"PowerShell endete mit {p.ExitCode}: {fehler.Result}");
-        return ausgabe.Trim();
-    }
-
     /// <summary>Der [Code]-Teil der Installer: Common plus die gemeinsamen Bausteine aus HaelpMiGemeinsam.iss.inc.</summary>
     private static string InnoCode() => Skript("HaelpMiCommon.iss.inc") + "\n" + Skript("HaelpMiGemeinsam.iss.inc");
 

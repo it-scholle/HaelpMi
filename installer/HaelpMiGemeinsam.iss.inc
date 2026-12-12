@@ -115,9 +115,17 @@ begin
   DeleteFile(AusgabeDatei);
   DeleteFile(CodeDatei);
   ExecDauerMs := 0;
+  // /V:ON wertet "!" und "%" in Pfaden und Parametern aus; dann (z. B. Benutzername mit "!") ohne Frist, wie früher, direkt starten.
+  if (Pos('!', AusgabeDatei + Programm + Parameter) > 0) or (Pos('%', AusgabeDatei + Programm + Parameter) > 0) or (Pos('^', AusgabeDatei + Programm + Parameter) > 0) then
+  begin
+    Log(Format('%s: Pfad oder Parameter enthält ! %% oder ^, Start ohne Frist', [Zweck]));
+    Result := Exec(Programm, Parameter, ExpandConstant('{sys}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exit;
+  end;
+  // Arbeitsverzeichnis {sys}: cmd sucht nackte Programmnamen zuerst dort und nicht im (oft beschreibbaren) Ordner des Setups.
   if not Exec(ExpandConstant('{sys}\cmd.exe'),
     '/S /V:ON /C ""' + Programm + '" ' + Parameter + ' > "' + AusgabeDatei + '" 2>&1 & echo !ERRORLEVEL!> "' + CodeDatei + '""',
-    '', SW_HIDE, ewNoWait, Dummy) then
+    ExpandConstant('{sys}'), SW_HIDE, ewNoWait, Dummy) then
   begin
     Log(Format('%s: nicht gestartet: %s', [Zweck, SysErrorMessage(Dummy)]));
     Exit;
@@ -163,8 +171,8 @@ begin
     ExecDauerMs := FristSekunden * 1000;
     Log(Format('WARNUNG: %s: nach %d s nicht fertig, wird abgebrochen', [Zweck, FristSekunden]));
     Bild := ExtractFileName(Programm);
-    if BeiFristBeenden and (CompareText(Bild, 'powershell.exe') <> 0) then
-      ExecMitFrist('taskkill.exe', '/F /T /IM ' + Bild, 'Hängenden Prozess ' + Bild + ' beenden', 10, False, Verwerfen, Dummy);
+    if BeiFristBeenden and (CompareText(Bild, 'powershell.exe') <> 0) and (CompareText(Bild, 'cmd.exe') <> 0) then
+      ExecMitFrist(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM ' + Bild, 'Hängenden Prozess ' + Bild + ' beenden', 10, False, Verwerfen, Dummy);
   end;
   DeleteFile(AusgabeDatei);
   DeleteFile(CodeDatei);
@@ -218,7 +226,7 @@ var
   Ausgabe: String;
   ResultCode: Integer;
 begin
-  if ExecMitFrist('netsh.exe', Params, 'netsh ' + Params, 60, True, Ausgabe, ResultCode) then
+  if ExecMitFrist(ExpandConstant('{sys}\netsh.exe'), Params, 'netsh ' + Params, 60, True, Ausgabe, ResultCode) then
     Log(Format('netsh %s -> Rückgabecode %d (ca. %d ms): %s', [Params, ResultCode, ExecDauerMs, Ausgabe]))
   else
     Log(Format('netsh %s -> Rückgabecode %d: nicht fertig geworden', [Params, ResultCode]));
@@ -235,9 +243,18 @@ begin
   RunNetsh('advfirewall firewall delete rule name=all dir=in program="' + Programm + '"');
 end;
 
+// Der Update-Installer legt die Konfigurations-Regel nicht an (nur der Admin-Installer); eine vorhandene muss ihn überleben.
+var
+  KonfigRegelVorhanden: Boolean;
+
 procedure EntferneBlockRegeln();
+var
+  Ausgabe: String;
+  ResultCode: Integer;
 begin
   Log('Firewall-Aufräumen: Start');
+  KonfigRegelVorhanden := ExecMitFrist(ExpandConstant('{sys}\netsh.exe'), 'advfirewall firewall show rule name="{#ConfigFirewallRule}"',
+    'netsh Konfigurations-Regel vorhanden?', 60, True, Ausgabe, ResultCode) and (ResultCode = 0);
   LoescheRegelnFuerProgramm(ExpandConstant('{app}\{#MyAgentExeName}'));
   LoescheRegelnFuerProgramm(ExpandConstant('{app}\{#MyConfigExeName}'));
   Log('Firewall-Aufräumen: Ende');
@@ -253,6 +270,8 @@ begin
 
   RunNetsh('advfirewall firewall delete rule name="{#AgentFirewallRule}"');
   RunNetsh(ExpandConstant('advfirewall firewall add rule name="{#AgentFirewallRule}" dir=in action=allow profile=any program="{app}\{#MyAgentExeName}"'));
+  if KonfigRegelVorhanden then
+    RunNetsh(ExpandConstant('advfirewall firewall add rule name="{#ConfigFirewallRule}" dir=in action=allow profile=any program="{app}\{#MyConfigExeName}"'));
 end;
 
 // Die Frist ist großzügig, weil icacls den ganzen Programmordner durchläuft; bei Fristablauf steht ResultCode -1 (WARNUNG) im Setup-Log.

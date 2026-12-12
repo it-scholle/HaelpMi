@@ -25,7 +25,7 @@
   (0 = Regeln gelöscht, 1 = keine vorhanden) und die Dauer. Per GPO verteilte Regeln, Regeln für andere Programme und
   ausgehende Regeln bleiben unberührt (Prüfung: `Get-NetFirewallRule -Action Block -ErrorAction SilentlyContinue`).
   Der Installer startet dafür keine PowerShell mehr; die Dauer hängt nicht mehr von WMI ab (vorher gelegentlich Minuten bis
-  zum Hänger bei „Installation wird beendet“). Jeder Hilfsaufruf des Installers (netsh, sc, schtasks, icacls, taskkill, tasklist)
+  zum Hänger bei „Installation wird beendet“). Jeder Hilfsaufruf des Installers außer den eigenen Programmen (netsh, sc, schtasks, icacls, taskkill, tasklist)
   hat eine Frist (30 bis 120 s); danach steht eine WARNUNG im Setup-Log und die Installation läuft weiter.
   Wer die Firewall per GPO verwaltet und lokale Regeln nicht zulässt, gibt die beiden Programme
   oder die Ports aus `docs/architektur.md` dort frei.

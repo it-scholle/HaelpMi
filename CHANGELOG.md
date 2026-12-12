@@ -12,7 +12,7 @@ Noch nicht freigegeben; der Umfang ist in `docs/release-notes/1.0.0.md` beschrie
 - Der Admin-Installer ist mit einem Passwort verschlüsselt und legt das Windows-Konto fest, das das Dashboard öffnen darf; jeder PC bekommt einen eigenen Schlüssel und Ausweis (#319, #320)
 ### Verbessert
 - HälpMi wird immer nach `C:\Program Files\HaelpMi` installiert (#320)
-- Der Installer hängt am Ende nicht mehr gelegentlich bei „Installation wird beendet“: Das Aufräumen alter Firewall-Block-Regeln läuft ohne PowerShell, und jeder Hilfsaufruf des Installers hat eine Frist
+- Der Installer hängt am Ende nicht mehr gelegentlich bei „Installation wird beendet“: Das Aufräumen alter Firewall-Block-Regeln läuft ohne PowerShell, und jeder Hilfsaufruf des Installers (außer den eigenen Programmen) hat eine Frist
 ### Bekannte Einschränkungen
 - Alarme, Quittungen und Rückmeldungen sind noch nicht signiert (1.1); Sperren verlorener Admin-PCs sind noch nicht möglich (1.1)
 
