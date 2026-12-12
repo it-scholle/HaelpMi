@@ -351,8 +351,29 @@ internal static class UpdateKette
     }
 
     /// <summary>Letzte Zeilen des Audit-Protokolls des Dienstes (nur für SYSTEM und Administratoren lesbar; der Runner ist erhöht).</summary>
-    public static string DienstAudit(int zeilen = 40) => Prozess.PowerShell(
-        $"$f = Join-Path $env:ProgramFiles 'HaelpMi-Update\\audit.log'; if (Test-Path $f) {{ Get-Content $f -Tail {zeilen} -Encoding UTF8 }} else {{ 'audit.log fehlt' }}");
+    public static string DienstAudit(int zeilen = 40)
+    {
+        // Direkt lesen statt per PowerShell, dessen Start auf den Test-VMs unter Last mehr als 60 s brauchte.
+        var datei = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "HaelpMi-Update", "audit.log");
+        if (!File.Exists(datei))
+        {
+            return "audit.log fehlt";
+        }
+
+        using var strom = new FileStream(datei, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var leser = new StreamReader(strom, System.Text.Encoding.UTF8);
+        var alle = new Queue<string>();
+        while (leser.ReadLine() is { } zeile)
+        {
+            alle.Enqueue(zeile);
+            if (alle.Count > zeilen)
+            {
+                alle.Dequeue();
+            }
+        }
+
+        return string.Join(Environment.NewLine, alle);
+    }
 
     /// <summary>Eine Verbindung, die ein Angreifer ohne den Agent aufbaut: nur Rahmen, wie sie auf der Pipe vorgesehen sind (oder nicht).</summary>
     public static async Task<NamedPipeClientStream> OeffnePipeAsync(string server = ".")

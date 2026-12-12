@@ -181,6 +181,15 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
     private const int MaxResultRechecks = 8;
     private int _resultRechecks;
 
+    // Ohne diese Zeile ist nicht erkennbar, auf welchen PC ein wartender PC in der Welle wartet.
+    private void LogWaveWait(string version)
+    {
+        var active = d.ActiveConfirmedDevices();
+        var reports = d.Reports.Reports().Where(r => r.Report.Version == version).ToList();
+        BetriebsLog.Info("Update",
+            $"Welle: wartet. Aktive bestätigte PCs: {string.Join(", ", active)}; Meldungen zu {version}: {reports.Count} (Erfolg: {reports.Count(r => r.Report.Success)}, bestätigt: {reports.Count(r => r.Confirmed)}).");
+    }
+
     private (RunStep Step, string? Version)? _lastLogged;
 
     // Nur bei einem Wechsel, sonst eine Zeile je Prüfung; ohne diese Zeile ist nicht erkennbar, worauf ein PC mit ausstehendem Update wartet.
@@ -234,6 +243,7 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
                 case WaveDecision.Done:
                     return new RunResult(RunStep.UpToDate, version);
                 case WaveDecision.Wait:
+                    LogWaveWait(version);
                     return Recheck(version, new RunResult(RunStep.WaitingForWave, version), d.Options.RecheckAfter);
             }
         }
