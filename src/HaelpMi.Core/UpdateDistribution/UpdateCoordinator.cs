@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HaelpMi.Core.Networking.Protocol;
+using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.UpdateService;
 using HaelpMi.Core.Updates;
 using HaelpMi.Core.Vertrauen;
@@ -165,6 +166,7 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         {
             await PublishPendingResultAsync(ct);
             var result = await RunCoreAsync(ct);
+            LogStep(result);
             _waiting = result.Step is RunStep.WaitingForWave or RunStep.WaitingForAlarmEnd or RunStep.Postponed or RunStep.NoticeShown
                 or RunStep.NoSource or RunStep.ServiceRefused;
             return result;
@@ -173,6 +175,33 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         {
             _single.Release();
         }
+    }
+
+    private static readonly TimeSpan ResultRecheckAfter = TimeSpan.FromSeconds(15);
+    private const int MaxResultRechecks = 8;
+    private int _resultRechecks;
+
+    // Ohne diese Zeile ist nicht erkennbar, auf welchen PC ein wartender PC in der Welle wartet.
+    private void LogWaveWait(string version)
+    {
+        var active = d.ActiveConfirmedDevices();
+        var reports = d.Reports.Reports().Where(r => r.Report.Version == version).ToList();
+        BetriebsLog.Info("Update",
+            $"Welle: wartet. Aktive bestätigte PCs: {string.Join(", ", active)}; Meldungen zu {version}: {reports.Count} (Erfolg: {reports.Count(r => r.Report.Success)}, bestätigt: {reports.Count(r => r.Confirmed)}).");
+    }
+
+    private (RunStep Step, string? Version)? _lastLogged;
+
+    // Nur bei einem Wechsel, sonst eine Zeile je Prüfung; ohne diese Zeile ist nicht erkennbar, worauf ein PC mit ausstehendem Update wartet.
+    private void LogStep(RunResult result)
+    {
+        if (_lastLogged == (result.Step, result.Version))
+        {
+            return;
+        }
+
+        _lastLogged = (result.Step, result.Version);
+        BetriebsLog.Info("Update", $"Verteilung: Schritt {result.Step}, Version {result.Version ?? "-"}.");
     }
 
     private async Task<RunResult> RunCoreAsync(CancellationToken ct)
@@ -190,6 +219,7 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
 
         if (await d.Service.GetStatusAsync(ct) is not { UpdatesPossible: true } status)
         {
+            BetriebsLog.Warnung("Update", "Der Update-Dienst nimmt keine Updates an (nicht erreichbar, Vertrauensliste fehlt oder Ordner unsicher).");
             return new RunResult(RunStep.ServiceUnavailable);
         }
 
@@ -213,6 +243,7 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
                 case WaveDecision.Done:
                     return new RunResult(RunStep.UpToDate, version);
                 case WaveDecision.Wait:
+                    LogWaveWait(version);
                     return Recheck(version, new RunResult(RunStep.WaitingForWave, version), d.Options.RecheckAfter);
             }
         }
@@ -451,14 +482,23 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
     /// </summary>
     public async Task PublishPendingResultAsync(CancellationToken ct)
     {
-        if (await d.Service.GetStatusAsync(ct) is not { LastResult: { } result })
+        if (await d.Service.GetStatusAsync(ct) is not { LastResult: { } result } status)
         {
             return;
+        }
+
+        // Bei einem zweistufigen Update (Brückenversion, dann Nachfolger) startet der neue Agent, bevor der Dienst das Ergebnis der letzten
+        // Stufe geschrieben hat; ohne weiteren Anlass bliebe die Meldung aus und die übrigen PCs warteten in der Welle auf diesen PC.
+        if (status.InstalledVersion is { } installed && UpdateApproval.IsVersion(installed)
+            && VersionComparer.Instance.Compare(result.Version, installed) < 0 && _resultRechecks++ < MaxResultRechecks)
+        {
+            d.ScheduleRecheck(ResultRecheckAfter);
         }
 
         var key = $"{result.Version}|{result.Time:O}";
         if (ReadReportedKey() == key)
         {
+            BetriebsLog.Info("Update", $"Kein neues Ergebnis zu melden (letztes Ergebnis des Dienstes: Version {result.Version}, installiert: {status.InstalledVersion}).");
             return;
         }
 
