@@ -141,7 +141,7 @@ begin
     Exit;
   end;
 
-  // Die Frist gilt nach der Uhr, nicht nach der Zahl der Runden: Auf einem träge laufenden System dauert schon die Dateiprüfung.
+  // Die Frist gilt nach der Uhr, nicht nach der Zahl der Schleifendurchläufe: Auf einem träge laufenden System dauert schon die Dateiprüfung.
   Start := GetTickCount();
   Fertig := False;
   repeat

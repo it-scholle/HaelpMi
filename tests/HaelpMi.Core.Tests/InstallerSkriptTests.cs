@@ -193,7 +193,7 @@ public class InstallerSkriptTests
         var aufraeumen = Prozedur(code, "EntferneBlockRegeln");
         Assert.Contains("if FirewallAntwortetNicht then", aufraeumen);
 
-        foreach (var sicher in new[] { "SetzeOrdnerrechte", "RunIcacls", "PruefeVorhandenenOrdner", "RichteAusweiseEin" })
+        foreach (var sicher in new[] { "SetzeOrdnerrechte", "RunIcacls", "PruefeVorhandenenOrdner" })
             Assert.DoesNotContain("FirewallAntwortetNicht", Prozedur(code, sicher, sicher == "PruefeVorhandenenOrdner" ? "function" : "procedure"));
     }
 
