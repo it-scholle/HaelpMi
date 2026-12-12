@@ -177,6 +177,10 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         }
     }
 
+    private static readonly TimeSpan ResultRecheckAfter = TimeSpan.FromSeconds(15);
+    private const int MaxResultRechecks = 8;
+    private int _resultRechecks;
+
     private (RunStep Step, string? Version)? _lastLogged;
 
     // Nur bei einem Wechsel, sonst eine Zeile je Prüfung; ohne diese Zeile ist nicht erkennbar, worauf ein PC mit ausstehendem Update wartet.
@@ -471,6 +475,14 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         if (await d.Service.GetStatusAsync(ct) is not { LastResult: { } result } status)
         {
             return;
+        }
+
+        // Bei einem zweistufigen Update (Brückenversion, dann Nachfolger) startet der neue Agent, bevor der Dienst das Ergebnis der letzten
+        // Stufe geschrieben hat; ohne weiteren Anlass bliebe die Meldung aus und die übrigen PCs warteten in der Welle auf diesen PC.
+        if (status.InstalledVersion is { } installed && UpdateApproval.IsVersion(installed)
+            && VersionComparer.Instance.Compare(result.Version, installed) < 0 && _resultRechecks++ < MaxResultRechecks)
+        {
+            d.ScheduleRecheck(ResultRecheckAfter);
         }
 
         var key = $"{result.Version}|{result.Time:O}";
