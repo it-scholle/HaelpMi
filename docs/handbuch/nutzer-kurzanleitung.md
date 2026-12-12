@@ -30,7 +30,7 @@ Steht dort nichts, hat Ihr Alarm noch kein Tastenkürzel. Sagen Sie es Ihrem Adm
 
 ## Einen Alarm empfangen
 
-Bei einem Alarm erscheint auf Ihrem Bildschirm sofort ein **rotes Fenster**, auch wenn Sie ein anderes Programm benutzen. Dazu gibt es einen **Signalton**. Er kommt aus allen Lautsprechern und Kopfhörern des PCs, auch wenn der PC stummgeschaltet ist. Eine Stummschaltung nur für HälpMi gibt es nicht.
+Bei einem Alarm erscheint auf Ihrem Bildschirm sofort ein **rotes Fenster**, auch wenn Sie ein anderes Programm benutzen. Dazu gibt es einen **Signalton**. Er kommt in der Regel aus allen Lautsprechern und Kopfhörern des PCs, auch wenn der PC stummgeschaltet ist (Ausnahmen: siehe „Häufige Fragen“). Bei gesperrtem PC ist die Anzeige nicht zugesichert (siehe „Häufige Fragen“). Eine Stummschaltung nur für HälpMi gibt es nicht.
 
 Im Fenster steht:
 
@@ -78,6 +78,33 @@ In „HälpMi konfigurieren“ können Sie außerdem den **Signalton** für eing
 
 Manchmal erscheint der Hinweis, dass HälpMi aktualisiert werden soll. Sie können wählen, ob jetzt oder später. Mehr dazu: [Update-Hinweis am PC](nutzer-update-hinweis.md).
 
+## Häufige Fragen
+
+**Warum lässt sich das rote Fenster nicht gleich schließen?**
+Der Knopf „Schließen“ wird erst aktiv, wenn genug Kollegen „Bin unterwegs“ gemeldet haben (siehe „Einen Alarm empfangen“). Meldet niemand, schließt es sich nach dem Ende des Alarms von selbst (siehe oben).
+
+**Höre ich den Alarm auch bei Stummschaltung oder mit Kopfhörern?**
+Ja, in der Regel. Ist der PC stumm oder leise gestellt, macht HälpMi ihn für den Alarmton kurz wieder laut und stellt danach alles zurück. Das gilt für alle angeschlossenen Lautsprecher und Kopfhörer. Der Ton fehlt nur,
+
+- wenn ein Schalter am Kopfhörer oder Lautsprecher selbst auf stumm steht,
+- wenn nichts angeschlossen oder eingeschaltet ist.
+
+Das rote Fenster erscheint dann trotzdem. Probieren Sie den Ton mit dem Selbsttest aus.
+
+**Was passiert, wenn ich nicht am Platz bin und ein Alarm kommt?**
+Das hängt vom Zustand Ihres PCs ab:
+
+- **PC gesperrt** (zum Beispiel mit Windows-Taste + L): Windows schützt den Sperrbildschirm, und HälpMi geht dort bewusst nicht dran. Das Fenster wird dort nicht erzwungen. Verlassen Sie sich nicht darauf, dass Sie einen Alarm bei gesperrtem PC bemerken.
+- **Bildschirmschoner läuft:** Er wird beendet, damit Sie das rote Fenster sehen.
+- **Niemand angemeldet, oder ein anderer Benutzer ist gerade am PC angemeldet:** Es erscheint kein Fenster. Einen Ersatzweg gibt es nicht.
+- **Sie kommen zurück:** Der Auslöser sendet den Alarm etwa alle 5 Sekunden erneut, bis genug Kollegen „Bin unterwegs“ gemeldet haben, längstens etwa 5 Minuten. Sind Sie in dieser Zeit wieder am PC (nicht gesperrt, angemeldet), erscheint das Fenster bei der nächsten Wiederholung. Danach wird nichts mehr nachgereicht.
+
+**Sieht jemand außerhalb des Hauses, dass ich einen Alarm ausgelöst habe?**
+Nein. HälpMi braucht kein Internet und hat keine Cloud. Es spricht nur mit anderen PCs im lokalen Netz Ihres Hauses.
+
+**Muss ich selbst etwas einrichten oder installieren?**
+Nein. Ihr Admin richtet HälpMi ein und legt fest, welche Alarme es für Sie gibt, welches Tastenkürzel gilt und wer den Alarm bekommt. Wer Ihren Alarm bekommt, legt der Admin fest. Ihr Tastenkürzel und wer Ihren Alarm bekommt, sehen Sie unter „Meine Alarme“ (siehe „Vorab: Ihr Tastenkürzel nachsehen“).
+
 ## Was tun, wenn nichts passiert?
 
 In allen Fällen unten ist Ihr Admin die richtige Stelle. Bei einem echten Notfall warten Sie nicht auf HälpMi: rufen Sie laut um Hilfe oder rufen Sie 110 oder 112.
@@ -85,7 +112,7 @@ In allen Fällen unten ist Ihr Admin die richtige Stelle. Bei einem echten Notfa
 | Sie sehen | Das bedeutet | Das tun Sie |
 |---|---|---|
 | **„Kein Empfänger eingestellt!“** und „Info: Ein Admin muss im Dashboard Empfänger für dieses Profil einrichten.“ | Ihr Alarm geht an niemanden. Das Fenster schließt sich nach einigen Sekunden. („Dashboard“ ist die Verwaltungsseite Ihres Admins, „Profil“ ist Ihr Alarm mit Tastenkürzel und Empfängern.) | Admin informieren. Er richtet die Empfänger ein. |
-| **„Wartung erforderlich“** (eine Windows-Meldung, kein rotes Fenster) und „Ein Hintergrunddienst konnte eine Meldung nicht zustellen (Code H-00). Bitte die IT informieren.“ | Der Alarm hat niemanden erreicht. Die Meldung nennt absichtlich nicht „HälpMi“, damit Umstehende nichts merken. | Admin oder IT informieren und den Code H-00 nennen. |
+| **„Wartung erforderlich“** (eine Windows-Meldung, kein rotes Fenster) und „Ein Hintergrunddienst konnte eine Meldung nicht zustellen (Code H-00). Bitte die IT informieren.“ | Der Alarm hat niemanden erreicht. Die Meldung nennt absichtlich nicht „HälpMi“, damit Umstehende nichts merken. Der Alarm gilt als nicht zugestellt: Rufen Sie laut um Hilfe. | Admin oder IT informieren und den Code H-00 nennen. |
 | **„Keine gültige Lizenz“** | Für Ihren PC fehlt die Nutzungserlaubnis („Lizenz“). Er kann keine Alarme senden oder empfangen. | Admin informieren. Er trägt die Lizenz ein. |
 | **„Lizenz ausgeschöpft“** | Es sind mehr PCs angemeldet, als die Lizenz erlaubt. Ihr PC ist deshalb gesperrt. | Admin informieren. Er schaltet den PC frei oder besorgt eine größere Lizenz. |
 | **„Gerät deaktiviert“** | Ein Admin hat Ihren PC ausgeschaltet. | Admin informieren. Er kann den PC wieder einschalten. |
@@ -112,4 +139,10 @@ Diese Angaben dienen der Prüfung der Seite. Sie gehören nicht in die Fassung f
 | „Kein Empfänger eingestellt!“ + Hinweis | `SenderStatusTexts.NoRecipientsHeadline`, `NoRecipientsHint` |
 | „Wartung erforderlich“, Code H-00 | `SenderStatusTexts.MaintenanceHintTitle`, `MaintenanceHintText` |
 | „Keine gültige Lizenz“, „Lizenz ausgeschöpft“, „Gerät deaktiviert“ | `HaelpMi.Core/Licensing/LicenseBlockTexts.cs` |
+| Ton bei Stummschaltung: Mute aufheben, mindestens 80 % Lautstärke, Zustand zurücksetzen; alle aktiven Wiedergabegeräte; Fehler pro Gerät protokolliert, kein Gerät = kein Ton | `HaelpMi.Core/Audio/MultiDeviceAlarmPlayer.cs` (`MinimumAudibleVolume`, `PlayOnAllActiveDevicesAsync` mit `DeviceState.Active`, `PlayOnDeviceAsync`); Aufruf `AlarmFlowCoordinator.PlaySoundAsync`; Tests `tests/HaelpMi.Core.Tests/AudioTests.cs`; `docs/architektur.md` „Alarm“. Hardware-Stummschalter: im Code nicht berührt (nur Windows-Endpunkt-Mute/Lautstärke). |
+| Gesperrter PC: Anzeige nicht zugesichert (nur als Absicht dokumentiert, im Code keine Sperr-Erkennung, nicht per Test belegt); Bildschirmschoner wird beendet | `HaelpMi.Core/Interop/ScreensaverGuard.cs` (Klassenkommentar), Aufruf `AlarmPopupWindow.xaml.cs` Zeile 79; `docs/wissen/anforderungen/pflichtenheft-HälpMi.md` FR-29, FR-30 |
+| Weggeschaltete Sitzung (Benutzerwechsel): kein neues Fenster | `HaelpMi.Core/Interop/ActiveSessionDetector.cs`; `AlarmFlowCoordinator.HandleIncomingAlarmRequest` (`SuppressInactiveSession`). Niemand angemeldet: der Agent läuft im Benutzerkontext (`docs/architektur.md`, `AGENTS.md` Teil B) |
+| Wiederholung alle 5 s, höchstens 5 min, Ende bei Schwelle; Fenster geht 1 min nach dem letzten Signal zu | `HaelpMi.Core/Models/AppConstants.cs` (`AlarmRepeatInterval`, `AlarmMaxDuration`, `AlarmAutoCloseAfterLastSignal`); `HaelpMi.Core/Sending/RepeatingAlarmSession.cs`. Eine Nachlieferung nach der Rückkehr über diese Wiederholung hinaus gibt es im Code nicht. |
+| Kein Internet, nur LAN-Ports | Keine HTTP-Clients in `HaelpMi.Core`, `.Agent`, `.UI`, `.Config` (Suche nach `HttpClient`/`WebClient`/`http`); Ports `HaelpMi.Core/Models/AppConstants.cs` (51500 bis 51506); UDP-Broadcast im Subnetz `HaelpMi.Core/Networking/DiscoveryService.cs`; `docs/architektur.md` „Datenflüsse“; `docs/wissen/datenblatt-1-0-vorlage.md` Abschnitt 2.11; Update-Verteilung `docs/wissen/update-verteilung.md`; Update-Dienst „spricht nie ins Netz“ (`AGENTS.md` Teil B). Das Entwickler-Werkzeug Install-Creator (Vaultwarden) läuft nicht auf Mitarbeiter-PCs. |
+| Empfängerkreis je Gerät oder Gruppe, vom Admin festgelegt | `docs/wissen/anforderungen/pflichtenheft-HälpMi.md` FR-44; `docs/architektur.md` „Alarm“ |
 | Update-Hinweis | `docs/handbuch/nutzer-update-hinweis.md` |

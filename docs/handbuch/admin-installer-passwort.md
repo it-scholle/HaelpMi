@@ -44,6 +44,24 @@ Ein PC kann sich nicht selbst zulassen oder sperren.
 - Die Passwortdatei enthält in der ersten Zeile das Passwort und soll nur das ausführende Konto lesen dürfen. Löschen Sie sie nach dem Lauf. Das Passwort nicht mit `/PASSWORD=` übergeben: Inno Setup schreibt die Kommandozeile ins Setup-Log, dort stünde das Passwort im Klartext. Haben Sie das früher getan, löschen Sie die alten Logs (`%TEMP%\Setup Log*.txt` und Ihre `/LOG`-Dateien).
 - Exit-Code 20 bedeutet: HälpMi ist installiert, aber Schlüssel oder Ausweise fehlen. Der Grund steht im Setup-Log; meist hilft ein erneuter Lauf.
 
+## Windows-Warnung bei der Installation (SmartScreen)
+
+**Kurz:** Beim Start der Installer zeigt Windows eine Warnung, weil HälpMi 1.0 noch keine Windows-Codesignatur („Authenticode“, ein digitaler Herstellerstempel) trägt. Das ist zu erwarten. Klicken Sie nur dann auf **„Weitere Informationen“ → „Trotzdem ausführen“**, wenn Sie den Installer von Ihrem Installationspartner (dem Unternehmen, das Ihnen HälpMi eingerichtet hat) auf dem vereinbarten Weg bekommen haben. Ein signierter Installer ist für eine spätere Version geplant; einen Termin gibt es noch nicht.
+
+**Was Sie sehen:**
+- Ein blaues Fenster „Der Computer wurde durch Windows geschützt“ (SmartScreen).
+- Danach die Windows-Abfrage nach Administratorrechten mit dem Herausgeber „Unbekannt“. Bestätigen Sie sie mit „Ja“.
+- Das betrifft Admin-Installer und User-Installer. Die Warnung erscheint vor allem bei Dateien, die per Mail oder Download auf den PC gekommen sind (Windows merkt sich die Herkunft an der Datei). Bei Dateien von einem Netzlaufwerk hängt es von den Windows-Einstellungen ab.
+
+**Echtheit:** In 1.0 gibt es keine Prüfsumme und keine Signatur am Installer, mit der Sie die Datei selbst prüfen könnten. Verlassen Sie sich deshalb auf den Übergabeweg: Installer und Passwort bekommen Sie getrennt voneinander (siehe oben „Aufbewahren“). Kommt die Datei anders an, als mit Ihrem Installationspartner vereinbart, oder ist Ihnen der Absender nicht sicher, führen Sie sie nicht aus, sondern fragen Sie dort telefonisch nach. Wer in Ihrer Einrichtung die Warnung bestätigen darf, regeln Sie intern (Verwaltungs-IT bzw. IT-Sicherheit).
+
+**Updates sind etwas anderes:** Updates, die Sie im Dashboard einlesen, installiert ein PC nur, wenn sie mit dem Schlüssel des Anbieters signiert sind **und** ein Admin-PC sie freigegeben hat (siehe „Updates verteilen“). Dafür gibt es keine Windows-Warnung. Das schützt die Updates, nicht den ersten Installer.
+
+**Für die IT:**
+- Softwareverteilung: Die stille Installation (siehe unten „Stille Installation“) zeigt in der Regel keine Warnung. Erlaubt Ihre Richtlinie nur signierte Programme (z. B. AppLocker, WDAC oder eine Signaturpflicht im Verteilprogramm), lehnt sie die unsignierten Installer ab, solange es keine Signatur gibt. Die Datei lässt sich einzeln entsperren (Rechtsklick → Eigenschaften → „Zulassen“).
+- Virenscanner: Wir empfehlen eine Ausnahme für die Ordner `C:\Program Files\HaelpMi` und `C:\Program Files\HaelpMi-Update`. Netzwerkports und Firewall-Regeln stehen in `docs/betrieb.md` (Installation und Start).
+- Auch die Programmdateien in den Ordnern tragen in 1.0 keine Windows-Codesignatur.
+
 ## Ein Hinweis zum eingebauten Administratorkonto
 
 Wird HälpMi mit dem **eingebauten Windows-Administratorkonto** (Konto „Administrator“) benutzt, gibt es dort kein eingeschränktes Konto: Das Hintergrundprogramm

@@ -1,6 +1,6 @@
 # Datenblatt HälpMi 1.0 – Vorlage für die Website
 
-Stand: 2026-12-11, geschrieben nach dem Stand von `develop` v0.48.40. Die Vorlage ist ein **Entwurf**: Sie ist noch nicht
+Stand: 2026-12-11, geschrieben nach dem Stand von `develop` v0.48.46; v0.48.47 ändert nur Doku. Die Vorlage ist ein **Entwurf**: Sie ist noch nicht
 vom Repo-Owner freigegeben, und die Generalprobe der Updates unter Windows (#325) steht noch aus.
 
 Zweck: Das Datenblatt auf der Website (Seite `haelpmi-datenblatt`, Repo der Website, gepflegt von Lio) soll für HälpMi 1.0 überarbeitet
@@ -177,13 +177,14 @@ Beleg zum zweiten Satz: `docs/betrieb.md`, „Installation und Start“, dritter
 
 ### 2.10 Rechner
 
-> - Windows 11 oder Windows 10, jeweils 64 Bit. **[Versionsangabe „ab 1607“ prüfen, siehe Offene Punkte]**
+> - Windows 11 oder Windows 10, jeweils 64 Bit. Eine Mindestversion von Windows 10 nennt die Vorlage nicht (siehe Offene Punkte).
 > - .NET muss nicht extra installiert werden, HälpMi bringt alles mit.
 > - Kein Internet und kein eigener Server nötig.
 > - Für die Installation braucht man Administratorrechte. Im Alltag läuft HälpMi ohne diese Rechte.
 > - HälpMi wird immer nach `C:\Program Files\HaelpMi` installiert. Daneben legt der Installer den Ordner `C:\Program Files\HaelpMi-Update` an, der nur für das System und Administratoren zugänglich ist.
-> - Der Installer richtet den Windows-Dienst „HaelpMiUpdateService“ ein. Er startet automatisch mit Windows, läuft mit Systemrechten, installiert die freigegebenen Updates und spricht nie ins Netzwerk.
+> - Der Installer richtet den Windows-Dienst „HaelpMiUpdateService“ ein. Er ist auf automatischen Start gestellt (der Installer wartet den Start nicht ab), läuft mit Systemrechten, installiert die freigegebenen Updates und spricht nie ins Netzwerk.
 > - **Verwaltungsrechner:** Auf jedem Rechner, der das Dashboard bietet, wird der verschlüsselte Admin-Installer mit Passwort ausgeführt. Dabei legt der Administrator fest, welches Windows-Konto das Dashboard öffnen darf.
+> - Die Installer sind in 1.0 noch nicht mit einer Windows-Codesignatur versehen. Windows zeigt daher bei der Installation eine Warnung („Der Computer wurde durch Windows geschützt“, Herausgeber „Unbekannt“); sie lässt sich mit „Weitere Informationen“ → „Trotzdem ausführen“ bestätigen. Wer Software zentral verteilt oder einen Virenscanner einsetzt, richtet für `C:\Program Files\HaelpMi` und `C:\Program Files\HaelpMi-Update` bei Bedarf eine Ausnahme ein.
 > - Ausnahme: Auf Rechnern mit dem eingebauten Windows-Konto „Administrator“ läuft HälpMi nach einem Update mit erhöhten Rechten, weil es dort kein eingeschränktes Konto gibt.
 
 | Satz | Beleg |
@@ -196,6 +197,7 @@ Beleg zum zweiten Satz: `docs/betrieb.md`, „Installation und Start“, dritter
 | Ordner `HaelpMi-Update`, Zugriff nur SYSTEM und Administratoren | `docs/betrieb.md`, „Installation und Start“, dritter Punkt |
 | Dienst: Name, SYSTEM, Autostart, spricht nie ins Netz | `docs/betrieb.md` (derselbe Punkt); `docs/release-notes/1.0.0.md`, „Update-Dienst“ |
 | Admin-Installer verschlüsselt, Passwort, Windows-Konto | `docs/handbuch/admin-installer-passwort.md`, „Installieren“ Schritt 2 |
+| Installer ohne Codesignatur, Windows-Warnung | `docs/handbuch/admin-installer-passwort.md`, „Windows-Warnung bei der Installation (SmartScreen)“; `docs/release-notes/1.0.0.md`, „Bekannte Einschränkungen“ |
 | Eingebautes Administratorkonto | `docs/handbuch/admin-updates.md`, „Wenn Sie das eingebaute Administratorkonto nutzen“; `docs/release-notes/1.0.0.md`, „Bekannte Einschränkungen“ |
 
 Nicht aufgenommen, weil nicht belegt oder technisch zu tief für ein Datenblatt: die Sicherung des Update-Dienstes beim Rückweg (Details in `docs/wissen/update-dienst.md`).
@@ -278,7 +280,7 @@ Vor der Veröffentlichung klären oder bewusst als Einschränkung stehen lassen:
 1. **Platzhalter `[Kontakt Installationspartner]`:** Im Dashboard-Bereich „Updates“ ist der Kontakt des Installationspartners noch nicht hinterlegt
    (`docs/STATUS.md`, Offene Annahmen zu #321 und #324; `docs/handbuch/admin-updates.md`, letzter Absatz). Das Datenblatt nennt den Kontakt nur über den bestehenden Kontaktblock von Lio.
 2. **Prüfwörter-Liste ist Entwurf** und wartet auf die Durchsicht durch Hannes (`docs/wissen/pruefwoerter-liste.md`). Ein Release mit den Prüfwörtern darf erst nach der Freigabe erscheinen. Das Datenblatt sagt deshalb nur „sechs Prüfwörter“, nennt keine Wörter und keine Anzahl der Wörter in der Liste.
-3. **Windows-Mindestversion:** Die Website nennt „ab Version 1607“. Im Repo ist das nicht belegt; belegt ist nur „Windows 10 oder Windows 11, 64 Bit“ (`docs/release-notes/0.48.21.md`, `docs/release-notes/1.0.0.md`). Der Schutz gegen untergeschobene Verzeichnis-Umleitungen wirkt nur auf Windows 11 und Windows 10 22H2, Windows 10 ist damit nicht geprüft (`docs/release-notes/1.0.0.md`, „Systemvoraussetzungen“). Empfehlung: „ab 1607“ streichen oder durch den Repo-Owner belegen lassen.
+3. **Windows-Mindestversion:** Die Website nennt „ab Version 1607“. Das ist im Repo nicht belegt und steht deshalb **nicht** in der Vorlage; belegt ist nur „Windows 10 oder Windows 11, 64 Bit“ (`docs/release-notes/0.48.21.md`, `docs/release-notes/1.0.0.md`). Der Schutz gegen untergeschobene Verzeichnis-Umleitungen wirkt nur auf Windows 11 und Windows 10 22H2, Windows 10 ist damit nicht geprüft (`docs/release-notes/1.0.0.md`, „Systemvoraussetzungen“). Empfehlung: „ab 1607“ auf der Website streichen oder durch den Repo-Owner belegen lassen.
 4. **Generalprobe und Handtest stehen aus** (#325, `docs/STATUS.md`): Aussagen zum Rückweg, zum Dienst nach Neustart und zur Wellenverteilung sind aus Code und Handbuch belegt, aber noch nicht unter Windows in der Generalprobe bestätigt. Das Datenblatt erst nach deren Abschluss veröffentlichen.
 5. **Echte Anbieter- und Reserveschlüssel:** eingebaut sind noch Platzhalter (`docs/STATUS.md`, „Anbieter-Signatur und Update-Paket“). Ohne sie gibt es kein echtes Update; die Datenblatt-Texte zu Updates gelten erst mit dem Release.
 6. **Offene Entscheidung für Hannes – Ehrlichkeit zur Absicherung:** Abschnitt 2.12 nennt, dass Alarme in 1.0 noch nicht geprüft sind und dass der Netzverkehr unverschlüsselt ist. Der Verschlüsselungs-Satz steht schon im heutigen Datenblatt. Ob der Zusatz zu Alarmen ins Datenblatt kommt, entscheidet der Repo-Owner; er enthält absichtlich keine Termine.

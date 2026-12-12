@@ -18,10 +18,15 @@
   Die Regeln entstehen vor dem ersten Start eines HälpMi-Programms, auch bei Reparatur und
   Update. Hat jemand eine frühere Windows-Abfrage „Zugriff zulassen?“ abgebrochen, legt Windows
   Inbound-Block-Regeln „HaelpMi.Agent“ bzw. „HaelpMi.Config“ an, die die Allow-Regel schlagen.
-  Installation und Reparatur entfernen lokale Inbound-Block-Regeln, deren Programm genau
-  `HaelpMi.Agent.exe` oder `HaelpMi.Config.exe` im Programmordner ist, und schreiben jede
-  entfernte Regel als „Block-Regel entfernt: …“ ins Setup-Log. Per GPO verteilte Regeln bleiben
-  unberührt (Prüfung: `Get-NetFirewallRule -Action Block -ErrorAction SilentlyContinue`).
+  Installation und Reparatur löschen dazu mit `netsh advfirewall firewall delete rule name=all dir=in program=…`
+  alle lokalen Inbound-Regeln für genau `HaelpMi.Agent.exe` und `HaelpMi.Config.exe` im Programmordner und legen
+  danach die Allow-Regeln neu an (netsh kann nicht nach „Block“ filtern; die neue Allow-Regel gilt für alle Profile und
+  macht engere Regeln für dasselbe Programm überflüssig). Das Setup-Log nennt je Programm den Rückgabecode
+  (0 = Regeln gelöscht, 1 = keine vorhanden) und die Dauer. Per GPO verteilte Regeln, Regeln für andere Programme und
+  ausgehende Regeln bleiben unberührt (Prüfung: `Get-NetFirewallRule -Action Block -ErrorAction SilentlyContinue`).
+  Der Installer startet dafür keine PowerShell mehr; die Dauer hängt nicht mehr von WMI ab (vorher gelegentlich Minuten bis
+  zum Hänger bei „Installation wird beendet“). Jeder Hilfsaufruf des Installers außer den eigenen Programmen (netsh, sc, schtasks, icacls, taskkill, tasklist)
+  hat eine Frist (30 bis 120 s); danach steht eine WARNUNG im Setup-Log und die Installation läuft weiter.
   Wer die Firewall per GPO verwaltet und lokale Regeln nicht zulässt, gibt die beiden Programme
   oder die Ports aus `docs/architektur.md` dort frei.
 
@@ -51,6 +56,18 @@
 - Der Installer wartet den Start des Update-Dienstes nicht ab. Scheitert der Start (Windows-Fehler 1053 auf den Test-VMs), steht nur eine Warnung im Setup-Log,
   die Installation gilt als erfolgreich und Alarme laufen. Updates kommen dann erst, wenn der Dienst läuft (Neustart des PCs oder `sc start HaelpMiUpdateService`).
   Ursache offen, Folgeticket #352 (`docs/wissen/update-dienst.md`, „Offen“).
+
+## Windows-Warnung bei der Installation (SmartScreen)
+
+HälpMi 1.0 hat noch keine Windows-Codesignatur („Authenticode“); ein Zertifikat kommt später. Windows kennt den Herausgeber der Installer daher nicht. Das ist erwartet.
+Programm-Updates sind davon unabhängig durch den Schlüssel des Anbieters und die Freigabe eines Admins geschützt.
+
+- Bei der Installation kann die Meldung „Der Computer wurde durch Windows geschützt“ erscheinen, die Windows-Abfrage nennt den Herausgeber „Unbekannt“. Weg: **„Weitere Informationen“** → **„Trotzdem ausführen“**, dann die Abfrage mit „Ja“ bestätigen. Das gilt für jeden PC, auch bei der Umstellung von Hand.
+- Nur Installer vom Installationspartner auf dem vereinbarten Weg verwenden, das Passwort getrennt davon. Eine Prüfsumme zum Vergleich gibt es in 1.0 nicht; bei Zweifel zur Herkunft beim Installationspartner nachfragen.
+- Ausführlich für Admins: `docs/handbuch/admin-installer-passwort.md`. Ein Verteilprogramm mit Signaturpflicht lehnt die Installer ab, solange sie unsigniert sind.
+- Virenscanner: Für `C:\Program Files\HaelpMi` und `C:\Program Files\HaelpMi-Update` empfehlen wir eine Ausnahme.
+- Ein signierter Installer ist für eine spätere Version geplant.
+
 
 ## Konfiguration
 

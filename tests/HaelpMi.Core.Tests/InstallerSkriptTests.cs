@@ -118,19 +118,45 @@ public class InstallerSkriptTests
     }
 
     [Fact]
-    public void BlockRegeln_NurLokal_NurInboundBlock_NurDieZweiHaelpMiProgramme()
+    public void BlockRegeln_PerNetshNurInbound_NurDieZweiHaelpMiProgramme_OhnePowerShell()
     {
-        var prozedur = Prozedur(InnoCode(), "EntferneBlockRegeln");
+        var code = InnoCode();
+        var prozedur = Prozedur(code, "EntferneBlockRegeln");
+        var loeschen = Prozedur(code, "LoescheRegelnFuerProgramm");
 
-        Assert.Contains("Get-NetFirewallRule -PolicyStore PersistentStore |", prozedur);
-        Assert.Contains("$_.Direction -eq ''Inbound'' -and $_.Action -eq ''Block''", prozedur);
-        Assert.Contains("$p = @(' + PsLiteral(ExpandConstant('{app}\\{#MyAgentExeName}')) + ', ' + PsLiteral(ExpandConstant('{app}\\{#MyConfigExeName}')) + '); ", prozedur);
-        Assert.Contains("StringChangeEx(Result, '''', '''''', True);", Prozedur(InnoCode(), "PsLiteral", "function"));
-        Assert.Single(Regex.Matches(prozedur, @"\| Remove-NetFirewallRule"));
-        Assert.Contains("$_ | Remove-NetFirewallRule } } }", prozedur);
-        Assert.DoesNotContain("-like", prozedur, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("-match", prozedur, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Log('Block-Regel ' + Zeilen[I])", prozedur);
+        Assert.Contains("RunNetsh('advfirewall firewall delete rule name=all dir=in program=\"' + Programm + '\"');", loeschen);
+        Assert.Contains("LoescheRegelnFuerProgramm(ExpandConstant('{app}\\{#MyAgentExeName}'));", prozedur);
+        Assert.Contains("LoescheRegelnFuerProgramm(ExpandConstant('{app}\\{#MyConfigExeName}'));", prozedur);
+        Assert.Equal(2, Regex.Matches(prozedur, "LoescheRegelnFuerProgramm").Count);
+        Assert.DoesNotContain("powershell", prozedur + loeschen, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("NetFirewall", code);
+        Assert.DoesNotContain("dir=out", prozedur + loeschen);
+    }
+
+    /// <summary>
+    /// Ein Hilfsprogramm ohne Frist kann die Installation beliebig lange blockieren (Fehlerbild: „Installation wird beendet“ minutenlang).
+    /// Nur eigene Programme (Agent) und der Rückfall in ExecMitFrist (Pfad mit ! % ^) werden noch ohne Frist gestartet; alles andere läuft über ExecMitFrist.
+    /// </summary>
+    [Fact]
+    public void HilfsaufrufeDesInstallers_HabenEineFrist()
+    {
+        var ohneFrist = new List<string>();
+        foreach (var datei in Directory.EnumerateFiles(InstallerOrdner).Where(IstInnoSkript).Order(StringComparer.Ordinal))
+        {
+            var zeilen = File.ReadAllLines(datei);
+            for (var i = 0; i < zeilen.Length; i++)
+            {
+                var code = OhneKommentar(zeilen[i]);
+                if (Regex.IsMatch(code, @"(?<![\w.])Exec\s*\(") && code.Contains("ewWaitUntilTerminated", StringComparison.Ordinal)
+                    && !code.Contains("{#MyAgentExeName}", StringComparison.Ordinal)
+                    && !code.Contains("Exec(Programm, Parameter,", StringComparison.Ordinal))
+                {
+                    ohneFrist.Add($"{Path.GetFileName(datei)}:{i + 1}: {zeilen[i].Trim()}");
+                }
+            }
+        }
+
+        Assert.True(ohneFrist.Count == 0, "Aufruf ohne Frist; ExecMitFrist bzw. RunSystemTool verwenden:\n" + string.Join("\n", ohneFrist));
     }
 
     /// <summary>
@@ -380,56 +406,6 @@ public class InstallerSkriptTests
 
         var kommentar = zeile.IndexOf("//", StringComparison.Ordinal);
         return kommentar < 0 ? zeile : zeile[..kommentar];
-    }
-
-    /// <summary>Wertet die Bedingung aus dem Installer-Skript mit PowerShell aus (nur lesend, keine Firewall-Änderung).</summary>
-    [Theory]
-    [InlineData(@"{app}\HaelpMi.Agent.exe", true)]
-    [InlineData(@"{app}\HaelpMi.Config.exe", true)]
-    [InlineData(@"{APP}\HAELPMI.AGENT.EXE", true)]
-    [InlineData(@"%ProgramFiles%\HaelpMi\HaelpMi.Agent.exe", true)]
-    [InlineData(@"C:\Andere\HaelpMi.Agent.exe", false)]
-    [InlineData(@"{app}\Unter\HaelpMi.Agent.exe", false)]
-    [InlineData(@"{app}\HaelpMi.Agent.exe.alt", false)]
-    [InlineData(@"{app}\HaelpMi.UpdateService.exe", false)]
-    [InlineData(@"{app}", false)]
-    [InlineData("Any", false)]
-    [InlineData("", false)]
-    public void BlockRegel_Pfadfilter(string programm, bool entfernen)
-    {
-        var prozedur = Prozedur(InnoCode(), "EntferneBlockRegeln");
-        const string Anfang = "if (";
-        const string Ende = ") { ''entfernt: ''";
-        var ende = prozedur.IndexOf(Ende, StringComparison.Ordinal);
-        Assert.True(ende > 0, "Bedingung vor ''entfernt: '' nicht gefunden - Test an das Skript anpassen.");
-        var anfang = prozedur.LastIndexOf(Anfang, ende, StringComparison.Ordinal) + Anfang.Length;
-        var bedingung = prozedur[anfang..ende].Replace("''", "'", StringComparison.Ordinal);
-
-        var app = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "HaelpMi");
-        var kandidat = programm.Replace("{app}", app, StringComparison.Ordinal).Replace("{APP}", app.ToUpperInvariant(), StringComparison.Ordinal);
-        var skript =
-            $"$p = @('{app}\\HaelpMi.Agent.exe', '{app}\\HaelpMi.Config.exe'); " +
-            $"$a = [pscustomobject]@{{ Program = '{kandidat}' }}; " +
-            $"if ({bedingung}) {{ 'ja' }} else {{ 'nein' }}";
-
-        Assert.Equal(entfernen ? "ja" : "nein", PowerShell(skript));
-    }
-
-    private static string PowerShell(string skript)
-    {
-        var start = new System.Diagnostics.ProcessStartInfo("powershell.exe",
-            "-NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(skript)))
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        using var p = System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException("powershell.exe ließ sich nicht starten.");
-        var fehler = p.StandardError.ReadToEndAsync();
-        var ausgabe = p.StandardOutput.ReadToEnd();
-        p.WaitForExit();
-        Assert.True(p.ExitCode == 0, $"PowerShell endete mit {p.ExitCode}: {fehler.Result}");
-        return ausgabe.Trim();
     }
 
     /// <summary>Der [Code]-Teil der Installer: Common plus die gemeinsamen Bausteine aus HaelpMiGemeinsam.iss.inc.</summary>

@@ -798,7 +798,7 @@ public sealed class DiscoveryService : IAsyncDisposable
                         known.FirstSeenUtc,
                         signiert is null ? known.Override : null, signiert is null ? known.OverrideSetAtUtc : null,
                         signiert is null && known.RemovedSetAtUtc is not null ? known.Removed : null, signiert is null ? known.RemovedSetAtUtc : null);
-                    DeviceStore.Upsert(devices, known.DeviceId, knownInfo, DateTimeOffset.UtcNow);
+                    DeviceStore.Upsert(devices, known.DeviceId, knownInfo, DateTimeOffset.UtcNow, heardOnly: true);
                 }
             }
 
