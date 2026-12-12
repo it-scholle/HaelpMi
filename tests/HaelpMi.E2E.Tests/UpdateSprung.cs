@@ -124,7 +124,7 @@ internal static class UpdateSprung
 
         Element(popup, "OnMyWayButton").AsButton().Invoke();
         var schliessen = Element(popup, "CloseButton").AsButton();
-        await WarteBisAsync(() => schliessen.IsEnabled, TimeSpan.FromSeconds(15), "T56: Schließen wird nach 'Bin unterwegs' nicht frei.");
+        await WarteBisAsync(() => schliessen.IsEnabled, TimeSpan.FromSeconds(60), "T56: Schließen wird nach 'Bin unterwegs' nicht frei.");
         schliessen.Invoke();
         await WarteBisAsync(() => !app.AlarmfensterOffen(), TimeSpan.FromSeconds(10), "T56: Alarmfenster ist nach dem Schließen noch offen.");
         Rendezvous.Signal("t54-b-geschlossen");

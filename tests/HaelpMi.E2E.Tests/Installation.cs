@@ -464,7 +464,8 @@ internal static class Installation
             $"$p = @({liste}); " +
             "Get-NetFirewallRule -PolicyStore ActiveStore | Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' } | ForEach-Object { " +
             "$a = $_ | Get-NetFirewallApplicationFilter; " +
-            "if ($p -contains [Environment]::ExpandEnvironmentVariables([string]$a.Program)) { '{0}|{1}|{2}' -f $_.DisplayName, $_.Profile, $a.Program } }");
+            "if ($p -contains [Environment]::ExpandEnvironmentVariables([string]$a.Program)) { '{0}|{1}|{2}' -f $_.DisplayName, $_.Profile, $a.Program } }",
+            TimeSpan.FromMinutes(4)); // Die Abfrage aller Firewall-Regeln brauchte auf den Test-VMs unter Last mehr als 60 s.
     }
 
     /// <summary>

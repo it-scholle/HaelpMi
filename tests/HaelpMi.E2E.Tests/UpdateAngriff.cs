@@ -57,11 +57,13 @@ internal static class UpdateAngriff
         }
     }
 
-    private static async Task PruefeUnveraendertAsync(ServiceStatus vorher, string was)
+    /// <param name="freigabeDarfSteigen">Der Test hat dem Dienst eine echte, höhere Freigabe vorgelegt; der Dienst merkt sich deren Nummer, auch wenn er das Paket ablehnt.</param>
+    private static async Task PruefeUnveraendertAsync(ServiceStatus vorher, string was, bool freigabeDarfSteigen = false)
     {
         var jetzt = await UpdateKette.DienstStatusAsync();
         Assert.True(jetzt.UpdatePhase is null && jetzt.InstalledVersion == vorher.InstalledVersion
-                    && jetzt.ApprovalEpoch == vorher.ApprovalEpoch && jetzt.ApprovalNumber == vorher.ApprovalNumber
+                    && jetzt.ApprovalEpoch == vorher.ApprovalEpoch
+                    && (freigabeDarfSteigen ? jetzt.ApprovalNumber >= vorher.ApprovalNumber : jetzt.ApprovalNumber == vorher.ApprovalNumber)
                     && jetzt.TrustListNumber == vorher.TrustListNumber && jetzt.FailedVersions.SequenceEqual(vorher.FailedVersions),
             $"{was}: Der Zustand des Dienstes hat sich verändert (vorher {vorher.InstalledVersion}/{vorher.ApprovalNumber}/{vorher.TrustListNumber}, jetzt {jetzt.InstalledVersion}/{jetzt.ApprovalNumber}/{jetzt.TrustListNumber}, Phase {jetzt.UpdatePhase}).");
         Assert.Equal(vorher.InstalledVersion, UpdateKette.InstallierteVersion());
@@ -105,7 +107,7 @@ internal static class UpdateAngriff
         await LehntAbAsync("Echt, aber ohne Freigabe", LiesBytes(sprung.Manifest), Muell, "freigabe:", nichtGrund: "manifest:");
         // Eine echte, aber andere Freigabe (die der Verteilung von T49) deckt dieses Paket nicht ab.
         await LehntAbAsync("Echt, mit Freigabe eines anderen Pakets", LiesBytes(sprung.Manifest), aktuelleFreigabe, "freigabe:PaketNichtFreigegeben");
-        await PruefeUnveraendertAsync(vorher, "T58");
+        await PruefeUnveraendertAsync(vorher, "T58", freigabeDarfSteigen: true);
     }
 
     /// <summary>T59: Alte Version, gleiche Version, umbenannte Altversion. Gegenprobe: ein neueres Paket kommt an der Versionsprüfung vorbei (und scheitert erst an der fehlenden Freigabe).</summary>

@@ -468,7 +468,7 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
     /// </summary>
     public async Task PublishPendingResultAsync(CancellationToken ct)
     {
-        if (await d.Service.GetStatusAsync(ct) is not { LastResult: { } result })
+        if (await d.Service.GetStatusAsync(ct) is not { LastResult: { } result } status)
         {
             return;
         }
@@ -476,6 +476,7 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         var key = $"{result.Version}|{result.Time:O}";
         if (ReadReportedKey() == key)
         {
+            BetriebsLog.Info("Update", $"Kein neues Ergebnis zu melden (letztes Ergebnis des Dienstes: Version {result.Version}, installiert: {status.InstalledVersion}).");
             return;
         }
 
