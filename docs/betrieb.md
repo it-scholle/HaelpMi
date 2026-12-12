@@ -26,7 +26,14 @@
   ausgehende Regeln bleiben unberührt (Prüfung: `Get-NetFirewallRule -Action Block -ErrorAction SilentlyContinue`).
   Der Installer startet dafür keine PowerShell mehr; die Dauer hängt nicht mehr von WMI ab (vorher gelegentlich Minuten bis
   zum Hänger bei „Installation wird beendet“). Jeder Hilfsaufruf des Installers außer den eigenen Programmen (netsh, sc, schtasks, icacls, taskkill, tasklist)
-  hat eine Frist (30 bis 120 s); danach steht eine WARNUNG im Setup-Log und die Installation läuft weiter.
+  hat eine Frist (30 bis 120 s); danach steht eine WARNUNG im Setup-Log und die Installation läuft weiter. Ein Aufruf, der die Frist
+  überschreitet, wird nicht beendet (ein in RPC/Firewall-Dienst hängender Prozess lässt sich nicht beenden), sondern abandoniert.
+  Antwortet die Windows-Firewall nicht (erster netsh-Aufruf läuft in die Frist), überspringt der Installer alle weiteren
+  Firewall-Aufrufe, endet mit Code 0 und schreibt „WARNUNG: Windows-Firewall antwortet nicht; Regeln wurden nicht angelegt/aufgeräumt …“
+  ins Setup-Log (bei sichtbarer Installation zusätzlich auf die Abschlussseite). Abhilfe: Dienst „Windows-Firewall“ (MpsSvc) und
+  „Basisfiltermodul“ (BFE) prüfen, dann den Installer erneut ausführen (Reparatur); er legt die Regeln an. Das Überspringen ist bewusst
+  fail-open: Fehlt die Allow-Regel, fragt Windows beim ersten Start selbst oder Alarme kommen nicht an. Programmordner-Rechte (icacls),
+  Ausweise und Schlüssel bleiben fail-closed. Hinweis: Weder Agent noch Dashboard melden bisher „Firewall-Regel fehlt“.
   Wer die Firewall per GPO verwaltet und lokale Regeln nicht zulässt, gibt die beiden Programme
   oder die Ports aus `docs/architektur.md` dort frei.
 
