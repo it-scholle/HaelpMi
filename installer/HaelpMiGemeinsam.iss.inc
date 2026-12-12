@@ -88,6 +88,9 @@ begin
   end;
 end;
 
+function GetTickCount(): Cardinal;
+  external 'GetTickCount@kernel32.dll stdcall';
+
 var
   ExecZaehler: Integer;
   ExecDauerMs: Integer;
