@@ -135,7 +135,7 @@ public class InstallerSkriptTests
 
     /// <summary>
     /// Ein Hilfsprogramm ohne Frist kann die Installation beliebig lange blockieren (Fehlerbild: „Installation wird beendet“ minutenlang).
-    /// Nur eigene Programme (Agent) werden noch ohne Frist gestartet; alles andere läuft über ExecMitFrist.
+    /// Nur eigene Programme (Agent) und der Rückfall in ExecMitFrist (Pfad mit ! % ^) werden noch ohne Frist gestartet; alles andere läuft über ExecMitFrist.
     /// </summary>
     [Fact]
     public void HilfsaufrufeDesInstallers_HabenEineFrist()
@@ -148,7 +148,8 @@ public class InstallerSkriptTests
             {
                 var code = OhneKommentar(zeilen[i]);
                 if (Regex.IsMatch(code, @"(?<![\w.])Exec\s*\(") && code.Contains("ewWaitUntilTerminated", StringComparison.Ordinal)
-                    && !code.Contains("{#MyAgentExeName}", StringComparison.Ordinal))
+                    && !code.Contains("{#MyAgentExeName}", StringComparison.Ordinal)
+                    && !code.Contains("Exec(Programm, Parameter,", StringComparison.Ordinal))
                 {
                     ohneFrist.Add($"{Path.GetFileName(datei)}:{i + 1}: {zeilen[i].Trim()}");
                 }
