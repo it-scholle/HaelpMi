@@ -52,6 +52,18 @@
   die Installation gilt als erfolgreich und Alarme laufen. Updates kommen dann erst, wenn der Dienst läuft (Neustart des PCs oder `sc start HaelpMiUpdateService`).
   Ursache offen, Folgeticket #352 (`docs/wissen/update-dienst.md`, „Offen“).
 
+## Windows-Warnung bei der Installation (SmartScreen)
+
+HälpMi 1.0 hat noch keine Windows-Codesignatur („Authenticode“); ein Zertifikat kommt später. Windows kennt den Herausgeber der Installer daher nicht. Das ist erwartet.
+Programm-Updates sind davon unabhängig durch den Schlüssel des Anbieters und die Freigabe eines Admins geschützt.
+
+- Bei der Installation kann die Meldung „Der Computer wurde durch Windows geschützt“ erscheinen, die Windows-Abfrage nennt den Herausgeber „Unbekannt“. Weg: **„Weitere Informationen“** → **„Trotzdem ausführen“**, dann die Abfrage mit „Ja“ bestätigen. Das gilt für jeden PC, auch bei der Umstellung von Hand.
+- Nur Installer vom Installationspartner auf dem vereinbarten Weg verwenden, das Passwort getrennt davon. Eine Prüfsumme zum Vergleich gibt es in 1.0 nicht; bei Zweifel zur Herkunft beim Installationspartner nachfragen.
+- Ausführlich für Admins: `docs/handbuch/admin-installer-passwort.md`. Ein Verteilprogramm mit Signaturpflicht lehnt die Installer ab, solange sie unsigniert sind.
+- Virenscanner: Für `C:\Program Files\HaelpMi` und `C:\Program Files\HaelpMi-Update` empfehlen wir eine Ausnahme.
+- Ein signierter Installer ist für eine spätere Version geplant.
+
+
 ## Konfiguration
 
 - Gerätezustand und synchronisierte Konfiguration: `%ProgramData%\HaelpMi` (Dateien siehe
