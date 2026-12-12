@@ -64,7 +64,7 @@ var
   Ausgabe: String;
   ResultCode: Integer;
 begin
-  if ExecMitFrist(ExpandConstant('{sys}\') + Programm, Parameter, 'Diagnose ' + Programm, 30, True, Ausgabe, ResultCode) then
+  if ExecMitFrist(ExpandConstant('{sys}\') + Programm, Parameter, 'Diagnose ' + Programm, 30, Ausgabe, ResultCode) then
     LogUninstallDiagnostics(Programm + ' ' + Parameter + ' -> ' + IntToStr(ResultCode) + ': ' + Ausgabe)
   else
     LogUninstallDiagnostics('WARNUNG: ' + Programm + ' ' + Parameter + ' nicht fertig geworden');
@@ -123,7 +123,7 @@ begin
     // erzwingt genau die Reihenfolge "erst melden, dann killen". Best-effort: ein
     // Fehlschlag (z. B. kein Netz mehr) darf die eigentliche Deinstallation nicht
     // aufhalten - Exec liefert dafür ohnehin nur einen Ergebniscode, kein Abbruch.
-    ExecMitFrist(ExpandConstant('{app}\{#MyAgentExeName}'), '--notify-uninstall', 'Deinstallation melden', 30, True, Ausgabe, ResultCode);
+    ExecMitFrist(ExpandConstant('{app}\{#MyAgentExeName}'), '--notify-uninstall', 'Deinstallation melden', 30, Ausgabe, ResultCode);
 
     // Bugfix 06.08.2026 ("Uninstall entfernt Programm-Ordner nicht", Fehlerbericht): hier
     // stand bisher NUR der Agent-Kill - HaelpMi.Config.exe (Dashboard/Konfigurationsfenster,
