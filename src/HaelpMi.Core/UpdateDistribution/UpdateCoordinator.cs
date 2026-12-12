@@ -167,6 +167,12 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
             await PublishPendingResultAsync(ct);
             var result = await RunCoreAsync(ct);
             LogStep(result);
+            if (_resultRecheckDue)
+            {
+                // Ein späterer Recheck aus RunCoreAsync ersetzt den Timer; der kürzere gilt, die Welle plant sich beim nächsten Lauf neu.
+                d.ScheduleRecheck(ResultRecheckAfter);
+            }
+
             _waiting = result.Step is RunStep.WaitingForWave or RunStep.WaitingForAlarmEnd or RunStep.Postponed or RunStep.NoticeShown
                 or RunStep.NoSource or RunStep.ServiceRefused;
             return result;
@@ -180,6 +186,7 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
     private static readonly TimeSpan ResultRecheckAfter = TimeSpan.FromSeconds(15);
     private const int MaxResultRechecks = 8;
     private int _resultRechecks;
+    private bool _resultRecheckDue;
 
     // Ohne diese Zeile ist nicht erkennbar, auf welchen PC ein wartender PC in der Welle wartet.
     private void LogWaveWait(string version)
@@ -489,10 +496,19 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
 
         // Bei einem zweistufigen Update (Brückenversion, dann Nachfolger) startet der neue Agent, bevor der Dienst das Ergebnis der letzten
         // Stufe geschrieben hat; ohne weiteren Anlass bliebe die Meldung aus und die übrigen PCs warteten in der Welle auf diesen PC.
+        _resultRecheckDue = false;
         if (status.InstalledVersion is { } installed && UpdateApproval.IsVersion(installed)
-            && VersionComparer.Instance.Compare(result.Version, installed) < 0 && _resultRechecks++ < MaxResultRechecks)
+            && VersionComparer.Instance.Compare(result.Version, installed) < 0)
         {
-            d.ScheduleRecheck(ResultRecheckAfter);
+            if (_resultRechecks++ < MaxResultRechecks)
+            {
+                _resultRecheckDue = true;
+                d.ScheduleRecheck(ResultRecheckAfter);
+            }
+        }
+        else
+        {
+            _resultRechecks = 0;
         }
 
         var key = $"{result.Version}|{result.Time:O}";
