@@ -160,6 +160,44 @@ public class InstallerSkriptTests
     }
 
     /// <summary>
+    /// Ein netsh, das im Firewall-Dienst hängt, lässt sich nicht beenden. Die Frist-Funktion darf deshalb in ihrer Warteschleife
+    /// keinen weiteren Prozess starten oder abwarten (kein taskkill/tasklist), muss nach der Uhr zählen und nach Fristablauf abandonieren.
+    /// </summary>
+    [Fact]
+    public void ExecMitFrist_WartetNurPerUhrUndDatei_UndAbandoniertBeiFristablauf()
+    {
+        var prozedur = Prozedur(InnoCode(), "ExecMitFrist", "function");
+
+        Assert.DoesNotContain("taskkill", prozedur, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("tasklist", prozedur, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("GetTickCount()", prozedur);
+        Assert.Contains("LetzterAufrufAbgelaufen := True;", prozedur);
+        Assert.DoesNotContain("Runden", prozedur);
+        Assert.Single(Regex.Matches(prozedur, @"ewNoWait"));
+        Assert.Single(Regex.Matches(prozedur, @"(?<![\w.])Exec\s*\(\s*ExpandConstant\('\{sys\}\\cmd\.exe'\)"));
+    }
+
+    /// <summary>
+    /// Antwortet die Firewall nicht, wird nach dem ersten Fristablauf kein weiterer netsh gestartet (fail-open nur hier);
+    /// Rechte, Ausweise und Schlüssel hängen nicht an der Variable.
+    /// </summary>
+    [Fact]
+    public void Firewall_NachErstemFristablauf_WerdenWeitereNetshAufrufeUebersprungen()
+    {
+        var code = InnoCode();
+        var netsh = Prozedur(code, "RunNetsh");
+        Assert.Contains("if FirewallAntwortetNicht then", netsh);
+        Assert.Contains("FirewallAntwortetNicht := True;", netsh);
+        Assert.Contains("Windows-Firewall antwortet nicht; Regeln wurden nicht angelegt/aufgeräumt; bitte Dienst Windows-Firewall prüfen und den Installer im Reparaturmodus erneut ausführen", code);
+
+        var aufraeumen = Prozedur(code, "EntferneBlockRegeln");
+        Assert.Contains("if FirewallAntwortetNicht then", aufraeumen);
+
+        foreach (var sicher in new[] { "SetzeOrdnerrechte", "RunIcacls", "PruefeVorhandenenOrdner" })
+            Assert.DoesNotContain("FirewallAntwortetNicht", Prozedur(code, sicher, sicher == "PruefeVorhandenenOrdner" ? "function" : "procedure"));
+    }
+
+    /// <summary>
     /// MsgBox und TaskDialogMsgBox erscheinen auch bei /VERYSILENT /SUPPRESSMSGBOXES; eine Softwareverteilung wartet dann
     /// ewig auf OK. Nur die Suppressible-Varianten antworten im stillen Lauf selbst mit ihrer Standardantwort.
     /// </summary>

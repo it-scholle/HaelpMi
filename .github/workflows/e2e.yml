@@ -375,6 +375,12 @@ jobs:
           if-no-files-found: error
           retention-days: 3
           compression-level: 0
+      # Die Test-VMs haben kein Checkout; die Diagnose-Skripte reisen mit den Tests.
+      - name: VM-Diagnose-Skripte beilegen
+        run: |
+          $ziel = 'tests/HaelpMi.E2E.Tests/bin/Release/net10.0-windows/vm-skripte'
+          New-Item -ItemType Directory -Force -Path $ziel | Out-Null
+          Copy-Item ci/e2e/vm-health-check.ps1, ci/e2e/install-watchdog.ps1 $ziel
       - uses: actions/upload-artifact@v4
         if: steps.lauf.outputs.produkt_ref == ''
         with:
@@ -454,6 +460,13 @@ jobs:
                   -Program (Join-Path $env:ProgramFiles "HaelpMi\HaelpMi.$p.exe") | Out-Null
           }
           "### Testvorbereitung`n`n- Firewall-Freigabe (Umgehung für Altstände) für Agent und Konfiguration angelegt" >> $env:GITHUB_STEP_SUMMARY
+      # Nur lesen: Zustand der VM vor dem ersten Installer (Firewall-Dienste, Zeitmessung, Ereignisse); ändert keine Einstellung.
+      - name: VM-Gesundheits-Check (nur lesen)
+        continue-on-error: true
+        run: |
+          $out = Join-Path $env:HAELPMI_E2E_DIR 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-health-check.ps1" -OutFile (Join-Path $out "vm-gesundheit-$($env:GERAET.ToLower()).txt")
       # Tests mit Trait Teil laufen nur, wenn alle beteiligten Geräte im Lauf sind.
       # Negativtest: Testfehler beenden den Job nicht, das Urteil fällt der Job auswertung aus trx und Exit-Code.
       - name: E2E-Tests
@@ -468,9 +481,17 @@ jobs:
               $filter += "&($env:E2E_FILTER)"
           }
           "Filter: $filter"
+          # Wächter (nur lesen): sichert Prozessbaum, Log-Ende und Ereignisse, wenn ein Installer nach 3 min noch läuft.
+          $out = Join-Path $env:HAELPMI_E2E_DIR 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $stop = Join-Path $out 'watchdog.stop'
+          Remove-Item -LiteralPath $stop -Force -ErrorAction SilentlyContinue
+          $wd = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$env:HAELPMI_E2E_DIR\tests\vm-skripte\install-watchdog.ps1`"", '-OutDir', "`"$out`"", '-StopFile', "`"$stop`""
           dotnet test "$env:HAELPMI_E2E_DIR\tests\HaelpMi.E2E.Tests.dll" --filter $filter `
               --logger "trx;LogFileName=e2e-$env:GERAET.trx" --results-directory "$env:HAELPMI_E2E_DIR\out\trx"
           $code = $LASTEXITCODE
+          Set-Content -LiteralPath $stop -Value ''
+          $wd | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path "$env:HAELPMI_E2E_DIR\out" | Out-Null
           Set-Content -LiteralPath "$env:HAELPMI_E2E_DIR\out\dotnet-test-exitcode.txt" -Value $code
           if ($env:E2E_ERWARTUNG -eq 'negativ') {

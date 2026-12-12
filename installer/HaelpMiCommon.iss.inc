@@ -523,6 +523,9 @@ begin
     ForegroundedOnce := True;
     SetForegroundWindow(WizardForm.Handle);
   end;
+  // Der Installer endet auch ohne Firewall-Regeln mit Rückgabecode 0; die Abschlussseite sagt, was zu tun ist. Still steht es nur im Setup-Log.
+  if (CurPageID = wpFinished) and FirewallAntwortetNicht then
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 + 'Hinweis: ' + FirewallHinweis() + '.';
 end;
 
 // Bei Update/Reparatur (settings.json existiert schon) nie erneut fragen - siehe Kommentar
