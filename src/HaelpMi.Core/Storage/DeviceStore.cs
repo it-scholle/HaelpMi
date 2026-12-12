@@ -68,7 +68,9 @@ public sealed class DeviceStore
     /// change doesn't create a duplicate row and doesn't touch Favorite/Notified/Note.
     /// Returns the updated list; caller is responsible for persisting it.
     /// </summary>
-    public static List<DeviceEntry> Upsert(List<DeviceEntry> devices, Guid deviceId, DeviceUpsertInfo info, DateTimeOffset seenAtUtc)
+    /// <param name="heardOnly">Das Gerät wurde nur von einem Dritten genannt (Gossip), nicht selbst gehört: <see cref="DeviceEntry.LastSeenUtc"/>
+    /// bleibt unverändert (bei neuen Einträgen leer). Sonst gälte ein ausgeschalteter PC in der Update-Welle als aktiv.</param>
+    public static List<DeviceEntry> Upsert(List<DeviceEntry> devices, Guid deviceId, DeviceUpsertInfo info, DateTimeOffset seenAtUtc, bool heardOnly = false)
     {
         var existing = devices.FirstOrDefault(d => d.DeviceId == deviceId);
         if (existing is null)
@@ -84,7 +86,7 @@ public sealed class DeviceStore
                 IsRemoteSession = info.IsRemoteSession,
                 IpAddress = info.IpAddress,
                 TcpPort = info.TcpPort,
-                LastSeenUtc = seenAtUtc,
+                LastSeenUtc = heardOnly ? default : seenAtUtc,
                 FirstSeenUtc = info.FirstSeenUtc ?? seenAtUtc,
                 IsNew = true,
                 LicenseOverride = info.Override ?? LicenseOverride.None,
@@ -109,7 +111,11 @@ public sealed class DeviceStore
 
             existing.IpAddress = info.IpAddress;
             existing.TcpPort = info.TcpPort;
-            existing.LastSeenUtc = seenAtUtc;
+            if (!heardOnly)
+            {
+                existing.LastSeenUtc = seenAtUtc;
+            }
+
             // FirstSeenUtc nur nach UNTEN korrigieren, nie nach oben: eine dritte Quelle
             // (Gossip) kann einen echten, früheren Zeitpunkt nachliefern als die bisher
             // gespeicherte Schätzung (z. B. lokaler Empfangszeitpunkt-Fallback beim

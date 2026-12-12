@@ -113,6 +113,29 @@ public class StorageTests
         new(computerName, user, roomName, roomNumber, Role.User, false, ip, AppConstants.AlarmTcpPort, null);
 
     [Fact]
+    public void Upsert_NurVomHoerensagen_LaesstZuletztGesehenUnveraendert()
+    {
+        var devices = new List<DeviceEntry>();
+        var deviceId = Guid.NewGuid();
+        var gesehen = DateTimeOffset.UtcNow.AddHours(-3);
+        DeviceStore.Upsert(devices, deviceId, MakeInfo("PC-217", "Herr Novak", "Zimmer", "108", "192.168.1.50"), gesehen);
+
+        DeviceStore.Upsert(devices, deviceId, MakeInfo("PC-217", "Herr Novak", "Zimmer", "108", "192.168.1.50"), DateTimeOffset.UtcNow, heardOnly: true);
+
+        Assert.Equal(gesehen, devices[0].LastSeenUtc);
+    }
+
+    [Fact]
+    public void Upsert_NeuesGeraetNurVomHoerensagen_HatKeinZuletztGesehen()
+    {
+        var devices = new List<DeviceEntry>();
+
+        DeviceStore.Upsert(devices, Guid.NewGuid(), MakeInfo("PC-217", "Herr Novak", "Zimmer", "108", "192.168.1.50"), DateTimeOffset.UtcNow, heardOnly: true);
+
+        Assert.Equal(default, devices[0].LastSeenUtc);
+    }
+
+    [Fact]
     public void Upsert_AddsNewDevice_MarkedAsNew()
     {
         var devices = new List<DeviceEntry>();
