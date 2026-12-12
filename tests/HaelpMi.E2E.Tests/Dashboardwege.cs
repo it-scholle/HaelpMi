@@ -335,8 +335,20 @@ internal static class Dashboardwege
 
         await Rendezvous.WaitForAsync("t37-markiert-2", ZweiGeraete.SchrittTimeout);
         hinweis = app.WarteAuf(() => app.FindeToast("DeviceRemovedToastWindow"), "Hinweis „Jetzt deinstallieren“ nach erneuter Markierung", TimeSpan.FromMinutes(2));
+        // T64: Die Deinstallation trifft einen PC, der sich selbst aktualisiert hat, mit laufendem Agent und Update-Dienst.
+        var nachUpdate = UpdateKette.Moeglich && Rendezvous.Existiert("t52-ziel");
+        if (nachUpdate)
+        {
+            await UpdateKette.PruefeVorDeinstallationNachUpdateAsync();
+        }
+
         Element(hinweis, "UninstallButton").AsButton().Invoke();
         await Installerwege.DeinstallierenLaeuftAsync("C", "t37", datenEntfernen: true);
+        if (nachUpdate)
+        {
+            UpdateKette.PruefeNachDeinstallationNachUpdate();
+        }
+
         Rendezvous.Signal("t37-c-deinstalliert");
     }
 

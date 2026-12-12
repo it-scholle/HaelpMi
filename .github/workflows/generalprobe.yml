@@ -1,0 +1,88 @@
+name: Generalprobe
+run-name: "Generalprobe ${{ inputs.stand || github.ref_name }}"
+
+# Automatisierte Generalprobe der Update-Kette 0.46.1 -> 1.0.0 -> 1.0.1 (#325, AP 8) auf den E2E-VMs.
+# Dokumentation und Abgrenzung zum Handtest: docs/handbuch/entwickler-generalprobe-1.0.md.
+# Läuft nur per workflow_dispatch und nur aus diesem Repo; GitHub startet Workflows nur, wenn die Datei im Default-Branch liegt.
+on:
+  workflow_dispatch:
+    inputs:
+      stand:
+        description: 'Branch, Tag oder SHA, der als 1.0.0 geprüft wird (Tests und Installer kommen von diesem Stand)'
+        type: string
+        default: 'develop'
+      vms:
+        description: 'Test-VMs der Stufe 1, kommagetrennt (T42 braucht a und b)'
+        type: string
+        default: 'a,b'
+
+permissions:
+  contents: read
+  actions: write
+
+# Dieselbe Umgebung wie e2e.yml: ein Lauf zur Zeit, nie abbrechen, sonst bleiben die VMs an.
+concurrency:
+  group: generalprobe-pve-nzxt
+  cancel-in-progress: false
+
+jobs:
+  stufe-1-migration:
+    name: Stufe 1 - 0.46.1 nach 1.0.0 (T42)
+    if: github.repository == 'it-scholle/HaelpMi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STAND: ${{ inputs.stand }}
+      VMS: ${{ inputs.vms }}
+    steps:
+      - name: E2E-Lauf Migration starten und abwarten
+        run: |
+          # Eingaben nur als Umgebungsvariablen, nie in das Skript einsetzen.
+          if [[ ! "$STAND" =~ ^[A-Za-z0-9._/-]+$ || ! "$VMS" =~ ^[a-c](,[a-c])*$ ]]; then
+              echo "::error::Ungültige Eingabe für stand oder vms."
+              exit 1
+          fi
+          gh workflow run e2e.yml --repo "$GITHUB_REPOSITORY" --ref "$STAND" -f vms="$VMS" -f filter='Bereich=Migration'
+          # Der Lauf erscheint erst nach einigen Sekunden in der Liste.
+          sleep 20
+          lauf="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow e2e.yml --event workflow_dispatch --branch "$STAND" --limit 1 --json databaseId --jq '.[0].databaseId')"
+          [[ -n "$lauf" ]] || { echo "::error::Kein E2E-Lauf gefunden."; exit 1; }
+          echo "E2E-Lauf: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$lauf" >> "$GITHUB_STEP_SUMMARY"
+          gh run watch "$lauf" --repo "$GITHUB_REPOSITORY" --exit-status
+
+  # Stufen 2 und 3: Der volle E2E-Lauf auf a,b,c enthält Auto-Update, Brücke, Rückweg, Angriffe und die Deinstallation danach
+  # (T49 bis T64, docs/wissen/test-strategie.md Abschnitt H). Die Pakete baut e2e.yml mit Wegwerf-Anbieterschlüsseln, es gibt kein Secret.
+  stufen-2-und-3:
+    name: Stufen 2 und 3 - Auto-Update, Zusatzläufe, Angriffe (T49 bis T64)
+    needs: stufe-1-migration
+    if: github.repository == 'it-scholle/HaelpMi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STAND: ${{ inputs.stand }}
+    steps:
+      - name: Voller E2E-Lauf auf a,b,c starten und abwarten
+        run: |
+          if [[ ! "$STAND" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+              echo "::error::Ungültige Eingabe für stand."
+              exit 1
+          fi
+          vorher="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow e2e.yml --event workflow_dispatch --branch "$STAND" --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
+          gh workflow run e2e.yml --repo "$GITHUB_REPOSITORY" --ref "$STAND" -f vms='a,b,c'
+          lauf="$vorher"
+          for _ in $(seq 1 12); do
+              sleep 10
+              lauf="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow e2e.yml --event workflow_dispatch --branch "$STAND" --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
+              [[ "$lauf" != "$vorher" ]] && break
+          done
+          [[ "$lauf" != "$vorher" ]] || { echo "::error::Der neue E2E-Lauf erscheint nicht in der Liste."; exit 1; }
+          echo "E2E-Lauf Stufen 2 und 3: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$lauf" >> "$GITHUB_STEP_SUMMARY"
+          gh run watch "$lauf" --repo "$GITHUB_REPOSITORY" --exit-status

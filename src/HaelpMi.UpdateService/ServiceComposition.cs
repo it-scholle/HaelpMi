@@ -53,6 +53,7 @@ internal sealed class ServiceComposition
         {
             if (!Directory.Exists(folder))
             {
+                Log.Error("Start", $"Der Ordner {folder} fehlt, Updates werden verweigert.");
                 return "Programmordner";
             }
 
@@ -73,7 +74,7 @@ internal sealed class ServiceComposition
         new(Paths.TrustListFile, Path.Combine(Paths.ProgramFolder, "vertrauensliste.bin"), anchor);
 
     public UpdateChecker CreateChecker(TrustListStore trustList, Vertrauensanker? anchor, TimeProvider clock) =>
-        new(trustList.Current, () => ReadDevice(anchor), State, new FreshnessVerifier(clock, TimeSpan.FromSeconds(60)), Audit, Anbieterschluesselsatz.Eingebaut);
+        new(trustList.Current, () => ReadDevice(anchor), State, new FreshnessVerifier(clock, TimeSpan.FromSeconds(60)), Audit, UpdateDeviceReader.ReadProviderKeys(Paths));
 
     public string InstalledVersion() => RegistryBackup.ReadDisplayVersion() ?? "0.0.0";
 

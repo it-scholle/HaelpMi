@@ -72,6 +72,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         Directory.CreateDirectory(_folder);
         var self = deps.Settings().DeviceId;
         var audit = new DelegateUpdateAudit(deps.Audit);
+        var providerKeys = Anbieterschluesselsatz.Fuer(deps.Deployment.IsTestInstaller, deps.Deployment.TestAnbieterSchluessel);
         var storage = new WindowsSchluesselverwaltung();
         var ausweise = new Ausweisablage(AppContext.BaseDirectory);
         Ausweis? Device() => ausweise.Lade(Schluesselzweck.Geraet);
@@ -83,7 +84,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
             () => anchor, () => ausweise.LadeVertrauensliste(), Path.Combine(_folder, "trustlist.bin"),
             (bytes, ct) => service.SubmitTrustListAsync(bytes, ct), audit);
         Approvals = new ApprovalStore(Path.Combine(_folder, "approval.json"), Trust.CurrentList, () => self, audit);
-        Packages = new PackageStore(Path.Combine(_folder, "packages"), Anbieterschluesselsatz.Eingebaut);
+        Packages = new PackageStore(Path.Combine(_folder, "packages"), providerKeys);
         var halt = new WaveHalt(Path.Combine(_folder, "halt.json"), audit);
         Confirmed = new ApprovedDevices(self, SignedConfiguration);
         Reports = new ReportBook(Path.Combine(_folder, "reports.json"), Trust.CurrentList, Confirmed, () => SignedConfiguration()?.Verzeichnis);
@@ -97,7 +98,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         {
             Self = self,
             Device = () => new UpdateGeraet(UpdateGeraet.AktuelleArchitektur(), deps.Deployment.IsTestInstaller, deps.InstalledVersion()),
-            ProviderKeys = Anbieterschluesselsatz.Eingebaut,
+            ProviderKeys = providerKeys,
             Approvals = Approvals,
             Packages = Packages,
             Reports = Reports,
@@ -142,7 +143,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
             Approvals = Approvals,
             Issuer = issuer,
             Packages = Packages,
-            ProviderKeys = Anbieterschluesselsatz.Eingebaut,
+            ProviderKeys = providerKeys,
             TrustList = Trust,
             Reports = Reports,
             Halt = halt,

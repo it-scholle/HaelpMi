@@ -508,14 +508,22 @@ internal static class InstallerAssistent
 
     private static AutomationElement? FindeAssistent(UIA3Automation automation, HashSet<int> pids)
     {
-        foreach (var fenster in automation.GetDesktop().FindAllChildren())
+        // Unter Last antwortet UI Automation zeitweise mit „Operation timed out“; das gilt als „noch nicht da“, der nächste Durchlauf fragt erneut.
+        try
         {
-            if (Gilt(() => fenster.Properties.ClassName.ValueOrDefault == AssistentKlasse
-                           || (pids.Contains(fenster.Properties.ProcessId.ValueOrDefault)
-                               && (fenster.Properties.Name.ValueOrDefault ?? string.Empty).StartsWith(AssistentTitelAnfang, StringComparison.Ordinal))))
+            foreach (var fenster in automation.GetDesktop().FindAllChildren())
             {
-                return fenster;
+                if (Gilt(() => fenster.Properties.ClassName.ValueOrDefault == AssistentKlasse
+                               || (pids.Contains(fenster.Properties.ProcessId.ValueOrDefault)
+                                   && (fenster.Properties.Name.ValueOrDefault ?? string.Empty).StartsWith(AssistentTitelAnfang, StringComparison.Ordinal))))
+                {
+                    return fenster;
+                }
             }
+        }
+        catch (Exception ex) when (IstUiaFehler(ex))
+        {
+            return null;
         }
 
         return null;

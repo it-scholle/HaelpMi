@@ -23,4 +23,11 @@ public static class UpdateDeviceReader
             verified.GeraeteId,
             new UpdateGeraet(UpdateGeraet.AktuelleArchitektur(), deployment.IsTestInstaller, installedVersion));
     }
+
+    /// <summary>Anbieterschlüssel dieser Installation; ohne lesbare <c>deployment.json</c> nur die eingebauten.</summary>
+    public static Anbieterschluesselsatz ReadProviderKeys(UpdateServicePaths paths)
+    {
+        var deployment = JsonFileStore.Load<DeploymentInfo>(Path.Combine(paths.ProgramFolder, "deployment.json"));
+        return deployment is null ? Anbieterschluesselsatz.Eingebaut : Anbieterschluesselsatz.Fuer(deployment.IsTestInstaller, deployment.TestAnbieterSchluessel);
+    }
 }

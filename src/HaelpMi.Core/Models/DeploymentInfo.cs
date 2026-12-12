@@ -46,6 +46,12 @@ public sealed class DeploymentInfo
     /// </summary>
     public required string LicensePublicKeyHex { get; set; }
 
+    /// <summary>
+    /// Öffentliche Wegwerf-Anbieterschlüssel (Ed25519, Base64) nur für E2E-Läufe. Wirksam ausschließlich bei
+    /// <see cref="IsTestInstaller"/>; ein Kunden-Installer trägt sie nie ein, und selbst dann ignoriert das Programm sie.
+    /// </summary>
+    public string[]? TestAnbieterSchluessel { get; set; }
+
     /// <summary>Wurzelzertifikat der Kundengruppe (DER, hex). Leer bei Installern ohne Schlüssel und vor 1.0.</summary>
     public string? KundenwurzelHex { get; set; }
 
