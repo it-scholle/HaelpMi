@@ -39,7 +39,8 @@ internal static class Prozess
     public static string PowerShell(string skript, TimeSpan? timeout = null)
     {
         var kodiert = Convert.ToBase64String(Encoding.Unicode.GetBytes(skript));
-        var ergebnis = Ausfuehren("powershell.exe", "-NoProfile -NonInteractive -EncodedCommand " + kodiert, timeout);
+        // Der PowerShell-Start brauchte auf den Test-VMs unter Last zeitweise mehr als 60 s.
+        var ergebnis = Ausfuehren("powershell.exe", "-NoProfile -NonInteractive -EncodedCommand " + kodiert, timeout ?? TimeSpan.FromMinutes(3));
         if (ergebnis.ExitCode != 0)
         {
             throw new InvalidOperationException($"PowerShell-Aufruf fehlgeschlagen ({ergebnis.ExitCode}): {ergebnis.Ausgabe}");
