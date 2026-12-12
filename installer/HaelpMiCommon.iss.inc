@@ -640,9 +640,9 @@ var
 begin
   if CurStep = ssInstall then
   begin
-    Exec('taskkill.exe', '/IM {#MyAgentExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Exec('taskkill.exe', '/IM {#MyConfigExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Exec('taskkill.exe', '/IM {#MyNotifyExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    RunSystemTool('taskkill.exe', '/IM {#MyAgentExeName} /F', 'taskkill {#MyAgentExeName}');
+    RunSystemTool('taskkill.exe', '/IM {#MyConfigExeName} /F', 'taskkill {#MyConfigExeName}');
+    RunSystemTool('taskkill.exe', '/IM {#MyNotifyExeName} /F', 'taskkill {#MyNotifyExeName}');
     StoppeUpdateDienst();
     Sleep(500);
   end;
