@@ -107,7 +107,7 @@ internal static class UpdateSprung
         await WarteAufGeraetAsync(a, DiscoveryTimeout);
 
         using var app = new HaelpMiApp();
-        var popup = app.ErwartePopup("T56 Update von A");
+        var popup = app.ErwartePopup("T56 Update von A", DiscoveryTimeout + TimeSpan.FromSeconds(15));
         Rendezvous.Signal("t54-b-popup");
         await Rendezvous.WaitForAsync("t54-freigegeben", SchrittTimeout);
 

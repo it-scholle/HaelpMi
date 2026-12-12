@@ -31,11 +31,11 @@ internal static class Zulassung
             erwartet.Add(await DeviceIdDerGegenseiteAsync("c"));
         }
 
-        await ZulasseUeberDashboardAsync(erwartet);
+        await ZulasseUeberDashboardAsync(erwartet, mitErstbestaetigung: true);
     }
 
-    /// <summary>Wie oben für ausdrücklich genannte PCs, etwa nach einer Neuinstallation mit neuer Geräte-ID (T49).</summary>
-    public static async Task ZulasseUeberDashboardAsync(IReadOnlyList<Guid> erwartet)
+    /// <summary>Wie oben für ausdrücklich genannte PCs, etwa nach einer Neuinstallation mit neuer Geräte-ID (T49). Die Erstbestätigung gab es schon in T47.</summary>
+    public static async Task ZulasseUeberDashboardAsync(IReadOnlyList<Guid> erwartet, bool mitErstbestaetigung = false)
     {
         foreach (var id in erwartet)
         {
@@ -58,7 +58,10 @@ internal static class Zulassung
         Element(sammel, "SammelzulassungZulassenButton").AsButton().Invoke();
 
         // Das Zulassen verlangt zuerst die Erstbestätigung der vorhandenen Einstellungen.
-        await Erstbestaetigung.BestaetigeAsync(app, FensterTimeout);
+        if (mitErstbestaetigung)
+        {
+            await Erstbestaetigung.BestaetigeAsync(app, FensterTimeout);
+        }
 
         await WarteBisAsync(() => app.FindeFensterMitKind(KonfigProzess, "SammelzulassungZulassenButton") is null, TimeSpan.FromSeconds(60),
             "Das Fenster der Sammelzulassung schließt sich nicht.");

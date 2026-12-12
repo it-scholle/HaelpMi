@@ -300,7 +300,24 @@ internal static class UpdateKette
 
     public static async Task<ServiceStatus> DienstStatusAsync()
     {
-        var status = await new UpdateServiceClient().GetStatusAsync();
+        // Der Dienst startet nach Updates neu und trennt dabei laufende Verbindungen; ein abgebrochener Aufruf wird wiederholt.
+        ServiceStatus? status = null;
+        for (var versuch = 1; versuch <= 4 && status is null; versuch++)
+        {
+            try
+            {
+                status = await new UpdateServiceClient().GetStatusAsync();
+            }
+            catch (IOException) when (versuch < 4)
+            {
+            }
+
+            if (status is null && versuch < 4)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5));
+            }
+        }
+
         Assert.True(status is not null, "Der Update-Dienst antwortet nicht auf „Status“.");
         return status!;
     }
