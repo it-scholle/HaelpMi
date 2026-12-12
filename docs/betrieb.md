@@ -32,8 +32,10 @@
   Firewall-Aufrufe, endet mit Code 0 und schreibt „WARNUNG: Windows-Firewall antwortet nicht; Regeln wurden nicht angelegt/aufgeräumt …“
   ins Setup-Log (bei sichtbarer Installation zusätzlich auf die Abschlussseite). Abhilfe: Dienst „Windows-Firewall“ (MpsSvc) und
   „Basisfiltermodul“ (BFE) prüfen, dann den Installer erneut ausführen (Reparatur); er legt die Regeln an. Das Überspringen ist bewusst
-  fail-open: Fehlt die Allow-Regel, fragt Windows beim ersten Start selbst oder Alarme kommen nicht an. Programmordner-Rechte (icacls),
-  Ausweise und Schlüssel bleiben fail-closed. Hinweis: Weder Agent noch Dashboard melden bisher „Firewall-Regel fehlt“.
+  fail-open: Fehlt die Allow-Regel, fragt Windows beim ersten Start selbst oder Alarme kommen nicht an. Die Prüfung des vorhandenen Programmordners, Ausweise
+  und Schlüssel bleiben fail-closed; ein icacls, das die Frist überschreitet, wird nur protokolliert und nicht mehr beendet (es kann dann
+  parallel zum nächsten icacls laufen). Bei Update/Reparatur kann auch eine vorher vorhandene Allow-Regel fehlen, wenn netsh erst beim
+  Löschen/Anlegen hängt; der Reparaturlauf stellt sie wieder her. Hinweis: Weder Agent noch Dashboard melden bisher „Firewall-Regel fehlt“.
   Wer die Firewall per GPO verwaltet und lokale Regeln nicht zulässt, gibt die beiden Programme
   oder die Ports aus `docs/architektur.md` dort frei.
 

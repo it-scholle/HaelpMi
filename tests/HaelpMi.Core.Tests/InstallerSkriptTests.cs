@@ -194,7 +194,7 @@ public class InstallerSkriptTests
         Assert.Contains("if FirewallAntwortetNicht then", aufraeumen);
 
         foreach (var sicher in new[] { "SetzeOrdnerrechte", "RunIcacls", "PruefeVorhandenenOrdner", "RichteAusweiseEin" })
-            Assert.DoesNotContain("FirewallAntwortetNicht", Prozedur(code, sicher));
+            Assert.DoesNotContain("FirewallAntwortetNicht", Prozedur(code, sicher, sicher == "PruefeVorhandenenOrdner" ? "function" : "procedure"));
     }
 
     /// <summary>

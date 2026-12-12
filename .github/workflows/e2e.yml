@@ -436,7 +436,7 @@ jobs:
         run: |
           $out = Join-Path $env:HAELPMI_E2E_DIR 'out'
           New-Item -ItemType Directory -Force -Path $out | Out-Null
-          & "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-health-check.ps1" -OutFile (Join-Path $out "vm-gesundheit-$($env:GERAET.ToLower()).txt")
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-health-check.ps1" -OutFile (Join-Path $out "vm-gesundheit-$($env:GERAET.ToLower()).txt")
       # Tests mit Trait Teil laufen nur, wenn alle beteiligten Geräte im Lauf sind.
       # Negativtest: Testfehler beenden den Job nicht, das Urteil fällt der Job auswertung aus trx und Exit-Code.
       - name: E2E-Tests
@@ -456,7 +456,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $out | Out-Null
           $stop = Join-Path $out 'watchdog.stop'
           Remove-Item -LiteralPath $stop -Force -ErrorAction SilentlyContinue
-          $wd = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-File', "$env:HAELPMI_E2E_DIR\tests\vm-skripte\install-watchdog.ps1", '-OutDir', $out, '-StopFile', $stop
+          $wd = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$env:HAELPMI_E2E_DIR\tests\vm-skripte\install-watchdog.ps1`"", '-OutDir', "`"$out`"", '-StopFile', "`"$stop`""
           dotnet test "$env:HAELPMI_E2E_DIR\tests\HaelpMi.E2E.Tests.dll" --filter $filter `
               --logger "trx;LogFileName=e2e-$env:GERAET.trx" --results-directory "$env:HAELPMI_E2E_DIR\out\trx"
           $code = $LASTEXITCODE
