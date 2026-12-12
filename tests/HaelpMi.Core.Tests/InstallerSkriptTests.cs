@@ -118,19 +118,44 @@ public class InstallerSkriptTests
     }
 
     [Fact]
-    public void BlockRegeln_NurLokal_NurInboundBlock_NurDieZweiHaelpMiProgramme()
+    public void BlockRegeln_PerNetshNurInbound_NurDieZweiHaelpMiProgramme_OhnePowerShell()
     {
-        var prozedur = Prozedur(InnoCode(), "EntferneBlockRegeln");
+        var code = InnoCode();
+        var prozedur = Prozedur(code, "EntferneBlockRegeln");
+        var loeschen = Prozedur(code, "LoescheRegelnFuerProgramm");
 
-        Assert.Contains("Get-NetFirewallRule -PolicyStore PersistentStore |", prozedur);
-        Assert.Contains("$_.Direction -eq ''Inbound'' -and $_.Action -eq ''Block''", prozedur);
-        Assert.Contains("$p = @(' + PsLiteral(ExpandConstant('{app}\\{#MyAgentExeName}')) + ', ' + PsLiteral(ExpandConstant('{app}\\{#MyConfigExeName}')) + '); ", prozedur);
-        Assert.Contains("StringChangeEx(Result, '''', '''''', True);", Prozedur(InnoCode(), "PsLiteral", "function"));
-        Assert.Single(Regex.Matches(prozedur, @"\| Remove-NetFirewallRule"));
-        Assert.Contains("$_ | Remove-NetFirewallRule } } }", prozedur);
-        Assert.DoesNotContain("-like", prozedur, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("-match", prozedur, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Log('Block-Regel ' + Zeilen[I])", prozedur);
+        Assert.Contains("RunNetsh('advfirewall firewall delete rule name=all dir=in program=\"' + Programm + '\"');", loeschen);
+        Assert.Contains("LoescheRegelnFuerProgramm(ExpandConstant('{app}\\{#MyAgentExeName}'));", prozedur);
+        Assert.Contains("LoescheRegelnFuerProgramm(ExpandConstant('{app}\\{#MyConfigExeName}'));", prozedur);
+        Assert.Equal(2, Regex.Matches(prozedur, "LoescheRegelnFuerProgramm").Count);
+        Assert.DoesNotContain("powershell", prozedur + loeschen, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("NetFirewall", code);
+        Assert.DoesNotContain("dir=out", prozedur + loeschen);
+    }
+
+    /// <summary>
+    /// Ein Hilfsprogramm ohne Frist kann die Installation beliebig lange blockieren (Fehlerbild: „Installation wird beendet“ minutenlang).
+    /// Nur eigene Programme (Agent) werden noch ohne Frist gestartet; alles andere läuft über ExecMitFrist.
+    /// </summary>
+    [Fact]
+    public void HilfsaufrufeDesInstallers_HabenEineFrist()
+    {
+        var ohneFrist = new List<string>();
+        foreach (var datei in Directory.EnumerateFiles(InstallerOrdner).Where(IstInnoSkript).Order(StringComparer.Ordinal))
+        {
+            var zeilen = File.ReadAllLines(datei);
+            for (var i = 0; i < zeilen.Length; i++)
+            {
+                var code = OhneKommentar(zeilen[i]);
+                if (Regex.IsMatch(code, @"(?<![\w.])Exec\s*\(") && code.Contains("ewWaitUntilTerminated", StringComparison.Ordinal)
+                    && !code.Contains("{#MyAgentExeName}", StringComparison.Ordinal))
+                {
+                    ohneFrist.Add($"{Path.GetFileName(datei)}:{i + 1}: {zeilen[i].Trim()}");
+                }
+            }
+        }
+
+        Assert.True(ohneFrist.Count == 0, "Aufruf ohne Frist; ExecMitFrist bzw. RunSystemTool verwenden:\n" + string.Join("\n", ohneFrist));
     }
 
     /// <summary>

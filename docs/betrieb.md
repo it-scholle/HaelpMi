@@ -18,10 +18,15 @@
   Die Regeln entstehen vor dem ersten Start eines HälpMi-Programms, auch bei Reparatur und
   Update. Hat jemand eine frühere Windows-Abfrage „Zugriff zulassen?“ abgebrochen, legt Windows
   Inbound-Block-Regeln „HaelpMi.Agent“ bzw. „HaelpMi.Config“ an, die die Allow-Regel schlagen.
-  Installation und Reparatur entfernen lokale Inbound-Block-Regeln, deren Programm genau
-  `HaelpMi.Agent.exe` oder `HaelpMi.Config.exe` im Programmordner ist, und schreiben jede
-  entfernte Regel als „Block-Regel entfernt: …“ ins Setup-Log. Per GPO verteilte Regeln bleiben
-  unberührt (Prüfung: `Get-NetFirewallRule -Action Block -ErrorAction SilentlyContinue`).
+  Installation und Reparatur löschen dazu mit `netsh advfirewall firewall delete rule name=all dir=in program=…`
+  alle lokalen Inbound-Regeln für genau `HaelpMi.Agent.exe` und `HaelpMi.Config.exe` im Programmordner und legen
+  danach die Allow-Regeln neu an (netsh kann nicht nach „Block“ filtern; die neue Allow-Regel gilt für alle Profile und
+  macht engere Regeln für dasselbe Programm überflüssig). Das Setup-Log nennt je Programm den Rückgabecode
+  (0 = Regeln gelöscht, 1 = keine vorhanden) und die Dauer. Per GPO verteilte Regeln, Regeln für andere Programme und
+  ausgehende Regeln bleiben unberührt (Prüfung: `Get-NetFirewallRule -Action Block -ErrorAction SilentlyContinue`).
+  Der Installer startet dafür keine PowerShell mehr; die Dauer hängt nicht mehr von WMI ab (vorher gelegentlich Minuten bis
+  zum Hänger bei „Installation wird beendet“). Jeder Hilfsaufruf des Installers (netsh, sc, schtasks, icacls, taskkill, tasklist)
+  hat eine Frist (30 bis 120 s); danach steht eine WARNUNG im Setup-Log und die Installation läuft weiter.
   Wer die Firewall per GPO verwaltet und lokale Regeln nicht zulässt, gibt die beiden Programme
   oder die Ports aus `docs/architektur.md` dort frei.
 

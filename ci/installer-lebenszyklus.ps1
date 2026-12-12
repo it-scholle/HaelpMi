@@ -222,7 +222,21 @@ $vorher = Get-Content "$app\ausweise.json" -Raw
 # Der Dienst steht, der Ordner des Dienstes ist für alle offen (Fehlerfall: von Hand verändert): Die Reparatur stellt beides her.
 HalteDienstAn
 & icacls.exe $updateOrdner /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
-$null = Starte '03-reparatur' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"") 0
+# Block-Regeln, wie Windows sie nach einer abgebrochenen Firewall-Abfrage anlegt: für beide Programme im Programmordner. Eine Kontrollregel für ein
+# fremdes Programm und eine ausgehende Regel für den Agent müssen die Reparatur überleben.
+$blockAgent = 'HaelpMi CI Block Agent'; $blockKonfig = 'HaelpMi CI Block Konfig'; $fremd = 'HaelpMi CI Fremdregel'; $ausgehend = 'HaelpMi CI Ausgehend'
+foreach ($n in $blockAgent, $blockKonfig, $fremd, $ausgehend) { Remove-NetFirewallRule -DisplayName $n -ErrorAction SilentlyContinue }
+New-NetFirewallRule -DisplayName $blockAgent -Direction Inbound -Action Block -Profile Any -Program "$app\HaelpMi.Agent.exe" | Out-Null
+New-NetFirewallRule -DisplayName $blockKonfig -Direction Inbound -Action Block -Profile Any -Program "$app\HaelpMi.Config.exe" | Out-Null
+New-NetFirewallRule -DisplayName $fremd -Direction Inbound -Action Block -Profile Any -Program "$env:SystemRoot\System32\notepad.exe" | Out-Null
+New-NetFirewallRule -DisplayName $ausgehend -Direction Outbound -Action Allow -Profile Any -Program "$app\HaelpMi.Agent.exe" | Out-Null
+$text = Starte '03-reparatur' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"") 0
+Pruefe ($null -eq (Get-NetFirewallRule -DisplayName $blockAgent -ErrorAction SilentlyContinue) -and $null -eq (Get-NetFirewallRule -DisplayName $blockKonfig -ErrorAction SilentlyContinue)) 'die Reparatur entfernt lokale Block-Regeln für Agent und Konfiguration'
+Pruefe ($null -ne (Get-NetFirewallRule -DisplayName $fremd -ErrorAction SilentlyContinue)) 'die Block-Regel für ein fremdes Programm bleibt'
+Pruefe ($null -ne (Get-NetFirewallRule -DisplayName $ausgehend -ErrorAction SilentlyContinue)) 'eine ausgehende Regel für den Agent bleibt'
+Pruefe ($null -ne (Get-NetFirewallRule -DisplayName 'HälpMi Agent' -ErrorAction SilentlyContinue) -and $null -ne (Get-NetFirewallRule -DisplayName 'HälpMi Konfiguration' -ErrorAction SilentlyContinue)) 'die Allow-Regeln für Agent und Konfiguration sind nach der Reparatur wieder da'
+Pruefe ($text.Contains('delete rule name=all dir=in program=') -and -not ($text -match '(?i)powershell.*Firewall')) 'das Setup-Log zeigt netsh nach Programmpfad, keine PowerShell für die Firewall'
+foreach ($n in $fremd, $ausgehend) { Remove-NetFirewallRule -DisplayName $n -ErrorAction SilentlyContinue }
 $null = PruefeDienst '03-reparatur'
 PruefeUpdateOrdner '03-reparatur'
 Pruefe ((Get-FileHash "$updateOrdner\bestand.txt").Hash -eq $updateBestand) 'Reparatur behält den Inhalt von HaelpMi-Update'

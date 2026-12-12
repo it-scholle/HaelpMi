@@ -58,6 +58,18 @@ begin
     True);
 end;
 
+// Schreibt die Ausgabe eines Diagnosebefehls (mit Frist) in dieselbe Datei; ein Fristablauf steht dort als Warnung.
+procedure LogUninstallBefehl(const Programm, Parameter: String);
+var
+  Ausgabe: String;
+  ResultCode: Integer;
+begin
+  if ExecMitFrist(ExpandConstant('{sys}\') + Programm, Parameter, 'Diagnose ' + Programm, 30, True, Ausgabe, ResultCode) then
+    LogUninstallDiagnostics(Programm + ' ' + Parameter + ' -> ' + IntToStr(ResultCode) + ': ' + Ausgabe)
+  else
+    LogUninstallDiagnostics('WARNUNG: ' + Programm + ' ' + Parameter + ' nicht fertig geworden');
+end;
+
 // Muss vor dem Löschen der Programmdateien laufen. Der Aufruf selbst braucht weder Netz noch Datenordner.
 procedure EntferneSchluessel();
 var
@@ -76,7 +88,7 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   ResultCode, Versuch: Integer;
-  LogPath: String;
+  LogPath, Ausgabe: String;
 begin
   if CurUninstallStep = usUninstall then
   begin
@@ -87,10 +99,10 @@ begin
     // (schtasks) liefern den vollen Bildpfad mit - der einzige Weg, um im Log zwischen einer
     // regulären Instanz ({app}\...) und einer herrenlosen Testinstanz ({app}\versions\...,
     // siehe Kommentar oben) zu unterscheiden.
-    Exec('cmd.exe', '/C tasklist /FI "IMAGENAME eq {#MyAgentExeName}" /V >> "' + LogPath + '" 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Exec('cmd.exe', '/C tasklist /FI "IMAGENAME eq {#MyConfigExeName}" /V >> "' + LogPath + '" 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Exec('cmd.exe', '/C schtasks /Query /TN "HaelpMi Agent" /V /FO LIST >> "' + LogPath + '" 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Exec('cmd.exe', '/C sc query HaelpMiUpdateService >> "' + LogPath + '" 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    LogUninstallBefehl('tasklist.exe', '/FI "IMAGENAME eq {#MyAgentExeName}" /V');
+    LogUninstallBefehl('tasklist.exe', '/FI "IMAGENAME eq {#MyConfigExeName}" /V');
+    LogUninstallBefehl('schtasks.exe', '/Query /TN "HaelpMi Agent" /V /FO LIST');
+    LogUninstallBefehl('sc.exe', 'query HaelpMiUpdateService');
     if DirExists(ExpandConstant('{app}\versions')) then
       LogUninstallDiagnostics('WARNUNG: {app}\versions existiert noch - deutet auf ein unterbrochenes Update hin (siehe UpdateServiceWorker-Kommentar).');
     if DirExists(ExpandConstant('{app}\_previous')) then
@@ -111,7 +123,7 @@ begin
     // erzwingt genau die Reihenfolge "erst melden, dann killen". Best-effort: ein
     // Fehlschlag (z. B. kein Netz mehr) darf die eigentliche Deinstallation nicht
     // aufhalten - Exec liefert dafür ohnehin nur einen Ergebniscode, kein Abbruch.
-    Exec(ExpandConstant('{app}\{#MyAgentExeName}'), '--notify-uninstall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    ExecMitFrist(ExpandConstant('{app}\{#MyAgentExeName}'), '--notify-uninstall', 'Deinstallation melden', 30, True, Ausgabe, ResultCode);
 
     // Bugfix 06.08.2026 ("Uninstall entfernt Programm-Ordner nicht", Fehlerbericht): hier
     // stand bisher NUR der Agent-Kill - HaelpMi.Config.exe (Dashboard/Konfigurationsfenster,
@@ -121,16 +133,16 @@ begin
     // überspringt gesperrte Dateien beim automatischen {app}-Aufräumen kommentarlos, wodurch
     // der ganze Ordner nicht leer und damit nicht entfernbar wird. Gleiches Muster wie
     // CurStepChanged oben bei der Installation, hier nur bisher vergessen.
-    Exec('taskkill.exe', '/IM {#MyConfigExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Exec('taskkill.exe', '/IM {#MyNotifyExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    RunSystemTool('taskkill.exe', '/IM {#MyConfigExeName} /F', 'taskkill {#MyConfigExeName}');
+    RunSystemTool('taskkill.exe', '/IM {#MyNotifyExeName} /F', 'taskkill {#MyNotifyExeName}');
     // Stop the Agent first - otherwise its own files can be locked and skipped/
     // deferred-to-reboot instead of actually being removed. taskkill /IM matcht nach reinem
     // Bilddateinamen, unabhängig vom Pfad - trifft also auch eine herrenlose Testinstanz
     // unter {app}\versions\... (siehe Log-Ausgabe oben), sofern sie überhaupt noch läuft.
-    Exec('taskkill.exe', '/IM {#MyAgentExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    RunSystemTool('taskkill.exe', '/IM {#MyAgentExeName} /F', 'taskkill {#MyAgentExeName}');
     // Task name must match AutostartRegistrar.TaskName in HaelpMi.Core exactly ("HaelpMi
     // Agent", plain ASCII spelling - not "HälpMi") or this silently deletes nothing.
-    Exec('schtasks.exe', '/Delete /TN "HaelpMi Agent" /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    RunSystemTool('schtasks.exe', '/Delete /TN "HaelpMi Agent" /F', 'Autostart-Aufgabe entfernen');
     // Handles werden nach Prozessende nicht immer sofort freigegeben (gleiches Prinzip wie
     // CurStepChanged oben und UpdateServiceWorker.ConfirmSwapAsync) - kurz warten, bevor
     // die Dateien unter {app} gelöscht werden.
@@ -172,17 +184,17 @@ begin
       DelTree(ExpandConstant('{app}'), True, True, True);
       if not DirExists(ExpandConstant('{app}')) then
         Break;
-      Exec('taskkill.exe', '/F /IM {#UpdateServiceExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-      Exec('taskkill.exe', '/F /IM {#MyAgentExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      RunSystemTool('taskkill.exe', '/F /IM {#UpdateServiceExeName}', 'taskkill {#UpdateServiceExeName}');
+      RunSystemTool('taskkill.exe', '/F /IM {#MyAgentExeName}', 'taskkill {#MyAgentExeName}');
       Sleep(1000);
     end;
 
     if DirExists(ExpandConstant('{app}')) then
     begin
       LogUninstallDiagnostics('WARNUNG: {app} konnte nicht vollstaendig entfernt werden (vermutlich noch eine gesperrte Datei) - siehe Liste unten.');
-      Exec('cmd.exe', '/C tasklist /V /FI "IMAGENAME eq HaelpMi*" >> "' + LogPath + '" 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-      Exec('cmd.exe', '/C sc queryex {#UpdateServiceName} >> "' + LogPath + '" 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-      Exec('cmd.exe', '/C dir /S /B "' + ExpandConstant('{app}') + '" >> "' + LogPath + '" 2>&1', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      LogUninstallBefehl('tasklist.exe', '/V /FI "IMAGENAME eq HaelpMi*"');
+      LogUninstallBefehl('sc.exe', 'queryex {#UpdateServiceName}');
+      LogUninstallBefehl('cmd.exe', '/C dir /S /B "' + ExpandConstant('{app}') + '"');
     end;
 
     if RemoveUserDataOnUninstall then

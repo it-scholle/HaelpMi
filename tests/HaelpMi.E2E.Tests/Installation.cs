@@ -341,10 +341,14 @@ internal static class Installation
             Assert.True(BlockRegelnFuer(fremdeExe).Contains(Kontrolle, StringComparison.Ordinal),
                 $"Der Installer hat die Block-Regel für {fremdeExe} außerhalb des Programmordners entfernt (Filter zu breit), Log: {log}");
 
+            // Der Installer löscht per netsh nach Programmpfad (ohne PowerShell); Rückgabecode 0 heißt: Regeln gelöscht.
             var zeilen = File.ReadAllLines(log);
-            Assert.True(zeilen.Any(z => z.Contains("Block-Regel", StringComparison.Ordinal) && z.Contains("entfernt: " + Ziel, StringComparison.Ordinal)),
-                $"Setup-Log {log} enthält keine Zeile „Block-Regel … entfernt: {Ziel}“.");
-            Assert.DoesNotContain(zeilen, z => z.Contains(Kontrolle, StringComparison.Ordinal));
+            Assert.True(zeilen.Any(z => z.Contains("netsh advfirewall firewall delete rule name=all dir=in program=", StringComparison.Ordinal)
+                    && z.Contains("\\" + HaelpMiApp.AgentProzess + ".exe\"", StringComparison.OrdinalIgnoreCase)
+                    && z.Contains("Rückgabecode 0", StringComparison.Ordinal)),
+                $"Setup-Log {log} enthält keine netsh-Zeile „delete rule … program=…{HaelpMiApp.AgentProzess}.exe“ mit Rückgabecode 0.");
+            Assert.DoesNotContain(zeilen, z => z.Contains("powershell", StringComparison.OrdinalIgnoreCase) && z.Contains("Firewall", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(zeilen, z => z.Contains(Kontrolle, StringComparison.Ordinal) || z.Contains(fremdeExe, StringComparison.OrdinalIgnoreCase));
         }
         finally
         {
