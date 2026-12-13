@@ -275,6 +275,12 @@ internal static class InstallerAssistent
             }
 
             // Während des Kopierens gibt es keinen Weiter-Knopf; ohne jedes Fenster hängt der Installer.
+            // Unter Last fehlt das Fenster zeitweise in UI Automation, während der Installer weiterkopiert; ein Setup-Log, das noch wächst, gilt als Fortschritt.
+            if (!string.IsNullOrEmpty(optionen.Log) && File.Exists(optionen.Log) && DateTime.UtcNow - File.GetLastWriteTimeUtc(optionen.Log) < SeitenTimeout)
+            {
+                letzterFortschritt = DateTime.UtcNow;
+            }
+
             var fensterTimeout = assistentGesehen ? SeitenTimeout : ErstesFensterTimeout;
             if (assistent is null && DateTime.UtcNow - letzterFortschritt > fensterTimeout
                 && !automation.GetDesktop().FindAllChildren().Any(f => Gilt(() => pids.Contains(f.Properties.ProcessId.ValueOrDefault) && !Verdeckt(f))))
