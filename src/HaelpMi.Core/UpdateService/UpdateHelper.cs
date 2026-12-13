@@ -117,6 +117,11 @@ public sealed class UpdateHelper(
                 if (env.StartAgent(session, token) is { } agent)
                 {
                     started.Add(agent);
+                    audit.Append(Module, "update.agent.started", data.Version, "-", "-", $"Sitzung {agent.SessionId}, Prozess {agent.ProcessId}");
+                }
+                else
+                {
+                    audit.Append(Module, "update.agent.started", data.Version, "-", "-", $"Sitzung {session}: kein Agent gestartet");
                 }
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
