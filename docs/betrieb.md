@@ -273,6 +273,16 @@ Laufzeit (Lauf 2, alles grün): gesamt rund 21 min, davon T1 rund 1 min je VM. D
 der Download der Artefakte auf die VMs (rund 130 KB/s); er macht den Großteil der rund 17 min
 der Test-Jobs aus.
 
+Ruhe-Gate und Neustart-Beleg (nur lesen, ändert keine Windows-Einstellung): Direkt nach dem Reset sind die
+Test-VMs oft rund 10 min durch Windows-Hintergrundarbeit überlastet. Der Test-Job wartet deshalb vor dem
+Gesundheits-Check bis zu 20 min auf Ruhe (`ci/e2e/vm-quiet-gate.ps1`: CIM unter 5 s, CPU-Mittel unter 25 % über
+60 s, TrustedInstaller/TiWorker/CompatTelRunner/MsMpEng je unter 15 %, `netsh advfirewall show allprofiles`
+unter 3 s). Läuft die Zeit ab, startet der Test trotzdem und das Job-Log trägt die Warnung „VM not calm“.
+Wartezeit und Messwerte stehen minütlich im Job-Log und in `vm-ruhe-<gerät>.txt` im Artefakt. Boot-Zeit und
+Uptime schreibt `ci/e2e/vm-boot-line.ps1` zu Jobbeginn und alle 5 min ins Job-Log (`RESTART DETECTED`, wenn sich
+die Boot-Zeit ändert; Datei `boot-monitor-<gerät>.txt`); bei einem Fehlschlag folgen die Neustart-Ereignisse
+(`ci/e2e/vm-restart-events.ps1`) ins Job-Log.
+
 14-Tage-Regel: GitHub löscht Runner-Registrierungen nach 14 Tagen ohne Verbindung. Der
 Montags-Timer startet die VMs deshalb einmal pro Woche. Meldet `pve-reset.sh` „Runner neu
 registrieren“, muss die Registrierung erneuert werden.
