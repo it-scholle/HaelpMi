@@ -538,6 +538,13 @@ jobs:
               "== crash.log (HaelpMi-Update)"
               Get-Content -LiteralPath (Join-Path $env:ProgramFiles 'HaelpMi-Update\crash.log') -ErrorAction SilentlyContinue
           } *>&1 | Out-File -LiteralPath $datei -Encoding utf8 -Width 4096
+          # Zusätzlich ins Job-Log und mit Netzwerk-Ereignissen: Bricht der Runner mitten im Lauf weg, geht der Artefakt-Upload nicht mehr (403), das Log bleibt.
+          "::group::Dienst-Diagnose und Netzwerk-Ereignisse (nur lesen)"
+          Get-Content -LiteralPath $datei -Tail 400
+          Get-WinEvent -FilterHashtable @{ LogName = 'System', 'Application', 'Microsoft-Windows-NetworkProfile/Operational', 'Microsoft-Windows-Dhcp-Client/Admin' ; StartTime = (Get-Date).AddHours(-3) } -ErrorAction SilentlyContinue |
+              Where-Object { $_.ProviderName -match 'NetworkProfile|Dhcp|Tcpip|DNS|NlaSvc|Netwtw|e1|vioser|netkvm|Kernel-Power|Kernel-General|EventLog' -or $_.LevelDisplayName -in 'Error', 'Critical' } |
+              Sort-Object TimeCreated | Select-Object -Last 80 | ForEach-Object { '{0:o} {1} {2}: {3}' -f $_.TimeCreated, $_.ProviderName, $_.Id, (($_.Message -replace '\s+', ' ') -replace '^(.{240}).*$', '$1') }
+          "::endgroup::"
       # Beendet das Relay auf dem Orchestrator, auch nach einem Fehlschlag.
       - name: Ende melden
         if: always()
