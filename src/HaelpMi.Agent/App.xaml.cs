@@ -115,7 +115,7 @@ public partial class App : System.Windows.Application
 
         CrashLogger.InstallProcessWideHooks(nameof(HaelpMi.Agent));
         BetriebsLog.StarteFuerProzess("agent");
-        BetriebsLog.Info("Start", $"Agent {typeof(App).Assembly.GetName().Version?.ToString(3)} gestartet, Parameter: [{string.Join(' ', e.Args)}]");
+        BetriebsLog.Info("Start", $"Agent {typeof(App).Assembly.GetName().Version?.ToString(3)} gestartet, Parameter: [{string.Join(' ', e.Args)}], Update-Einmalwert: {(string.IsNullOrEmpty(Environment.GetEnvironmentVariable(HaelpMi.Core.UpdateService.Windows.UpdateEnvironmentVariables.ReadyToken)) ? "nein" : "ja")}, Sitzung {System.Diagnostics.Process.GetCurrentProcess().SessionId}");
         FremdeKundengruppeMelder.Prozess = new(FremdeKundengruppeMelder.LeseIntervall(AppPaths.BetriebsLogEinstellungenPath, out var drosselHinweis));
         if (drosselHinweis is not null)
         {
