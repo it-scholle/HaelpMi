@@ -110,9 +110,65 @@ public sealed class WindowsUpdateEnvironment(UpdateServicePaths paths, Func<Serv
         var extra = readyToken is null
             ? null
             : new Dictionary<string, string> { [UpdateEnvironmentVariables.ReadyToken] = readyToken };
-        return UserSessions.Start(sessionId, Path.Combine(paths.ProgramFolder, UpdateServicePaths.AgentExeName), paths.ProgramFolder, extra) is { } pid
-            ? new StartedAgent(pid, sessionId)
-            : null;
+        var pid = UserSessions.Start(sessionId, Path.Combine(paths.ProgramFolder, UpdateServicePaths.AgentExeName), paths.ProgramFolder, extra);
+        TraceAgentStart(sessionId, readyToken is not null, pid);
+        return pid is { } id ? new StartedAgent(id, sessionId) : null;
+    }
+
+    // Diagnose: hält fest, ob der gestartete Agent die ersten Sekunden überlebt und welche Agents sonst laufen.
+    private void TraceAgentStart(int sessionId, bool withToken, int? pid)
+    {
+        var file = Path.Combine(paths.DataFolder, "agent-start-helper.log");
+        void Write(string text)
+        {
+            try
+            {
+                File.AppendAllText(file, $"{DateTimeOffset.Now:yyyy-MM-dd'T'HH:mm:ss.fffzzz}\tsession={sessionId}\tmitEinmalwert={withToken}\t{text}{Environment.NewLine}");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Debug.WriteLine($"TraceAgentStart: {ex.GetType().Name}");
+            }
+        }
+
+        if (pid is not { } id)
+        {
+            Write("kein Agent gestartet");
+            return;
+        }
+
+        Write($"gestartet pid={id}");
+        string exit;
+        try
+        {
+            using var started = Process.GetProcessById(id);
+            exit = started.WaitForExit(TimeSpan.FromSeconds(3)) ? $"beendet nach <=3 s, ExitCode {started.ExitCode}" : "läuft nach 3 s";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            exit = $"Prozess nicht mehr vorhanden ({ex.GetType().Name})";
+        }
+
+        var others = new List<string>();
+        foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(UpdateServicePaths.AgentExeName)))
+        {
+            using (p)
+            {
+                var begin = "?";
+                try
+                {
+                    begin = p.StartTime.ToString("HH:mm:ss.fff");
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    // Prozess endet gerade oder ist nicht lesbar.
+                }
+
+                others.Add($"{p.Id}@{begin}/S{p.SessionId}");
+            }
+        }
+
+        Write($"pid={id}: {exit}; Agents jetzt: [{string.Join(", ", others)}]");
     }
 
     public bool PackageMatches(string file, string sha256Hex)
