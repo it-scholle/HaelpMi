@@ -235,12 +235,26 @@ internal static class UpdateSprung
     // ------------------------------------------------------------------ T51
 
     /// <summary>A: C kommt als neuer PC (neue Geräte-ID) in eine Umgebung, die schon auf dem Nachfolger der Brücke ist.</summary>
+    /// <summary>
+    /// T51 braucht eine funktionierende Update-Verteilung von A. Ist T54 gescheitert (Rückweg auf A, Version als gescheitert vermerkt),
+    /// holt sich C nie die aktuelle Version; statt 60 Minuten zu warten, endet T51 sofort mit Hinweis auf die Vorstufe.
+    /// </summary>
+    private static void PruefeVorstufe()
+    {
+        if (Rendezvous.Existiert("t54-abbruch"))
+        {
+            throw new InvalidOperationException("T51 abgebrochen: Die Vorstufe T54 ist gescheitert, die Update-Verteilung von A steht danach nicht mehr zur Verfügung.");
+        }
+    }
+
     public static async Task NeuerPcAufAAsync()
     {
         if (!UpdateKette.Moeglich || !E2EUmgebung.MitGeraet("c"))
         {
             return;
         }
+
+        PruefeVorstufe();
 
         var c = Guid.Parse((await Rendezvous.WaitForAsync("t51-c-id", GegenseiteTimeout + TimeSpan.FromMinutes(15))).Trim());
         await UpdateKette.StelleZulassungSicherAsync([c]);
@@ -254,6 +268,8 @@ internal static class UpdateSprung
         {
             return;
         }
+
+        PruefeVorstufe();
 
         var ziel = (await Rendezvous.WaitForAsync("t52-ziel", GegenseiteTimeout)).Trim();
         await Rendezvous.WaitForAsync("t52-c-aktuell", UpdateKette.Verteilung + UpdateKette.Verteilung);
