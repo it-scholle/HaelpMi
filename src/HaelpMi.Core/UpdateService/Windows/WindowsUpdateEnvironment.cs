@@ -15,6 +15,9 @@ public sealed class WindowsUpdateEnvironment(UpdateServicePaths paths, Func<Serv
     private static readonly string[] OtherProgramNames = ["HaelpMi.Config", "HaelpMi.Notify"];
     private static readonly TimeSpan ProcessExitWait = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan ServiceWait = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan AgentSurviveWait = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan AgentRestartPause = TimeSpan.FromSeconds(1);
+    private const int MaxAgentStarts = 3;
     private readonly RegistryBackup _registry = new(paths.BackupRegistryFile, RegistryBackup.AppUninstallKey);
 
     public long FreeBytes(string folder)
@@ -110,43 +113,46 @@ public sealed class WindowsUpdateEnvironment(UpdateServicePaths paths, Func<Serv
         var extra = readyToken is null
             ? null
             : new Dictionary<string, string> { [UpdateEnvironmentVariables.ReadyToken] = readyToken };
-        var pid = UserSessions.Start(sessionId, Path.Combine(paths.ProgramFolder, UpdateServicePaths.AgentExeName), paths.ProgramFolder, extra);
-        TraceAgentStart(sessionId, readyToken is not null, pid);
-        return pid is { } id ? new StartedAgent(id, sessionId) : null;
+        var exe = Path.Combine(paths.ProgramFolder, UpdateServicePaths.AgentExeName);
+        var pid = AgentStartRetry.Start(
+            () => UserSessions.Start(sessionId, exe, paths.ProgramFolder, extra),
+            id => TraceAgentStart(sessionId, readyToken is not null, id),
+            () => Thread.Sleep(AgentRestartPause),
+            MaxAgentStarts,
+            (attempt, id) => WriteAgentTrace(sessionId, readyToken is not null, $"pid={id} verschwunden, Neustart nach Versuch {attempt}"));
+        return pid is { } started ? new StartedAgent(started, sessionId) : null;
     }
 
-    // Diagnose: hält fest, ob der gestartete Agent die ersten Sekunden überlebt und welche Agents sonst laufen.
-    private void TraceAgentStart(int sessionId, bool withToken, int? pid)
+    private void WriteAgentTrace(int sessionId, bool withToken, string text)
     {
-        var file = Path.Combine(paths.DataFolder, "agent-start-helper.log");
-        void Write(string text)
+        try
         {
-            try
-            {
-                File.AppendAllText(file, $"{DateTimeOffset.Now:yyyy-MM-dd'T'HH:mm:ss.fffzzz}\tsession={sessionId}\tmitEinmalwert={withToken}\t{text}{Environment.NewLine}");
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Debug.WriteLine($"TraceAgentStart: {ex.GetType().Name}");
-            }
+            File.AppendAllText(
+                Path.Combine(paths.DataFolder, "agent-start-helper.log"),
+                $"{DateTimeOffset.Now:yyyy-MM-dd'T'HH:mm:ss.fffzzz}\tsession={sessionId}\tmitEinmalwert={withToken}\t{text}{Environment.NewLine}");
         }
-
-        if (pid is not { } id)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Write("kein Agent gestartet");
-            return;
+            Debug.WriteLine($"WriteAgentTrace: {ex.GetType().Name}");
         }
+    }
 
-        Write($"gestartet pid={id}");
+    // Wartet kurz auf das Ende des gestarteten Agents und hält fest, welche Agents sonst laufen.
+    private bool TraceAgentStart(int sessionId, bool withToken, int id)
+    {
+        WriteAgentTrace(sessionId, withToken, $"gestartet pid={id}");
+        bool alive;
         string exit;
         try
         {
             using var started = Process.GetProcessById(id);
-            exit = started.WaitForExit(TimeSpan.FromSeconds(3)) ? $"beendet nach <=3 s, ExitCode {started.ExitCode}" : "läuft nach 3 s";
+            alive = !started.WaitForExit(AgentSurviveWait);
+            exit = alive ? "läuft" : "beendet";
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            exit = $"Prozess nicht mehr vorhanden ({ex.GetType().Name})";
+            alive = false;
+            exit = $"nicht mehr vorhanden ({ex.GetType().Name})";
         }
 
         var others = new List<string>();
@@ -168,7 +174,8 @@ public sealed class WindowsUpdateEnvironment(UpdateServicePaths paths, Func<Serv
             }
         }
 
-        Write($"pid={id}: {exit}; Agents jetzt: [{string.Join(", ", others)}]");
+        WriteAgentTrace(sessionId, withToken, $"pid={id}: {exit} nach {AgentSurviveWait.TotalSeconds:0} s; Agents jetzt: [{string.Join(", ", others)}]");
+        return alive;
     }
 
     public bool PackageMatches(string file, string sha256Hex)
