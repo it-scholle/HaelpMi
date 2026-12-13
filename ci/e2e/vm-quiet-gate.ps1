@@ -6,7 +6,7 @@
 #  (c) none of the watched processes (TrustedInstaller, TiWorker, CompatTelRunner, MsMpEng) averages over ProcessMaxPercent
 #      of the whole machine CPU in that window,
 #  (d) "netsh advfirewall show allprofiles" finishes in under NetshMaxSeconds.
-# CPU load is derived from process CPU times (no WMI), so the measurement still works while winmgmt is overloaded.
+# Runs under PowerShell 7 (Environment.TickCount64 is missing in Windows PowerShell 5.1). CPU load is derived from process CPU times (no WMI), so the measurement still works while winmgmt is overloaded.
 # On timeout it continues (exit code 0) and says so loudly, so flaky runs stay recognisable.
 param(
     [Parameter(Mandatory)][string]$OutFile,

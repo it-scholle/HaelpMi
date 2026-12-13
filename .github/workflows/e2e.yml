@@ -459,7 +459,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $out | Out-Null
           $log = Join-Path $out "boot-monitor-$($env:GERAET.ToLower()).txt"
           & "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-boot-line.ps1" -LogFile $log -Label 'before gate'
-          powershell -NoProfile -ExecutionPolicy Bypass -File "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-quiet-gate.ps1" -OutFile (Join-Path $out "vm-ruhe-$($env:GERAET.ToLower()).txt")
+          pwsh -NoProfile -File "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-quiet-gate.ps1" -OutFile (Join-Path $out "vm-ruhe-$($env:GERAET.ToLower()).txt")
           & "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-boot-line.ps1" -LogFile $log -Label 'after gate'
       # Nur lesen: Zustand der VM vor dem ersten Installer (Firewall-Dienste, Zeitmessung, Ereignisse); ändert keine Einstellung.
       - name: VM-Gesundheits-Check (nur lesen)
