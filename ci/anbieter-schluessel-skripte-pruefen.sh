@@ -34,7 +34,7 @@ muss_scheitern "nicht leerer Ordner" "$erz" "$aus"
 muss_scheitern "Ordner im Repo" "$erz" "$repo/schluessel-test"
 
 ziel="$tmp/Schluessel.cs"
-cp "$repo/src/HaelpMi.Core/Updates/EingebauteAnbieterSchluessel.cs" "$ziel"
+cp "$repo/ci/release-gate/platzhalter.cs.txt" "$ziel"
 export ANBIETER_SCHLUESSEL_DATEI="$ziel"
 u="$aus/update-oeffentlich.txt"; r="$aus/reserve-oeffentlich.txt"
 muss_scheitern "gleiche Werte" "$ein" "$u" "$u"
