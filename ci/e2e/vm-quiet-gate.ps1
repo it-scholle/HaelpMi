@@ -5,7 +5,7 @@
 #  (b) CPU load averaged over WindowSeconds is under CpuMaxPercent,
 #  (c) none of the watched processes (TrustedInstaller, TiWorker, CompatTelRunner, MsMpEng) averages over ProcessMaxPercent
 #      of the whole machine CPU in that window,
-#  (d) "netsh advfirewall show allprofiles" finishes in under NetshMaxSeconds.
+#  (d) "netsh advfirewall firewall show rule" (the rule query the installer runs first; a stall of 60 s there left VM A without firewall rules) finishes in under NetshMaxSeconds.
 # Runs under PowerShell 7 (Environment.TickCount64 is missing in Windows PowerShell 5.1). CPU load is derived from process CPU times (no WMI), so the measurement still works while winmgmt is overloaded.
 # On timeout it continues (exit code 0) and says so loudly, so flaky runs stay recognisable.
 param(
@@ -81,7 +81,7 @@ $last = $null
 while ($true) {
     $cycleStart = $watch.Elapsed.TotalSeconds
     $probeCim = Start-Probe $windowsPowerShell $cimCommand
-    $probeNetsh = Start-Probe "$sys\netsh.exe" 'advfirewall show allprofiles'
+    $probeNetsh = Start-Probe "$sys\netsh.exe" 'advfirewall firewall show rule name="HaelpMi Gate Probe"'
 
     # CPU delta per process since the previous sample; the first sample is only the baseline.
     $now = $watch.Elapsed.TotalSeconds
