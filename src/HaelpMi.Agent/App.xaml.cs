@@ -954,7 +954,18 @@ public partial class App : System.Windows.Application
     {
         try
         {
-            var gemeldet = await UpdateReadyReporter.RunAsync(UpdateSelbsttest, new UpdateServiceClient());
+            var einmalwertDa = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(HaelpMi.Core.UpdateService.Windows.UpdateEnvironmentVariables.ReadyToken));
+            if (einmalwertDa)
+            {
+                BetriebsLog.Info("Update", "Start nach Update: Bereitmeldung an den Update-Dienst beginnt.");
+            }
+
+            var gemeldet = await UpdateReadyReporter.RunAsync(() =>
+            {
+                var befund = UpdateSelbsttest();
+                BetriebsLog.Info("Update", $"Selbsttest des Agents: Version {befund.Version}, Konfiguration lesbar {befund.ConfigReadable}, Signieren {befund.SigningWorks}, Port gebunden {befund.ListenerBound}.");
+                return befund;
+            }, new UpdateServiceClient());
             if (gemeldet is not null)
             {
                 BetriebsLog.Info("Update", gemeldet.Value ? "Dem Update-Dienst als bereit gemeldet." : "Meldung an den Update-Dienst nicht angenommen.");
