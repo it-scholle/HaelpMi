@@ -10,9 +10,20 @@ geheimen verlässt nie den Anbieter. Sie sind getrennt vom Lizenzschlüssel (`do
 
 ## Stand
 
-Im Repo stehen **Platzhalter** (`src/HaelpMi.Core/Updates/EingebauteAnbieterSchluessel.cs`, `IstPlatzhalter = true`). Ihre geheimen
-Teile wurden beim Erzeugen verworfen; es lässt sich nichts damit signieren. Echte Schlüssel erzeugt und legt der Repo-Owner ab.
-Bis dahin bricht jeder Build mit `-p:HaelpMiRelease=true` ab, und der Install-Creator setzt das für jeden Kunden-Installer.
+Die echten öffentlichen Schlüssel sind am 13.12.2026 eingetragen (`src/HaelpMi.Core/Updates/EingebauteAnbieterSchluessel.cs`, `IstPlatzhalter = false`, #362).
+
+| Schlüssel | Kennung (8 Byte SHA-256 des öffentlichen Werts) | Öffentlicher Wert (Base64) |
+|---|---|---|
+| Update | `68A7F2EA15A72152` | `ZKrxStwnryvVnwR2TTgEgNr6V4ROmIaI71DP95AdeKw=` |
+| Reserve | `BFE6D23D18925F1A` | `aDy82xvQ/bFr28F7LHsQhlx9E1wvcPEcvMo8BUpkjh8=` |
+
+Der Update-Schlüssel (geheimer Teil) liegt in Vaultwarden. Dass der Reserveschlüssel offline gesichert ist, hat der Repo-Owner noch nicht
+bestätigt; bis dahin gilt das hier als offen. Die Wiederherstellung ist noch nicht geübt (siehe unten).
+
+Absicherung gegen einen untergeschobenen Schlüssel: Der Test `EingebauteSchluessel_HabenDieErwartetenKennungen` trägt die Kennungen fest;
+er schlägt fehl, sobald jemand die eingebauten Werte ändert, ohne die Liste im Test mitzuändern. Vorgeschlagen (braucht GitHub-Einstellung
+und Freigabe des Repo-Owners, nicht gesetzt): CODEOWNERS-Eintrag für `EingebauteAnbieterSchluessel.cs` und `UpdateManifestTests.cs`. Bei jedem
+Release die Kennungen mit Vaultwarden vergleichen.
 
 ## Einmal einrichten
 
@@ -48,7 +59,7 @@ ein bloß umgeschaltetes Flag bricht ab, eingetragene Werte laufen durch. Steht 
 im Release-Modus. Die Skripte selbst prüft `ci/anbieter-schluessel-skripte-pruefen.sh` mit Wegwerfschlüsseln.
 
 Test-Installer (`IsTestInstaller`) bauen ohne `HaelpMiRelease` und tragen weiter die eingebauten Schlüssel. Die Core- und Installer-Tests
-signieren mit eigenen Wegwerfschlüsseln. Ein eigener Test-Anbieterschlüssel für die E2E (T49 ff.) ist noch nicht gebaut; sobald er kommt,
+signieren mit eigenen Wegwerfschlüsseln. Ein eigener Test-Anbieterschlüssel für die E2E (T49 ff.) ist noch nicht gebaut (die Test-Installer tragen deshalb nur die echten eingebauten Schlüssel); sobald er kommt,
 muss er dort eingespeist werden statt in die Produktivdatei.
 
 ## Wo ausführen
@@ -96,7 +107,7 @@ Das Ticket (#322) verlangt, dass die Wiederherstellung geübt ist. Vor dem erste
 3. Mit `UpdateSigner check … reserve-oeffentlich.txt` prüfen und im Test-Build die Prüfung des Programms bestehen lassen.
 4. Schlüsseldatei auf dem Rechner löschen, Datum und Ergebnis hier unten eintragen.
 
-Übungen: noch keine (offen bis die echten Schlüssel existieren).
+Übungen: noch keine; Datum und Ergebnis offen (die Schlüssel existieren seit 13.12.2026, die Reserve-Sicherung ist noch nicht bestätigt).
 
 ## Schlüsselwechsel (Brückenversion)
 

@@ -13,7 +13,7 @@ namespace HaelpMi.Core.Updates;
 /// ausschließlich außerhalb dieses Repos, erzeugt mit
 /// <c>HaelpMi.UpdateSigner genkey</c>, benutzt mit <c>HaelpMi.UpdateSigner sign</c>.
 ///
-/// Der Wert ist der Update-Schlüssel aus <see cref="EingebauteAnbieterSchluessel"/> (derzeit Platzhalter; Release-Gate #123).
+/// Der Wert ist der Update-Schlüssel aus <see cref="EingebauteAnbieterSchluessel"/> (Release-Gate #123).
 /// Das Manifest v1 dieser Pipeline (<see cref="UpdatePackageVerifier"/>) ist ersetzt durch <see cref="UpdateManifestPruefer"/>.
 /// </summary>
 public static class UpdateSignaturePublicKey
