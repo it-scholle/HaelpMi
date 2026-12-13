@@ -1,0 +1,35 @@
+using System.Diagnostics;
+using System.Text;
+
+namespace HaelpMi.Core.Diagnostics;
+
+/// <summary>
+/// Einfache Textdatei, in die ein Prozess als allerersten Schritt schreibt, dass er läuft, noch vor Einzelinstanz-Sperre und
+/// Betriebs-Log. Damit ist auch ein Prozess sichtbar, der vor dem Betriebs-Log endet. Fehler beim Schreiben bleiben stumm
+/// (nur Debug-Ausgabe), weil die Spur nie einen Start verhindern darf.
+/// </summary>
+public static class StartSpur
+{
+    public const string DateiName = "agent-start.log";
+
+    public static string Zeile(string ereignis, string? zusatz = null)
+    {
+        using var prozess = Process.GetCurrentProcess();
+        return $"{DateTimeOffset.Now:yyyy-MM-dd'T'HH:mm:ss.fffzzz}\tpid={Environment.ProcessId}\tsitzung={prozess.SessionId}\t{ereignis}{(zusatz is null ? "" : "\t" + zusatz)}";
+    }
+
+    public static void Schreibe(string ordner, string zeile)
+    {
+        try
+        {
+            Directory.CreateDirectory(ordner);
+            using var datei = new FileStream(Path.Combine(ordner, DateiName), FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            var bytes = Encoding.UTF8.GetBytes(zeile + Environment.NewLine);
+            datei.Write(bytes, 0, bytes.Length);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Debug.WriteLine($"StartSpur: {ex.GetType().Name}");
+        }
+    }
+}
