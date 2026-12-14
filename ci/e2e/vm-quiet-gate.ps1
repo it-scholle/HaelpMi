@@ -1,10 +1,12 @@
 # Quiet gate for a test VM after the reset, before the first test. Read only and waiting only: it changes no setting
-# and kills nothing except its own short-lived probe processes.
+# and kills nothing except its own short-lived probe processes (settings are changed by the step before it, vm-updates-pause.ps1).
 # Calm means, at the same time:
 #  (a) CIM (winmgmt) answers Win32_OperatingSystem in under CimMaxSeconds,
 #  (b) CPU load averaged over WindowSeconds is under CpuMaxPercent,
 #  (c) none of the watched processes (TrustedInstaller, TiWorker, CompatTelRunner, MsMpEng) averages over ProcessMaxPercent
 #      of the whole machine CPU in that window,
+#  (e) no Windows Update process (TiWorker, TrustedInstaller, WaaSMedic*, MoUsoCoreWorker) and no Store install process
+#      (WinStore.App, AppInstaller, WinGet) exists for UpdateQuietSeconds in a row,
 #  (d) "netsh advfirewall firewall show rule" (the rule query the installer runs first; a stall of 60 s there left VM A without firewall rules) finishes in under NetshMaxSeconds.
 # Runs under PowerShell 7 (Environment.TickCount64 is missing in Windows PowerShell 5.1). CPU load is derived from process CPU times (no WMI), so the measurement still works while winmgmt is overloaded.
 # On timeout it continues (exit code 0) and says so loudly, so flaky runs stay recognisable.
@@ -18,6 +20,8 @@ param(
     [double]$CimMaxSeconds = 5,
     [double]$NetshMaxSeconds = 3,
     [int]$ProbeHardLimitSeconds = 30,
+    [int]$UpdateQuietSeconds = 120,
+    [string[]]$UpdateProcesses = @('TiWorker', 'TrustedInstaller', 'WaaSMedic', 'WaaSMedicAgent', 'MoUsoCoreWorker', 'usocoreworker', 'WinStore.App', 'AppInstaller', 'WinGet'),
     [string[]]$WatchedProcesses = @('TrustedInstaller', 'TiWorker', 'CompatTelRunner', 'MsMpEng')
 )
 $ErrorActionPreference = 'Continue'
@@ -77,6 +81,7 @@ $lastMinuteLine = -1
 $previousProbesOk = $false
 $calm = $false
 $last = $null
+$updateQuietSince = $null
 
 while ($true) {
     $cycleStart = $watch.Elapsed.TotalSeconds
@@ -126,24 +131,29 @@ while ($true) {
     $cpuOk = $windowFull -and $cpuAvg -ne $null -and $cpuAvg -lt $CpuMaxPercent
     $procOk = $windowFull -and $worstPercent -lt $ProcessMaxPercent
     $probesOk = $cimOk -and $netshOk
+    # Existence, not CPU: an idle TiWorker that is merely present still means an update is in progress.
+    $updateActive = @(Get-Process -Name $UpdateProcesses -ErrorAction SilentlyContinue | ForEach-Object { $_.ProcessName } | Sort-Object -Unique)
+    if ($updateActive.Count -gt 0) { $updateQuietSince = $null } elseif ($updateQuietSince -eq $null) { $updateQuietSince = $watch.Elapsed.TotalSeconds }
+    $updateQuiet = $updateQuietSince -ne $null -and ($watch.Elapsed.TotalSeconds - $updateQuietSince) -ge $UpdateQuietSeconds
     $last = [pscustomobject]@{
         Minutes = [Math]::Round($watch.Elapsed.TotalMinutes, 1)
         Cim = if ($cimMs -eq $null) { 'no answer' } else { "$cimMs ms" }
         Netsh = if ($netshMs -eq $null) { 'no answer' } else { "$netshMs ms" }
         Cpu = if ($cpuAvg -eq $null) { 'n/a' } else { ('{0:N1} %' -f $cpuAvg) }
+        Updates = if ($updateActive.Count -gt 0) { $updateActive -join '/' } else { 'none' }
         Worst = if ($worst) { ('{0} {1:N1} %' -f $worst, $worstPercent) } else { 'none' }
     }
 
     # Two probe rounds in a row, so a single lucky answer does not end the wait.
-    if ($cpuOk -and $procOk -and $probesOk -and $previousProbesOk) { $calm = $true }
+    if ($cpuOk -and $procOk -and $probesOk -and $previousProbesOk -and $updateQuiet) { $calm = $true }
     $previousProbesOk = $probesOk
 
     $minute = [int][Math]::Floor($watch.Elapsed.TotalMinutes)
     if ($calm -or $minute -ne $lastMinuteLine) {
         $lastMinuteLine = $minute
         $uptime = [TimeSpan]::FromMilliseconds([Environment]::TickCount64)
-        Write-Line ("[{0:o}] t+{1} min, uptime {2:hh\:mm\:ss}: CPU avg {3}, top watched process {4}, CIM {5} ({6}), netsh {7} ({8}), CPU window {9}" -f (Get-Date), $last.Minutes, $uptime, $last.Cpu, $last.Worst,
-            $last.Cim, $(if ($cimOk) { 'ok' } else { 'not calm' }), $last.Netsh, $(if ($netshOk) { 'ok' } else { 'not calm' }), $(if ($windowFull) { 'full' } else { 'filling' }))
+        Write-Line ("[{0:o}] t+{1} min, uptime {2:hh\:mm\:ss}: CPU avg {3}, top watched process {4}, CIM {5} ({6}), netsh {7} ({8}), CPU window {9}, update/store processes {10} (quiet {11} s needed)" -f (Get-Date), $last.Minutes, $uptime, $last.Cpu, $last.Worst,
+            $last.Cim, $(if ($cimOk) { 'ok' } else { 'not calm' }), $last.Netsh, $(if ($netshOk) { 'ok' } else { 'not calm' }), $(if ($windowFull) { 'full' } else { 'filling' }), $last.Updates, $UpdateQuietSeconds)
     }
     if ($calm) { break }
     if ($watch.Elapsed.TotalMinutes -ge $MaxMinutes) { break }

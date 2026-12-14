@@ -72,7 +72,7 @@ internal static class UpdateAngriff
     /// <summary>T58: Fremd signiert, verändert (Manifest, Paket, verlängert) und echt, aber ohne Freigabe. Gegenprobe: das echte Paket besteht die Prüfung des Agents.</summary>
     public static async Task GefaelschtesUpdateAsync()
     {
-        if (!UpdateKette.Moeglich)
+        if (!UpdateKette.Pruefbar())
         {
             return;
         }
@@ -113,7 +113,7 @@ internal static class UpdateAngriff
     /// <summary>T59: Alte Version, gleiche Version, umbenannte Altversion. Gegenprobe: ein neueres Paket kommt an der Versionsprüfung vorbei (und scheitert erst an der fehlenden Freigabe).</summary>
     public static async Task DowngradeAsync()
     {
-        if (!UpdateKette.Moeglich)
+        if (!UpdateKette.Pruefbar())
         {
             return;
         }
@@ -145,7 +145,7 @@ internal static class UpdateAngriff
     /// <summary>T60: Eine alte, echte Freigabe wird erneut eingespielt. Gegenprobe: die geltende Freigabe wird angenommen (das Paket war schon gescheitert).</summary>
     public static async Task ReplayAlterFreigabeAsync()
     {
-        if (!UpdateKette.Moeglich)
+        if (!UpdateKette.Pruefbar())
         {
             return;
         }
@@ -167,7 +167,7 @@ internal static class UpdateAngriff
     /// <summary>T63 auf A: Ein lokaler Nutzer spricht die Pipe des Dienstes direkt an: nur die vier erlaubten Befehle, jedes Unbrauchbare wird abgelehnt oder getrennt, der Dienst läuft weiter.</summary>
     public static async Task DienstDirektAufAAsync()
     {
-        if (!UpdateKette.Moeglich)
+        if (!UpdateKette.Pruefbar())
         {
             return;
         }
@@ -227,7 +227,7 @@ internal static class UpdateAngriff
     /// <summary>T63 auf B und C: Die Pipe des Dienstes auf A ist über das Netz nicht erreichbar.</summary>
     public static async Task DienstUeberNetzAsync(string wer)
     {
-        if (!UpdateKette.Moeglich)
+        if (!UpdateKette.Pruefbar())
         {
             return;
         }
@@ -240,6 +240,9 @@ internal static class UpdateAngriff
             await using var pipe = await UpdateKette.OeffnePipeAsync(ip);
         });
         Assert.True(fehler is not null, $"{wer}: Die Pipe des Update-Dienstes auf A ({ip}) ist über das Netz erreichbar.");
+        // Nur ein Verbindungsfehler zählt als „nicht erreichbar“; ein Fehler im Test selbst (z. B. ArgumentException) darf nicht grün werden.
+        Assert.True(fehler is TimeoutException or IOException or UnauthorizedAccessException,
+            $"{wer}: Die Verbindung zur Pipe auf A ({ip}) scheitert mit {fehler?.GetType().Name}: {fehler?.Message}; erwartet ist ein Verbindungsfehler (Zeitüberschreitung, E/A- oder Zugriffsfehler).");
         Rendezvous.Signal($"t63-{wer.ToLowerInvariant()}-fertig");
     }
 }

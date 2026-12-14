@@ -15,7 +15,7 @@ public partial class GeraetATests
     public Task T49_AutoUpdate_NurAWirdBedient() =>
         Artefakte.SichereAsync(nameof(T49_AutoUpdate_NurAWirdBedient), async () =>
         {
-            if (!UpdateKette.Moeglich)
+            if (!UpdateKette.Pruefbar())
             {
                 return;
             }

@@ -36,6 +36,17 @@ internal static class UpdateKette
     /// <summary>false, wenn der Lauf keine Pakete hat (produkt_ref: Altstände kennen die Test-Anbieterschlüssel nicht).</summary>
     public static bool Moeglich => E2EUmgebung.ProduktRef is null;
 
+    /// <summary>Wie <see cref="Moeglich"/>, vermerkt aber bei Nein den Fall in <c>nicht-geprueft.txt</c> und im Testprotokoll.</summary>
+    public static bool Pruefbar([System.Runtime.CompilerServices.CallerMemberName] string fall = "")
+    {
+        if (Moeglich)
+        {
+            return true;
+        }
+        Artefakte.NichtGeprueft(fall, "produkt_ref: Altstände kennen die Test-Anbieterschlüssel nicht");
+        return false;
+    }
+
     public static string BasisVersion { get; private set; } = "";
 
     public static Paket LiesPaket(string name)

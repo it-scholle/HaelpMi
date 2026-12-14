@@ -1,3 +1,4 @@
+using HaelpMi.Core.Updates;
 using HaelpMi.Core.UpdateService;
 using HaelpMi.Core.Vertrauen;
 using Xunit;
@@ -248,7 +249,7 @@ public sealed class AnchorStoreTests : IDisposable
 
     public void Dispose() => _kit.Dispose();
 
-    private void WriteDeployment(byte[]? root, bool test = false) =>
+    private void WriteDeployment(byte[]? root, bool test = false, string[]? testKeys = null) =>
         HaelpMi.Core.Storage.JsonFileStore.Save(
             Path.Combine(_kit.Paths.ProgramFolder, "deployment.json"),
             new HaelpMi.Core.Models.DeploymentInfo
@@ -259,6 +260,7 @@ public sealed class AnchorStoreTests : IDisposable
                 LicensePublicKeyHex = new string('0', 64),
                 KundenwurzelHex = root is null ? null : Convert.ToHexString(root),
                 IsTestInstaller = test,
+                TestAnbieterSchluessel = testKeys,
             });
 
     [Fact]
@@ -314,6 +316,16 @@ public sealed class AnchorStoreTests : IDisposable
         Assert.Equal(_kit.Own.Id, device.DeviceId);
         Assert.True(device.Properties.IstTestgeraet);
         Assert.Equal("0.48.28", device.Properties.InstallierteVersion);
+    }
+
+    [Fact]
+    public void DefekterTestAnbieterSchluessel_FuehrtNichtZumAbsturz_EsGeltenDieEingebautenSchluessel()
+    {
+        WriteDeployment(_kit.Trust.Wurzel.Der, test: true, testKeys: ["kein-base64!"]);
+
+        var keys = UpdateDeviceReader.ReadProviderKeys(_kit.Paths);
+
+        Assert.Same(Anbieterschluesselsatz.Eingebaut, keys);
     }
 
     [Fact]

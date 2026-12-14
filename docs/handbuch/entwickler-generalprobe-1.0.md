@@ -71,7 +71,7 @@ neu beginnen (VM zurücksetzen).
 
 ## Automatisierte Generalprobe
 
-`.github/workflows/generalprobe.yml` (nur `workflow_dispatch`, braucht die Datei im Default-Branch) führt die Kette auf den E2E-VMs aus:
+`.github/workflows/generalprobe.yml` (nur `workflow_dispatch`; GitHub erlaubt den Start erst, wenn die Datei im Default-Branch `develop` liegt, deshalb wird die erste Generalprobe nach dem Merge von #358 gestartet und ihr Lauf-Protokoll danach im Ticket nachgetragen) führt die Kette auf den E2E-VMs aus:
 
 | Stufe | Inhalt | Stand |
 |---|---|---|
@@ -93,6 +93,19 @@ Die Zwei-Sitzungen-Prüfung bleibt Handtest (V3).
   Meldung im Dashboard auf A, Registry-Eintrag der Version wieder 1.0.1, Journal abgeschlossen. Danach A hart ausschalten (PVE „Stop“)
   mitten im Update, einschalten: nach dem Start läuft 1.0.1 oder 1.0.2 vollständig, nie ein Mischstand.
 - **Gesperrter Admin (T61):** zweiten Admin-PC einrichten (Admin-Setup auf B), per Sicherheitsliste sperren, dann von ihm ein Update freigeben. Erwartung: A, B und C nehmen die Freigabe nicht an, Meldung im Reiter „Updates“.
+- **Zusatzknopf „Update-Dateien einlesen“ (#370):** Im Reiter „Updates“ des Dashboards auf A nach einer Freigabe „Update-Dateien einlesen“ drücken und
+  eine neuere Version (1.0.2) wählen. Erwartung (Mockup `docs/wissen/mockup-updates.md`): Die neuere Version wird jederzeit eingelesen, auch wenn die Verteilung der alten noch läuft oder fertig ist.
+- **Alarm auf gesperrtem PC (Win+L), ungetestet:** Auf B mit Win+L sperren, auf A einen Alarm auslösen. Erwartung: Alarmton und Popup kommen an, sobald
+  der PC entsperrt wird oder, soweit Windows es zulässt, schon auf dem Sperrbildschirm; Befund im Protokoll festhalten (nicht automatisiert, bisher nie geprüft).
+- **Zwei Windows-Sitzungen, eine getrennt:** siehe „Zwei Sitzungen“ oben; zusätzlich Alarm auslösen, während die zweite Sitzung getrennt ist.
+- **Neustart oder Stromausfall während des Updates:** Auf B während der Installation von 1.0.1 (Fortschritt im Update-Fenster sichtbar) den PC neu starten
+  bzw. per PVE „Stop“ hart ausschalten. Erwartung: nach dem Start entweder 1.0.0 vollständig oder 1.0.1 vollständig, nie ein Mischstand; der Dienst setzt das
+  unterbrochene Update fort oder macht es rückgängig.
+- **Hinweis „Jetzt aktualisieren“ ignorieren (#382, offene Frage):** Auf B den Update-Hinweis weder bedienen noch schließen, in einem zweiten Durchgang mit X schließen.
+  Beobachten und im Protokoll festhalten: Bleibt B unbegrenzt auf dem alten Stand? Erscheint der Hinweis nach dem Schließen wieder? Zeigt das Dashboard „wartet auf Nutzer“?
+  Der Soll-Zustand ist in #382 noch nicht entschieden; der Alarmbetrieb darf in keinem Fall gestört sein.
+- **Admin-Update mitten im Alarm (#393, bekannte Lücke):** Auf A einen Alarm auslösen und währenddessen „Nur diesen PC aktualisieren“ freigeben. Bekannt: Der Update-Helfer beendet
+  alle Agents des PCs, auch mitten im Alarm (der PC kann 10 bis 40 Sekunden keinen Alarm auslösen, laufende Alarme enden). Im Protokoll festhalten, ob Dialog bzw. Handbuch davor warnen; kein Fehler der Generalprobe, solange #393 offen ist.
 - **Deinstallation nach Auto-Update** (automatisiert in T64): auf B über das Startmenü „HälpMi entfernen“ mit „Daten entfernen“. Erwartung: Programmordner,
   `%ProgramData%\HaelpMi`, Autostart-Aufgabe, Dienst `HaelpMiUpdateService`, `Programme\HaelpMi-Update` und
   Agent-Prozess sind weg.
@@ -119,7 +132,7 @@ Durchgeführt von: …    Ergebnis: ✅ / ❌    Handgriffe an B und C ab Schrit
 | 1 | | | | |
 | … | | | | |
 
-Zusatzläufe: C aus ☐ · Zwei Sitzungen ☐ · Rückweg ☐ · Stromausfall ☐ · Deinstallation ☐
+Zusatzläufe: C aus ☐ · Zwei Sitzungen ☐ · Rückweg ☐ · Stromausfall ☐ · Gesperrter Admin ☐ · Update-Dateien einlesen ☐ · Win+L ☐ · Neustart im Update ☐ · Hinweis ignorieren ☐ · Admin-Update im Alarm ☐ · Deinstallation ☐
 
 Funde (Issue-Nummer oder „Vorschlag“): …
 Anhänge: agent.log, audit.log, Betriebs-Log des Update-Dienstes je Gerät.

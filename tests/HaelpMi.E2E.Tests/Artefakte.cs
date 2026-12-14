@@ -6,6 +6,18 @@ namespace HaelpMi.E2E.Tests;
 /// <summary>Sammelt bei einem Fehlschlag Screenshot und HälpMi-Logs nach &lt;Wurzel&gt;\out, von wo der Workflow sie hochlädt.</summary>
 internal static class Artefakte
 {
+    /// <summary>Hält fest, dass ein Fall in diesem Lauf (produkt_ref auf einem Altstand) nicht geprüft werden kann, damit Grün nicht als bestanden gelesen wird.</summary>
+    public static void NichtGeprueft(string fall, string grund)
+    {
+        var zeile = $"NICHT GEPRÜFT {fall}: {grund}";
+        Console.WriteLine(zeile);
+        Versuche(Ordner, () =>
+        {
+            Directory.CreateDirectory(Ordner);
+            File.AppendAllText(Path.Combine(Ordner, "nicht-geprueft.txt"), zeile + Environment.NewLine);
+        });
+    }
+
     public static string Ordner => Path.Combine(E2EUmgebung.Wurzel, "out");
 
     // xUnit 2 hat keinen Fehlschlag-Hook, deshalb umschließt jeder Test seinen Rumpf hiermit.

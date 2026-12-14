@@ -10,7 +10,7 @@ public partial class GeraetCTests
     public Task T49_AutoUpdate_KeinHandgriff() =>
         Artefakte.SichereAsync(nameof(T49_AutoUpdate_KeinHandgriff), async () =>
         {
-            if (!UpdateKette.Moeglich)
+            if (!UpdateKette.Pruefbar())
             {
                 return;
             }

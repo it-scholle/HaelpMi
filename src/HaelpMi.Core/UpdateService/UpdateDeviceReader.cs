@@ -1,3 +1,4 @@
+using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Storage;
 using HaelpMi.Core.Updates;
@@ -28,6 +29,19 @@ public static class UpdateDeviceReader
     public static Anbieterschluesselsatz ReadProviderKeys(UpdateServicePaths paths)
     {
         var deployment = JsonFileStore.Load<DeploymentInfo>(Path.Combine(paths.ProgramFolder, "deployment.json"));
-        return deployment is null ? Anbieterschluesselsatz.Eingebaut : Anbieterschluesselsatz.Fuer(deployment.IsTestInstaller, deployment.TestAnbieterSchluessel);
+        if (deployment is null)
+        {
+            return Anbieterschluesselsatz.Eingebaut;
+        }
+        try
+        {
+            return Anbieterschluesselsatz.Fuer(deployment.IsTestInstaller, deployment.TestAnbieterSchluessel);
+        }
+        catch (FormatException ex)
+        {
+            // Defekter Eintrag: nur die eingebauten Schlüssel gelten (sicher), der Dienst startet trotzdem.
+            BetriebsLog.Fehler("Update", "Ein Test-Anbieterschlüssel in deployment.json ist ungültig und wird ignoriert; es gelten nur die eingebauten Schlüssel.", ex);
+            return Anbieterschluesselsatz.Eingebaut;
+        }
     }
 }

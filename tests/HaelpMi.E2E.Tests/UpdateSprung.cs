@@ -28,7 +28,7 @@ internal static class UpdateSprung
 
     public static async Task SprungAufAAsync()
     {
-        if (!UpdateKette.Moeglich)
+        if (!UpdateKette.Pruefbar())
         {
             return;
         }
@@ -91,7 +91,7 @@ internal static class UpdateSprung
     /// <summary>B: T56 (Alarm während der Verteilung) und die Konfigurationsänderung von T54.</summary>
     public static async Task AlarmWaehrendVerteilungAufBAsync()
     {
-        if (!UpdateKette.Moeglich)
+        if (!UpdateKette.Pruefbar())
         {
             return;
         }
@@ -139,7 +139,7 @@ internal static class UpdateSprung
     /// <summary>C: T50. Aus bei der Freigabe, nach dem Einschalten holt C das Update und die geänderte Konfiguration nach.</summary>
     public static async Task AusBeiFreigabeAufCAsync()
     {
-        if (!UpdateKette.Moeglich)
+        if (!UpdateKette.Pruefbar())
         {
             return;
         }
@@ -164,7 +164,7 @@ internal static class UpdateSprung
 
     public static async Task BrueckeAufAAsync()
     {
-        if (!UpdateKette.Moeglich)
+        if (!UpdateKette.Pruefbar())
         {
             return;
         }
@@ -204,7 +204,7 @@ internal static class UpdateSprung
 
     public static async Task BrueckeAufBAsync()
     {
-        if (!UpdateKette.Moeglich)
+        if (!UpdateKette.Pruefbar())
         {
             return;
         }
@@ -217,7 +217,7 @@ internal static class UpdateSprung
 
     public static async Task BrueckeAufCAsync()
     {
-        if (!UpdateKette.Moeglich)
+        if (!UpdateKette.Pruefbar())
         {
             return;
         }
@@ -264,7 +264,7 @@ internal static class UpdateSprung
 
     public static async Task NeuerPcAufCAsync()
     {
-        if (!UpdateKette.Moeglich)
+        if (!UpdateKette.Pruefbar())
         {
             return;
         }

@@ -12,7 +12,7 @@ public partial class GeraetATests
     public Task T42_Migration_VomKundenstand_AdminZuerst() =>
         Artefakte.SichereAsync(nameof(T42_Migration_VomKundenstand_AdminZuerst), async () =>
         {
-            if (!Migration.Moeglich)
+            if (!Migration.Pruefbar())
             {
                 return;
             }

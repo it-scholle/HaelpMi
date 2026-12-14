@@ -99,7 +99,7 @@ internal static class UpdateRueckweg
     /// <summary>A: T53 (<paramref name="mitJunctions"/> false) und T62 (true) mit dem Paket <paramref name="paketName"/>.</summary>
     public static async Task RueckwegAufAAsync(string paketName, string praefix, bool mitJunctions)
     {
-        if (!UpdateKette.Moeglich)
+        if (!UpdateKette.Pruefbar())
         {
             return;
         }
@@ -134,7 +134,7 @@ internal static class UpdateRueckweg
     /// <summary>B und C: Ein Update „nur für A“ darf bei ihnen nichts auslösen.</summary>
     public static async Task BleibtUnveraendertAsync(string praefix, string wer)
     {
-        if (!UpdateKette.Moeglich)
+        if (!UpdateKette.Pruefbar())
         {
             return;
         }
