@@ -1,9 +1,8 @@
 namespace HaelpMi.Core.UpdateService;
 
 /// <summary>
-/// Startet einen Agent und startet ihn neu, wenn der Prozess in den ersten Sekunden verschwindet. Auf Testgeräten verschwand der
-/// vom Update-Helfer gestartete Agent gelegentlich binnen 0,5 s ohne Log; ohne Wiederholung scheiterte dann der ganze Selbsttest
-/// und das Update wurde zurückgenommen.
+/// Startet einen Agent und startet ihn neu, wenn der Prozess in den ersten Sekunden verschwindet. Ein verschwundener Agent
+/// ließe sonst den Selbsttest scheitern und das Update würde zurückgenommen.
 /// </summary>
 public static class AgentStartRetry
 {

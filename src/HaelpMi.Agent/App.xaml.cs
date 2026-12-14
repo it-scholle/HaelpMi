@@ -104,16 +104,9 @@ public partial class App : System.Windows.Application
 
     private static readonly string StartSpurOrdner = AppPaths.RootFolder;
 
-    public App()
-    {
-        // Als Allererstes, vor Sperre und Betriebs-Log: zeigt auch einen Prozess, der vor dem Log endet.
-        StartSpur.Schreibe(StartSpurOrdner, StartSpur.Zeile("konstruktor", $"einmalwert={(string.IsNullOrEmpty(Environment.GetEnvironmentVariable(HaelpMi.Core.UpdateService.Windows.UpdateEnvironmentVariables.ReadyToken)) ? "nein" : "ja")}"));
-    }
-
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        StartSpur.Schreibe(StartSpurOrdner, StartSpur.Zeile("onstartup", $"args=[{string.Join(' ', e.Args)}]"));
 
         // Vor jedem Log: Diese Aufrufe laufen mit Administratorrechten und sollen den für Nutzer beschreibbaren Datenordner nicht beschreiben.
         if (Ausweisbefehle.FuehreAus(e.Args) is { } exitCode)
@@ -183,6 +176,8 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        // Erst hier: Die Sondermodi oben laufen teils mit Administratorrechten und dürfen den für Nutzer beschreibbaren Datenordner nicht beschreiben.
+        StartSpur.Schreibe(StartSpurOrdner, StartSpur.Zeile("start", $"einmalwert={(string.IsNullOrEmpty(Environment.GetEnvironmentVariable(HaelpMi.Core.UpdateService.Windows.UpdateEnvironmentVariables.ReadyToken)) ? "nein" : "ja")}"));
         _singleInstanceMutex = new Mutex(initiallyOwned: true, name: SingleInstanceMutexName, out var createdNew);
         _ownsSingleInstanceMutex = createdNew;
         if (!createdNew)

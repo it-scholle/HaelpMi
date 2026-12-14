@@ -12,6 +12,9 @@ public static class StartSpur
 {
     public const string DateiName = "agent-start.log";
 
+    /// <summary>Ab dieser Größe beginnt die Datei neu (Notbremse, die Spur ist reine Diagnose).</summary>
+    public const long MaxBytes = 1_000_000;
+
     public static string Zeile(string ereignis, string? zusatz = null)
     {
         using var prozess = Process.GetCurrentProcess();
@@ -23,7 +26,14 @@ public static class StartSpur
         try
         {
             Directory.CreateDirectory(ordner);
-            using var datei = new FileStream(Path.Combine(ordner, DateiName), FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            var pfad = Path.Combine(ordner, DateiName);
+            var info = new FileInfo(pfad);
+            if (info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                return;
+            }
+
+            using var datei = new FileStream(pfad, info.Exists && info.Length > MaxBytes ? FileMode.Create : FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
             var bytes = Encoding.UTF8.GetBytes(zeile + Environment.NewLine);
             datei.Write(bytes, 0, bytes.Length);
         }
