@@ -20,8 +20,10 @@ public partial class GeraetATests
                 return;
             }
 
+            // C wartet darauf, sonst startet es seinen Agent schon nach T19 und verteilt in T9 bis T42 seine Lizenz an A und B.
+            Rendezvous.Signal(UpdateKette.MarkeABeginnt);
             var paket = UpdateKette.LiesPaket("gut");
-            var ids = new List<Guid> { Guid.Parse((await Rendezvous.WaitForAsync("t49-b-id", ZweiGeraete.GegenseiteTimeout)).Trim()) };
+            var ids =new List<Guid> { Guid.Parse((await Rendezvous.WaitForAsync("t49-b-id", ZweiGeraete.GegenseiteTimeout)).Trim()) };
             var mitC = E2EUmgebung.MitGeraet("c");
             if (mitC)
             {

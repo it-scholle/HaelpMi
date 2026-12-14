@@ -23,6 +23,9 @@ internal static class UpdateKette
 
     public const string MarkeZiel = "t49-a-freigegeben";
 
+    /// <summary>A hat T9 bis T42 hinter sich und beginnt T49; erst dann darf C seinen Agent wieder starten.</summary>
+    public const string MarkeABeginnt = "t49-a-beginnt";
+
     private static readonly TimeSpan Frist = TimeSpan.FromSeconds(30);
 
     /// <summary>Installation, Selbsttest und Neustart von Agent und Dienst auf dem Admin-PC.</summary>

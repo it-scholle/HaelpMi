@@ -15,6 +15,8 @@ public partial class GeraetCTests
                 return;
             }
 
+            // C bleibt bis hierher still (Agent seit T19 beendet): ein früher gestarteter Agent gäbe A und B in T9 bis T42 seine Lizenz weiter.
+            await Rendezvous.WaitForAsync(UpdateKette.MarkeABeginnt, TimeSpan.FromMinutes(90));
             await UpdateKette.WarteAufAutomatischesUpdateAsync("c", UpdateKette.MarkeZiel);
         }, UpdateKette.Praefix);
 }
