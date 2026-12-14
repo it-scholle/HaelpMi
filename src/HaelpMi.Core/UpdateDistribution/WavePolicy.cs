@@ -71,7 +71,12 @@ public static class WavePolicy
             return WaveDecision.Halted;
         }
 
-        var succeeded = forVersion.Where(r => r.Report.Success).Select(r => r.Report.DeviceId).ToHashSet();
+        // Je Gerät bleibt nur die jüngste Meldung. Ein PC, der die Brückenversion schon durchlaufen hat, meldet danach die Folgeversion und
+        // ersetzt damit die Meldung zur Brücke; sein Erfolg an einer höheren Version gilt deshalb auch für die niedrigere.
+        var succeeded = reports
+            .Where(r => r.Confirmed && r.Report.Success && VersionComparer.Instance.Compare(r.Report.Version, version) >= 0)
+            .Select(r => r.Report.DeviceId)
+            .ToHashSet();
         if (reports.Any(r => r.Report.DeviceId == self && r.Report.Version == version))
         {
             return WaveDecision.Done;
