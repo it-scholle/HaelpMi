@@ -14,6 +14,7 @@ Noch nicht freigegeben; der Umfang ist in `docs/release-notes/1.0.0.md` beschrie
 - HälpMi wird immer nach `C:\Program Files\HaelpMi` installiert (#320)
 - Der Installer hängt am Ende nicht mehr gelegentlich bei „Installation wird beendet“: Das Aufräumen alter Firewall-Block-Regeln läuft ohne PowerShell, und jeder Hilfsaufruf des Installers (außer den eigenen Programmen) hat eine Frist
 - Antwortet die Windows-Firewall bei der Installation nicht, wartet der Installer nur einmal 60 Sekunden, überspringt dann die Firewall-Schritte und weist im Setup-Log und auf der Abschlussseite darauf hin; ein erneuter Lauf (Reparatur) legt die Regeln an (#387)
+- Bei einem Update über eine Zwischenversion wartet ein weiterer PC nicht mehr unnötig, wenn andere PCs die Zwischenversion schon durchlaufen haben und inzwischen auf der neueren Version sind; die Verteilung geht dann ohne Pause weiter (#399)
 ### Bekannte Einschränkungen
 - Alarme, Quittungen und Rückmeldungen sind noch nicht signiert (1.1); Sperren verlorener Admin-PCs sind noch nicht möglich (1.1)
 
