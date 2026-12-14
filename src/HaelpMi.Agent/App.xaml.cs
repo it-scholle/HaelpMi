@@ -102,6 +102,9 @@ public partial class App : System.Windows.Application
     private bool _autostartRegistered = true; // true = kein Registrierungsversuch nötig (unerwarteter leerer executablePath) oder erfolgreich
     private string? _autostartError;
 
+    private static readonly string StartSpurOrdner = AppPaths.RootFolder;
+    private bool _startSpurAktiv;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -174,6 +177,9 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        // Erst hier: Die Sondermodi oben laufen teils mit Administratorrechten und dürfen den für Nutzer beschreibbaren Datenordner nicht beschreiben.
+        StartSpur.Schreibe(StartSpurOrdner, StartSpur.Zeile("start", $"einmalwert={(string.IsNullOrEmpty(Environment.GetEnvironmentVariable(HaelpMi.Core.UpdateService.Windows.UpdateEnvironmentVariables.ReadyToken)) ? "nein" : "ja")}"));
+        _startSpurAktiv = true;
         _singleInstanceMutex = new Mutex(initiallyOwned: true, name: SingleInstanceMutexName, out var createdNew);
         _ownsSingleInstanceMutex = createdNew;
         if (!createdNew)
@@ -181,6 +187,7 @@ public partial class App : System.Windows.Application
             // Schon eine Produktivinstanz in dieser Sitzung aktiv (siehe Feldkommentar oben) -
             // beenden statt um TCP-Ports und den Autostart-Task-Eintrag zu konkurrieren.
             BetriebsLog.Info("Start", "In dieser Sitzung läuft schon ein Agent, diese Instanz beendet sich.");
+            StartSpur.Schreibe(StartSpurOrdner, StartSpur.Zeile("zweite-instanz", $"beende mich; andere Agents: {AndereAgentProzesse()}"));
             Shutdown();
             return;
         }
@@ -1256,6 +1263,26 @@ public partial class App : System.Windows.Application
         return new IpcResponse(true, Payload: UpdateAreaJson.Serialize(reply));
     }
 
+    private static string AndereAgentProzesse()
+    {
+        var eigene = Environment.ProcessId;
+        var liste = new List<string>();
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName(System.Diagnostics.Process.GetCurrentProcess().ProcessName))
+        {
+            using (p)
+            {
+                if (p.Id != eigene)
+                {
+                    var start = "?";
+                    try { start = p.StartTime.ToString("HH:mm:ss.fff"); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                    liste.Add($"{p.Id}@{start}/S{p.SessionId}");
+                }
+            }
+        }
+
+        return string.Join(',', liste);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         // Ohne explizites Verstecken bleibt ein NotifyIcon nach Prozessende manchmal bis
@@ -1287,6 +1314,10 @@ public partial class App : System.Windows.Application
         _singleInstanceMutex?.Dispose();
 
         BetriebsLog.Info("Ende", $"Agent beendet, Exit-Code {e.ApplicationExitCode}.");
+        if (_startSpurAktiv)
+        {
+            StartSpur.Schreibe(StartSpurOrdner, StartSpur.Zeile("ende", $"exitcode={e.ApplicationExitCode}"));
+        }
         base.OnExit(e);
     }
 }

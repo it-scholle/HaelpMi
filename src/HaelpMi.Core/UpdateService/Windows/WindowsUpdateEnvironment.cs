@@ -15,6 +15,9 @@ public sealed class WindowsUpdateEnvironment(UpdateServicePaths paths, Func<Serv
     private static readonly string[] OtherProgramNames = ["HaelpMi.Config", "HaelpMi.Notify"];
     private static readonly TimeSpan ProcessExitWait = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan ServiceWait = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan AgentSurviveWait = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan AgentRestartPause = TimeSpan.FromSeconds(1);
+    private const int MaxAgentStarts = 3;
     private readonly RegistryBackup _registry = new(paths.BackupRegistryFile, RegistryBackup.AppUninstallKey);
 
     public long FreeBytes(string folder)
@@ -110,9 +113,69 @@ public sealed class WindowsUpdateEnvironment(UpdateServicePaths paths, Func<Serv
         var extra = readyToken is null
             ? null
             : new Dictionary<string, string> { [UpdateEnvironmentVariables.ReadyToken] = readyToken };
-        return UserSessions.Start(sessionId, Path.Combine(paths.ProgramFolder, UpdateServicePaths.AgentExeName), paths.ProgramFolder, extra) is { } pid
-            ? new StartedAgent(pid, sessionId)
-            : null;
+        var exe = Path.Combine(paths.ProgramFolder, UpdateServicePaths.AgentExeName);
+        var pid = AgentStartRetry.Start(
+            () => UserSessions.Start(sessionId, exe, paths.ProgramFolder, extra),
+            id => TraceAgentStart(sessionId, readyToken is not null, id),
+            () => Thread.Sleep(AgentRestartPause),
+            MaxAgentStarts,
+            (attempt, id) => WriteAgentTrace(sessionId, readyToken is not null, $"pid={id} verschwunden, Neustart nach Versuch {attempt}"));
+        return pid is { } started ? new StartedAgent(started, sessionId) : null;
+    }
+
+    private void WriteAgentTrace(int sessionId, bool withToken, string text)
+    {
+        try
+        {
+            File.AppendAllText(
+                Path.Combine(paths.DataFolder, "agent-start-helper.log"),
+                $"{DateTimeOffset.Now:yyyy-MM-dd'T'HH:mm:ss.fffzzz}\tsession={sessionId}\tmitEinmalwert={withToken}\t{text}{Environment.NewLine}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Debug.WriteLine($"WriteAgentTrace: {ex.GetType().Name}");
+        }
+    }
+
+    // Wartet kurz auf das Ende des gestarteten Agents und hält fest, welche Agents sonst laufen.
+    private bool TraceAgentStart(int sessionId, bool withToken, int id)
+    {
+        WriteAgentTrace(sessionId, withToken, $"gestartet pid={id}");
+        bool alive;
+        string exit;
+        try
+        {
+            using var started = Process.GetProcessById(id);
+            alive = !started.WaitForExit(AgentSurviveWait);
+            exit = alive ? "läuft" : "beendet";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            alive = false;
+            exit = $"nicht mehr vorhanden ({ex.GetType().Name})";
+        }
+
+        var others = new List<string>();
+        foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(UpdateServicePaths.AgentExeName)))
+        {
+            using (p)
+            {
+                var begin = "?";
+                try
+                {
+                    begin = p.StartTime.ToString("HH:mm:ss.fff");
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    // Prozess endet gerade oder ist nicht lesbar.
+                }
+
+                others.Add($"{p.Id}@{begin}/S{p.SessionId}");
+            }
+        }
+
+        WriteAgentTrace(sessionId, withToken, $"pid={id}: {exit} nach {AgentSurviveWait.TotalSeconds:0} s; Agents jetzt: [{string.Join(", ", others)}]");
+        return alive;
     }
 
     public bool PackageMatches(string file, string sha256Hex)
