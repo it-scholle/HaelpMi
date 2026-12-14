@@ -27,12 +27,17 @@ def lies_liste():
     return erlaubt
 
 
+def _json(datei):
+    with open(datei, encoding="utf-8") as f:
+        return json.load(f)
+
+
 def pakete():
     """Liefert {(name, version): ausgeliefert} über alle Projekte; ausgeliefert = Paket kommt in einem Projekt unter src/ vor."""
     ergebnis = {}
     for datei in glob.glob(os.path.join(repo, "*", "*", "obj", "project.assets.json")):
         ausgeliefert = os.path.relpath(datei, repo).split(os.sep)[0] == "src"
-        for ziel in json.load(open(datei, encoding="utf-8"))["targets"].values():
+        for ziel in _json(datei)["targets"].values():
             for schluessel, eintrag in ziel.items():
                 if eintrag.get("type") == "package":
                     name, version = schluessel.split("/")
@@ -44,7 +49,8 @@ def lizenz_im_paket(name, version):
     nuspec = os.path.join(paketordner, name.lower(), version, name.lower() + ".nuspec")
     if not os.path.exists(nuspec):
         return None
-    text = open(nuspec, encoding="utf-8-sig").read()
+    with open(nuspec, encoding="utf-8-sig") as f:
+        text = f.read()
     ausdruck = re.search(r"<license type=\"expression\">([^<]*)</license>", text)
     if ausdruck:
         return ausdruck.group(1).strip()
@@ -54,7 +60,8 @@ def lizenz_im_paket(name, version):
 
 def main():
     erlaubt = lies_liste()
-    notices = open(os.path.join(repo, "THIRD-PARTY-NOTICES"), encoding="utf-8").read()
+    with open(os.path.join(repo, "THIRD-PARTY-NOTICES"), encoding="utf-8") as f:
+        notices = f.read()
     fehler = []
     alle = pakete()
     if not alle:

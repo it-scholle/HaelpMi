@@ -110,7 +110,7 @@ und vergleicht ihre Lizenzangabe mit `ci/drittsoftware-erlaubnisliste.txt`. Rot 
 - einem ausgelieferten Paket (Projekt unter `src/`), das nicht in `THIRD-PARTY-NOTICES` steht.
 
 Nicht geprüft werden kann so alles, was kein NuGet-Paket ist (Inno Setup, Icons, Schriften, Docker-Images, CI-Werkzeuge, Wortliste);
-dafür gilt die Handarbeit nach „Neue Abhängigkeit aufnehmen“. Überzählige Einträge in `THIRD-PARTY-NOTICES` und in dieser Datei erkennt
+dafür gilt die Handarbeit nach „Neue Abhängigkeit aufnehmen“. Bei Paketen mit Lizenzdatei (`Datei:…`) vergleicht die Prüfung nur den Dateinamen, nicht den Inhalt; ein Lizenzwechsel dort fällt nur beim Lesen der Datei auf. Weder die Versionen in dieser Datei noch in `THIRD-PARTY-NOTICES` werden geprüft. Überzählige Einträge in `THIRD-PARTY-NOTICES` und in dieser Datei erkennt
 die Prüfung nicht; sie werden beim nächsten Release-Gate von Hand verglichen. Quellen der Tabellen: `dotnet restore`, `obj/project.assets.json` und
 die `.nuspec`-Dateien im NuGet-Verzeichnis (genau das liest das Skript).
 
@@ -119,7 +119,7 @@ die `.nuspec`-Dateien im NuGet-Verzeichnis (genau das liest das Skript).
 1. Einbindestelle: ein Satz, warum diese Bibliothek statt Eigenbau; CVE-Prüfung (Skill `dependency-check`), siehe `AGENTS.md` Teil B.
 2. Lizenz beim Hersteller prüfen (Paketdaten, Lizenzdatei, Repository). Erlaubt: MIT, BSD, Apache-2.0, ISC, MS-PL, zlib, CC0,
    Unlicense; bei Schriften zusätzlich OFL (SIL Open Font License); bei Bildern, Icons und Texten CC-BY (mit Namensnennung).
-   Copyleft (GPL, LGPL, AGPL, MPL) nur nach Freigabe des Repo-Owners (Rückfrage beim Auftraggeber, der das weitergibt). Nicht-kommerzielle
+   Copyleft (GPL, LGPL, AGPL, MPL) nur nach Prüfung und Freigabe des Repo-Owners. Nicht-kommerzielle
    Lizenzen (z. B. CC-BY-NC) und unklare Lizenzen nie.
 3. Zeile in diese Datei (passende Tabelle) und Stand oben anpassen.
 4. **NuGet-Paket:** Lizenz auslesen mit `python3 -I ci/drittsoftware-lizenzen-pruefen.py` (nach `dotnet restore`, Python 3.8 oder neuer);
