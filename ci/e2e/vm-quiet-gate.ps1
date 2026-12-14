@@ -5,8 +5,8 @@
 #  (b) CPU load averaged over WindowSeconds is under CpuMaxPercent,
 #  (c) none of the watched processes (TrustedInstaller, TiWorker, CompatTelRunner, MsMpEng) averages over ProcessMaxPercent
 #      of the whole machine CPU in that window,
-#  (e) no Windows Update process (TiWorker, TrustedInstaller, WaaSMedic*, MoUsoCoreWorker) and no Store install process
-#      (WinStore.App, AppInstaller, WinGet) exists for UpdateQuietSeconds in a row,
+#  (e) no Windows Update process (TiWorker, TrustedInstaller, WaaSMedicAgent, MoUsoCoreWorker) and no Store install process
+#      (WinStore.App, AppInstaller, WinGet) exists for UpdateQuietSeconds in a row (existence, not CPU),
 #  (d) "netsh advfirewall firewall show rule" (the rule query the installer runs first; a stall of 60 s there left VM A without firewall rules) finishes in under NetshMaxSeconds.
 # Runs under PowerShell 7 (Environment.TickCount64 is missing in Windows PowerShell 5.1). CPU load is derived from process CPU times (no WMI), so the measurement still works while winmgmt is overloaded.
 # On timeout it continues (exit code 0) and says so loudly, so flaky runs stay recognisable.
@@ -21,7 +21,7 @@ param(
     [double]$NetshMaxSeconds = 3,
     [int]$ProbeHardLimitSeconds = 30,
     [int]$UpdateQuietSeconds = 120,
-    [string[]]$UpdateProcesses = @('TiWorker', 'TrustedInstaller', 'WaaSMedic', 'WaaSMedicAgent', 'MoUsoCoreWorker', 'usocoreworker', 'WinStore.App', 'AppInstaller', 'WinGet'),
+    [string[]]$UpdateProcesses = @('TiWorker', 'TrustedInstaller', 'WaaSMedicAgent', 'MoUsoCoreWorker', 'usocoreworker', 'WinStore.App', 'AppInstaller', 'WinGet'),
     [string[]]$WatchedProcesses = @('TrustedInstaller', 'TiWorker', 'CompatTelRunner', 'MsMpEng')
 )
 $ErrorActionPreference = 'Continue'
@@ -92,6 +92,7 @@ while ($true) {
     $now = $watch.Elapsed.TotalSeconds
     $total = 0.0
     $byName = @{}
+    $byAll = @{}
     $seenIds = @{}
     foreach ($p in (Get-Process -ErrorAction SilentlyContinue)) {
         try { $cpu = $p.TotalProcessorTime.TotalSeconds } catch { continue }
@@ -99,11 +100,12 @@ while ($true) {
         if ($lastCpu.ContainsKey($p.Id)) { $delta = [Math]::Max(0.0, $cpu - $lastCpu[$p.Id]) } elseif ($lastSampleAt -ne $null) { $delta = $cpu } else { $delta = 0.0 }
         $lastCpu[$p.Id] = $cpu
         $total += $delta
+        $byAll[$p.ProcessName] = [double]$byAll[$p.ProcessName] + $delta
         if ($WatchedProcesses -contains $p.ProcessName) { $byName[$p.ProcessName] = [double]$byName[$p.ProcessName] + $delta }
     }
     foreach ($id in @($lastCpu.Keys)) { if (-not $seenIds.ContainsKey($id)) { $lastCpu.Remove($id) } }
     if ($lastSampleAt -ne $null) {
-        $samples.Add([pscustomobject]@{ At = $now; Span = $now - $lastSampleAt; Total = $total; ByName = $byName })
+        $samples.Add([pscustomobject]@{ At = $now; Span = $now - $lastSampleAt; Total = $total; ByName = $byName; ByAll = $byAll })
     }
     $lastSampleAt = $now
     while ($samples.Count -gt 0 -and ($now - $samples[0].At) -gt $WindowSeconds) { $samples.RemoveAt(0) }
@@ -111,6 +113,13 @@ while ($true) {
     $cimMs = Complete-Probe $probeCim $ProbeHardLimitSeconds -ReadMilliseconds
     $netshMs = Complete-Probe $probeNetsh $ProbeHardLimitSeconds
 
+    $topAll = 'n/a'
+    if ($samples.Count -gt 0) {
+        $sum = @{}
+        foreach ($s in $samples) { foreach ($k in $s.ByAll.Keys) { $sum[$k] = [double]$sum[$k] + $s.ByAll[$k] } }
+        $spanAll = ($samples | Measure-Object -Property Span -Sum).Sum
+        if ($spanAll -gt 0) { $topAll = (($sum.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 5 | ForEach-Object { '{0} {1:N1} %' -f $_.Key, (100.0 * $_.Value / ($spanAll * $cores)) }) -join ', ') }
+    }
     $span = ($samples | Measure-Object -Property Span -Sum).Sum
     $windowFull = $span -ge ($WindowSeconds - $SampleSeconds)
     $cpuAvg = $null
@@ -140,6 +149,7 @@ while ($true) {
         Cim = if ($cimMs -eq $null) { 'no answer' } else { "$cimMs ms" }
         Netsh = if ($netshMs -eq $null) { 'no answer' } else { "$netshMs ms" }
         Cpu = if ($cpuAvg -eq $null) { 'n/a' } else { ('{0:N1} %' -f $cpuAvg) }
+        TopAll = $topAll
         Updates = if ($updateActive.Count -gt 0) { $updateActive -join '/' } else { 'none' }
         Worst = if ($worst) { ('{0} {1:N1} %' -f $worst, $worstPercent) } else { 'none' }
     }
@@ -152,8 +162,8 @@ while ($true) {
     if ($calm -or $minute -ne $lastMinuteLine) {
         $lastMinuteLine = $minute
         $uptime = [TimeSpan]::FromMilliseconds([Environment]::TickCount64)
-        Write-Line ("[{0:o}] t+{1} min, uptime {2:hh\:mm\:ss}: CPU avg {3}, top watched process {4}, CIM {5} ({6}), netsh {7} ({8}), CPU window {9}, update/store processes {10} (quiet {11} s needed)" -f (Get-Date), $last.Minutes, $uptime, $last.Cpu, $last.Worst,
-            $last.Cim, $(if ($cimOk) { 'ok' } else { 'not calm' }), $last.Netsh, $(if ($netshOk) { 'ok' } else { 'not calm' }), $(if ($windowFull) { 'full' } else { 'filling' }), $last.Updates, $UpdateQuietSeconds)
+        Write-Line ("[{0:o}] t+{1} min, uptime {2:hh\:mm\:ss}: CPU avg {3}, top watched process {4}, CIM {5} ({6}), netsh {7} ({8}), CPU window {9}, update/store processes {10} (quiet {11} s needed), top CPU: {12}" -f (Get-Date), $last.Minutes, $uptime, $last.Cpu, $last.Worst,
+            $last.Cim, $(if ($cimOk) { 'ok' } else { 'not calm' }), $last.Netsh, $(if ($netshOk) { 'ok' } else { 'not calm' }), $(if ($windowFull) { 'full' } else { 'filling' }), $last.Updates, $UpdateQuietSeconds, $last.TopAll)
     }
     if ($calm) { break }
     if ($watch.Elapsed.TotalMinutes -ge $MaxMinutes) { break }

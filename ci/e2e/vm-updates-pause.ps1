@@ -21,7 +21,7 @@ function Invoke-Step([string]$Name, [scriptblock]$Body) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $job = Start-Job -ScriptBlock $Body
     if (Wait-Job $job -Timeout $StepSeconds) {
-        $result = (Receive-Job $job -ErrorAction SilentlyContinue 2>&1 | Out-String).Trim()
+        $result = (Receive-Job $job -ErrorAction Continue 2>&1 | Out-String).Trim()
         $state = if ($job.State -eq 'Completed') { 'ok' } else { $script:Problems++; "PROBLEM ($($job.State))" }
         Write-Line ("[{0:o}] {1}: {2} in {3} ms{4}" -f (Get-Date), $Name, $state, $sw.ElapsedMilliseconds, $(if ($result) { " - $result" } else { '' }))
     } else {
@@ -41,14 +41,18 @@ foreach ($svc in 'wuauserv', 'UsoSvc', 'WaaSMedicSvc') {
         $out = @()
         # WaaSMedicSvc and parts of the update stack protect their start type; sc.exe reports access denied then, which is logged, not fatal.
         $out += (& sc.exe config $name start= disabled 2>&1 | Out-String).Trim()
+        $configExit = $LASTEXITCODE
         $out += (& sc.exe stop $name 2>&1 | Out-String).Trim()
-        $out -join ' | '
+        # Exit code 5 (access denied) on the protected WaaSMedicSvc is expected; anything else on config is a real problem.
+        if ($configExit -ne 0 -and $name -ne 'WaaSMedicSvc') { throw "sc config exit code ${configExit}: $($out -join ' | ')" }
+        ($out -join ' | ') -replace '\s+', ' '
     }
 }
 # WaaSMedicSvc is protected by Windows (start type restored by the system itself); the registry value is the only remaining way.
 Invoke-Step 'WaaSMedicSvc start type via registry' {
-    Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\WaaSMedicSvc' -Name Start -Value 4 -ErrorAction Stop
-    'Start=4'
+    # Best effort: the key belongs to TrustedInstaller; access denied is expected and not counted as a problem.
+    try { Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\WaaSMedicSvc' -Name Start -Value 4 -ErrorAction Stop; 'Start=4' }
+    catch { "best effort failed (expected on current Windows): $($_.Exception.Message)" }
 }
 
 foreach ($path in '\Microsoft\Windows\WindowsUpdate\', '\Microsoft\Windows\UpdateOrchestrator\') {
@@ -60,7 +64,7 @@ foreach ($path in '\Microsoft\Windows\WindowsUpdate\', '\Microsoft\Windows\Updat
             try { Disable-ScheduledTask -TaskPath $t.TaskPath -TaskName $t.TaskName -ErrorAction Stop | Out-Null; $done++ }
             catch { $failed += "$($t.TaskName): $($_.Exception.Message)" }
         }
-        "disabled $done of $(@($tasks).Count); failed: $(if ($failed) { $failed -join '; ' } else { 'none' })"
+        "disabled $done of $(@($tasks).Count); protected by Windows (access denied, tolerated): $(if ($failed) { $failed -join '; ' } else { 'none' })"
     }
 }
 
@@ -73,10 +77,10 @@ $policies = @(
 foreach ($pol in $policies) {
     Invoke-Step "policy $($pol[0])\$($pol[1])" {
         $path, $name, $value = $using:pol
-        if (-not (Test-Path $path)) { New-Item -Path $path -Force | Out-Null }
+        if (-not (Test-Path $path)) { New-Item -Path $path -Force -ErrorAction Stop | Out-Null }
         $current = (Get-ItemProperty -Path $path -Name $name -ErrorAction SilentlyContinue).$name
         if ($current -eq $value) { return "already $value" }
-        New-ItemProperty -Path $path -Name $name -Value $value -PropertyType DWord -Force | Out-Null
+        New-ItemProperty -Path $path -Name $name -Value $value -PropertyType DWord -Force -ErrorAction Stop | Out-Null
         "set $value (was $current)"
     }
 }

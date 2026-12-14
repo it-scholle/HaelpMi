@@ -72,7 +72,7 @@ internal static class Migration
     /// <summary>false, wenn der Lauf keinen Kundenstand hat (produkt_ref).</summary>
     public static bool Moeglich => E2EUmgebung.ProduktRef is null;
 
-    /// <summary>Wie <see cref="Moeglich"/>, vermerkt aber bei Nein den Fall in <c>nicht-geprueft.txt</c> und im Testprotokoll.</summary>
+    /// <summary>Wie <see cref="Moeglich"/>, vermerkt aber bei Nein den Fall in <c>nicht-geprueft.txt</c> und in der Konsolenausgabe.</summary>
     public static bool Pruefbar([System.Runtime.CompilerServices.CallerMemberName] string fall = "")
     {
         if (Moeglich)

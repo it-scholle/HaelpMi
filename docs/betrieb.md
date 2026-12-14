@@ -280,7 +280,7 @@ Updates-Ruhe (ändert Einstellungen, nur auf den Wegwerf-VMs 9101–9103 und nur
 `WaaSMedicSvc` stoppen und auf „deaktiviert“ stellen (bei `WaaSMedicSvc` zusätzlich über die Registry, soweit Windows es
 zulässt), geplante Aufgaben unter `\Microsoft\Windows\WindowsUpdate\` und `\Microsoft\Windows\UpdateOrchestrator\`
 deaktivieren, Richtlinien `WindowsStore\AutoDownload=2`, `WindowsUpdate\AU\NoAutoUpdate=1`, `AUOptions=1`,
-`NoAutoRebootWithLoggedOnUsers=1` setzen. Windows Defender (Signaturupdates, Echtzeitschutz) bleibt unverändert; die Tests
+`NoAutoRebootWithLoggedOnUsers=1` setzen. Windows Defender (Einstellungen, Echtzeitschutz, eigene Signatur-Aufgaben) bleibt unverändert; Signaturen, die über den angehaltenen Windows-Update-Dienst kämen, laufen im Lauf nicht mehr nach (der Snapshot-Stand gilt); die Tests
 laufen unter aktivem Defender. Jeder Schritt hat eine Frist von 30 s und eine Logzeile in `vm-updates-ruhe-<gerät>.txt`;
 ein Fehler erzeugt nur eine Warnung (fail-open). Der Reset zu Beginn jedes Laufs (`clean-base`) macht alles rückgängig.
 
@@ -288,7 +288,7 @@ Ruhe-Gate und Neustart-Beleg (nur lesen, ändert selbst keine Windows-Einstellun
 Test-VMs oft rund 10 min durch Windows-Hintergrundarbeit überlastet. Der Test-Job wartet deshalb vor dem
 Gesundheits-Check bis zu 20 min auf Ruhe (`ci/e2e/vm-quiet-gate.ps1`: CIM unter 5 s, CPU-Mittel unter 25 % über
 60 s, TrustedInstaller/TiWorker/CompatTelRunner/MsMpEng je unter 15 %, `netsh advfirewall firewall show rule`
-unter 3 s, und 2 min am Stück kein Windows-Update-Prozess TiWorker/TrustedInstaller/WaaSMedic/MoUsoCoreWorker und kein
+unter 3 s, und 2 min am Stück kein Windows-Update-Prozess TiWorker/TrustedInstaller/WaaSMedicAgent/MoUsoCoreWorker und kein
 Store-Installationsprozess WinStore.App/AppInstaller/WinGet). Läuft die Zeit ab, startet der Test trotzdem und das Job-Log trägt die Warnung „VM not calm“.
 Wartezeit und Messwerte stehen minütlich im Job-Log und in `vm-ruhe-<gerät>.txt` im Artefakt. Boot-Zeit und
 Uptime schreibt `ci/e2e/vm-boot-line.ps1` zu Jobbeginn und alle 5 min ins Job-Log (`RESTART DETECTED`, wenn sich
