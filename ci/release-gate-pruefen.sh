@@ -20,6 +20,6 @@ if grep -q 'public const bool IstPlatzhalter = false;' src/HaelpMi.Core/Updates/
   bau || { cat "$log"; echo "Der Release-Build mit den echten Schlüsseln bricht ab."; exit 1; }
   echo "Echte Datei: Release-Build läuft durch."
 else
-  echo "Echte Datei: noch Platzhalter (erwartet bis zur Eintragung der echten Schlüssel, #362)."
+  echo "Echte Datei: noch Platzhalter ."
 fi
 echo "Release-Gate geprüft."

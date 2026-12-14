@@ -103,17 +103,11 @@ public partial class App : System.Windows.Application
     private string? _autostartError;
 
     private static readonly string StartSpurOrdner = AppPaths.RootFolder;
-
-    public App()
-    {
-        // Als Allererstes, vor Sperre und Betriebs-Log: zeigt auch einen Prozess, der vor dem Log endet.
-        StartSpur.Schreibe(StartSpurOrdner, StartSpur.Zeile("konstruktor", $"einmalwert={(string.IsNullOrEmpty(Environment.GetEnvironmentVariable(HaelpMi.Core.UpdateService.Windows.UpdateEnvironmentVariables.ReadyToken)) ? "nein" : "ja")}"));
-    }
+    private bool _startSpurAktiv;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        StartSpur.Schreibe(StartSpurOrdner, StartSpur.Zeile("onstartup", $"args=[{string.Join(' ', e.Args)}]"));
 
         // Vor jedem Log: Diese Aufrufe laufen mit Administratorrechten und sollen den für Nutzer beschreibbaren Datenordner nicht beschreiben.
         if (Ausweisbefehle.FuehreAus(e.Args) is { } exitCode)
@@ -183,6 +177,9 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        // Erst hier: Die Sondermodi oben laufen teils mit Administratorrechten und dürfen den für Nutzer beschreibbaren Datenordner nicht beschreiben.
+        StartSpur.Schreibe(StartSpurOrdner, StartSpur.Zeile("start", $"einmalwert={(string.IsNullOrEmpty(Environment.GetEnvironmentVariable(HaelpMi.Core.UpdateService.Windows.UpdateEnvironmentVariables.ReadyToken)) ? "nein" : "ja")}"));
+        _startSpurAktiv = true;
         _singleInstanceMutex = new Mutex(initiallyOwned: true, name: SingleInstanceMutexName, out var createdNew);
         _ownsSingleInstanceMutex = createdNew;
         if (!createdNew)
@@ -1328,7 +1325,10 @@ public partial class App : System.Windows.Application
         _singleInstanceMutex?.Dispose();
 
         BetriebsLog.Info("Ende", $"Agent beendet, Exit-Code {e.ApplicationExitCode}.");
-        StartSpur.Schreibe(StartSpurOrdner, StartSpur.Zeile("ende", $"exitcode={e.ApplicationExitCode}"));
+        if (_startSpurAktiv)
+        {
+            StartSpur.Schreibe(StartSpurOrdner, StartSpur.Zeile("ende", $"exitcode={e.ApplicationExitCode}"));
+        }
         base.OnExit(e);
     }
 }

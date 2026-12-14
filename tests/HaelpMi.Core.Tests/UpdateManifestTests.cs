@@ -272,6 +272,19 @@ public class UpdateManifestTests
         Assert.Contains("public const bool IstPlatzhalter = false;", File.ReadAllText(Path.Combine(vorlagen, "wegwerf-eingetragen.cs.txt")));
     }
 
+    /// <summary>
+    /// Die Kennungen der echten Anbieterschlüssel sind hier bewusst fest eingetragen und müssen mit dem Eintrag in Vaultwarden
+    /// übereinstimmen. Wer die eingebauten Schlüssel ändert, muss diese Liste mitändern; beides braucht die Freigabe des Repo-Owners.
+    /// </summary>
+    [Fact]
+    public void EingebauteSchluessel_HabenDieErwartetenKennungen()
+    {
+        Assert.False(EingebauteAnbieterSchluessel.IstPlatzhalter);
+        Assert.Equal(
+            ["Update:68A7F2EA15A72152", "Reserve:BFE6D23D18925F1A"],
+            Anbieterschluesselsatz.Eingebaut.Schluessel.Select(k => $"{k.Name}:{Convert.ToHexString(k.Kennung)}"));
+    }
+
     [Fact]
     public void EingebauteSchluessel_UpdateUndReserveSindVerschieden()
     {

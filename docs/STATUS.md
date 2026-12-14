@@ -42,7 +42,7 @@ Stand: 2026-12-10
 - Beschlossen am 2026-12-07: Auto-Update und signierte Konfiguration (#15) kommen in 1.0
   (`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`, Abweichungen und Festlegungen der Umsetzung: `0013-umsetzung-1-0-abweichungen-vom-plan.md`, Plan `docs/plan/sicherheit-update-1.0.md`,
   Sammel-Ticket #331). **Umgesetzt (AP 1 bis 7 und Doku AP 9):** Vertrauenskern, Schlüssel und Ausweise, signierte Konfiguration mit Geräteverzeichnis, Anbieter-Signatur, Update-Dienst, Freigabe, Verteilung und Wellen; Handbuch,
-  Betrieb, Architektur und Entwurf der Versionshinweise `docs/release-notes/1.0.0.md` (#326). **Noch offen für 1.0:** AP 8 (#325: E2E-Angriffsfälle, Generalprobe 0.46.1 → 1.0.0 → 1.0.1, Handtest), echte Anbieter- und Reserveschlüssel,
+  Betrieb, Architektur und Entwurf der Versionshinweise `docs/release-notes/1.0.0.md` (#326). **Noch offen für 1.0:** AP 8 (#325: E2E-Angriffsfälle, Generalprobe 0.46.1 → 1.0.0 → 1.0.1, Handtest), Bestätigung der Offline-Sicherung des Reserveschlüssels und Übung seiner Wiederherstellung (echte öffentliche Schlüssel sind seit 13.12.2026 eingetragen, #362),
   die Audit-Ereignisse aus `AGENTS.md` Teil B (Freigabe, Stopp, Installation, Rückweg, Sperre, abgelehnte Signatur) schreiben der Update-Dienst (`audit.log` mit Hash-Kette) und der Agent (Zeilen im bestehenden `audit.log`, weiter ohne Hash-Kette und Aufbewahrung, siehe „Bekannte Abweichungen“); Freigabe der Prüfwörter-Liste.
   Konfiguration, Gerätestatus, Abmeldung und Update-Freigabe prüfen die Ausweise; **Alarme, Quittungen, Rückmeldungen, Boot-Calls und Adressangaben noch nicht** (AP 10 und 11, 1.1), dort ist die Rolle eine Selbstauskunft des Geräts. **Sperren** kann der Anbieter noch nicht erstellen (AP 12, 1.1).
   Der Termin 08.01.2027 ist laut Plan damit nicht haltbar.
@@ -67,8 +67,8 @@ Stand: 2026-12-10
   in den Update-Wellen baut AP 7 (#324) ein. Rolle `Role` ist weiter Selbstauskunft in Boot-Calls und Lizenzkontingent (AP 11).
 - Anbieter-Signatur und Update-Paket (#322, AP 5): Manifest v2 mit Signaturliste und Brückenversion, Prüfer in `HaelpMi.Core/Updates`,
   stiller Update-Installer `installer/HaelpMi-Update.iss`, Signieren im Install-Creator (Schlüssel aus Vaultwarden) und im
-  `HaelpMi.UpdateSigner`, Release-Gate gegen Platzhalterschlüssel. Eingebaut sind **Platzhalter**; echte Update- und Reserveschlüssel
-  erzeugt und legt der Repo-Owner ab (`docs/wissen/anbieter-schluessel.md`, inkl. Übung der Wiederherstellung). Prüfung und Installation auf
+  `HaelpMi.UpdateSigner`, Release-Gate gegen Platzhalterschlüssel. Eingebaut sind seit 13.12.2026 die echten öffentlichen Schlüssel (Kennungen Update `68A7F2EA15A72152`, Reserve `BFE6D23D18925F1A`);
+  die Offline-Sicherung der Reserve ist noch nicht bestätigt, die Übung der Wiederherstellung offen (`docs/wissen/anbieter-schluessel.md`). Prüfung und Installation auf
   dem PC folgen in AP 6. Die Schaltfläche im Install-Creator ist nur als Mockup vorgeschlagen. `docs/wissen/update-paket.md`.
   Offen: Installer-Skripte und CI-Lebenszyklus (Update, Deinstallation als SYSTEM) sind erst in der CI und im Sammel-E2E erprobt.
 - Update-Dienst mit Selbsttest und Rückweg (#323, AP 6): Dienst (nur lokale Pipe), Prüfkette (Anbieter-Signatur, Admin-Freigabe,

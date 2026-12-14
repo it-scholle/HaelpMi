@@ -114,6 +114,8 @@ Programm-Updates sind davon unabhängig durch den Schlüssel des Anbieters und d
 | `crash.log` (Agent, Config, UI) | `%ProgramData%\HaelpMi\` | unbehandelte Ausnahmen (Typ, Meldung, Stacktrace), nie Alarmtext |
 | `audit.log` | wie `crash.log` | Ereignis-Metadaten (wer hat was wann ausgelöst/empfangen), nie Alarmtext |
 | Dienst-Logs `service.log`, `audit.log`, `installer.log` | `C:\Program Files\HaelpMi-Update\` | Update-Dienst und Helfer: Ablauf, Ablehnungen mit Grund (auch abgelehnte Signatur), Installer-Protokoll; `audit.log` mit Hash-Kette. Keine Paketinhalte, kein Schlüsselmaterial |
+| Startspur `agent-start.log` | `%ProgramData%\HaelpMi\` | Agent: eine Zeile je Start (Zeitpunkt, Prozess, Sitzung, ob Update-Einmalwert), bei zweiter Instanz die laufenden Agents, beim Ende der Exit-Code; entsteht vor dem Betriebs-Log, wächst höchstens bis 1 MB, keine Argumente, keine Werte |
+| Helfer-Spur `agent-start-helper.log` | `C:\Program Files\HaelpMi-Update\` | Update-Helfer: gestarteter Agent, Überleben in den ersten 3 s, Neustart, laufende Agents |
 | `crash.log` (Install-Creator) | `%LocalAppData%\HaelpMi-InstallCreator\` | unbehandelte Ausnahmen des Entwickler-Tools |
 
 Betriebs-Log (`src/HaelpMi.Core/Diagnostics/BetriebsLog.cs`):
@@ -204,7 +206,7 @@ Alles, was sich nicht neu erzeugen lässt, liegt in Vaultwarden oder offline. Ve
 | **Reserveschlüssel** (Ed25519) | **nur offline**, getrennt von Vaultwarden (zwei verschlüsselte Datenträger an getrennten Orten) | Nur für den Notfall (Update-Schlüssel verloren oder gestohlen), Signieren mit `HaelpMi.UpdateSigner`. Die Wiederherstellung wird vor dem ersten Release und danach jährlich geübt und in `docs/wissen/anbieter-schluessel.md` vermerkt |
 | Passwort des Admin-Installers | nirgends | geht es verloren, wird ein neuer Admin-Installer gebaut |
 
-Eingebaut sind bis zur Eintragung der echten öffentlichen Schlüssel **Platzhalter**; ein Release-Build ohne die echten Schlüssel bricht ab (Release-Gate). Einrichtung (Skripte `scripts/anbieter-schluessel-erzeugen.sh|.ps1` (nur außerhalb der Agenten-Umgebung, Abschnitt „Wo ausführen“) und `scripts/anbieter-schluessel-eintragen.sh`; Reihenfolge erzeugen, sichern, löschen, eintragen) und Übung: `docs/wissen/anbieter-schluessel.md`.
+Eingebaut sind seit 13.12.2026 die echten öffentlichen Schlüssel (Kennungen `68A7F2EA15A72152` Update, `BFE6D23D18925F1A` Reserve; Werte und Prüfung: `docs/wissen/anbieter-schluessel.md`); ein Release-Build mit Platzhaltern bricht ab (Release-Gate). Offen: Bestätigung der Offline-Sicherung des Reserveschlüssels und Übung seiner Wiederherstellung. Einrichtung (Skripte `scripts/anbieter-schluessel-erzeugen.sh|.ps1` (nur außerhalb der Agenten-Umgebung, Abschnitt „Wo ausführen“) und `scripts/anbieter-schluessel-eintragen.sh`; Reihenfolge erzeugen, sichern, löschen, eintragen) und Übung: `docs/wissen/anbieter-schluessel.md`.
 Beide Anbieter-Schlüssel verloren: einmaliges Installieren von Hand auf allen PCs. Kundenwurzel gestohlen: neue Wurzel über neue Installer auf allen PCs.
 
 ## Update-Installer und Deinstallation als SYSTEM
