@@ -52,7 +52,23 @@ internal static class Zulassung
             TimeSpan.FromSeconds(60), $"Der Knopf „Alle zulassen“ erscheint im Geräte-Reiter nicht ({erwartet.Count} PC(s) erwartet).");
         seite.Element("SammelzulassungButton").AsButton().Invoke();
 
-        var sammel = app.WarteAuf(() => app.FindeFensterMitKind(KonfigProzess, "SammelzulassungZulassenButton"), "Fenster der Sammelzulassung", FensterTimeout);
+        // Nach Neuinstallationen (T27, T42) bleiben die alten Geräte-IDs von A und B als „noch nicht zugelassen“ im Verzeichnis (die ID
+        // ist der Schlüssel, das Produkt löscht nichts selbst). Sie antworten nie; das Dashboard meldet das in einem Hinweis, den der
+        // Admin mit OK wegklickt, bevor sich das Fenster der Sammelzulassung für die erreichbaren PCs öffnet.
+        var sammel = app.WarteAuf(() =>
+        {
+            if (app.FindeFensterMitKind(KonfigProzess, "SammelzulassungZulassenButton") is { } fenster)
+            {
+                return fenster;
+            }
+
+            if (app.FindeDialogUeberall(KonfigProzess) is { } hinweis && hinweis.Name == "Ein PC antwortet nicht")
+            {
+                HaelpMiApp.BestaetigeDialog(hinweis);
+            }
+
+            return null;
+        }, "Fenster der Sammelzulassung", FensterTimeout);
         await WarteBisAsync(() => Element(sammel, "SammelzulassungZulassenButton").IsEnabled, TimeSpan.FromSeconds(20),
             "Der Knopf zum Zulassen bleibt gesperrt, obwohl die Liste im Fenster der Sammelzulassung ganz zu sehen ist.");
         Element(sammel, "SammelzulassungZulassenButton").AsButton().Invoke();
