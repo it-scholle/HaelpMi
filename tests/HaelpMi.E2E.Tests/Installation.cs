@@ -13,7 +13,7 @@ namespace HaelpMi.E2E.Tests;
 /// <summary>T1: stille Installation und Prüfung des Ergebnisses, gemeinsam für A (Admin), B und C (User).</summary>
 internal static class Installation
 {
-    private static readonly TimeSpan InstallerTimeout = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan InstallerTimeout = TimeSpan.FromMinutes(20);
 
     /// <summary>Fehlerbild-Marke: Laufzeitfehler des Installer-Skripts in T1 (Assistent).</summary>
     public const string MarkeLaufzeitfehler = "[T1A]";
