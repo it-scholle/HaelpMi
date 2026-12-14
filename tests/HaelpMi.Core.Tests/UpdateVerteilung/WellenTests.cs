@@ -136,6 +136,18 @@ public sealed class WellenTests : IDisposable
     }
 
     [Fact]
+    public void ErfolgAnHoehererVersion_ZaehltNurBestaetigtUndNurAlsErfolg()
+    {
+        var self = Guid.NewGuid();
+        var weiter = Guid.NewGuid();
+        CountedReport Meldung(bool success, bool confirmed) => new(new UpdateReport(weiter, "1.0.2", success, success ? "OK" : "FEHLER", 2, 1, 1), confirmed);
+
+        // Ein unbestätigtes Gerät oder ein Fehlschlag an der höheren Version ist kein Erfolg für die Brückenversion.
+        Assert.Equal(WaveDecision.Wait, WavePolicy.Decide(self, false, [], [Meldung(true, false)], "1.0.1", Hash));
+        Assert.NotEqual(WaveDecision.Go, WavePolicy.Decide(self, false, [], [Meldung(false, true)], "1.0.1", Hash));
+    }
+
+    [Fact]
     public void Reihenfolge_HaengtNichtVonMeldungenAnderer_UndJeFreigabeNeu()
     {
         var devices = Devices(6);

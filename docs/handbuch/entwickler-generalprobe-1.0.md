@@ -11,6 +11,8 @@ siehe_auch: [handtest-0-48-0, entwickler-alpha-testplan, admin-updates]
 
 # Generalprobe und Handtest 1.0
 
+**Wer nutzt das wofür?** Dieses Dokument ist für Entwickler und Testverantwortliche, die die Kette zum Release 1.0 durchspielen und abnehmen (Handtest und Generalprobe). Es ist keine Anleitung für den Betrieb beim Kunden; das steht im Handbuch für Administratoren (`admin-updates`). Mitarbeiter, die beim Handtest mitmachen, lesen nur „Probe für Mitarbeiter“ weiter unten. Begriffe: *Generalprobe* = automatisierter Lauf auf den E2E-VMs; *Handtest* = derselbe Ablauf von Hand auf eigenen VMs; *Brückenversion* = Zwischenversion, über die ein altes Gerät erst laufen muss; *Welle* = die PCs, die gleichzeitig ein Update holen; *Selbsttest* = Prüfung des Update-Dienstes nach der Installation, bei Fehlern Rückweg auf die alte Version; *V1 bis V4 und T-Nummern* = Vorschläge und Testfälle in `docs/plan/ap8-e2e-luckenanalyse.md` und `docs/wissen/test-strategie.md`.
+
 Dieselbe Kette (0.46.1 → 1.0.0 → 1.0.1) wird zweimal durchgespielt, auf getrennten VMs:
 
 | Lauf | Wer | VMs | Zweck |
@@ -19,10 +21,10 @@ Dieselbe Kette (0.46.1 → 1.0.0 → 1.0.1) wird zweimal durchgespielt, auf getr
 | Handtest | von Hand, mit Protokoll | Handtest-VMs 9110 (Admin), 9111 (User), 9112 (User); gehören nicht zum E2E-Workflow | Vorstufe zur Abnahme durch den Repo-Owner; prüft, was die Automatik nicht sieht (zwei Windows-Sitzungen, Bedienung am Bildschirm) |
 
 In den Schritten unten heißen die Geräte A (Admin), B und C (User); im Handtest sind das 9110, 9111 und 9112, in der Generalprobe 9101,
-9102 und 9103. Die Vorbereitung macht die Entwicklung; die Abnahme (letzter Abschnitt) ist der einzige Teil, der beim Repo-Owner liegt.
+9102 und 9103. Die Vorbereitung macht die Entwicklung selbst (siehe „Vorbereitung“); die Abnahme (letzter Abschnitt) ist der einzige Teil, der beim Repo-Owner liegt.
 
 Vorbedingung: Das echte Update-Paket 1.0.1 ist mit dem **echten** Anbieter-Schlüssel signiert (Platzhalter ersetzt, Release-Gate
-grün, `docs/wissen/anbieter-schluessel.md`) und die Test-Installer sind **keine** Test-Installer (Kanal Produktiv). Das gilt für den
+grün, `docs/wissen/anbieter-schluessel.md`) und die Installer für den Handtest sind normale Kunden-Installer und keine Test-Variante (Kanal Produktiv). Das gilt für den
 Handtest; die Generalprobe läuft mit dem Test-Anbieterschlüssel (V1), der nur in Test-Installern vertraut wird.
 
 ## Umgebung (Handtest)
@@ -45,7 +47,7 @@ Handtest; die Generalprobe läuft mit dem Test-Anbieterschlüssel (V1), der nur 
 1. Installer bauen: 0.46.1 (Kundenstand, Admin und User), 1.0.0 (Admin und User) und das Update-Paket 1.0.1 (Manifest, Datei) mit dem
    Install-Creator. Dieselbe Kundengruppe und derselbe Lizenzschlüssel für alle Stände (sonst ist es kein Update derselben Installation).
 2. Auf jede VM kopieren: `scp -O <datei> hmadmin@<vm>:C:/Users/hmadmin/Downloads/`, Hash vergleichen und im Protokoll notieren.
-3. Lizenz für mindestens 5 Geräte einspielen. Profile wie im Handtest 0.48.21: P1 A → B und C (Schwelle 2), P2 A → B (Schwelle 1).
+3. Lizenz für mindestens 5 Geräte einspielen. Profile wie im Handtest 0.48.21: P1 A → B und C (Schwelle 2), P2 A → B (Schwelle 1); zusätzlich P4 für Schritt 9 (Auslöser B und C, Empfänger A, Anlage wie dort in Abschnitt 4).
 
 ## Ablauf
 
@@ -56,7 +58,7 @@ von Alarm-Fenstern und dem Bestätigen des Update-Hinweises („Später“ darf 
 |---|---|---|---|
 | 1 | 0.46.1 installieren (Admin-Installer auf A, User-Installer auf B und C), Profile anlegen, Alarm A → B, C | A, B, C | Alarme gehen, Schließen nach Schwelle |
 | 2 | Admin zuerst: Admin-Installer 1.0.0 über 0.46.1 auf A (Konto des Dashboards bestätigen, Installer-Passwort) | A | Dashboard öffnet, Gruppen und Profile vollständig, Alarm A → B, C geht (B, C noch 0.46.1) |
-| 3 | A: Erstbestätigung der Einstellungen, „Alle zulassen“ nur für B und C (Prüfwörter vergleichen, falls nötig) | A | B und C stehen als zugelassen im Reiter „Geräte / Lizenz“ |
+| 3 | A: Erstbestätigung der Einstellungen, „Alle zulassen“ nur für B und C (die Prüfwörter am Gerät und im Dashboard müssen übereinstimmen, wenn das Dashboard sie zur Bestätigung anzeigt) | A | B und C stehen als zugelassen im Reiter „Geräte / Lizenz“ |
 | 4 | User-Installer 1.0.0 auf B und C ausführen (das ist die letzte Handlung an B und C) | B, C | keine Raum-Abfrage, keine Firewall-Abfrage; Agent und Dienst `HaelpMiUpdateService` vorhanden |
 | 5 | Alarm A → B, C in jedem Zwischenstand (nach Schritt 2, nach B, nach C) | A, B, C | geht |
 | 6 | **Ab hier keine Bedienung mehr an B und C, außer dem Hinweis „HälpMi wird aktualisiert“ (Schritt 8).** A: Update 1.0.1 einlesen, „Nur diesen PC aktualisieren“ | A | A aktualisiert, Selbsttest ok, Dashboard öffnet |
@@ -66,8 +68,20 @@ von Alarm-Fenstern und dem Bestätigen des Update-Hinweises („Später“ darf 
 | 10 | Dateiversion `HaelpMi.Agent.exe` und `HaelpMi.UpdateService.exe` auf allen drei prüfen; genau ein Agent je Sitzung | A, B, C | 1.0.1 |
 | 11 | Audit-Log und Betriebs-Log auf A, B, C sichten (Ablageort: `docs/betrieb.md`, Abschnitt „Logs“) | A, B, C | keine FEHLER-Einträge außer erwarteten; Ergebnis des Selbsttests steht |
 
-Erfolg: Schritte 6 bis 10 ohne Handgriff an B und C außer dem Klick auf den Hinweis. Jeder andere Handgriff macht den Handtest ungültig; Ursache beheben und von Schritt 1
+Erfolg: Schritte 6 bis 10 ohne Handgriff an B und C außer dem Klick auf den Hinweis. Jeder andere Handgriff macht den Handtest ungültig (ausgenommen sind die Zusatzläufe unten, die den Hinweis oder die VM gezielt anfassen und getrennt protokolliert werden); Ursache beheben und von Schritt 1
 neu beginnen (VM zurücksetzen).
+
+## Probe für Mitarbeiter
+
+Für Mitarbeiter, die an B oder C sitzen. Das ist eine Übung, **kein echter Notfall**; im Notfall gilt wie immer 110 oder 112 (siehe `nutzer-kurzanleitung`).
+
+1. Der Tester sagt Ihnen vorher, ob Sie **auslösen** oder **warten**. Zum Auslösen nutzen Sie Ihr Tastenkürzel (nachsehen: `nutzer-kurzanleitung`, „Vorab: Ihr Tastenkürzel nachsehen“).
+2. Kommt ein Alarm, sehen Sie ein rotes Fenster mit Raum und hören einen Signalton. Klicken Sie **„Bin unterwegs“**, danach bei Bedarf **„Schließen“**.
+3. Erscheint **„HälpMi wird aktualisiert“**, klicken Sie **„Jetzt aktualisieren“** und warten Sie; das dauert einige Minuten und der PC bleibt dabei bedienbar. Nichts anderes anfassen, den PC nicht neu starten.
+4. Sperren oder Neustarten Sie den PC nur, wenn der Tester es ausdrücklich verlangt (z. B. Win+L zum Sperren, Win+L und Anmelden zum Entsperren); schreiben Sie dann auf, ob Ton und Fenster kamen.
+5. Kommt nichts oder erscheint eine Meldung: Wortlaut abschreiben oder Foto machen und dem Tester sagen. Weitere Hilfe: Tabelle „Sie sehen / Das tun Sie“ in der Kurzanleitung.
+
+Dauer: etwa 30 Minuten; fertig sind Sie, wenn der Tester es sagt. Rückmeldung an den Tester: Uhrzeit, Fenster ja/nein, Ton ja/nein, Wortlaut einer Meldung.
 
 ## Automatisierte Generalprobe
 
