@@ -303,6 +303,14 @@ internal static class UpdateKette
         await UpdateRueckweg.WarteAufUpdateStartAsync(paket.Version, wer);
         await WarteAufVersionAsync(paket.Version, frist ?? EigenesUpdate, wer);
         await WarteAufAgentAsync(TimeSpan.FromMinutes(2));
+        // Die Version steht schon nach dem Kopieren der Dateien in der Registry. Danach läuft noch Selbsttest und Bereitmeldung des
+        // Update-Dienstes; beendet der Test den Agent in dieser Zeit, startet der Helfer ihn ohne Einmalwert neu und es kommt zu doppelten Starts.
+        ServiceStatus? status = null;
+        await WarteBisAsync(() =>
+        {
+            status = TryStatus();
+            return status is { UpdatePhase: null, LastResult: { Success: true } letzte } && letzte.Version == paket.Version;
+        }, TimeSpan.FromMinutes(3), () => $"{wer}: Der Update-Dienst hat das Update auf {paket.Version} nicht abgeschlossen (Phase: {status?.UpdatePhase}, Ergebnis: {status?.LastResult}).");
     }
 
     /// <summary>Wartet, bis die übernommene Konfiguration dieses PCs das erste Alarm-Profil mit diesem Text enthält.</summary>
