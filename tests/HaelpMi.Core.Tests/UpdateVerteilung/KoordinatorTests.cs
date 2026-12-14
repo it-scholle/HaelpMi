@@ -347,6 +347,32 @@ public sealed class KoordinatorTests : IDisposable
     }
 
     [Fact]
+    public async Task Ergebnis_FehltNachZweiterStufe_PlantErneutePruefung()
+    {
+        _user.LastResult = new UpdateResult("1.0.1", true, "OK", _kit.Clock.GetUtcNow());
+        var coordinator = Coordinator(_user);
+        await coordinator.PublishPendingResultAsync(Ct);
+        _rechecks.Clear();
+
+        // Der Nachfolger ist installiert, der Dienst hat sein Ergebnis noch nicht geschrieben.
+        _user.InstalledVersion = "1.0.2";
+        await coordinator.PublishPendingResultAsync(Ct);
+
+        Assert.Single(_rechecks);
+    }
+
+    [Fact]
+    public async Task Ergebnis_Rueckweg_PlantKeinePruefung()
+    {
+        _user.InstalledVersion = "1.0.0";
+        _user.LastResult = new UpdateResult("1.0.1", false, "SelbsttestFehlgeschlagen", _kit.Clock.GetUtcNow());
+
+        await Coordinator(_user).PublishPendingResultAsync(Ct);
+
+        Assert.Empty(_rechecks);
+    }
+
+    [Fact]
     public async Task Ergebnis_WirdEinmalSigniertGemeldet_UndErreichtDenAdminPc()
     {
         _user.LastResult = new UpdateResult("1.0.1", true, "OK", _kit.Clock.GetUtcNow());

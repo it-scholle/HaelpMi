@@ -18,10 +18,24 @@
   Die Regeln entstehen vor dem ersten Start eines HälpMi-Programms, auch bei Reparatur und
   Update. Hat jemand eine frühere Windows-Abfrage „Zugriff zulassen?“ abgebrochen, legt Windows
   Inbound-Block-Regeln „HaelpMi.Agent“ bzw. „HaelpMi.Config“ an, die die Allow-Regel schlagen.
-  Installation und Reparatur entfernen lokale Inbound-Block-Regeln, deren Programm genau
-  `HaelpMi.Agent.exe` oder `HaelpMi.Config.exe` im Programmordner ist, und schreiben jede
-  entfernte Regel als „Block-Regel entfernt: …“ ins Setup-Log. Per GPO verteilte Regeln bleiben
-  unberührt (Prüfung: `Get-NetFirewallRule -Action Block -ErrorAction SilentlyContinue`).
+  Installation und Reparatur löschen dazu mit `netsh advfirewall firewall delete rule name=all dir=in program=…`
+  alle lokalen Inbound-Regeln für genau `HaelpMi.Agent.exe` und `HaelpMi.Config.exe` im Programmordner und legen
+  danach die Allow-Regeln neu an (netsh kann nicht nach „Block“ filtern; die neue Allow-Regel gilt für alle Profile und
+  macht engere Regeln für dasselbe Programm überflüssig). Das Setup-Log nennt je Programm den Rückgabecode
+  (0 = Regeln gelöscht, 1 = keine vorhanden) und die Dauer. Per GPO verteilte Regeln, Regeln für andere Programme und
+  ausgehende Regeln bleiben unberührt (Prüfung: `Get-NetFirewallRule -Action Block -ErrorAction SilentlyContinue`).
+  Der Installer startet dafür keine PowerShell mehr; die Dauer hängt nicht mehr von WMI ab (vorher gelegentlich Minuten bis
+  zum Hänger bei „Installation wird beendet“). Jeder Hilfsaufruf des Installers außer den eigenen Programmen (netsh, sc, schtasks, icacls, taskkill, tasklist)
+  hat eine Frist (30 bis 120 s); danach steht eine WARNUNG im Setup-Log und die Installation läuft weiter. Ein Aufruf, der die Frist
+  überschreitet, wird nicht beendet (ein in RPC/Firewall-Dienst hängender Prozess lässt sich nicht beenden), sondern abandoniert.
+  Antwortet die Windows-Firewall nicht (erster netsh-Aufruf läuft in die Frist), überspringt der Installer alle weiteren
+  Firewall-Aufrufe, endet mit Code 0 und schreibt „WARNUNG: Windows-Firewall antwortet nicht; Regeln wurden nicht angelegt/aufgeräumt …“
+  ins Setup-Log (bei sichtbarer Installation zusätzlich auf die Abschlussseite). Abhilfe: Dienst „Windows-Firewall“ (MpsSvc) und
+  „Basisfiltermodul“ (BFE) prüfen, dann den Installer erneut ausführen (Reparatur); er legt die Regeln an. Das Überspringen ist bewusst
+  fail-open: Fehlt die Allow-Regel, fragt Windows beim ersten Start selbst oder Alarme kommen nicht an. Die Prüfung des vorhandenen Programmordners, Ausweise
+  und Schlüssel bleiben fail-closed; ein icacls, das die Frist überschreitet, wird nur protokolliert und nicht mehr beendet (es kann dann
+  parallel zum nächsten icacls laufen). Bei Update/Reparatur kann auch eine vorher vorhandene Allow-Regel fehlen, wenn netsh erst beim
+  Löschen/Anlegen hängt; der Reparaturlauf stellt sie wieder her. Hinweis: Weder Agent noch Dashboard melden bisher „Firewall-Regel fehlt“.
   Wer die Firewall per GPO verwaltet und lokale Regeln nicht zulässt, gibt die beiden Programme
   oder die Ports aus `docs/architektur.md` dort frei.
 
@@ -51,6 +65,18 @@
 - Der Installer wartet den Start des Update-Dienstes nicht ab. Scheitert der Start (Windows-Fehler 1053 auf den Test-VMs), steht nur eine Warnung im Setup-Log,
   die Installation gilt als erfolgreich und Alarme laufen. Updates kommen dann erst, wenn der Dienst läuft (Neustart des PCs oder `sc start HaelpMiUpdateService`).
   Ursache offen, Folgeticket #352 (`docs/wissen/update-dienst.md`, „Offen“).
+
+## Windows-Warnung bei der Installation (SmartScreen)
+
+HälpMi 1.0 hat noch keine Windows-Codesignatur („Authenticode“); ein Zertifikat kommt später. Windows kennt den Herausgeber der Installer daher nicht. Das ist erwartet.
+Programm-Updates sind davon unabhängig durch den Schlüssel des Anbieters und die Freigabe eines Admins geschützt.
+
+- Bei der Installation kann die Meldung „Der Computer wurde durch Windows geschützt“ erscheinen, die Windows-Abfrage nennt den Herausgeber „Unbekannt“. Weg: **„Weitere Informationen“** → **„Trotzdem ausführen“**, dann die Abfrage mit „Ja“ bestätigen. Das gilt für jeden PC, auch bei der Umstellung von Hand.
+- Nur Installer vom Installationspartner auf dem vereinbarten Weg verwenden, das Passwort getrennt davon. Eine Prüfsumme zum Vergleich gibt es in 1.0 nicht; bei Zweifel zur Herkunft beim Installationspartner nachfragen.
+- Ausführlich für Admins: `docs/handbuch/admin-installer-passwort.md`. Ein Verteilprogramm mit Signaturpflicht lehnt die Installer ab, solange sie unsigniert sind.
+- Virenscanner: Für `C:\Program Files\HaelpMi` und `C:\Program Files\HaelpMi-Update` empfehlen wir eine Ausnahme.
+- Ein signierter Installer ist für eine spätere Version geplant.
+
 
 ## Konfiguration
 
@@ -178,7 +204,7 @@ Alles, was sich nicht neu erzeugen lässt, liegt in Vaultwarden oder offline. Ve
 | **Reserveschlüssel** (Ed25519) | **nur offline**, getrennt von Vaultwarden (zwei verschlüsselte Datenträger an getrennten Orten) | Nur für den Notfall (Update-Schlüssel verloren oder gestohlen), Signieren mit `HaelpMi.UpdateSigner`. Die Wiederherstellung wird vor dem ersten Release und danach jährlich geübt und in `docs/wissen/anbieter-schluessel.md` vermerkt |
 | Passwort des Admin-Installers | nirgends | geht es verloren, wird ein neuer Admin-Installer gebaut |
 
-Eingebaut sind bis zur Eintragung der echten öffentlichen Schlüssel **Platzhalter**; ein Release-Build ohne die echten Schlüssel bricht ab (Release-Gate). Einrichtung (Skripte `scripts/anbieter-schluessel-erzeugen.sh|.ps1` (nur außerhalb der Agenten-Umgebung, Abschnitt „Wo ausführen“) und `scripts/anbieter-schluessel-eintragen.sh`; Reihenfolge erzeugen, sichern, löschen, eintragen) und Übung: `docs/wissen/anbieter-schluessel.md`.
+Eingebaut sind seit 13.12.2026 die echten öffentlichen Schlüssel (Kennungen `68A7F2EA15A72152` Update, `BFE6D23D18925F1A` Reserve; Werte und Prüfung: `docs/wissen/anbieter-schluessel.md`); ein Release-Build mit Platzhaltern bricht ab (Release-Gate). Offen: Bestätigung der Offline-Sicherung des Reserveschlüssels und Übung seiner Wiederherstellung. Einrichtung (Skripte `scripts/anbieter-schluessel-erzeugen.sh|.ps1` (nur außerhalb der Agenten-Umgebung, Abschnitt „Wo ausführen“) und `scripts/anbieter-schluessel-eintragen.sh`; Reihenfolge erzeugen, sichern, löschen, eintragen) und Übung: `docs/wissen/anbieter-schluessel.md`.
 Beide Anbieter-Schlüssel verloren: einmaliges Installieren von Hand auf allen PCs. Kundenwurzel gestohlen: neue Wurzel über neue Installer auf allen PCs.
 
 ## Update-Installer und Deinstallation als SYSTEM
@@ -246,6 +272,16 @@ Skripte unter `ci/e2e/` (alle außer `geraete.sh` mit `--trocken`):
 Laufzeit (Lauf 2, alles grün): gesamt rund 21 min, davon T1 rund 1 min je VM. Der Engpass ist
 der Download der Artefakte auf die VMs (rund 130 KB/s); er macht den Großteil der rund 17 min
 der Test-Jobs aus.
+
+Ruhe-Gate und Neustart-Beleg (nur lesen, ändert keine Windows-Einstellung): Direkt nach dem Reset sind die
+Test-VMs oft rund 10 min durch Windows-Hintergrundarbeit überlastet. Der Test-Job wartet deshalb vor dem
+Gesundheits-Check bis zu 20 min auf Ruhe (`ci/e2e/vm-quiet-gate.ps1`: CIM unter 5 s, CPU-Mittel unter 25 % über
+60 s, TrustedInstaller/TiWorker/CompatTelRunner/MsMpEng je unter 15 %, `netsh advfirewall show allprofiles`
+unter 3 s). Läuft die Zeit ab, startet der Test trotzdem und das Job-Log trägt die Warnung „VM not calm“.
+Wartezeit und Messwerte stehen minütlich im Job-Log und in `vm-ruhe-<gerät>.txt` im Artefakt. Boot-Zeit und
+Uptime schreibt `ci/e2e/vm-boot-line.ps1` zu Jobbeginn und alle 5 min ins Job-Log (`RESTART DETECTED`, wenn sich
+die Boot-Zeit ändert; Datei `boot-monitor-<gerät>.txt`); bei einem Fehlschlag folgen die Neustart-Ereignisse
+(`ci/e2e/vm-restart-events.ps1`) ins Job-Log.
 
 14-Tage-Regel: GitHub löscht Runner-Registrierungen nach 14 Tagen ohne Verbindung. Der
 Montags-Timer startet die VMs deshalb einmal pro Woche. Meldet `pve-reset.sh` „Runner neu

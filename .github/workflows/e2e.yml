@@ -361,6 +361,12 @@ jobs:
           if-no-files-found: error
           retention-days: 3
           compression-level: 0
+      # Die Test-VMs haben kein Checkout; die Diagnose-Skripte reisen mit den Tests.
+      - name: VM-Diagnose-Skripte beilegen
+        run: |
+          $ziel = 'tests/HaelpMi.E2E.Tests/bin/Release/net10.0-windows/vm-skripte'
+          New-Item -ItemType Directory -Force -Path $ziel | Out-Null
+          Copy-Item ci/e2e/vm-health-check.ps1, ci/e2e/install-watchdog.ps1, ci/e2e/vm-quiet-gate.ps1, ci/e2e/vm-boot-line.ps1, ci/e2e/vm-restart-events.ps1 $ziel
       - uses: actions/upload-artifact@v4
         with:
           name: e2e-tests
@@ -398,6 +404,24 @@ jobs:
       HAELPMI_E2E_ERWARTET_ROT: ${{ needs.build.outputs.erwartet_rot }}
       GERAET: ${{ matrix.name }}
     steps:
+      # Nur lesen: Boot-Zeit und Uptime zu Beginn des Jobs. Die Skripte liegen erst nach dem Download von e2e-tests auf der VM,
+      # deshalb hier eine kleine Inline-Fassung; alle späteren Zeilen schreibt ci/e2e/vm-boot-line.ps1 im selben Format.
+      - name: Boot-Zeit erfassen (nur lesen)
+        continue-on-error: true
+        run: |
+          $out = Join-Path $env:HAELPMI_E2E_DIR 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $uptime = [TimeSpan]::FromMilliseconds([Environment]::TickCount64)
+          $bootTick = [DateTime]::Now.Subtract($uptime)
+          $bootCim = $null
+          $job = Start-Job -ScriptBlock { (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToString('o') }
+          if (Wait-Job $job -Timeout 20) { $wert = Receive-Job $job -ErrorAction SilentlyContinue; if ($wert) { $bootCim = [DateTime]::Parse($wert) } }
+          Remove-Job $job -Force -ErrorAction SilentlyContinue
+          $boot = if ($bootCim) { $bootCim } else { $bootTick }
+          $cimText = if ($bootCim) { $bootCim.ToString('o') } else { 'no answer within 20 s' }
+          $zeile = "BOOT [job start] {0:o}: boot (CIM LastBootUpTime) {1}; boot (tick count) {2:o}; uptime {3:d\.hh\:mm\:ss}; reference-boot={4:o}" -f (Get-Date), $cimText, $bootTick, $uptime, $boot
+          Write-Host $zeile
+          Add-Content -LiteralPath (Join-Path $out "boot-monitor-$($env:GERAET.ToLower()).txt") -Value $zeile -Encoding utf8
       - uses: actions/download-artifact@v4
         with:
           name: installer-${{ matrix.rolle }}
@@ -424,6 +448,26 @@ jobs:
                   -Program (Join-Path $env:ProgramFiles "HaelpMi\HaelpMi.$p.exe") | Out-Null
           }
           "### Testvorbereitung`n`n- Firewall-Freigabe (Umgehung für Altstände) für Agent und Konfiguration angelegt" >> $env:GITHUB_STEP_SUMMARY
+      # Ruhe-Gate (nur lesen und warten): nach dem Reset sind die VMs oft ~10 min durch Windows-Hintergrundarbeit überlastet
+      # (MsMpEng, CompatTelRunner, TrustedInstaller). Wartet höchstens 20 min auf Ruhe und fährt danach mit einer Warnung fort.
+      # Messwerte: vm-ruhe-<gerät>.txt im Artefakt e2e-<gerät>. Ändert keine Systemeinstellung (auch Windows Update bleibt unberührt).
+      - name: Ruhe-Gate (nur lesen, wartet bis zu 20 min)
+        timeout-minutes: 25
+        continue-on-error: true
+        run: |
+          $out = Join-Path $env:HAELPMI_E2E_DIR 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $log = Join-Path $out "boot-monitor-$($env:GERAET.ToLower()).txt"
+          & "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-boot-line.ps1" -LogFile $log -Label 'before gate'
+          pwsh -NoProfile -File "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-quiet-gate.ps1" -OutFile (Join-Path $out "vm-ruhe-$($env:GERAET.ToLower()).txt")
+          & "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-boot-line.ps1" -LogFile $log -Label 'after gate'
+      # Nur lesen: Zustand der VM vor dem ersten Installer (Firewall-Dienste, Zeitmessung, Ereignisse); ändert keine Einstellung.
+      - name: VM-Gesundheits-Check (nur lesen)
+        continue-on-error: true
+        run: |
+          $out = Join-Path $env:HAELPMI_E2E_DIR 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-health-check.ps1" -OutFile (Join-Path $out "vm-gesundheit-$($env:GERAET.ToLower()).txt")
       # Tests mit Trait Teil laufen nur, wenn alle beteiligten Geräte im Lauf sind.
       # Negativtest: Testfehler beenden den Job nicht, das Urteil fällt der Job auswertung aus trx und Exit-Code.
       - name: E2E-Tests
@@ -438,9 +482,27 @@ jobs:
               $filter += "&($env:E2E_FILTER)"
           }
           "Filter: $filter"
-          dotnet test "$env:HAELPMI_E2E_DIR\tests\HaelpMi.E2E.Tests.dll" --filter $filter `
-              --logger "trx;LogFileName=e2e-$env:GERAET.trx" --results-directory "$env:HAELPMI_E2E_DIR\out\trx"
-          $code = $LASTEXITCODE
+          # Wächter (nur lesen): sichert Prozessbaum, Log-Ende und Ereignisse, wenn ein Installer nach 3 min noch läuft.
+          $out = Join-Path $env:HAELPMI_E2E_DIR 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $stop = Join-Path $out 'watchdog.stop'
+          Remove-Item -LiteralPath $stop -Force -ErrorAction SilentlyContinue
+          $wd = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$env:HAELPMI_E2E_DIR\tests\vm-skripte\install-watchdog.ps1`"", '-OutDir', "`"$out`"", '-StopFile', "`"$stop`""
+          # dotnet test läuft als Kindprozess mit derselben Ausgabe; die Schleife schreibt alle 5 min Boot-Zeit und Uptime ins Job-Log
+          # (ein Windows-Neustart zeigt sich als geänderte Boot-Zeit, "RESTART DETECTED").
+          $bootLog = Join-Path $out "boot-monitor-$($env:GERAET.ToLower()).txt"
+          $bootLine = "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-boot-line.ps1"
+          $dn = Start-Process dotnet -NoNewWindow -PassThru -ArgumentList 'test', "`"$env:HAELPMI_E2E_DIR\tests\HaelpMi.E2E.Tests.dll`"", '--filter', "`"$filter`"",
+              '--logger', "`"trx;LogFileName=e2e-$env:GERAET.trx`"", '--results-directory', "`"$env:HAELPMI_E2E_DIR\out\trx`""
+          $null = $dn.Handle
+          while (-not $dn.WaitForExit(300000)) {
+              try { & $bootLine -LogFile $bootLog -Label 'during tests' } catch { Write-Host "Boot-Zeit nicht lesbar: $($_.Exception.Message)" }
+          }
+          $dn.WaitForExit()
+          $code = $dn.ExitCode
+          try { & $bootLine -LogFile $bootLog -Label 'after tests' } catch { Write-Host "Boot-Zeit nicht lesbar: $($_.Exception.Message)" }
+          Set-Content -LiteralPath $stop -Value ''
+          $wd | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path "$env:HAELPMI_E2E_DIR\out" | Out-Null
           Set-Content -LiteralPath "$env:HAELPMI_E2E_DIR\out\dotnet-test-exitcode.txt" -Value $code
           if ($env:E2E_ERWARTUNG -eq 'negativ') {
@@ -448,6 +510,17 @@ jobs:
               exit 0
           }
           if ($code) { exit $code }
+      # Nur lesen: Neustart-Ereignisse (1074, 6005, 6006, 6008, 41, 109, Windows Update 19, 20, 43) ins Job-Log. Bewusst Job-Log statt
+      # Artefakt: nach einem Abbruch des Jobs (z. B. Runner-Verbindung weg) scheitert der Artefakt-Upload, die Ausgabe hier nicht immer.
+      - name: Neustart-Ereignisse sichern (nur lesen, bei Fehler)
+        if: failure() || cancelled()
+        continue-on-error: true
+        run: |
+          $out = Join-Path $env:HAELPMI_E2E_DIR 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $log = Join-Path $out "boot-monitor-$($env:GERAET.ToLower()).txt"
+          & "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-boot-line.ps1" -LogFile $log -Label 'after failure'
+          & "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-restart-events.ps1" -OutFile (Join-Path $out "neustart-ereignisse-$($env:GERAET.ToLower()).txt")
       # Nur lesen (#352): Sammelt, was zum Fehler 1053 des Update-Dienstes nötig ist. Ändert weder Dienst noch Defender-Einstellungen.
       - name: Dienst-Diagnose (nur lesen)
         if: always()

@@ -88,6 +88,100 @@ begin
   end;
 end;
 
+function GetTickCount(): Cardinal;
+  external 'GetTickCount@kernel32.dll stdcall';
+
+var
+  ExecZaehler: Integer;
+  ExecDauerMs: Integer;
+  LetzterAufrufAbgelaufen: Boolean;
+
+// Startet ein Programm mit Frist, damit ein hängender Aufruf (Defender, Richtlinien, WMI, Firewall-Dienst) die Installation nie blockiert.
+// Inno kann einen gestarteten Prozess nicht selbst abfragen; deshalb führt cmd.exe das Programm aus und schreibt danach den
+// Rückgabecode in eine Datei, die hier regelmäßig geprüft wird. Die Ausgabe landet in einer Datei und wird zurückgegeben.
+// Die Warteschleife nutzt nur Sleep, GetTickCount und Dateiprüfungen der Inno-API, nie einen weiteren Prozess: Ein Prozess, der in
+// einem Systemdienst (RPC, BFE) hängt, lässt sich nicht beenden, und das Warten darauf wäre selbst ein Hänger.
+// Ist die Frist abgelaufen, steht ein WARNUNG-Eintrag im Setup-Log, ResultCode ist -1 und das Ergebnis False;
+// LetzterAufrufAbgelaufen ist dann True. Der Prozess wird abandoniert (läuft weiter, die Installation nicht).
+// Wer das Ergebnis braucht, entscheidet selbst, ob ein Fristablauf den Schritt scheitern lässt (Sicherheit) oder nur eine Warnung ist (Aufräumen).
+function ExecMitFrist(const Programm, Parameter, Zweck: String; const FristSekunden: Integer;
+  var Ausgabe: String; var ResultCode: Integer): Boolean;
+var
+  AusgabeDatei, CodeDatei: String;
+  Zeilen: TArrayOfString;
+  Start, Jetzt: Cardinal;
+  I, Dummy: Integer;
+  Fertig: Boolean;
+begin
+  Ausgabe := '';
+  ResultCode := -1;
+  Result := False;
+  LetzterAufrufAbgelaufen := False;
+  ExecZaehler := ExecZaehler + 1;
+  AusgabeDatei := ExpandConstant('{tmp}\exec-') + IntToStr(ExecZaehler) + '.out';
+  CodeDatei := ExpandConstant('{tmp}\exec-') + IntToStr(ExecZaehler) + '.rc';
+  DeleteFile(AusgabeDatei);
+  DeleteFile(CodeDatei);
+  ExecDauerMs := 0;
+  // /V:ON wertet "!" und "%" in Pfaden und Parametern aus; dann (z. B. Benutzername mit "!") ohne Frist, wie früher, direkt starten.
+  if (Pos('!', AusgabeDatei + Programm + Parameter) > 0) or (Pos('%', AusgabeDatei + Programm + Parameter) > 0) or (Pos('^', AusgabeDatei + Programm + Parameter) > 0) then
+  begin
+    Log(Format('%s: Pfad oder Parameter enthält ! %% oder ^, Start ohne Frist', [Zweck]));
+    Result := Exec(Programm, Parameter, ExpandConstant('{sys}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exit;
+  end;
+  // Der Eintrag vor dem Start zeigt im Setup-Log, wo ein Lauf stehen geblieben ist, auch wenn kein Fristablauf mehr folgt.
+  Log(Format('%s: gestartet (Frist %d s)', [Zweck, FristSekunden]));
+  // Arbeitsverzeichnis {sys}: cmd sucht nackte Programmnamen zuerst dort und nicht im (oft beschreibbaren) Ordner des Setups.
+  if not Exec(ExpandConstant('{sys}\cmd.exe'),
+    '/S /V:ON /C ""' + Programm + '" ' + Parameter + ' > "' + AusgabeDatei + '" 2>&1 & echo !ERRORLEVEL!> "' + CodeDatei + '""',
+    ExpandConstant('{sys}'), SW_HIDE, ewNoWait, Dummy) then
+  begin
+    Log(Format('%s: nicht gestartet: %s', [Zweck, SysErrorMessage(Dummy)]));
+    Exit;
+  end;
+
+  // Die Frist gilt nach der Uhr, nicht nach der Zahl der Schleifendurchläufe: Auf einem träge laufenden System dauert schon die Dateiprüfung.
+  Start := GetTickCount();
+  Fertig := False;
+  repeat
+    if FileExists(CodeDatei) then
+      if LoadStringsFromFile(CodeDatei, Zeilen) then
+        if GetArrayLength(Zeilen) > 0 then
+          if Trim(Zeilen[0]) <> '' then
+          begin
+            ResultCode := StrToIntDef(Trim(Zeilen[0]), -1);
+            Fertig := True;
+          end;
+    Jetzt := GetTickCount();
+    if (not Fertig) and (Jetzt - Start < Cardinal(FristSekunden) * 1000) then
+      Sleep(100);
+  until Fertig or (Jetzt - Start >= Cardinal(FristSekunden) * 1000);
+
+  ExecDauerMs := Integer(Jetzt - Start);
+  if Fertig then
+  begin
+    if LoadStringsFromFile(AusgabeDatei, Zeilen) then
+      for I := 0 to GetArrayLength(Zeilen) - 1 do
+        if Trim(Zeilen[I]) <> '' then
+        begin
+          if Ausgabe <> '' then
+            Ausgabe := Ausgabe + ' | ';
+          Ausgabe := Ausgabe + Trim(Zeilen[I]);
+        end;
+    if ExecDauerMs >= 1000 then
+      Log(Format('%s: langsam, fertig nach ca. %d ms', [Zweck, ExecDauerMs]));
+    Result := True;
+    DeleteFile(AusgabeDatei);
+    DeleteFile(CodeDatei);
+  end
+  else
+  begin
+    LetzterAufrufAbgelaufen := True;
+    Log(Format('WARNUNG: %s: nach %d s nicht fertig, wird abandoniert (Prozess läuft weiter, wird nicht beendet)', [Zweck, FristSekunden]));
+  end;
+end;
+
 // Für einen PowerShell-String in einfachen Anführungszeichen (z. B. /DIR mit Apostroph im Pfad).
 function PsLiteral(Wert: String): String;
 begin
@@ -101,7 +195,7 @@ end;
 // Fehler der Prüfung bricht ab: SetzeOrdnerrechte überschreibt die Rechte später, danach wäre nichts mehr zu erkennen.
 function PruefeVorhandenenOrdner(): String;
 var
-  Skript: String;
+  Skript, Ausgabe: String;
   ResultCode: Integer;
 begin
   Result := '';
@@ -116,8 +210,9 @@ begin
     'foreach ($a in $r.GetAccessRules($true, $true, $sid)) { $k = $a.IdentityReference.Value; ' +
     'if ($a.AccessControlType -eq ''Allow'' -and $ok -notcontains $k -and ([int]$a.FileSystemRights -band 0x500D0046) ' +
     '-and -not ($k -eq ''S-1-3-0'' -and ([int]$a.PropagationFlags -band 2))) { exit 3 } } }; exit 0 }';
-  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + Skript + '"',
-    '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  // Sicherheitsrelevant: Läuft die Prüfung nicht fertig, gilt der Ordner als nicht geprüft (ResultCode -1, Abbruch).
+  if not ExecMitFrist(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + Skript + '"', 'Rechte des vorhandenen Programmordners', 120, Ausgabe, ResultCode) then
     ResultCode := -1;
   Log(Format('Rechte des vorhandenen Programmordners prüfen -> Rückgabecode %d', [ResultCode]));
   if ResultCode <> 0 then
@@ -128,51 +223,80 @@ begin
       '3. Diesen Installer noch einmal starten. Raum, Lizenz und Konfiguration bleiben erhalten.';
 end;
 
+// Antwortet der Firewall-Stack (BFE/MpsSvc) nicht, läuft jeder weitere netsh-Aufruf ebenfalls in die Frist. Nach dem ersten
+// Fristablauf werden deshalb alle weiteren Firewall-Aufrufe des Laufs übersprungen. Das ist fail-open und gewollt: Fehlt die
+// Allow-Regel, fragt Windows beim ersten Start selbst oder der Alarm kommt nicht an, was das Dashboard als nicht erreichbar zeigt.
+// Alles Sicherheitsrelevante (Ordnerrechte, Ausweise, Schlüssel) bleibt fail-closed und hängt nicht an dieser Variable.
+var
+  FirewallAntwortetNicht: Boolean;
+
+function FirewallHinweis(): String;
+begin
+  Result := 'Windows-Firewall antwortet nicht; Regeln wurden nicht angelegt/aufgeräumt; bitte Dienst Windows-Firewall prüfen und den Installer im Reparaturmodus erneut ausführen';
+end;
+
 // Schreibt den netsh-Rückgabecode ins Setup-Log (/LOG), damit eine fehlende Regel ohne Nachstellen
 // erklärbar ist. Bei "delete" ist ein Code ungleich 0 normal, wenn die Regel nicht existiert.
 procedure RunNetsh(const Params: String);
 var
+  Ausgabe: String;
   ResultCode: Integer;
 begin
-  if Exec('netsh.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
-    Log(Format('netsh %s -> Rückgabecode %d', [Params, ResultCode]))
+  if FirewallAntwortetNicht then
+  begin
+    Log('netsh ' + Params + ' -> übersprungen (Firewall antwortet nicht)');
+    Exit;
+  end;
+  if ExecMitFrist(ExpandConstant('{sys}\netsh.exe'), Params, 'netsh ' + Params, 60, Ausgabe, ResultCode) then
+    Log(Format('netsh %s -> Rückgabecode %d (ca. %d ms): %s', [Params, ResultCode, ExecDauerMs, Ausgabe]))
   else
-    Log(Format('netsh %s -> nicht gestartet: %s', [Params, SysErrorMessage(ResultCode)]));
+  begin
+    Log(Format('netsh %s -> Rückgabecode %d: nicht fertig geworden', [Params, ResultCode]));
+    if LetzterAufrufAbgelaufen then
+    begin
+      FirewallAntwortetNicht := True;
+      Log('WARNUNG: ' + FirewallHinweis());
+    end;
+  end;
 end;
 
-// Entfernt nur lokale (PersistentStore) Inbound-Block-Regeln, deren Programm genau eine HälpMi-.exe
-// in {app} ist, wie Windows sie nach einer abgebrochenen Firewall-Abfrage anlegt. GPO-Regeln
-// liegen in einem anderen Speicher und bleiben unberührt. Jede entfernte Regel steht im Setup-Log.
-// Gefiltert wird per Where-Object statt -Direction/-Action: Get-NetFirewallRule meldet bei null
-// Treffern einen Fehler, PowerShell endet dann mit 1. Regeln dürfen den Pfad mit Umgebungsvariablen
-// speichern (%ProgramFiles%\...), daher ExpandEnvironmentVariables; -contains ignoriert Groß-/Kleinschreibung.
+// Entfernt alle lokalen Inbound-Regeln eines HälpMi-Programms, darunter die Block-Regeln, die Windows nach einer abgebrochenen
+// Firewall-Abfrage anlegt und die jede Allow-Regel schlagen. Gelöscht wird nach Programmpfad: netsh kann nicht nach Aktion
+// filtern, und Windows benennt die Regeln nicht verlässlich. Das ist unschädlich, weil direkt danach die Allow-Regel für alle
+// Profile entsteht (ErneuereAgentRegel, EnsureFirewallRules); eine engere Allow-Regel für dasselbe Programm wäre damit ohnehin überflüssig.
+// GPO-Regeln liegen nicht im lokalen Speicher, netsh fasst sie nicht an; Regeln für andere Programme und ausgehende Regeln bleiben.
+// Rückgabecode 0 = Regeln gelöscht, 1 = es gab keine (normal).
+procedure LoescheRegelnFuerProgramm(const Programm: String);
+begin
+  RunNetsh('advfirewall firewall delete rule name=all dir=in program="' + Programm + '"');
+end;
+
+// Der Update-Installer legt die Konfigurations-Regel nicht an (nur der Admin-Installer); eine vorhandene muss ihn überleben.
+var
+  KonfigRegelVorhanden: Boolean;
+
 procedure EntferneBlockRegeln();
 var
-  Ausgabe, Skript: String;
-  Zeilen: TArrayOfString;
-  ResultCode, I: Integer;
+  Ausgabe: String;
+  ResultCode: Integer;
 begin
-  Ausgabe := ExpandConstant('{tmp}\block-regeln.txt');
-  Skript := '& { $p = @(' + PsLiteral(ExpandConstant('{app}\{#MyAgentExeName}')) + ', ' + PsLiteral(ExpandConstant('{app}\{#MyConfigExeName}')) + '); ' +
-    'Get-NetFirewallRule -PolicyStore PersistentStore | Where-Object { $_.Direction -eq ''Inbound'' -and $_.Action -eq ''Block'' } | ForEach-Object { ' +
-    '$a = $_ | Get-NetFirewallApplicationFilter; ' +
-    'if ($p -contains [Environment]::ExpandEnvironmentVariables([string]$a.Program)) { ''entfernt: '' + $_.DisplayName + '' | '' + $_.Profile + '' | '' + $a.Program; $_ | Remove-NetFirewallRule } } } *>&1 ' +
-    '| Out-File -LiteralPath ' + PsLiteral(Ausgabe) + ' -Encoding utf8 -Width 4096';
-  if Exec('powershell.exe', '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + Skript + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
-    Log(Format('Block-Regeln mit HälpMi-Programmpfad prüfen -> Rückgabecode %d', [ResultCode]))
+  Log('Firewall-Aufräumen: Start');
+  KonfigRegelVorhanden := False;
+  if FirewallAntwortetNicht then
+    Log('Firewall-Aufräumen: übersprungen (Firewall antwortet nicht)')
   else
-    Log(Format('Block-Regeln mit HälpMi-Programmpfad prüfen -> nicht gestartet: %s', [SysErrorMessage(ResultCode)]));
-  // Fehler von Get-/Remove-NetFirewallRule stehen ebenfalls in der Datei; nur Treffer heißen "Block-Regel entfernt: ...".
-  if LoadStringsFromFile(Ausgabe, Zeilen) then
   begin
-    for I := 0 to GetArrayLength(Zeilen) - 1 do
-      if Pos('entfernt: ', Zeilen[I]) > 0 then
-        Log('Block-Regel ' + Zeilen[I])
-      else if Trim(Zeilen[I]) <> '' then
-        Log('Block-Regel-Prüfung: ' + Zeilen[I]);
-  end
-  else
-    Log('Block-Regeln mit HälpMi-Programmpfad prüfen -> keine Ausgabe, PowerShell lief nicht bis zum Ende (Rückgabecode oben)');
+    KonfigRegelVorhanden := ExecMitFrist(ExpandConstant('{sys}\netsh.exe'), 'advfirewall firewall show rule name="{#ConfigFirewallRule}"',
+      'netsh Konfigurations-Regel vorhanden?', 60, Ausgabe, ResultCode) and (ResultCode = 0);
+    if LetzterAufrufAbgelaufen then
+    begin
+      FirewallAntwortetNicht := True;
+      Log('WARNUNG: ' + FirewallHinweis());
+    end;
+    LoescheRegelnFuerProgramm(ExpandConstant('{app}\{#MyAgentExeName}'));
+    LoescheRegelnFuerProgramm(ExpandConstant('{app}\{#MyConfigExeName}'));
+  end;
+  Log('Firewall-Aufräumen: Ende');
 end;
 
 // Die Programmregel des Agents samt Aufräumen von Block-Regeln und Regeln älterer Versionen. Admin-, User- und Update-Installer
@@ -185,13 +309,17 @@ begin
 
   RunNetsh('advfirewall firewall delete rule name="{#AgentFirewallRule}"');
   RunNetsh(ExpandConstant('advfirewall firewall add rule name="{#AgentFirewallRule}" dir=in action=allow profile=any program="{app}\{#MyAgentExeName}"'));
+  if KonfigRegelVorhanden then
+    RunNetsh(ExpandConstant('advfirewall firewall add rule name="{#ConfigFirewallRule}" dir=in action=allow profile=any program="{app}\{#MyConfigExeName}"'));
 end;
 
+// Die Frist ist großzügig, weil icacls den ganzen Programmordner durchläuft; bei Fristablauf steht ResultCode -1 (WARNUNG) im Setup-Log.
 procedure RunIcacls(const Parameter: String);
 var
+  Ausgabe: String;
   ResultCode: Integer;
 begin
-  if not Exec(ExpandConstant('{sys}\icacls.exe'), '"' + ExpandConstant('{app}') + '" ' + Parameter + ' /T /L /Q', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  if not ExecMitFrist(ExpandConstant('{sys}\icacls.exe'), '"' + ExpandConstant('{app}') + '" ' + Parameter + ' /T /L /Q', 'icacls ' + Parameter, 120, Ausgabe, ResultCode) then
     ResultCode := -1;
   Log(Format('icacls %s -> Rückgabecode %d', [Parameter, ResultCode]));
 end;
@@ -215,11 +343,12 @@ end;
 
 function RunSystemTool(const Programm, Parameter, Zweck: String): Integer;
 var
+  Ausgabe: String;
   ResultCode: Integer;
 begin
-  if not Exec(ExpandConstant('{sys}\') + Programm, Parameter, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  if not ExecMitFrist(ExpandConstant('{sys}\') + Programm, Parameter, Zweck, 60, Ausgabe, ResultCode) then
   begin
-    Log(Format('%s -> nicht gestartet: %s', [Zweck, SysErrorMessage(ResultCode)]));
+    Log(Format('%s -> nicht fertig oder nicht gestartet', [Zweck]));
     ResultCode := -1;
   end
   else
@@ -230,19 +359,33 @@ end;
 // sc.exe: Der Dienst existiert, wenn "sc query" 0 liefert (1060 = nicht installiert).
 function UpdateDienstVorhanden(): Boolean;
 var
+  Ausgabe: String;
   ResultCode: Integer;
 begin
-  Result := Exec(ExpandConstant('{sys}\sc.exe'), 'query {#UpdateServiceName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+  Result := ExecMitFrist(ExpandConstant('{sys}\sc.exe'), 'query {#UpdateServiceName}', 'sc query (Update-Dienst vorhanden?)', 30, Ausgabe, ResultCode) and (ResultCode = 0);
 end;
 
-// findstr liefert 0, wenn die Zustandszeile eines der Wörter enthält (Leerzeichen = oder). Die Zustandsnamen sind in jeder Sprache englisch.
+// Prüft die Ausgabe von "sc query" auf eines der Wörter (Leerzeichen = oder). Die Zustandsnamen sind in jeder Sprache englisch und
+// kommen in der Ausgabe nur in der Zustandszeile vor.
 function UpdateDienstZustandEnthaelt(const Woerter: String): Boolean;
 var
-  ResultCode: Integer;
+  Ausgabe, Rest, Wort: String;
+  ResultCode, P: Integer;
 begin
-  Result := Exec(ExpandConstant('{sys}\cmd.exe'),
-    '/C ""' + ExpandConstant('{sys}\sc.exe') + '" query {#UpdateServiceName} | "' + ExpandConstant('{sys}\findstr.exe') + '" /R "' + Woerter + '""',
-    '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+  Result := False;
+  if not ExecMitFrist(ExpandConstant('{sys}\sc.exe'), 'query {#UpdateServiceName}', 'sc query (Zustand des Update-Dienstes)', 30, Ausgabe, ResultCode) then
+    Exit;
+  Rest := Woerter;
+  while (Rest <> '') and (not Result) do
+  begin
+    P := Pos(' ', Rest);
+    if P = 0 then
+      P := Length(Rest) + 1;
+    Wort := Copy(Rest, 1, P - 1);
+    Rest := Copy(Rest, P + 1, Length(Rest));
+    if (Wort <> '') and (Pos(Wort, Ausgabe) > 0) then
+      Result := True;
+  end;
 end;
 
 // Wartet, bis ein Dienst im Zustand START_PENDING fertig gestartet ist (höchstens Sekunden * 1000 / 500 Runden). Gibt zurück, ob er
@@ -279,14 +422,14 @@ begin
   Result := UpdateDienstZustandEnthaelt('STOPPED');
 end;
 
-// tasklist liefert auch ohne Treffer 0; findstr auf den Dateinamen unterscheidet. /NH unterdrückt die Kopfzeile.
+// tasklist liefert auch ohne Treffer 0; der Dateiname in der Ausgabe unterscheidet. /NH unterdrückt die Kopfzeile.
 function UpdateDienstProzessLaeuft(): Boolean;
 var
+  Ausgabe: String;
   ResultCode: Integer;
 begin
-  Result := Exec(ExpandConstant('{sys}\cmd.exe'),
-    '/C ""' + ExpandConstant('{sys}\tasklist.exe') + '" /NH /FI "IMAGENAME eq {#UpdateServiceExeName}" | "' + ExpandConstant('{sys}\findstr.exe') + '" /I /C:"{#UpdateServiceExeName}""',
-    '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+  Result := ExecMitFrist(ExpandConstant('{sys}\tasklist.exe'), '/NH /FI "IMAGENAME eq {#UpdateServiceExeName}"', 'tasklist (Prozess des Update-Dienstes?)', 30, Ausgabe, ResultCode)
+    and (ResultCode = 0) and (Pos(Lowercase('{#UpdateServiceExeName}'), Lowercase(Ausgabe)) > 0);
 end;
 
 // Der Dienst meldet STOPPED, bevor sein Prozess beendet ist (nach Fehler 1053 kann der Prozess sogar weiterlaufen). Solange er läuft,
@@ -303,8 +446,7 @@ begin
   end;
   Log('WARNUNG: Der Prozess des Update-Dienstes läuft nach dem Stoppen noch, er wird beendet.');
   RunSystemTool('sc.exe', 'failure {#UpdateServiceName} reset= 0 actions= ""', 'Wiederanlauf des Update-Dienstes abschalten');
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM {#UpdateServiceExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Log(Format('taskkill (Dateiname) -> Rückgabecode %d', [ResultCode]));
+  RunSystemTool('taskkill.exe', '/F /T /IM {#UpdateServiceExeName}', 'taskkill (Dateiname)');
   for I := 1 to 20 do
   begin
     if not UpdateDienstProzessLaeuft() then
@@ -325,15 +467,13 @@ var
 begin
   Log('Update-Dienst reagiert nicht, sein Prozess wird beendet.');
   RunSystemTool('sc.exe', 'failure {#UpdateServiceName} reset= 0 actions= ""', 'Wiederanlauf des Update-Dienstes abschalten');
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /FI "SERVICES eq {#UpdateServiceName}"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Log(Format('taskkill (Dienstfilter) -> Rückgabecode %d', [ResultCode]));
+  RunSystemTool('taskkill.exe', '/F /T /FI "SERVICES eq {#UpdateServiceName}"', 'taskkill (Dienstfilter)');
   if WarteBisDienstGestoppt(10) then
   begin
     SichereUpdateDienstProzessBeendet();
     Exit;
   end;
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM {#UpdateServiceExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Log(Format('taskkill (Dateiname) -> Rückgabecode %d', [ResultCode]));
+  RunSystemTool('taskkill.exe', '/F /T /IM {#UpdateServiceExeName}', 'taskkill (Dateiname)');
   if not WarteBisDienstGestoppt(10) then
     Log('WARNUNG: Der Update-Dienst ließ sich auch durch Beenden des Prozesses nicht stoppen.');
   SichereUpdateDienstProzessBeendet();

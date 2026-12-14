@@ -269,6 +269,52 @@ public class LifecycleTests
         await ProcessRunner.RunAsync(uninstallerPath, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART", InstallerTimeout);
     }
 
+    /// <summary>
+    /// Simuliert einen Firewall-Stack, in dem netsh nie antwortet (Fehlerbild AP8): Über Image File Execution Options startet
+    /// Windows statt netsh.exe einen Prozess, der minutenlang wartet. Der Installer muss nach der ersten Frist alle weiteren
+    /// Firewall-Aufrufe überspringen, mit Code 0 enden und die Regeln beim nächsten Lauf (Reparatur) anlegen.
+    /// </summary>
+    [Fact, TestPriority(95)]
+    public async Task Step95_HangingNetsh_InstallerSkipsFirewallAfterFirstTimeout_RepairCreatesRules()
+    {
+        var installerPath = RequireInstaller(InstallerPaths.FindUserInstaller(), "User-Installer");
+        Assert.False(Directory.Exists(InstallerPaths.ProgramFilesInstallDir), "Voraussetzung: Step90 muss vollständig aufgeräumt haben.");
+        const string ifeo = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\netsh.exe";
+        var hangLog = LogPathFor("hanging-netsh");
+        var started = DateTime.UtcNow;
+
+        using (var key = Registry.LocalMachine.CreateSubKey(ifeo))
+            key.SetValue("Debugger", Environment.SystemDirectory + @"\cmd.exe /c ping -n 300 127.0.0.1 >nul & rem", RegistryValueKind.String);
+        try
+        {
+            var process = ProcessRunner.StartInteractive(installerPath, "/LOG=" + hangLog);
+            await WizardAutomation.RunFirstInstallWizardAsync(process, TestRoomName, TestRoomNumber, InstallerPaths.DeploymentJsonPath);
+            await WaitForExitAsync(process);
+            Assert.Equal(0, process.ExitCode);
+        }
+        finally
+        {
+            Registry.LocalMachine.DeleteSubKeyTree(ifeo, throwOnMissingSubKey: false);
+            foreach (var ping in Process.GetProcessesByName("ping"))
+                try { ping.Kill(); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        }
+
+        var log = File.ReadAllText(hangLog);
+        Assert.Contains("Windows-Firewall antwortet nicht", log);
+        Assert.Contains("übersprungen (Firewall antwortet nicht)", log);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(log, @"netsh .*: gestartet \(Frist").Count);
+        Assert.True(DateTime.UtcNow - started < TimeSpan.FromMinutes(3), "Installer hat zu lange gewartet.");
+        AssertFirewallRuleDoesNotExist(AgentFirewallRule);
+
+        // Reparatur ohne Hänger legt die Regel an.
+        var repair = await ProcessRunner.RunAsync(installerPath, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=" + LogPathFor("repair-after-hang"), InstallerTimeout);
+        Assert.Equal(0, repair.ExitCode);
+        AssertFirewallRuleExists(AgentFirewallRule);
+
+        var uninstallerPath = RequireInstaller(InstallerPaths.FindUninstaller(), "Uninstaller (unins000.exe)");
+        await ProcessRunner.RunAsync(uninstallerPath, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART", InstallerTimeout);
+    }
+
     // ------------------------------------------------------------------- Helpers ---
 
     private static string RequireInstaller(string? path, string label) =>

@@ -222,13 +222,52 @@ $vorher = Get-Content "$app\ausweise.json" -Raw
 # Der Dienst steht, der Ordner des Dienstes ist für alle offen (Fehlerfall: von Hand verändert): Die Reparatur stellt beides her.
 HalteDienstAn
 & icacls.exe $updateOrdner /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
-$null = Starte '03-reparatur' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"") 0
+# Block-Regeln, wie Windows sie nach einer abgebrochenen Firewall-Abfrage anlegt: für beide Programme im Programmordner. Eine Kontrollregel für ein
+# fremdes Programm und eine ausgehende Regel für den Agent müssen die Reparatur überleben.
+$blockAgent = 'HaelpMi CI Block Agent'; $blockKonfig = 'HaelpMi CI Block Konfig'; $fremd = 'HaelpMi CI Fremdregel'; $ausgehend = 'HaelpMi CI Ausgehend'
+foreach ($n in $blockAgent, $blockKonfig, $fremd, $ausgehend) { Remove-NetFirewallRule -DisplayName $n -ErrorAction SilentlyContinue }
+New-NetFirewallRule -DisplayName $blockAgent -Direction Inbound -Action Block -Profile Any -Program "$app\HaelpMi.Agent.exe" | Out-Null
+New-NetFirewallRule -DisplayName $blockKonfig -Direction Inbound -Action Block -Profile Any -Program "$app\HaelpMi.Config.exe" | Out-Null
+New-NetFirewallRule -DisplayName $fremd -Direction Inbound -Action Block -Profile Any -Program "$env:SystemRoot\System32\notepad.exe" | Out-Null
+New-NetFirewallRule -DisplayName $ausgehend -Direction Outbound -Action Allow -Profile Any -Program "$app\HaelpMi.Agent.exe" | Out-Null
+$text = Starte '03-reparatur' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"") 0
+Pruefe ($null -eq (Get-NetFirewallRule -DisplayName $blockAgent -ErrorAction SilentlyContinue) -and $null -eq (Get-NetFirewallRule -DisplayName $blockKonfig -ErrorAction SilentlyContinue)) 'die Reparatur entfernt lokale Block-Regeln für Agent und Konfiguration'
+Pruefe ($null -ne (Get-NetFirewallRule -DisplayName $fremd -ErrorAction SilentlyContinue)) 'die Block-Regel für ein fremdes Programm bleibt'
+Pruefe ($null -ne (Get-NetFirewallRule -DisplayName $ausgehend -ErrorAction SilentlyContinue)) 'eine ausgehende Regel für den Agent bleibt'
+Pruefe ($null -ne (Get-NetFirewallRule -DisplayName 'HälpMi Agent' -ErrorAction SilentlyContinue) -and $null -ne (Get-NetFirewallRule -DisplayName 'HälpMi Konfiguration' -ErrorAction SilentlyContinue)) 'die Allow-Regeln für Agent und Konfiguration sind nach der Reparatur wieder da'
+Pruefe ($text.Contains('delete rule name=all dir=in program=') -and -not ($text -match '(?i)powershell.*Firewall')) 'das Setup-Log zeigt netsh nach Programmpfad, keine PowerShell für die Firewall'
+foreach ($n in $fremd, $ausgehend) { Remove-NetFirewallRule -DisplayName $n -ErrorAction SilentlyContinue }
 $null = PruefeDienst '03-reparatur'
 PruefeUpdateOrdner '03-reparatur'
 Pruefe ((Get-FileHash "$updateOrdner\bestand.txt").Hash -eq $updateBestand) 'Reparatur behält den Inhalt von HaelpMi-Update'
 Pruefe ((Schluessel $geraeteName) -eq $geraet -and (Schluessel $adminName) -eq $admin) 'Reparatur behält beide Schlüssel'
 Pruefe ((Get-Content "$app\ausweise.json" -Raw) -eq $vorher) 'Reparatur behält beide Ausweise'
 Pruefe ((Get-Content "$app\installed-by.json" -Raw | ConvertFrom-Json).InstallingUserSid -eq $kontoSid) 'Reparatur behält das Konto'
+
+# --- Reparatur bei hängender Windows-Firewall (#387) ---
+# Image File Execution Options lässt Windows statt netsh.exe einen Prozess starten, der minutenlang wartet: netsh antwortet nie.
+# Der Installer muss nach dem ersten Fristablauf alle weiteren Firewall-Aufrufe überspringen, mit 0 enden und darf nicht minutenlang warten;
+# ein weiterer Lauf ohne Hänger legt die Regeln wieder an.
+$agentRegel = 'HälpMi Agent'
+Remove-NetFirewallRule -DisplayName $agentRegel -ErrorAction SilentlyContinue
+$ifeo = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\netsh.exe'
+New-Item -Path $ifeo -Force | Out-Null
+New-ItemProperty -Path $ifeo -Name Debugger -PropertyType String -Force -Value "$env:SystemRoot\System32\cmd.exe /c ping -n 300 127.0.0.1 >nul & rem" | Out-Null
+$beginn = Get-Date
+try {
+    $text = Starte '03b-reparatur-netsh-haengt' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"") 0
+} finally {
+    Remove-Item -Path $ifeo -Force -ErrorAction SilentlyContinue
+    Get-Process ping -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+}
+Pruefe (((Get-Date) - $beginn).TotalMinutes -lt 4) 'bei hängendem netsh wartet der Installer nur eine Frist, nicht minutenlang'
+Pruefe ($text.Contains('WARNUNG: Windows-Firewall antwortet nicht; Regeln wurden nicht angelegt/aufger')) 'das Setup-Log nennt die nicht antwortende Firewall und den Weg zur Reparatur'
+Pruefe ([regex]::Matches($text, 'netsh .*: gestartet \(Frist').Count -eq 1) 'nach dem ersten Fristablauf startet kein weiterer netsh'
+Pruefe ($text.Contains('bersprungen (Firewall antwortet nicht)')) 'weitere Firewall-Schritte stehen als übersprungen im Setup-Log'
+Pruefe ($null -eq (Get-NetFirewallRule -DisplayName $agentRegel -ErrorAction SilentlyContinue)) 'bei hängender Firewall wird keine Regel angelegt'
+$text = Starte '03c-reparatur-nach-haenger' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"") 0
+Pruefe ($null -ne (Get-NetFirewallRule -DisplayName $agentRegel -ErrorAction SilentlyContinue) -and $null -ne (Get-NetFirewallRule -DisplayName 'HälpMi Konfiguration' -ErrorAction SilentlyContinue)) 'die Reparatur nach dem Hänger legt die Regeln an'
+$null = PruefeDienst '03c-reparatur-nach-haenger'
 
 # --- Kontowechsel ---
 $null = Starte '04-kontowechsel' $AdminInstaller @("/PASSWORTDATEI=`"$PasswortDatei`"", "/KONTO=$env:COMPUTERNAME\hm-größe") 0

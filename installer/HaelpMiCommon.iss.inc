@@ -498,6 +498,9 @@ begin
     ForegroundedOnce := True;
     SetForegroundWindow(WizardForm.Handle);
   end;
+  // Der Installer endet auch ohne Firewall-Regeln mit Rückgabecode 0; die Abschlussseite sagt, was zu tun ist. Still steht es nur im Setup-Log.
+  if (CurPageID = wpFinished) and FirewallAntwortetNicht then
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 + 'Hinweis: ' + FirewallHinweis() + '.';
 end;
 
 // Bei Update/Reparatur (settings.json existiert schon) nie erneut fragen - siehe Kommentar
@@ -640,9 +643,9 @@ var
 begin
   if CurStep = ssInstall then
   begin
-    Exec('taskkill.exe', '/IM {#MyAgentExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Exec('taskkill.exe', '/IM {#MyConfigExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Exec('taskkill.exe', '/IM {#MyNotifyExeName} /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    RunSystemTool('taskkill.exe', '/IM {#MyAgentExeName} /F', 'taskkill {#MyAgentExeName}');
+    RunSystemTool('taskkill.exe', '/IM {#MyConfigExeName} /F', 'taskkill {#MyConfigExeName}');
+    RunSystemTool('taskkill.exe', '/IM {#MyNotifyExeName} /F', 'taskkill {#MyNotifyExeName}');
     StoppeUpdateDienst();
     Sleep(500);
   end;
