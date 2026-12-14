@@ -228,7 +228,7 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
 | Format | noch nicht eingerichtet (offen, siehe `docs/STATUS.md`) |
 | Build | `dotnet build HaelpMi.sln` (unter Linux zusätzlich `-p:EnableWindowsTargeting=true`; die Tests laufen nur unter Windows) |
 | Start | Install-Creator: `tools/InstallCreator/Start.cmd`; Agent und Config über den installierten Admin-Installer |
-| Abhängigkeiten prüfen | `dotnet list package --vulnerable --include-transitive` (Skill `dependency-check`) |
+| Abhängigkeiten prüfen | `dotnet list package --vulnerable --include-transitive` (Skill `dependency-check`); Lizenzen: `python3 -I ci/drittsoftware-lizenzen-pruefen.py` (nach `dotnet restore`) |
 | Ticket-Status | `scripts/claim-issue.sh <nr>`, `scripts/finish-issue.sh <nr> ["text"]`, `scripts/release-issue.sh <nr> ["grund"]` |
 
 ## Architektur
@@ -286,6 +286,12 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
 - Keine Kunden-IDs mit Klartextbezug im Code oder in Kommentaren.
 - Zwischenablage: nie direkt `System.Windows.Clipboard` oder `System.Windows.Forms.Clipboard` aufrufen, immer über eine projekteigene `ClipboardCopier`-Klasse mit Retry und Rücklese-Prüfung (Vorbild `src/HaelpMi.InstallCreator/ClipboardCopier.cs`). Fehlt sie im jeweiligen Projekt, wird sie dort neu angelegt (bewusstes Duplikat, keine neue ProjectReference).
 - Neue Abhängigkeit: ein Satz an der Einbindestelle, warum diese Bibliothek statt Eigenbau; CVE-Prüfung wie in Teil A.
+
+## Drittsoftware und -inhalte
+- Gilt für alles Fremde, das HälpMi nutzt oder mitliefert: Pakete, Laufzeit, Installer-Werkzeuge, Schriften, Icons, Bilder, Töne, Wortlisten, Vorlagen und Texte; auch Werkzeuge für Bau, CI und Tests.
+- Erlaubt sind nur Komponenten, deren Lizenz kommerzielle Nutzung und Weitergabe erlaubt (z. B. MIT, BSD, Apache-2.0, ISC, MS-PL). Copyleft (GPL, LGPL, AGPL, MPL) nur nach Prüfung und Freigabe des Repo-Owners. Nicht-kommerzielle oder unklare Lizenzen sind verboten.
+- Vor jeder neuen Abhängigkeit (ohnehin freigabepflichtig) die Lizenz beim Hersteller prüfen und in `docs/wissen/drittsoftware-lizenzen.md` eintragen. NuGet-Pakete zusätzlich in `ci/drittsoftware-erlaubnisliste.txt`; ausgelieferte Teile mit Namen und Lizenztext in `THIRD-PARTY-NOTICES`.
+- Fehlt die Lizenzangabe oder ist sie nicht eindeutig, gilt das Teil als unklar: nicht einbauen, sondern dem Auftraggeber melden. Die CI (`ci/drittsoftware-lizenzen-pruefen.py`) prüft NuGet-Pakete; alles andere prüft der Agent von Hand.
 
 ## Code
 - Kommentare, zusätzlich zu Teil A: nur, wenn der Code ohne sie wirr oder missverständlich wirkt (z. B. nicht offensichtliche Workarounds), oder um Parameter zu erklären, deren Format, Wertebereich oder Einheit sich nicht aus Name und Typ ergibt. Keine „Bugfix vom …“-Blöcke; das gehört in Commit-Message und `git blame`. Bestehende Altlasten räumt #22 auf.
