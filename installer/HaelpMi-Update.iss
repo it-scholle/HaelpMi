@@ -65,6 +65,9 @@ Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 
 [Files]
 Source: "payload\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Lizenztexte Dritter (MIT/BSD/Apache verlangen sie in jeder ausgelieferten Kopie, #396). Quelle liegt im Repo, nicht in der Nutzlast.
+Source: "..\THIRD-PARTY-NOTICES"; DestDir: "{app}\Lizenzen"; DestName: "THIRD-PARTY-NOTICES.txt"; Flags: ignoreversion
+Source: "lizenzen\THIRD-PARTY-NOTICES-dotnet.txt"; DestDir: "{app}\Lizenzen"; Flags: ignoreversion
 
 [Registry]
 ; Wie in HaelpMiCommon.iss.inc: Installer bis 0.46.1 lesen die Version unter einem Schlüssel mit doppelter Klammer.

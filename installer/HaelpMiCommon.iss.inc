@@ -59,6 +59,9 @@ Name: "{commonappdata}\HaelpMi"; Permissions: users-modify
 [Files]
 ; Payload is produced by the dotnet publish commands documented in docs/handbuch/entwickler-bauen-und-installieren.md.
 Source: "payload\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Lizenztexte Dritter (MIT/BSD/Apache verlangen sie in jeder ausgelieferten Kopie, #396). Quelle liegt im Repo, nicht in der Nutzlast.
+Source: "..\THIRD-PARTY-NOTICES"; DestDir: "{app}\Lizenzen"; DestName: "THIRD-PARTY-NOTICES.txt"; Flags: ignoreversion
+Source: "lizenzen\THIRD-PARTY-NOTICES-dotnet.txt"; DestDir: "{app}\Lizenzen"; Flags: ignoreversion
 
 #ifdef HaelpMiAdminInstall
 ; Nutzerwunsch 04.08.2026: "eine Datei an den Sysadmin, jeder daraus exportierte User-
