@@ -12,7 +12,8 @@ VM-Zustand vor dem Lauf (nur Windows aktuell, keine Entwicklerwerkzeuge): 9110 (
 | Creator-Paket 1.0 (ZIP) | | Übergabe Projektleitung |
 | Admin-Installer 0.46.1 (selbst gebaut) | | Creator 0.46.1 |
 | Admin-Installer 1.0.0 (selbst gebaut) | | Creator 1.0 |
-| Update-Paket 1.0.1 (Datei, Manifest; selbst gebaut) | | Creator 1.0 |
+| Quellstand 1.0.1 (ZIP, nur auf A) | | Übergabe Projektleitung |
+| Update-Paket 1.0.1 (Datei, Manifest; selbst gebaut) | | `tools\UpdatePaket\update-paket-bauen.ps1` |
 
 | # | Uhrzeit | Gerät | Ergebnis ✅/❌ | Beobachtung (Meldungen im Wortlaut, Fundstelle im Log) |
 |---|---|---|---|---|
