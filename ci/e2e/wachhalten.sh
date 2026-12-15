@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Montags 02:30 per systemd-Timer als ghrunner: startet die Test-VMs einmal im Backup-Fenster,
-# damit sich ihre Runner bei GitHub melden (GitHub löscht Registrierungen nach 14 Tagen ohne
-# Verbindung), und fährt sie danach wieder herunter.
+# Montags 03:30 (Europe/Berlin) per systemd-Timer als ghrunner: startet die Test-VMs einmal pro
+# Woche, damit sich ihre Runner bei GitHub melden (GitHub löscht Registrierungen nach 14 Tagen
+# ohne Verbindung), und fährt sie danach wieder herunter. Die Zeit ist gewählt, weil nachts
+# sonst nichts auf dem Test-Host läuft.
 #
 #   wachhalten.sh [--trocken]
 #
