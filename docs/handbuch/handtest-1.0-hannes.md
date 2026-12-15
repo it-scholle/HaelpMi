@@ -11,7 +11,7 @@ siehe_auch: [entwickler-generalprobe-1-0, nutzer-kurzanleitung]
 
 # Handtest 1.0 – Checkliste für den Tester
 
-**Wer nutzt das wofür?** Eine einzelne Person prüft von Hand, ob der Weg eines Kunden funktioniert: alte Version einrichten, mit dem Install-Creator 1.0 selbst bauen, zwei Arbeitsplätze auf 1.0.0 bringen, das Update 1.0.1 bauen und verteilen, und dabei kommen Alarme immer an. Fachwissen über den Programmcode ist nicht nötig. Vorbereitet sind nur die beiden Install-Creator-Pakete (plus der Quellstand 1.0.1 für Schritt 7, nur auf A) und ein aktuelles Windows. Alles andere erledigen Sie selbst, wie ein Kunde oder dessen Betreuer: es sind keine fertigen Installer vorbereitet.
+**Wer nutzt das wofür?** Eine einzelne Person prüft von Hand, ob der Weg eines Kunden funktioniert: alte Version einrichten, mit dem Install-Creator 1.0 selbst bauen, zwei Arbeitsplätze auf 1.0.0 bringen, das Update 1.0.1 bauen und verteilen, und dabei kommen Alarme immer an. Fachwissen über den Programmcode ist nicht nötig. Vorbereitet sind nur die beiden Install-Creator-Pakete (plus der Quellstand 1.0.1 für Schritt 7, nur auf A) und ein aktuelles Windows; auf A sind zusätzlich .NET SDK, Inno Setup und Bitwarden-CLI vorinstalliert. Alles andere erledigen Sie selbst, wie ein Kunde oder dessen Betreuer: es sind keine fertigen Installer vorbereitet.
 
 Begriffe:
 - **Handgriff**: jede Bedienung an B oder C außer dem Schließen von Alarm-Fenstern und dem Klick auf „Jetzt aktualisieren“ im Update-Hinweis (der Klick wird mitgezählt, ist aber erlaubt).
@@ -28,24 +28,24 @@ Dauer: mehrere Stunden, das meiste ist Bauen und Warten. Jeder Zusatzlauf etwa 3
 
 Regel für den Update-Ablauf (Schritt 8 bis 10): B und C bedienen Sie nicht. Erlaubt ist nur der Klick auf „Jetzt aktualisieren“ im Hinweis „HälpMi wird aktualisiert“ und das Schließen von Alarm-Fenstern; jeden Klick auf „Jetzt aktualisieren“ zählen Sie als Handgriff. Ab Schritt 11 dürfen Sie B und C zum Auslösen von Alarmen und zum Nachsehen (Version, Logs) benutzen; das zählt nicht. Jeder andere Eingriff in den Update-Ablauf macht den Lauf ungültig: aufschreiben, stoppen, Projektleitung melden (`leitstand report frieda`).
 
-## Voraussetzungen (nur auf A, in dieser Reihenfolge)
+## Voraussetzungen (nur auf A, bereits installiert)
 
-Der Install-Creator baut die Installer selbst aus dem mitgelieferten Quellcode. Dafür braucht A drei Programme, die auf einer frischen VM fehlen; B und C brauchen nichts davon. Alle drei installieren Sie wie ein Kunde bzw. dessen Betreuer: herunterladen, normal installieren (Windows fragt nach Administrator-Rechten, mit „Ja“ bestätigen). A braucht dabei durchgehend Internet (Pakete werden beim Bauen geladen, Vaultwarden muss erreichbar sein).
+Der Install-Creator baut die Installer selbst aus dem mitgelieferten Quellcode. Dafür braucht A drei Programme. Auf A sind .NET SDK 10, Inno Setup und Bitwarden-CLI bereits installiert (Stand 15.12.2026); im Test prüfen Sie nur, dass der Creator sie findet. Sie installieren nichts nach. B und C brauchen nichts davon. A braucht durchgehend Internet (Pakete werden beim Bauen geladen, Vaultwarden muss erreichbar sein).
 
-| Nr. | Programm | Wofür | Woher | Dauer | Wann spätestens |
-|---|---|---|---|---|---|
-| 1 | .NET SDK 10 (x64, „SDK“, nicht „Runtime“) | Creator baut damit das Programm | https://dotnet.microsoft.com/download/dotnet/10.0 oder `winget install Microsoft.DotNet.SDK.10` | 5 Min | vor Schritt 1 |
-| 2 | Inno Setup, Version 6.7 oder neuer | Creator baut damit die Installer-Dateien | https://jrsoftware.org/isdl.php oder `winget install JRSoftware.InnoSetup` | 2 Min | vor Schritt 1 |
-| 3 | Bitwarden-CLI (`bw.exe`) | Creator 1.0 holt Kunden und Schlüssel aus Vaultwarden; das Update-Skript in Schritt 7 holt den Update-Schlüssel | `winget install Bitwarden.CLI` (die Variante über npm geht nicht) | 1 Min | vor Schritt 2 |
+| Programm | Wofür | Installiert auf A (Stand 15.12.2026) |
+|---|---|---|
+| .NET SDK 10 (x64) | Creator baut damit das Programm | 10.0.405 |
+| Inno Setup | Creator baut damit die Installer-Dateien | 7.1.1 |
+| Bitwarden-CLI (`bw.exe`) | Creator 1.0 holt Kunden und Schlüssel aus Vaultwarden; das Update-Skript in Schritt 7 holt den Update-Schlüssel | 2026.11.2 |
 
-- Nach jeder Installation ein neues PowerShell-Fenster öffnen und den Creator neu starten, sonst findet er die Programme nicht (der Suchpfad wird erst dann neu gelesen).
-- Prüfen: `dotnet --list-sdks` zeigt eine Zeile mit `10.`, `bw --version` zeigt eine Versionsnummer, im Startmenü steht „Inno Setup Compiler“.
-- Der Creator 0.46.1 braucht nur Nr. 1 und 2, kein Vaultwarden und kein Internet außer für das Laden der Pakete.
-- Fehlt ein Programm, ist die Meldung des Creators oder des Skripts ein Testgegenstand: Wortlaut notieren, ob sie sagt, was zu tun ist.
+- Prüfen (neues PowerShell-Fenster; die Ausgaben sollen zu den Versionen in der Tabelle passen): `dotnet --list-sdks` zeigt eine Zeile mit `10.`, `bw --version` zeigt eine Versionsnummer, `C:\Program Files\Inno Setup 7\ISCC.exe` ist vorhanden. Ein bereits offenes Fenster oder ein schon laufender Creator kennt den neuen Suchpfad nicht: Fenster bzw. Creator neu öffnen.
+- Der Creator 0.46.1 braucht nur .NET SDK und Inno Setup, kein Vaultwarden und kein Internet außer für das Laden der Pakete.
+- Fehlt ein Programm ganz (z. B. weil A nicht auf dem vorbereiteten Stand ist): nicht nachinstallieren, aufschreiben und der Projektleitung melden (`leitstand report frieda`).
+- Findet der Creator oder das Skript ein Programm trotzdem nicht, ist die Meldung ein Testgegenstand: Wortlaut notieren, ob sie sagt, was zu tun ist.
 
 ## Vorher
 
-- [ ] Alle drei VMs laufen (Windows 11, aktueller Stand, sonst nichts installiert). Anmeldung an der Proxmox-Konsole als `hmadmin` (Adresse der Proxmox-Oberfläche und Passwort stehen in der Übergabe-Nachricht der Projektleitung, die Sie zusammen mit dieser Checkliste bekommen).
+- [ ] Alle drei VMs laufen (Windows 11, aktueller Stand; auf A zusätzlich die drei Voraussetzungen, sonst nichts installiert). Anmeldung an der Proxmox-Konsole als `hmadmin` (Adresse der Proxmox-Oberfläche und Passwort stehen in der Übergabe-Nachricht der Projektleitung, die Sie zusammen mit dieser Checkliste bekommen).
 - [ ] Im Ordner `C:\Users\hmadmin\Downloads` liegen auf A, B und C die beiden Creator-Pakete `HaelpMi-InstallCreator-0.46.1.zip` und `HaelpMi-InstallCreator-1.0.0.zip`; auf A zusätzlich der Quellstand `HaelpMi-InstallCreator-1.0.1.zip`.
 - [ ] Prüfsummen: in PowerShell `Get-FileHash -Algorithm SHA256 <Datei>` im Ordner Downloads; die Werte müssen mit diesen übereinstimmen (Stand 15.12.2026). Wenn nicht: nicht starten, melden.
   - `HaelpMi-InstallCreator-0.46.1.zip`: `b1db0dd5ded357ef0eb80f23a987d7cbf5bf036aab9459a570929cf1f66034f3`
@@ -55,12 +55,12 @@ Der Install-Creator baut die Installer selbst aus dem mitgelieferten Quellcode. 
 - [ ] Zeit auf den drei VMs gleich (Windows-Einstellungen, Uhrzeit); falls die VMs nicht frisch auf dem Snapshot `clean-base` stehen, melden. Töne: Läuft kein Ton in der VM, notieren und den Signalton als „nicht prüfbar“ eintragen.
 - [ ] Protokollvorlage `docs/generalprobe/handtest-vorlage.md` kopieren und öffnen; zu jedem Schritt Uhrzeit und Ergebnis eintragen. Am Handy genügt eine Notiz mit denselben Angaben.
 - [ ] Ihre Vaultwarden-Zugangsdaten (Adresse, E-Mail, Master-Passwort, ggf. Code für den zweiten Faktor) halten Sie bereit. Sie geben sie nur im Creator 1.0 und im Update-Skript ein, nie in eine Datei oder ins Protokoll. Passwörter der Installer notieren Sie nur auf Papier oder im Passwortmanager, nie in der Protokollvorlage.
-- [ ] Voraussetzungen Nr. 1 und 2 auf A installiert (siehe oben).
+- [ ] Voraussetzungen auf A mit den Prüfbefehlen oben bestätigt (.NET SDK 10, Inno Setup, Bitwarden-CLI sind vorinstalliert).
 
 ## Hauptablauf
 
 Schritt 1: Alte Version einrichten (etwa 45 bis 90 Minuten, das meiste ist Bauen)
-- [ ] Auf A das ZIP „Creator 0.46.1“ nach `C:\Handtest` entpacken (Rechtsklick „Alle extrahieren“ oder `Expand-Archive`; kurzer Pfad); es entsteht der Ordner `C:\Handtest\HaelpMi-InstallCreator-0.46.1`. Darin `tools\InstallCreator\Start.cmd` doppelklicken, nicht die `.exe` direkt. Der erste Start kann einige Minuten dauern, wenn der Creator sich zuerst selbst neu baut (dafür das .NET SDK).
+- [ ] Auf A das ZIP „Creator 0.46.1“ nach `C:\Handtest` entpacken (Rechtsklick „Alle extrahieren“ oder `Expand-Archive`; kurzer Pfad); es entsteht der Ordner `C:\Handtest\HaelpMi-InstallCreator-0.46.1`. Darin `tools\InstallCreator\Start.cmd` doppelklicken, nicht die `.exe` direkt. Der erste Start kann einige Minuten dauern, wenn der Creator sich zuerst selbst neu baut (dafür das vorinstallierte .NET SDK).
 - [ ] Im Creator: Häkchen „Test-Installer“ setzen, Kundenname `Handtest`, Kundennummer den Vorschlag übernehmen (merken, Sie brauchen sie in Schritt 2). „Admin-Installer erstellen“; das Passwort erscheint unten und wird nirgends gespeichert: notieren. Den Admin-Installer (Ordner `installer\Output`) auf A ausführen.
 - [ ] Im Creator Reiter „Lizenzen“: für diesen Kunden eine Lizenz für mindestens 5 Geräte erstellen; den Lizenzschlüssel im Dashboard auf A einspielen (Reiter „Geräte / Lizenz“).
 - [ ] Im Dashboard von A den User-Installer exportieren (landet in Downloads), auf B und C kopieren und dort ausführen.
@@ -68,7 +68,7 @@ Schritt 1: Alte Version einrichten (etwa 45 bis 90 Minuten, das meiste ist Bauen
 - Erwartung: B und C zeigen ein rotes Fenster mit Raum und Signalton. Fenster schließen. 
 
 Schritt 2: Creator 1.0 und Admin-Installer 1.0.0 bauen (etwa 30 bis 60 Minuten)
-- Vorher Voraussetzung Nr. 3 (Bitwarden-CLI) installieren.
+- Die Bitwarden-CLI ist auf A bereits installiert (`bw --version` prüfen).
 - [ ] Auf A das ZIP „Creator 1.0“ ebenfalls nach `C:\Handtest` entpacken (Ordner `HaelpMi-InstallCreator-1.0.0`) und dort über `tools\InstallCreator\Start.cmd` starten. Anmelden: Vaultwarden-Adresse (mit `https://`), E-Mail, Master-Passwort, bei Bedarf Code (bei „E-Mail“ zuerst ohne Code auf „Anmelden“ klicken, dann kommt die Nachricht mit dem Code).
 - [ ] Beim allerersten Anmelden fragt der Creator, ob er mit leerem Bestand beginnen soll: „Ja“ (Ihr Tresor hat noch keine Kundendaten dieses Creators).
 - [ ] Wichtig für „denselben Kunden“: Der Creator 1.0 kennt den Kunden aus Schritt 1 nicht von selbst. Der Creator 0.46.1 hat Kunden, Lizenzen und Schlüssel in Dateien unter `%LOCALAPPDATA%\HaelpMi.InstallCreator\` abgelegt, Creator 1.0 liest nur aus Vaultwarden. Deshalb zuerst Reiter „Kundendaten“, „Alte Daten übernehmen …“, Standardordner lassen, „Weiter“, Zahlen ansehen (1 Testkunde, 1 Lizenz erwartet), „Jetzt übernehmen“. Danach im Reiter „Lizenzen“ nachsehen: Kunde „Handtest“ mit der Kundennummer aus Schritt 1 ist da. Die alten Dateien lassen Sie liegen (nicht „sicher löschen“); die VM wird danach ohnehin zurückgesetzt.
