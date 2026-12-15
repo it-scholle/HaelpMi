@@ -100,6 +100,10 @@ public static class UpdateManifestPruefer
             {
                 continue;
             }
+            if (bekannt.NurTestkanal && gelesen.Manifest.Kanal != UpdateKanal.Test)
+            {
+                continue;
+            }
             if (schluessel.IstGesperrt(bekannt))
             {
                 gesperrtGesehen = true;

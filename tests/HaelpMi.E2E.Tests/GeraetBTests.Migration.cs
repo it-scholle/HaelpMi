@@ -13,13 +13,15 @@ public partial class GeraetBTests
     public Task T42_Migration_VomKundenstand_AdminZuerst() =>
         Artefakte.SichereAsync(nameof(T42_Migration_VomKundenstand_AdminZuerst), async () =>
         {
-            if (!Migration.Moeglich)
+            if (!Migration.Pruefbar())
             {
                 return;
             }
 
             var b = await Migration.BeginneMitKundenstandAsync(Role.User, "B");
             Rendezvous.Signal("t42-b-id", b.ToString());
+            // Die Umstellung vergibt eine neue Geräte-ID; die Marke aus T1 wäre für spätere Fälle (T54, T56) veraltet.
+            Rendezvous.Signal("b-installiert", b.ToString());
             var a = Guid.Parse((await Rendezvous.WaitForAsync("t42-a-id", Migration.Wartezeit)).Trim());
             await ZweiGeraete.BereiteAlarmprofilVorAsync(a, b, Migration.ConfigVersion, vorErsterSignatur: true);
             await BeantworteMigrationsalarmAsync("alt-alt");

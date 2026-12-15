@@ -92,6 +92,7 @@ public partial class UpdateImportWindow : Window
         var row = new FileRow { Label = label, Example = exampleKey is null ? null : UpdateTexts.Get(exampleKey), Filter = filter, PathText = pathText };
         var button = new Button { Content = new TextBlock { Text = UpdateTexts.Get("Btn.Choose") }, Padding = new Thickness(12, 4, 12, 4) };
         AutomationProperties.SetName(button, UpdateTexts.Get("Btn.Choose") + ": " + label);
+        AutomationProperties.SetAutomationId(button, $"{(parent as FrameworkElement)?.Name}_{labelKey}");
         button.Click += async (_, _) => await ChooseAsync(row);
 
         var head = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };

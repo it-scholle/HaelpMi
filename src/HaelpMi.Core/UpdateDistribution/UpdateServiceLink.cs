@@ -1,3 +1,4 @@
+using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.UpdateService;
 
 namespace HaelpMi.Core.UpdateDistribution;
@@ -25,6 +26,7 @@ public sealed class UpdateServiceLink(UpdateServiceClient client) : IUpdateServi
         }
         catch (Exception ex) when (!ct.IsCancellationRequested && ex is IOException or TimeoutException or OperationCanceledException)
         {
+            BetriebsLog.Warnung("Update", "Der Update-Dienst ist nicht erreichbar.", ex);
             return null;
         }
     }

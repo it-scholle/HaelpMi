@@ -118,7 +118,7 @@ public partial class App : System.Windows.Application
 
         CrashLogger.InstallProcessWideHooks(nameof(HaelpMi.Agent));
         BetriebsLog.StarteFuerProzess("agent");
-        BetriebsLog.Info("Start", $"Agent {typeof(App).Assembly.GetName().Version?.ToString(3)} gestartet, Parameter: [{string.Join(' ', e.Args)}]");
+        BetriebsLog.Info("Start", $"Agent {typeof(App).Assembly.GetName().Version?.ToString(3)} gestartet, Parameter: [{string.Join(' ', e.Args)}], Update-Einmalwert: {(string.IsNullOrEmpty(Environment.GetEnvironmentVariable(HaelpMi.Core.UpdateService.Windows.UpdateEnvironmentVariables.ReadyToken)) ? "nein" : "ja")}, Sitzung {System.Diagnostics.Process.GetCurrentProcess().SessionId}");
         FremdeKundengruppeMelder.Prozess = new(FremdeKundengruppeMelder.LeseIntervall(AppPaths.BetriebsLogEinstellungenPath, out var drosselHinweis));
         if (drosselHinweis is not null)
         {
@@ -178,7 +178,7 @@ public partial class App : System.Windows.Application
         }
 
         // Erst hier: Die Sondermodi oben laufen teils mit Administratorrechten und dürfen den für Nutzer beschreibbaren Datenordner nicht beschreiben.
-        StartSpur.Schreibe(StartSpurOrdner, StartSpur.Zeile("start", $"einmalwert={(string.IsNullOrEmpty(Environment.GetEnvironmentVariable(HaelpMi.Core.UpdateService.Windows.UpdateEnvironmentVariables.ReadyToken)) ? "nein" : "ja")}"));
+        StartSpur.Schreibe(StartSpurOrdner, StartSpur.Zeile("start", $"einmalwert={(string.IsNullOrEmpty(Environment.GetEnvironmentVariable(HaelpMi.Core.UpdateService.Windows.UpdateEnvironmentVariables.ReadyToken)) ? "nein" : "ja")}; eltern={ElternProzess.Beschreibe()}; args={string.Join(' ', e.Args)}"));
         _startSpurAktiv = true;
         _singleInstanceMutex = new Mutex(initiallyOwned: true, name: SingleInstanceMutexName, out var createdNew);
         _ownsSingleInstanceMutex = createdNew;
@@ -961,7 +961,18 @@ public partial class App : System.Windows.Application
     {
         try
         {
-            var gemeldet = await UpdateReadyReporter.RunAsync(UpdateSelbsttest, new UpdateServiceClient());
+            var einmalwertDa = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(HaelpMi.Core.UpdateService.Windows.UpdateEnvironmentVariables.ReadyToken));
+            if (einmalwertDa)
+            {
+                BetriebsLog.Info("Update", "Start nach Update: Bereitmeldung an den Update-Dienst beginnt.");
+            }
+
+            var gemeldet = await UpdateReadyReporter.RunAsync(() =>
+            {
+                var befund = UpdateSelbsttest();
+                BetriebsLog.Info("Update", $"Selbsttest des Agents: Version {befund.Version}, Konfiguration lesbar {befund.ConfigReadable}, Signieren {befund.SigningWorks}, Port gebunden {befund.ListenerBound}.");
+                return befund;
+            }, new UpdateServiceClient());
             if (gemeldet is not null)
             {
                 BetriebsLog.Info("Update", gemeldet.Value ? "Dem Update-Dienst als bereit gemeldet." : "Meldung an den Update-Dienst nicht angenommen.");

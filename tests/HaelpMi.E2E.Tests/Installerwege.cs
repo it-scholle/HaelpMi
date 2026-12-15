@@ -347,7 +347,7 @@ internal static class Installerwege
     }
 
     // Jedes Mal neu öffnen: Eine Installation löscht den Schlüssel und legt ihn neu an, ein altes Handle wäre ungültig.
-    private static string? LiesDisplayVersion()
+    internal static string? LiesDisplayVersion()
     {
         using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         using var schluessel = hklm.OpenSubKey(UninstallSchluessel);

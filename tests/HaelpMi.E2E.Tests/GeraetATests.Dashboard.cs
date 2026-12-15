@@ -35,8 +35,8 @@ public partial class GeraetATests
     public Task T39_Tastenkuerzelfeld_LoestKeinenAlarmAus() =>
         Artefakte.SichereAsync(nameof(T39_Tastenkuerzelfeld_LoestKeinenAlarmAus), Dashboardwege.EigenesKuerzelErneutEingebenAsync);
 
-    /// <summary>Nach T29, vor T27: C wird dabei deinstalliert und gelöscht.</summary>
-    [Fact, TestPriority(167), Trait("Teil", DreiGeraete.Teil), Trait("Bereich", "Bedienung")]
+    /// <summary>Nach den Update-Fällen T49 bis T51 (C braucht sie als Gegenstelle): C wird dabei deinstalliert und gelöscht.</summary>
+    [Fact, TestPriority(299), Trait("Teil", DreiGeraete.Teil), Trait("Bereich", "Bedienung")]
     public Task T37_Geraet_MarkierenUndLoeschen() =>
         Artefakte.SichereAsync(nameof(T37_Geraet_MarkierenUndLoeschen), Dashboardwege.GeraetEntfernenAufAAsync, "t37");
 }

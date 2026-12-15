@@ -72,6 +72,17 @@ internal static class Migration
     /// <summary>false, wenn der Lauf keinen Kundenstand hat (produkt_ref).</summary>
     public static bool Moeglich => E2EUmgebung.ProduktRef is null;
 
+    /// <summary>Wie <see cref="Moeglich"/>, vermerkt aber bei Nein den Fall in <c>nicht-geprueft.txt</c> und in der Konsolenausgabe.</summary>
+    public static bool Pruefbar([System.Runtime.CompilerServices.CallerMemberName] string fall = "")
+    {
+        if (Moeglich)
+        {
+            return true;
+        }
+        Artefakte.NichtGeprueft(fall, "produkt_ref: der Lauf hat keinen Kundenstand");
+        return false;
+    }
+
     /// <summary>Entfernt die Installation samt Daten, installiert den Kundenstand und liefert die neue Geräte-ID.</summary>
     public static async Task<Guid> BeginneMitKundenstandAsync(Role rolle, string geraet)
     {

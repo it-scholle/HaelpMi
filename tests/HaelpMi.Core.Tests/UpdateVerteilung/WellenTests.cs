@@ -120,6 +120,34 @@ public sealed class WellenTests : IDisposable
     }
 
     [Fact]
+    public void ErfolgAnHoehererVersion_ZaehltFuerDieBrueckenversion_NeuerPcWartetNichtAufEinenSchonWeiterenPc()
+    {
+        var self = Guid.NewGuid();
+        var weiter = Guid.NewGuid();
+        var inBruecke = Guid.NewGuid();
+        CountedReport Meldung(Guid id, string version) => new(new UpdateReport(id, version, true, "OK", 2, 1, 1), true);
+
+        // weiter hat Brücke und Nachfolger durchlaufen; seine Meldung zur Brücke ist durch die zur Nachfolgerversion ersetzt.
+        var reports = new[] { Meldung(inBruecke, "1.0.1"), Meldung(weiter, "1.0.2") };
+
+        Assert.Equal(WaveDecision.Go, WavePolicy.Decide(self, false, [weiter], reports, "1.0.1", Hash));
+        // Gegenprobe: Ein Erfolg an einer niedrigeren Version zählt nicht für die höhere.
+        Assert.Equal(WaveDecision.Wait, WavePolicy.Decide(self, false, [weiter], [Meldung(inBruecke, "1.0.1")], "1.0.2", Hash));
+    }
+
+    [Fact]
+    public void ErfolgAnHoehererVersion_ZaehltNurBestaetigtUndNurAlsErfolg()
+    {
+        var self = Guid.NewGuid();
+        var weiter = Guid.NewGuid();
+        CountedReport Meldung(bool success, bool confirmed) => new(new UpdateReport(weiter, "1.0.2", success, success ? "OK" : "FEHLER", 2, 1, 1), confirmed);
+
+        // Ein unbestätigtes Gerät oder ein Fehlschlag an der höheren Version ist kein Erfolg für die Brückenversion.
+        Assert.Equal(WaveDecision.Wait, WavePolicy.Decide(self, false, [], [Meldung(true, false)], "1.0.1", Hash));
+        Assert.NotEqual(WaveDecision.Go, WavePolicy.Decide(self, false, [], [Meldung(false, true)], "1.0.1", Hash));
+    }
+
+    [Fact]
     public void Reihenfolge_HaengtNichtVonMeldungenAnderer_UndJeFreigabeNeu()
     {
         var devices = Devices(6);

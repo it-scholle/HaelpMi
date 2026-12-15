@@ -99,7 +99,8 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | D15 | Gerät löschen | T37 (A löscht C) | Kundenweg |
 | D16 | „User-Installer exportieren“, Hinweis „Ordner öffnen“ | T36 | Kundenweg |
 | D19 | Erstbestätigung der vorhandenen Einstellungen und „Alle zulassen“ (Sammelzulassung) im Geräte-Reiter | T47 | Kundenweg |
-| D17 | Reiter „Updates“ öffnen, „Sicherheitsliste einlesen“ öffnen und mit Esc schließen | T48 | Kundenweg; Update einlesen, „Nur diesen PC aktualisieren“ und „Für alle PCs freigeben“ brauchen ein signiertes Update-Paket und einen Update-Dienst und sind nicht automatisiert: Ausnahme bis zur Update-Generalprobe (#331), Handtest |
+| D17 | Reiter „Updates“ öffnen, „Sicherheitsliste einlesen“ öffnen und mit Esc schließen | T48 | Kundenweg |
+| D18 | „Update-Dateien einlesen“ (beide Dateien über den Dateidialog), „Nur diesen PC aktualisieren“, „Für alle PCs freigeben“ mit den Bestätigungen | T49 | Kundenweg. Weitere Verteilungen (T50 bis T54) laufen über die Schnittstelle des Dashboards: Nach der Freigabe für alle zeigt der Reiter „Updates“ kein Einlesen mehr (Produktbefund, `docs/plan/ap8-e2e-luckenanalyse.md`); Ausnahme bis zur Klärung |
 | D18 | Zwei Admins bearbeiten denselben Datensatz (Exklusiv-Edit-Lock) | – | Lücke: die Suite hat ein Admin-Gerät; Vorschlag: B als zweites Admin-Gerät in einem eigenen Lauf |
 | D19 | Schon vergebenes Kürzel im Tastenkürzel-Feld erneut drücken: kein Alarm, Kürzel bleibt eingetragen | T39 | Kundenweg |
 

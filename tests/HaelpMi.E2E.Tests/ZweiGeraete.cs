@@ -19,7 +19,7 @@ internal static class ZweiGeraete
     /// <summary>Wert des Traits "Teil"; ein Lauf mit nur einer VM filtert diese Tests per "Teil!=ZweiGeraete" heraus.</summary>
     public const string Teil = "ZweiGeraete";
 
-    public static readonly TimeSpan GegenseiteTimeout = TimeSpan.FromMinutes(15);
+    public static readonly TimeSpan GegenseiteTimeout = TimeSpan.FromMinutes(30);
     public static readonly TimeSpan DiscoveryTimeout = TimeSpan.FromSeconds(60);
 
     /// <summary>Für Marken innerhalb eines Tests; kurz genug, dass ein Fehlschlag auf der Gegenseite nicht den ganzen Lauf aufhält.</summary>

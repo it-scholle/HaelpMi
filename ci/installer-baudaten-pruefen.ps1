@@ -69,6 +69,11 @@ Gelingt 'HaelpMi.iss' @()
 Gelingt 'HaelpMi-Admin.iss' @('/DTestOhnePasswort')
 
 BrichtAb 'HaelpMi-Admin.iss' @() 'Admin-Installer ohne Passwort'
+# Test-Anbieterschlüssel: nur in Test-Installern (Kunden-Installer vertrauen ihnen nie).
+$testSchluessel = '/DTestProviderKeys=' + [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+Gelingt 'HaelpMi.iss' ($mitDaten, '/DIsTestInstaller=true', "/DCustomerGroupId=$([guid]::NewGuid())", $testSchluessel)
+BrichtAb 'HaelpMi.iss' ($kunde + $mitDaten + $testSchluessel) 'nur in Test-Installern erlaubt'
+BrichtAb 'HaelpMi-Admin.iss' ($kunde + $mitDaten + $testSchluessel) 'nur in Test-Installern erlaubt'
 BrichtAb 'HaelpMi-Admin.iss' ($kunde + '/DTestOhnePasswort') 'ohne /DBaudaten'
 BrichtAb 'HaelpMi.iss' $kunde 'ohne /DBaudaten'
 BrichtAb 'HaelpMi-Admin.iss' @($mitDaten, '/DTestOhnePasswort') 'schließen sich aus'

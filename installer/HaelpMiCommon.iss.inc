@@ -32,6 +32,16 @@
   #define LicensePublicKeyHex "0000000000000000000000000000000000000000000000000000000000000000"
 #endif
 
+; Wegwerf-Anbieterschlüssel für E2E-Läufe (öffentliche Teile, Base64, durch Komma getrennt; "/DTestProviderKeys=a,b").
+; Nur für Test-Installer: Das Programm nimmt sie ausschließlich bei IsTestInstaller an und nur für Manifeste des Kanals Test;
+; ein Kunden-Installer mit dieser Angabe bricht schon beim Kompilieren ab.
+#ifndef TestProviderKeys
+  #define TestProviderKeys ""
+#endif
+#if TestProviderKeys != "" && IsTestInstaller != "true"
+  #error Test-Anbieterschlüssel (TestProviderKeys) sind nur in Test-Installern erlaubt (IsTestInstaller=true).
+#endif
+
 ; Beitrittsschlüssel, Vertrauensliste und Passwort des Admin-Installers.
 #include "HaelpMiBaudaten.iss.inc"
 
@@ -387,6 +397,20 @@ begin
   SaveJsonUtf8(SettingsDir + '\settings.json', Json);
 end;
 
+function TestProviderKeysJson(): String;
+var
+  Keys: String;
+begin
+  Keys := '{#TestProviderKeys}';
+  if Keys = '' then
+    Result := ''
+  else
+  begin
+    StringChangeEx(Keys, ',', '","', True);
+    Result := ',' + #13#10 + '  "TestAnbieterSchluessel": ["' + Keys + '"]';
+  end;
+end;
+
 // FR-35/FR-49: die verbindliche Beschreibung DIESES Installer-Builds - anders als
 // settings.json (einmalig, geräteindividuell) sind diese Werte compile-time-konstant für
 // jeden Installer, den der Install-Creator für einen Kunden erzeugt, und werden daher bei
@@ -403,7 +427,8 @@ begin
     '  "Role": ' + GetRoleValue() + ',' + #13#10 +
     '  "IsTestInstaller": {#IsTestInstaller},' + #13#10 +
     '  "LicensePublicKeyHex": "{#LicensePublicKeyHex}",' + #13#10 +
-    '  "KundenwurzelHex": "' + KundenwurzelHex() + '"' + #13#10 +
+    '  "KundenwurzelHex": "' + KundenwurzelHex() + '"' +
+    TestProviderKeysJson() + #13#10 +
     '}';
 
   // Aktuell nur ASCII-Inhalte (GUID/Zahlen), aber aus Konsistenz mit WriteSettingsJson

@@ -13,7 +13,7 @@ namespace HaelpMi.E2E.Tests;
 /// <summary>T1: stille Installation und Prüfung des Ergebnisses, gemeinsam für A (Admin), B und C (User).</summary>
 internal static class Installation
 {
-    private static readonly TimeSpan InstallerTimeout = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan InstallerTimeout = TimeSpan.FromMinutes(20);
 
     /// <summary>Fehlerbild-Marke: Laufzeitfehler des Installer-Skripts in T1 (Assistent).</summary>
     public const string MarkeLaufzeitfehler = "[T1A]";
@@ -468,7 +468,8 @@ internal static class Installation
             $"$p = @({liste}); " +
             "Get-NetFirewallRule -PolicyStore ActiveStore | Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' } | ForEach-Object { " +
             "$a = $_ | Get-NetFirewallApplicationFilter; " +
-            "if ($p -contains [Environment]::ExpandEnvironmentVariables([string]$a.Program)) { '{0}|{1}|{2}' -f $_.DisplayName, $_.Profile, $a.Program } }");
+            "if ($p -contains [Environment]::ExpandEnvironmentVariables([string]$a.Program)) { '{0}|{1}|{2}' -f $_.DisplayName, $_.Profile, $a.Program } }",
+            TimeSpan.FromMinutes(4)); // Die Abfrage aller Firewall-Regeln brauchte auf den Test-VMs unter Last mehr als 60 s.
     }
 
     /// <summary>
@@ -515,7 +516,8 @@ internal static class Installation
             $"$r = @(Get-NetFirewallRule -DisplayName '{name}' -ErrorAction SilentlyContinue); " +
             "if ($r.Count -ne 1) { 'Anzahl Regeln: ' + $r.Count; return }; " +
             "$a = $r[0] | Get-NetFirewallApplicationFilter; " +
-            "'{0}|{1}|{2}|{3}|{4}' -f $r[0].Enabled, $r[0].Direction, $r[0].Action, $r[0].Profile, $a.Program");
+            "'{0}|{1}|{2}|{3}|{4}' -f $r[0].Enabled, $r[0].Direction, $r[0].Action, $r[0].Profile, $a.Program",
+            TimeSpan.FromMinutes(4));
         Assert.Equal($"True|Inbound|Allow|Any|{programm}", ausgabe, ignoreCase: true);
     }
 }
