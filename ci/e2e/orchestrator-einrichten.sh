@@ -75,7 +75,7 @@ fi
 export DEBIAN_FRONTEND=noninteractive
 
 SERVICE_INHALT="[Unit]
-Description=HaelpMi E2E: Test-VMs im Montags-Backup-Fenster wachhalten
+Description=HaelpMi E2E: Test-VMs einmal pro Woche starten, damit sich die Runner melden
 Wants=network-online.target
 After=network-online.target
 
@@ -86,10 +86,10 @@ ExecStart=$WACHHALTEN
 "
 
 TIMER_INHALT="[Unit]
-Description=HaelpMi E2E: Wachhalten montags 02:30
+Description=HaelpMi E2E: Wachhalten montags 03:30 (Europe/Berlin)
 
 [Timer]
-OnCalendar=Mon *-*-* 02:30:00
+OnCalendar=Mon *-*-* 03:30:00 Europe/Berlin
 Persistent=true
 
 [Install]
