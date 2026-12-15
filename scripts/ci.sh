@@ -11,6 +11,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
 
 FAILED=()
+SKIPPED=0
 step() { # name command...
   local name=$1; shift
   echo "==> STEP $name"
@@ -51,6 +52,7 @@ step_mit_dotnet() { # name command...
   if command -v dotnet >/dev/null 2>&1; then
     step "$@"
   else
+    SKIPPED=$((SKIPPED + 1))
     echo "==> SKIP $1 (dotnet fehlt auf diesem Runner; läuft in GitHub Actions)"
   fi
 }
@@ -67,4 +69,4 @@ if (( ${#FAILED[@]} )); then
   echo "==> RESULT failed: $(IFS=,; echo "${FAILED[*]}")"
   exit 1
 fi
-echo "==> RESULT all steps passed (ohne Build und Tests, siehe Kopfkommentar)"
+echo "==> RESULT all run steps passed, $SKIPPED skipped (ohne Build und Tests, siehe Kopfkommentar)"
