@@ -4,7 +4,7 @@ Kopie dieser Vorlage nach `docs/generalprobe/handtest-<Datum>.md`, ausfüllen, i
 
 Durchgeführt von: …    Ergebnis: ✅ / ❌    Handgriffe an B und C ab Schritt 8: 0 / <Anzahl, wo>
 
-VM-Zustand vor dem Lauf (nur Windows aktuell, keine Entwicklerwerkzeuge): 9110 (A) · 9111 (B) · 9112 (C) auf Snapshot clean-base zurückgesetzt: ☐  Uhrzeit synchron: ☐  Kundengruppe: <nur Kürzel, kein Klartext>  Lizenz: ≥ 5 Geräte ☐
+VM-Zustand vor dem Lauf (nur Windows aktuell; .NET SDK, Inno Setup und Bitwarden-CLI kommen im Lauf auf A dazu): 9110 (A) · 9111 (B) · 9112 (C) auf Snapshot clean-base zurückgesetzt: ☐  Uhrzeit synchron: ☐  Kundengruppe: <nur Kürzel, kein Klartext>
 
 | Datei | SHA-256 | Quelle |
 |---|---|---|

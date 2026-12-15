@@ -125,15 +125,16 @@ Schritt 12: Version prüfen
 - Erwartung: 1.0.1; im Task-Manager läuft genau ein `HaelpMi.Agent.exe`.
 
 Schritt 13: Protokolldateien
-- [ ] Auf jedem PC in `C:\ProgramData\HaelpMi` die Dateien `agent.log`, `audit.log` und das Betriebs-Log des Update-Dienstes öffnen (Editor) und nach „FEHLER“ suchen (Strg+F). Der Update-Dienst schreibt `service.log` und `audit.log` nach `C:\Program Files\HaelpMi-Update\`; Selbsttest-Eintrag: nach „Selbsttest“ suchen.
-- Erwartung: keine FEHLER-Zeilen. Vom Update-Dienst steht ein Eintrag zum Selbsttest mit Ergebnis „ok“. Jede FEHLER-Zeile abschreiben.
+- [ ] Auf jedem PC in `C:\ProgramData\HaelpMi` die Dateien `agent.log`, `audit.log` und aus `C:\Program Files\HaelpMi-Update\` die Dateien `service.log` und `audit.log` des Update-Dienstes öffnen (Editor) und nach „FEHLER“ suchen (Strg+F).
+- Erwartung: keine FEHLER-Zeilen. In `service.log` steht ein Eintrag zum Selbsttest (Suche „Selbsttest“) mit Ergebnis „ok“. Jede FEHLER-Zeile abschreiben.
 
 ## Zusatzläufe
 
-Nur wenn die Projektleitung sie ausdrücklich nennt. Jeder Lauf beginnt wieder mit zurückgesetzten VMs. Die Zusatzläufe stehen in der Protokollvorlage; die Projektleitung benennt, welche zu fahren sind, und beschreibt sie dann einzeln.
+Nur wenn die Projektleitung sie ausdrücklich nennt. Jeder Lauf beginnt wieder mit zurückgesetzten VMs. Die Projektleitung benennt, welche zu fahren sind, und beschreibt sie dann einzeln; ohne diese Nennung entfallen sie.
 
 ## Was Sie melden
 
-- Pro Schritt: Uhrzeit, ✅ oder ❌.
+- Pro Schritt: Uhrzeit, ✅, ❌ oder „nicht ausgeführt“ (mit Grund). Das ausgefüllte Protokoll geben Sie als Datei oder Foto an die Projektleitung zurück, die es ins Repo legt; Sie brauchen dafür keinen Zugang.
+- Prüfsummen der selbst gebauten Installer und des Update-Pakets (`Get-FileHash`) tragen Sie nach dem jeweiligen Bau in die Vorlage ein (Admin- und User-Installer).
 - Bei ❌: Wortlaut der Meldung (ein Foto vom Bildschirm genügt), auf welchem PC, bei welchem Schritt. Die Logdateien lesen Sie in der VM ab; die Projektleitung holt sie bei Bedarf selbst von den VMs.
 - Zum Schluss: Gesamtergebnis, Zahl der Handgriffe an B und C ab Schritt 8, Funde. Wenn ein Schritt ❌ ist, machen Sie, wenn möglich, mit dem nächsten weiter und melden alles gesammelt.
