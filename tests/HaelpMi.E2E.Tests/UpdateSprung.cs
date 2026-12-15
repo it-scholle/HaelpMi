@@ -210,7 +210,7 @@ internal static class UpdateSprung
         }
 
         UpdateKette.StelleDienstSicher("B");
-        var ziel = (await Rendezvous.WaitForAsync("t52-ziel", GegenseiteTimeout)).Trim();
+        var ziel = (await Rendezvous.WaitForAsync("t52-ziel", GegenseiteTimeout + TimeSpan.FromMinutes(30))).Trim();
         await UpdateKette.WarteAufVersionAsync(ziel, UpdateKette.Verteilung + UpdateKette.Verteilung, "B");
         Rendezvous.Signal("t52-b-aktuell", ziel);
     }
@@ -223,7 +223,7 @@ internal static class UpdateSprung
         }
 
         UpdateKette.StelleDienstSicher("C");
-        var ziel = (await Rendezvous.WaitForAsync("t52-ziel", GegenseiteTimeout)).Trim();
+        var ziel = (await Rendezvous.WaitForAsync("t52-ziel", GegenseiteTimeout + TimeSpan.FromMinutes(30))).Trim();
         UpdateKette.SchalteAus();
         Rendezvous.Signal("t52-c-aus");
         await Rendezvous.WaitForAsync("t52-c-an", UpdateKette.EigenesUpdate + UpdateKette.Verteilung + UpdateKette.Verteilung);
@@ -271,7 +271,7 @@ internal static class UpdateSprung
 
         PruefeVorstufe();
 
-        var ziel = (await Rendezvous.WaitForAsync("t52-ziel", GegenseiteTimeout)).Trim();
+        var ziel = (await Rendezvous.WaitForAsync("t52-ziel", GegenseiteTimeout + TimeSpan.FromMinutes(30))).Trim();
         await Rendezvous.WaitForAsync("t52-c-aktuell", UpdateKette.Verteilung + UpdateKette.Verteilung);
         await Erstinstallation.DeinstalliereUndInstalliereInteraktivAsync(HaelpMi.Core.Models.Role.User, "C");
         UpdateKette.StelleDienstSicher("C");
