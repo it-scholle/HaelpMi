@@ -418,7 +418,8 @@ jobs:
       HAELPMI_E2E_KUNDENSTAND: ${{ needs.build.outputs.produkt_ref == '' && 'C:\haelpmi-e2e\installer-kundenstand' || '' }}
       # Ordner mit den signierten Test-Update-Paketen und pakete.json; leer = T49 ff. entfallen (mit produkt_ref, und auf B und C).
       HAELPMI_E2E_PAKETE: ${{ needs.build.outputs.produkt_ref == '' && matrix.rolle == 'admin' && 'C:\haelpmi-e2e\pakete' || '' }}
-      HAELPMI_E2E_RAUM: E2E-${{ matrix.name }}
+      # Bildschirmfotos (Filter mit Bereich=Screenshots): neutrale Raumnamen für Website und Kurzanleitung statt E2E-<Gerät>.
+      HAELPMI_E2E_RAUM: ${{ contains(needs.build.outputs.filter, 'Bereich=Screenshots') && (matrix.geraet == 'a' && 'Empfang' || matrix.geraet == 'b' && 'Bürgerbüro 1' || 'Besprechung') || format('E2E-{0}', matrix.name) }}
       HAELPMI_E2E_RAUMNUMMER: ${{ matrix.raumnummer }}
       HAELPMI_E2E_GERAETE: ${{ needs.plan.outputs.vms }}
       HAELPMI_E2E_PRODUKT_REF: ${{ needs.build.outputs.produkt_ref }}
@@ -517,6 +518,8 @@ jobs:
           $ab = $imLauf -like '*,a,*' -and $imLauf -like '*,b,*'
           if (-not $ab) { $filter += '&Teil!=ZweiGeraete' }
           if (-not ($ab -and $imLauf -like '*,c,*')) { $filter += '&Teil!=DreiGeraete' }
+          # Die Bildschirmfotos (Bereich=Screenshots) laufen nur, wenn der Filter sie ausdrücklich nennt.
+          if ($env:E2E_FILTER -notmatch 'Bereich=Screenshots') { $filter += '&Bereich!=Screenshots' }
           if ($env:E2E_FILTER) {
               if ($env:E2E_FILTER -cnotmatch '^[A-Za-z0-9=!&|()_.~-]*$') { throw 'Ungültiger Filter aus dem Build-Job.' }
               $filter += "&($env:E2E_FILTER)"
