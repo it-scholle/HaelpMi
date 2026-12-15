@@ -24,7 +24,7 @@ Einlesen, Freigeben und Anhalten gehen nur an einem **Admin-PC** und nur im Wind
 
 > **Achtung bei „Nur diesen PC aktualisieren“ (gilt für 1.0):** Starten Sie diesen Schritt **nie, während auf Ihrem PC ein Alarm läuft** oder gerade einer erwartet wird.
 > Anders als bei der Verteilung an die anderen PCs prüft HälpMi hier nicht, ob ein Alarm läuft. Das Update beendet alle HälpMi-Programme Ihres PCs. Ein laufender Alarm endet dann an Ihrem PC: Das Absender-Fenster verschwindet und Rückmeldungen („Bin unterwegs“) gehen verloren. Der PC ist anschließend etwa 10 bis 40 Sekunden nicht alarmbereit.
-> Wählen Sie für das Update einen ruhigen Zeitpunkt und sagen Sie den Kollegen vorher Bescheid. Eine Sperre im Programm ist für 1.0.1 vorgesehen.
+> Wählen Sie für das Update einen ruhigen Zeitpunkt und sagen Sie den Kollegen vorher Bescheid. Eine Sperre im Programm ist geplant, aber noch nicht umgesetzt.
 
 Die Freigabe gilt für genau diese Update-Dateien. Ein Update lässt sich nur von Hand und mit Ihrer Bestätigung freigeben, nie automatisch.
 
