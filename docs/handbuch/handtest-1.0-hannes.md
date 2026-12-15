@@ -11,43 +11,77 @@ siehe_auch: [entwickler-generalprobe-1-0, nutzer-kurzanleitung]
 
 # Handtest 1.0 – Checkliste für den Tester
 
-**Wer nutzt das wofür?** Eine einzelne Person prüft von Hand, ob ein Gerät ohne Eingriff von der alten Version über 1.0.0 auf 1.0.1 kommt und Alarme dabei immer funktionieren. Vorwissen über den Aufbau von HälpMi ist nicht nötig. Die Vorbereitung (Installer kopieren, VMs zurücksetzen, Lizenz, Profile) ist vorher erledigt. Die ausführliche Fassung für Entwickler steht in `entwickler-generalprobe-1-0`.
+**Wer nutzt das wofür?** Eine einzelne Person prüft von Hand, ob zwei Arbeitsplätze ohne Eingriff von der alten Version über 1.0.0 auf 1.0.1 kommen und Alarme dabei immer ankommen. Fachwissen ist nicht nötig. Die Vorbereitung (Installer kopieren, VMs zurücksetzen, Lizenz, Profile) ist vorher erledigt.
 
-Begriffe: **A** ist der Verwaltungs-PC (Admin, VM 9110), **B** und **C** sind normale Arbeitsplätze (VM 9111 und 9112). Alarm heißt hier eine Übung, kein echter Notfall.
+Begriffe:
+- **A** ist der Verwaltungs-PC (VM 9110). **B** und **C** sind normale Arbeitsplätze (VM 9111, 9112).
+- **Dashboard**: das Verwaltungsfenster auf A (Startmenü „HälpMi Konfiguration“, dann „Admin-Dashboard öffnen“).
+- **Alarm** heißt hier eine Übung. Auslösen mit dem Tastenkürzel des Profils; nachsehen im Tray-Symbol (rechte Maustaste, „HälpMi konfigurieren“, „Meine Alarme“, Spalte „Tastenkürzel“).
+- **Profil**: eine Alarm-Regel. P1 geht von A an B und C und gilt als „bestätigt“, wenn 2 Empfänger reagiert haben. P2 geht von A nur an B. P4 geht von B und C an A. Die Profile sind vorbereitet; Sie legen nichts an, wenn sie schon da sind.
 
-Geschätzte Dauer: etwa 2 Stunden für den Hauptablauf, dazu etwa 1 Stunde pro gewähltem Zusatzlauf. Das meiste Warten passiert von allein; Sie müssen nicht daneben sitzen.
+Dauer: etwa 2 Stunden Hauptablauf, das meiste ist Warten. Jeder Zusatzlauf etwa 30 bis 60 Minuten.
+
+Regel für den ganzen Lauf: Ab Schritt 6 fassen Sie B und C nicht mehr an. Erlaubt ist nur der Klick auf „Jetzt aktualisieren“ im Hinweis „HälpMi wird aktualisiert“ und das Schließen von Alarm-Fenstern. Jeder andere Handgriff macht den Lauf ungültig: aufschreiben, stoppen, Projektleitung melden.
 
 ## Vorher
 
-1. Alle drei VMs laufen und sind mit der Konsole in Proxmox (pve-nzxt) erreichbar. Anmeldung an jeder VM als Benutzer `hmadmin`.
-2. Die Protokollvorlage `docs/generalprobe/handtest-vorlage.md` kopieren (Datum im Dateinamen) und neben sich öffnen. Uhrzeit bei jedem Schritt eintragen.
-3. Die Installer liegen auf jedem PC im Ordner Downloads von `hmadmin`. Die Prüfsummen stehen im Protokoll.
+- [ ] Alle drei VMs laufen. Anmeldung an der Proxmox-Konsole als `hmadmin` (Passwort aus der Übergabe der Projektleitung).
+- [ ] Protokollvorlage `docs/generalprobe/handtest-vorlage.md` kopieren und öffnen; zu jedem Schritt Uhrzeit und Ergebnis eintragen. Am Handy genügt eine Notiz mit denselben Angaben.
+- [ ] Prüfsummen: in PowerShell `Get-FileHash <Datei>` im Ordner Downloads; sie müssen mit den Werten im Protokoll übereinstimmen. Wenn nicht: nicht starten, melden.
 
 ## Hauptablauf
 
-1. Auf A den Admin-Installer der alten Version (0.46.1) ausführen, auf B und C den User-Installer derselben Version. Auf A zwei Alarme einrichten: P1 (Empfänger B und C, Schwelle 2) und P2 (Empfänger nur B, Schwelle 1). Alarm von A auslösen. Erwartung: B und C zeigen das rote Fenster mit Ton.
-2. Auf A den Admin-Installer 1.0.0 ausführen (über die alte Version, Passwort aus der Übergabe). Das Dashboard muss sich öffnen und alles Eingerichtete zeigen. Alarm A an B und C geht noch.
-3. Auf A im Dashboard B und C zulassen („Alle zulassen“). Die Prüfwörter am Gerät und im Dashboard müssen gleich sein, wenn sie angezeigt werden.
-4. Auf B und dann auf C den User-Installer 1.0.0 ausführen. Es darf keine Frage nach Raum oder Firewall kommen.
-5. Nach jedem der Schritte 2 bis 4 einen Alarm von A an B und C auslösen. Erwartung: kommt jedes Mal an.
+Schritt 1: Alte Version einrichten
+- [ ] Auf A den Admin-Installer 0.46.1 ausführen, auf B und C den User-Installer 0.46.1.
+- [ ] Auf A einen Alarm mit Profil P1 auslösen.
+- Erwartung: B und C zeigen ein rotes Fenster mit Raum und Signalton. Fenster schließen.
 
-Ab hier **nichts mehr an B und C bedienen**, außer dem Hinweis „HälpMi wird aktualisiert“ mit „Jetzt aktualisieren“.
+Schritt 2: Verwaltungs-PC zuerst
+- [ ] Auf A den Admin-Installer 1.0.0 ausführen (Passwort aus der Übergabe).
+- Erwartung: Das Dashboard öffnet sich, Gruppen und Profile sind noch da. Ein Alarm von A erreicht B und C.
 
-6. Auf A im Reiter „Updates“ die Version 1.0.1 einlesen und „Nur diesen PC aktualisieren“ wählen. Erwartung: A aktualisiert sich, das Dashboard öffnet wieder.
-7. Auf A „Für alle PCs freigeben“ wählen. Im Reiter „Updates“ sehen Sie den Stand je PC.
-8. Warten, bis B und C „aktuell“ melden (Uhrzeit notieren). Auf B und C erscheint vorher der Hinweis „HälpMi wird aktualisiert“; dort „Jetzt aktualisieren“ klicken, sonst nichts.
-9. Alarme in alle Richtungen auslösen: A an B und C, B an A, C an A. Erwartung: alle kommen an.
-10. Auf jedem PC prüfen: `HaelpMi.Agent.exe` und `HaelpMi.UpdateService.exe` im Installationsordner haben die Version 1.0.1 (Rechtsklick, Eigenschaften, Details); im Task-Manager läuft genau ein Agent je Sitzung.
-11. Die Protokolldateien unter `C:\ProgramData\HaelpMi` auf jedem PC ansehen. Keine Einträge der Stufe FEHLER außer erwarteten; der Selbsttest nach dem Update ist ausgewiesen.
+Schritt 3: Geräte zulassen
+- [ ] Im Dashboard auf A, Reiter „Geräte / Lizenz“: „Alle zulassen“ wählen. Zeigen A und B bzw. C dabei Prüfwörter an (kurze Wörter zur Kontrolle), müssen sie auf beiden Geräten gleich sein.
+- Erwartung: B und C stehen als „zugelassen“ da.
 
-## Zusatzläufe (nur nach Absprache, getrennt protokollieren)
+Schritt 4: Arbeitsplätze auf 1.0.0
+- [ ] Auf B, dann auf C den User-Installer 1.0.0 ausführen. Das ist die letzte Bedienung an B und C.
+- Erwartung: keine Frage nach Raum, keine Firewall-Abfrage.
 
-Reihenfolge nach Wichtigkeit: C aus bei der Freigabe, Zwei Sitzungen auf C, Neustart mitten im Update, Win+L auf B, Hinweis ignorieren. Die genaue Beschreibung steht im Abschnitt „Zusatzläufe“ von `entwickler-generalprobe-1-0`.
+Schritt 5: Alarmprobe
+- [ ] Nach den Schritten 2, 3 und 4 je einen Alarm von A auslösen.
+- Erwartung: kommt jedes Mal an B und C an.
+
+Schritt 6: Verwaltungs-PC auf 1.0.1
+- [ ] Im Dashboard auf A, Reiter „Updates“: „Update-Dateien einlesen“ wählen und die beiden Dateien `HaelpMi-Update-1.0.1.exe` und `.manifest` aus Downloads auswählen. Dann „Nur diesen PC aktualisieren“.
+- Erwartung: A aktualisiert sich (einige Minuten), das Dashboard öffnet wieder.
+
+Schritt 7: Für alle freigeben
+- [ ] Im selben Reiter „Für alle PCs freigeben“.
+- Erwartung: Erst ein PC, dann der andere; der Reiter zeigt den Stand je PC.
+
+Schritt 8: Warten
+- [ ] Warten, bis B und C „aktuell“ melden; Uhrzeit notieren. Auf B und C erscheint vorher „HälpMi wird aktualisiert“: dort „Jetzt aktualisieren“ klicken, sonst nichts.
+- Erwartung: Nach spätestens 60 Minuten sind beide aktuell. Dauert es länger oder erscheint eine Fehlermeldung: Wortlaut notieren, Schritt als ❌ markieren, mit Schritt 9 trotzdem weitermachen und melden.
+
+Schritt 9: Alarme in alle Richtungen
+- [ ] A an B und C (P1), B an A (P4), C an A (P4).
+- Erwartung: alle kommen an.
+
+Schritt 10: Version prüfen
+- [ ] Auf jedem PC im Ordner `C:\Program Files\HaelpMi` bei `HaelpMi.Agent.exe` und `HaelpMi.UpdateService.exe` Rechtsklick, Eigenschaften, Details: Dateiversion.
+- Erwartung: 1.0.1; im Task-Manager läuft genau ein `HaelpMi.Agent.exe`.
+
+Schritt 11: Protokolldateien
+- [ ] Auf jedem PC in `C:\ProgramData\HaelpMi` die Dateien `agent.log`, `audit.log` und das Betriebs-Log des Update-Dienstes öffnen und nach „FEHLER“ suchen.
+- Erwartung: keine FEHLER-Zeilen. Vom Update-Dienst steht ein Eintrag zum Selbsttest mit Ergebnis „ok“. Jede FEHLER-Zeile abschreiben.
+
+## Zusatzläufe
+
+Nur wenn die Projektleitung sie ausdrücklich nennt. Jeder Lauf beginnt wieder mit zurückgesetzten VMs. Die Liste und genaue Beschreibung der Zusatzläufe (auch in der Protokollvorlage) liegt bei der Projektleitung, die die gewünschten Läufe benennt; die wichtigsten sind: C bei der Freigabe ausgeschaltet, zwei Windows-Konten auf C, Neustart mitten im Update, Sperren mit Win+L, Hinweis ignorieren.
 
 ## Was Sie melden
 
-Pro Schritt: Uhrzeit, geht oder geht nicht. Bei einem Fehler: Wortlaut der Meldung oder Foto vom Bildschirm, auf welchem PC, bei welchem Schritt. Dazu die Dateien `agent.log` und `audit.log` des PCs.
-
-Ein Handgriff an B oder C ab Schritt 6 (außer dem Klick auf den Hinweis) macht den Lauf ungültig. Notieren Sie ihn trotzdem und beginnen Sie von vorn, nachdem die VMs zurückgesetzt wurden.
-
-Ergebnis an die Projektleitung: ✅ oder ❌, Zahl der Handgriffe, Funde, und die ausgefüllte Vorlage als Datei.
+- Pro Schritt: Uhrzeit, ✅ oder ❌.
+- Bei ❌: Wortlaut der Meldung (ein Foto vom Bildschirm genügt), auf welchem PC, bei welchem Schritt. Die Logdateien lesen Sie in der VM ab; die Projektleitung holt sie bei Bedarf selbst von den VMs.
+- Zum Schluss: Gesamtergebnis, Zahl der Handgriffe an B und C ab Schritt 6, Funde. Wenn ein Schritt ❌ ist, machen Sie, wenn möglich, mit dem nächsten weiter und melden alles gesammelt.
