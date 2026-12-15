@@ -35,6 +35,17 @@ public partial class GeraetATests
             Bildschirmfotos.FensterGross(dashboard, "06b-admin-dashboard-geraete");
             BeendeKonfiguration();
 
+            // Sender Empfang gewählt: die Empfängerliste zeigt die zugeordneten Räume (grün markiert).
+            var raumA = $"{E2EUmgebung.Raum} ({E2EUmgebung.Raumnummer})";
+            var seite = DashboardSeite.Oeffne(app);
+            seite.WaehleTab("Alarm-Profile");
+            await seite.WaehleProfilAsync(Bildschirmfotos.ProfilName);
+            await seite.KlickeListenEintragAsync("SenderRoomsList", n => n.StartsWith(raumA, StringComparison.Ordinal), $"Sender-Raum {raumA}",
+                () => seite.HatListenEintraege("RecipientRoomsList"));
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            Bildschirmfotos.FensterGross(seite.Fenster, "06c-dashboard-sender-empfaenger");
+            BeendeKonfiguration();
+
             await Tray.KontextmenueFotografierenAsync(app.Automation, "04-tray-menue-admin");
 
             await Rendezvous.WaitForAsync("t90-b-fotos", GegenseiteTimeout);
@@ -68,5 +79,19 @@ public partial class GeraetATests
             await Rendezvous.WaitForAsync("t90-b-fertig", SchrittTimeout);
             await Rendezvous.WaitForAsync("t90-c-fertig", SchrittTimeout);
             await app.SchliesseBannerAsync(banner);
+
+            // Zweiter Alarm: niemand meldet sich, A bricht ab; Empfänger zeigen 0 Personen unterwegs und Schließen ist frei.
+            await Rendezvous.WaitForAsync("t90-b-zwei-bereit", SchrittTimeout);
+            await Rendezvous.WaitForAsync("t90-c-zwei-bereit", SchrittTimeout);
+            DrueckeHotkey(AlarmHotkey);
+            Rendezvous.Signal("t90-zwei-ausgeloest");
+            var banner2 = app.ErwarteBanner("T90: Alarm von A");
+            await Rendezvous.WaitForAsync("t90-b-zwei-gesehen", SchrittTimeout);
+            await Rendezvous.WaitForAsync("t90-c-zwei-gesehen", SchrittTimeout);
+            Element(banner2, "CancelButton").AsButton().Invoke();
+            Rendezvous.Signal("t90-a-abbruch");
+            await Rendezvous.WaitForAsync("t90-b-zwei-fertig", SchrittTimeout);
+            await Rendezvous.WaitForAsync("t90-c-zwei-fertig", SchrittTimeout);
+            await app.SchliesseBannerAsync(banner2);
         }, "t90");
 }

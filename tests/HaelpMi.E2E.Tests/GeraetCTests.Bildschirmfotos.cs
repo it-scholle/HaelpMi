@@ -32,5 +32,16 @@ public partial class GeraetCTests
             await Rendezvous.WaitForAsync("t90-a-fertig", SchrittTimeout);
             schliessen.Invoke();
             await WarteBisAsync(() => !app.AlarmfensterOffen(), TimeSpan.FromSeconds(10), "Alarmfenster ist auf C nach dem Schließen noch offen.");
+
+            Rendezvous.Signal("t90-c-zwei-bereit");
+            await Rendezvous.WaitForAsync("t90-zwei-ausgeloest", GegenseiteTimeout);
+            var popup2 = app.ErwartePopup("T90: Alarm von A auf C");
+            Rendezvous.Signal("t90-c-zwei-gesehen");
+            var schliessen2 = Element(popup2, "CloseButton").AsButton();
+            await Rendezvous.WaitForAsync("t90-a-abbruch", SchrittTimeout);
+            await WarteBisAsync(() => schliessen2.IsEnabled, TimeSpan.FromSeconds(15), "Schließen wird auf C nach dem Abbruch nicht frei.");
+            Rendezvous.Signal("t90-c-zwei-fertig");
+            schliessen2.Invoke();
+            await WarteBisAsync(() => !app.AlarmfensterOffen(), TimeSpan.FromSeconds(10), "Zweites Alarmfenster ist auf C nach dem Schließen noch offen.");
         }, "t90");
 }
