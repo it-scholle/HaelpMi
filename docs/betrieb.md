@@ -267,7 +267,7 @@ Skripte unter `ci/e2e/` (alle außer `geraete.sh` mit `--trocken`):
 |---|---|
 | `pve-reset.sh <vmid>...` | Rollback auf `clean-base`, Start, warten bis die Runner online sind (max. 10 min) |
 | `pve-stop.sh <vmid>...` | Herunterfahren (ACPI, notfalls harter Stopp); im Workflow mit `if: always()` |
-| `wachhalten.sh` | Montags 02:30 per systemd-Timer: VMs starten, Runner online abwarten, wieder stoppen |
+| `wachhalten.sh` | Montags 03:30 (Europe/Berlin) per systemd-Timer: VMs starten, Runner online abwarten, wieder stoppen |
 | `rendezvous-relay.sh <gerät>=<vmid>...` | Spiegelt während eines Laufs die Markendateien zwischen allen beteiligten Geräten (ab zwei) |
 | `geraete.sh pruefen\|vmids\|relay\|matrix <auswahl>` | Löst die Geräteauswahl über `geraete.json` auf (ohne `--trocken`, reine Umrechnung) |
 
@@ -296,7 +296,7 @@ die Boot-Zeit ändert; Datei `boot-monitor-<gerät>.txt`); bei einem Fehlschlag 
 (`ci/e2e/vm-restart-events.ps1`) ins Job-Log.
 
 14-Tage-Regel: GitHub löscht Runner-Registrierungen nach 14 Tagen ohne Verbindung. Der
-Montags-Timer startet die VMs deshalb einmal pro Woche. Meldet `pve-reset.sh` „Runner neu
+Montags-Timer (03:30 Uhr deutscher Zeit, nachts läuft sonst nichts auf dem Test-Host) startet die VMs deshalb einmal pro Woche. Meldet `pve-reset.sh` „Runner neu
 registrieren“, muss die Registrierung erneuert werden.
 
 Bei Fehlern:
