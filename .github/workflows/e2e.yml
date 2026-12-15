@@ -406,7 +406,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: [self-hosted, haelpmi-e2e, 'vm-${{ matrix.geraet }}']
-    timeout-minutes: 180
+    timeout-minutes: 210
     defaults:
       run:
         shell: pwsh
@@ -682,7 +682,7 @@ jobs:
     needs: [plan, reset, build]
     if: (github.event_name == 'workflow_dispatch' || (github.event.label.name == 'e2e' && github.event.pull_request.head.repo.full_name == github.repository)) && needs.plan.outputs.relay == 'true'
     runs-on: [self-hosted, pve-orchestrator]
-    timeout-minutes: 185
+    timeout-minutes: 215
     defaults:
       run:
         shell: bash
