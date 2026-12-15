@@ -135,6 +135,7 @@ erzeuge() {
 kennung_update="$(erzeuge update)"
 kennung_reserve="$(erzeuge reserve)"
 
+# shellcheck disable=SC1111  # typografische Anführungszeichen im Hilfetext
 cat <<TEXT
 
 Zwei Schlüsselpaare erzeugt in: $ausgabe
