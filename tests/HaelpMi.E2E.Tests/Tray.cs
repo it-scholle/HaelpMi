@@ -103,6 +103,12 @@ internal static class Tray
         Bildschirmfotos.Rechteck(System.Drawing.Rectangle.FromLTRB(links, oben, bildschirm.Bitmap.Width, bildschirm.Bitmap.Height), name);
         Bildschirmfotos.Bildschirm(name + "-bildschirm");
         Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
+        // Der Überlauf-Flyout bleibt nach dem Menü offen und stünde auf allen folgenden Fotos; ein Klick auf den leeren Desktop schließt ihn.
+        await Task.Delay(TimeSpan.FromMilliseconds(500));
+        Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
+        await Task.Delay(TimeSpan.FromMilliseconds(500));
+        Mouse.Click(new System.Drawing.Point(20, bildschirm.Bitmap.Height / 3));
+        await Task.Delay(TimeSpan.FromSeconds(1));
     }
 
     private static AutomationElement? Menue(UIA3Automation automation)

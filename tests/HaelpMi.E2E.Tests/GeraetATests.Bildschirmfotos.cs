@@ -26,13 +26,16 @@ public partial class GeraetATests
             using var app = new HaelpMiApp();
             await app.SchliesseSenderBannerAsync();
 
-            await Tray.KontextmenueFotografierenAsync(app.Automation, "04-tray-menue-admin");
-
             BeendeKonfiguration();
             var dashboard = app.OeffneUeberVerknuepfung(Role.Admin, TimeSpan.FromSeconds(30));
             await Task.Delay(TimeSpan.FromSeconds(4));
             Bildschirmfotos.FensterGross(dashboard, "06-admin-dashboard");
+            Element(dashboard, "DevicesTabItem").AsTabItem().Select();
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            Bildschirmfotos.FensterGross(dashboard, "06b-admin-dashboard-geraete");
             BeendeKonfiguration();
+
+            await Tray.KontextmenueFotografierenAsync(app.Automation, "04-tray-menue-admin");
 
             await Rendezvous.WaitForAsync("t90-b-fotos", GegenseiteTimeout);
             await Rendezvous.WaitForAsync("t90-c-fotos", GegenseiteTimeout);
