@@ -112,7 +112,7 @@ Die Formulierung „geschützt“ ist bewusst auf die Einstellungen beschränkt.
 
 Unverändert. Der Alarmweg ändert sich in 1.0 nicht sichtbar. Ein Satz kommt hinzu, weil Updates nun den Alarmablauf berühren können:
 
-> Während eines Alarms erscheint kein Update-Hinweis und es startet kein Update.
+> Während eines Alarms erscheint am Rechner kein Update-Hinweis und es startet dort kein Update aus der Verteilung. **Ausnahme:** Der Administrator kann am eigenen Verwaltungsrechner „Nur diesen Rechner aktualisieren“ wählen; das beendet dort auch einen laufenden Alarm (siehe 2.12).
 
 Beleg: `docs/handbuch/admin-updates.md`, „Wie die PCs vorgehen“, Punkt „Nie mitten im Alarm“; `docs/handbuch/nutzer-update-hinweis.md`, letzter Punkt der Liste.
 
@@ -128,11 +128,11 @@ Die fünf Karten bleiben. Neue Karten (nur Funktionen, die der Anwender oder Adm
 >
 > **Verteilung anhalten** – Scheitern zu viele Rechner, hält die Verteilung von selbst an. Der Administrator kann sie auch jederzeit selbst stoppen.
 >
-> **Rechner zulassen** – Neue Rechner erscheinen beim Administrator als „noch nicht zugelassen“. Er vergleicht sechs Prüfwörter, die der Rechner anzeigt, und lässt ihn zu oder sperrt ihn. Der Alarm funktioniert auch bei Rechnern, die noch nicht zugelassen sind.
+> **Rechner zulassen** – Neue Rechner erscheinen beim Administrator als „noch nicht zugelassen“. Er vergleicht sechs Prüfwörter, die der Rechner anzeigt, und lässt ihn zu oder sperrt diesen einzelnen Rechner im Dashboard. Ein Widerruf durch den Anbieter (Sperrliste für Verwaltungsrechner oder Installer) ist in 1.0 noch nicht möglich. Der Alarm funktioniert auch bei Rechnern, die noch nicht zugelassen sind.
 >
 > **Rechner deaktivieren** – Der Administrator kann einen Rechner im Dashboard deaktivieren. Auch das gilt nur mit Bestätigung eines Verwaltungsrechners.
 >
-> **Hinweis vor dem Update** – Am Rechner erscheint vor einem Update ein Hinweis. Der Nutzer kann die Erinnerung zweimal um eine Stunde verschieben.
+> **Hinweis vor dem Update** – Am Rechner erscheint vor einem Update ein Hinweis. Der Nutzer kann die Erinnerung zweimal um eine Stunde verschieben; beim dritten Hinweis beginnt das Update eine Stunde später ohne weitere Frage. Wird der Hinweis gar nicht beantwortet, startet das Update nicht, der Rechner bleibt dann auf dem alten Stand.
 >
 > **Admin-Installer mit Passwort** – Der Installer für Verwaltungsrechner ist verschlüsselt und nur mit Passwort zu öffnen.
 
@@ -164,7 +164,7 @@ Unverändert, wörtlich:
 
 ### 2.7 Lizenz
 
-Platzhalter, bleibt bei Lio. In 1.0 gibt es **keine Lizenzsperre nach Ablauf einer Frist**; das Datenblatt macht dazu keine Aussage, ob mit oder ohne Sperre.
+Platzhalter, bleibt bei Lio. In 1.0 gibt es **keine Lizenzsperre nach Ablauf einer Frist**. Fehlt die Lizenz oder ist sie ungültig, senden und empfangen Rechner ohne Admin-Rolle keine Alarme (Hinweis „Keine gültige Lizenz“); Rechner mit Admin-Rolle senden und empfangen weiter (`docs/release-notes/1.0.0.md`). Diese Folge gehört in den Teil „Für Ihre IT“, damit ein Lizenzfehler nicht überrascht.
 Beleg für die Abgrenzung: `docs/wissen/vertrag-anlage-lizenzkontrolle.md` („D – Sperre nach Frist (#353): nicht Teil von 1.0“); die Lizenz- und Sperrhinweise #133 ff. sind nur Hinweise (`docs/STATUS.md`).
 
 ### 2.8 Kontakt
@@ -183,7 +183,7 @@ Beleg zum zweiten Satz: `docs/betrieb.md`, „Installation und Start“, dritter
 
 ### 2.10 Rechner
 
-> - Windows 11 oder Windows 10, jeweils 64 Bit. Eine Mindestversion von Windows 10 nennt die Vorlage nicht (siehe Offene Punkte).
+> - Windows 11 oder Windows 10, jeweils 64 Bit. Der Schutz gegen untergeschobene Verzeichnis-Umleitungen wirkt nur auf Windows 11 und Windows 10 22H2; auf anderen Windows-10-Ständen ist er nicht geprüft. Eine Mindestversion von Windows 10 nennt die Vorlage nicht (siehe Offene Punkte).
 > - .NET muss nicht extra installiert werden, HälpMi bringt alles mit.
 > - Kein Internet und kein eigener Server nötig.
 > - Für die Installation braucht man Administratorrechte. Im Alltag läuft HälpMi ohne diese Rechte.
@@ -269,7 +269,7 @@ Alle Punkte stehen so in `docs/release-notes/1.0.0.md` (Entwurf) und im Handbuch
 | # | Änderung | Wo im Datenblatt | Beleg |
 |---|---|---|---|
 | 1 | **Updates über das Dashboard:** Der Administrator liest ein Update ein, aktualisiert zuerst seinen Rechner und gibt es dann für alle frei. Kein Rechner installiert ohne Freigabe. | 2.2, 2.4 | `docs/handbuch/admin-updates.md`; `docs/release-notes/1.0.0.md` |
-| 2 | **Verteilung in Wellen:** nacheinander, zuerst ein Rechner, dann wachsend; nie mitten im Alarm. | 2.3, 2.4 | `docs/handbuch/admin-updates.md`, „Wie die PCs vorgehen“; `docs/architektur.md` |
+| 2 | **Verteilung in Wellen:** nacheinander, zuerst ein Rechner, dann wachsend; nie mitten im Alarm (Ausnahme: „Nur diesen Rechner“ am eigenen Verwaltungsrechner). | 2.3, 2.4 | `docs/handbuch/admin-updates.md`, „Wie die PCs vorgehen“; `docs/architektur.md` |
 | 3 | **Anhalten:** von selbst bei 3 gescheiterten Rechnern oder 10 % der bestätigten (zugelassenen) Rechner (was zuerst eintritt); jederzeit auch per Hand. | 2.4 | `docs/handbuch/admin-updates.md`, „Wenn etwas nicht klappt“; `docs/wissen/update-verteilung.md` |
 | 4 | **Automatischer Rückweg** bei einem fehlgeschlagenen Update. Ob er im Alltag unter Windows zuverlässig greift, belegt erst die Generalprobe (#325). | 2.4 | `docs/handbuch/admin-updates.md`; `docs/STATUS.md` („Noch offen für 1.0“, AP 8) |
 | 5 | **Signierte Einstellungen:** Gruppen, Alarmarten, Zuordnungen, Gerätestatus und Geräteverzeichnis gelten nur mit der Signatur eines Verwaltungsrechners. | 2.2, 2.12 | `docs/wissen/signierte-konfiguration.md`; `docs/release-notes/1.0.0.md` |
@@ -299,13 +299,14 @@ Vor der Veröffentlichung klären oder bewusst als Einschränkung stehen lassen:
 2. **Prüfwörter-Liste ist Entwurf** und wartet auf die Durchsicht durch Hannes (`docs/wissen/pruefwoerter-liste.md`). Ein Release mit den Prüfwörtern darf erst nach der Freigabe erscheinen. Das Datenblatt sagt deshalb nur „sechs Prüfwörter“, nennt keine Wörter und keine Anzahl der Wörter in der Liste.
 3. **Windows-Mindestversion:** Die Website nennt „ab Version 1607“. Das ist im Repo nicht belegt und steht deshalb **nicht** in der Vorlage; belegt ist nur „Windows 10 oder Windows 11, 64 Bit“ (`docs/release-notes/0.48.21.md`, `docs/release-notes/1.0.0.md`). Der Schutz gegen untergeschobene Verzeichnis-Umleitungen wirkt nur auf Windows 11 und Windows 10 22H2, Windows 10 ist damit nicht geprüft (`docs/release-notes/1.0.0.md`, „Systemvoraussetzungen“). Empfehlung: „ab 1607“ auf der Website streichen oder durch den Repo-Owner belegen lassen.
 4. **Generalprobe und Handtest stehen aus** (#325, `docs/STATUS.md`): Aussagen zum Rückweg, zum Dienst nach Neustart und zur Wellenverteilung sind aus Code und Handbuch belegt, aber noch nicht unter Windows in der Generalprobe bestätigt. Das Datenblatt erst nach deren Abschluss veröffentlichen.
-5. **Echte Anbieter- und Reserveschlüssel:** eingebaut sind noch Platzhalter (`docs/STATUS.md`, „Anbieter-Signatur und Update-Paket“). Ohne sie gibt es kein echtes Update; die Datenblatt-Texte zu Updates gelten erst mit dem Release.
+5. **Anbieter- und Reserveschlüssel:** Die öffentlichen Teile sind seit v0.48.52 eingetragen (#362, `docs/release-notes/1.0.0.md`); die Wiederherstellung des Reserveschlüssels wird vor dem Release geübt. Die Datenblatt-Texte zu Updates gelten erst mit dem Release.
 6. **Offene Entscheidung für Hannes – Ehrlichkeit zur Absicherung:** Abschnitt 2.12 nennt, dass Alarme in 1.0 noch nicht geprüft sind und dass der Netzverkehr unverschlüsselt ist. Der Verschlüsselungs-Satz steht schon im heutigen Datenblatt. Ob der Zusatz zu Alarmen ins Datenblatt kommt, entscheidet der Repo-Owner; er enthält absichtlich keine Termine.
 7. **Karte „Rechner deaktivieren“ (2.4)** ist für Entscheider unter Umständen zu technisch; Lio kann sie weglassen. Fachlich belegt ist sie.
 8. **Begriffe:** Website sagt „Rechner“ und „Administrator“, das Programm „PC“ und „Admin“. Vorschlag: im Datenblatt „Rechner“ und „Administrator“ beibehalten, den Begriff „Verwaltungsrechner“ einmal erklären („Rechner mit dem Admin-Installer, auf dem das Dashboard läuft“).
 9. **Medien, die veralten:** Was in HälpMi-Seite und Datenblatt an Bildern oder Videos hängt (Videos laut `site.json` mit `videos`-Einstellungen, Vorführung des Alarms), zeigt Dashboard und Alarmfenster des Stands 0.46.x. Neu sind in 1.0 der Reiter „Updates“, die Spalte „Zulassung“, die Erstbestätigung, das Info-Fenster mit Prüfwörtern und der Update-Hinweis am Rechner. Alles, was das Dashboard (Geräte/Lizenz, Updates) zeigt, muss neu aufgenommen werden. Das Alarmfenster ist unverändert. Die Optik des Bereichs „Updates“ ist bisher nur im Quelltext geprüft, nicht unter Windows (`docs/STATUS.md`, Offene Annahmen zu #324).
 10. **Kundenbezug und Preise:** Die Abschnitte „Im Einsatz bei“, „Lizenz“ (Preise, Einrichtung) und „Kontakt“ bleiben allein auf der Website. Nichts davon gehört in dieses öffentliche Repo.
-11. **Nicht versprochen:** signierte Alarme und Quittungen, Sperren durch den Anbieter, Verschlüsselung und die Lizenzsperre nach Frist (#353) kommen im Datenblatt 1.0 nicht vor.
+11. **Fund aus dem Nutzertest IT, noch zu klären (nicht aus dem Repo belegbar):** Prüfsumme oder anderer Echtheitsnachweis der Installer neben der Windows-Warnung und Bezugsweg der Installer und Update-Dateien; Zahl und Ersatz der Verwaltungsrechner; Datenschutz (welche Daten, wo, wie lange); stiller Installationsmodus für Softwareverteilung; Umfang und Skalierung; Windows Server und Terminalserver; Support- und Sicherheitskontakt. Dieses Dokument ist ein internes Arbeitspapier für die Website; Belegtabellen und interne Hinweise gehören nicht in den Kundentext. „Ohne Server“ in 2.2 ist zu präzisieren: Verwaltungsrechner liefern Updates aus (TCP 51506), ein zentraler Server des Anbieters oder Kunden ist trotzdem nicht nötig. Die Einschränkungen aus 2.12 gehören in der Veröffentlichung nach vorn.
+12. **Nicht versprochen:** signierte Alarme und Quittungen, Sperren durch den Anbieter, Verschlüsselung und die Lizenzsperre nach Frist (#353) kommen im Datenblatt 1.0 nicht vor.
 
 ## 5. Fundstellen (Übersicht)
 
