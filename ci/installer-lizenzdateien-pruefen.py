@@ -66,7 +66,9 @@ if args.payload:
             fehler.append(f"Hinweisdatei des Laufzeitpakets {version} nicht gefunden: {paket}")
         elif normal(lies(paket)) != normal(lies(DOTNET_DATEI)):
             fehler.append(f"installer/lizenzen/THIRD-PARTY-NOTICES-dotnet.txt weicht von der Hinweisdatei der Laufzeit {version} ab: "
-                          f"Datei aus {paket} dorthin kopieren")
+                          f"die Laufzeit wurde aktualisiert und die Hinweisdatei hat sich geändert (Text muss mitgeliefert werden). "
+                          f"Beheben: cp {paket} installer/lizenzen/THIRD-PARTY-NOTICES-dotnet.txt, danach die Laufzeitversion "
+                          f"in THIRD-PARTY-NOTICES und docs/wissen/drittsoftware-lizenzen.md nachtragen")
         else:
             print(f"OK: Hinweisdatei der .NET-Laufzeit {version} stimmt mit installer/lizenzen überein")
 
