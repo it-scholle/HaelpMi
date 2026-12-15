@@ -36,7 +36,8 @@ def lies(pfad):
 
 
 def kennzahl(version):
-    return tuple(int(t) for t in re.findall(r"\d+", version.split("-")[0]))
+    m = re.match(r"^(\d+)\.(\d+)\.(\d+)", version.strip())
+    return tuple(int(t) for t in m.groups()) if m else None
 
 
 def normal(text):
@@ -70,15 +71,18 @@ if args.payload:
         if not os.path.isfile(paket):
             fehler.append(f"Hinweisdatei des Laufzeitpakets {version} nicht gefunden: {paket}")
         else:
-            stand = lies(DOTNET_VERSION).strip()
-            if kennzahl(version) < kennzahl(stand):
-                # Die Hinweisdatei im Repo stammt aus einer neueren Laufzeit und enthält alles der älteren (Runner-Images wechseln).
+            stand = lies(DOTNET_VERSION).strip() if os.path.isfile(DOTNET_VERSION) else ""
+            # ANNAHME: Eine Hinweisdatei einer neueren Laufzeit enthält alle Hinweise der älteren; die Versionsdatei pflegt der Mensch.
+            if kennzahl(stand) is None or kennzahl(version) is None:
+                fehler.append(f"Version nicht lesbar: Stand '{stand}' in installer/lizenzen/THIRD-PARTY-NOTICES-dotnet.version, Laufzeit '{version}' der Nutzlast (erwartet X.Y.Z)")
+            elif kennzahl(version) < kennzahl(stand):
+                # Runner-Images wechseln zwischen Laufzeitständen; die Datei im Repo stammt aus einer neueren Laufzeit.
                 print(f"OK: Laufzeit {version} in der Nutzlast ist älter als die Hinweisdatei im Repo ({stand})")
             elif normal(lies(paket)) != normal(lies(DOTNET_DATEI)):
-                fehler.append(f"installer/lizenzen/THIRD-PARTY-NOTICES-dotnet.txt (Stand {stand}) passt nicht zur Laufzeit {version} der Nutzlast: "
-                              f"die Hinweisdatei der Laufzeit hat sich geändert (Text muss mitgeliefert werden). "
-                              f"Beheben: cp {paket} installer/lizenzen/THIRD-PARTY-NOTICES-dotnet.txt; echo {version} > installer/lizenzen/THIRD-PARTY-NOTICES-dotnet.version; "
-                              f"danach die Laufzeitversion in THIRD-PARTY-NOTICES und docs/wissen/drittsoftware-lizenzen.md nachtragen")
+                fehler.append(f"Laufzeit {version} der Nutzlast ist neuer als der Stand {stand} der Hinweisdatei und hat andere Hinweise (der Text muss mitgeliefert werden).\n"
+                              f"  Beheben: cp {paket} installer/lizenzen/THIRD-PARTY-NOTICES-dotnet.txt\n"
+                              f"  und: echo {version} > installer/lizenzen/THIRD-PARTY-NOTICES-dotnet.version\n"
+                              f"  danach die Laufzeitversion in THIRD-PARTY-NOTICES und docs/wissen/drittsoftware-lizenzen.md nachtragen")
             else:
                 print(f"OK: Hinweisdatei der .NET-Laufzeit {version} stimmt mit installer/lizenzen überein")
 

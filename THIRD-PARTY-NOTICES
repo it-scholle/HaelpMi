@@ -291,7 +291,7 @@ SOFTWARE.
 
 Komponente: .NET-Laufzeit (Microsoft.NETCore.App.Runtime.win-x64 und
 Microsoft.WindowsDesktop.App.Runtime.win-x64 mit WPF und Windows Forms)
-Version: 10.0.16
+Version: 10.0.15 oder 10.0.16 (je nach Build-Umgebung; Hinweisdatei Stand 10.0.16)
 Lizenz: MIT
 Copyright: © Microsoft Corporation. All rights reserved.
 Wird self-contained mitveröffentlicht. Der
