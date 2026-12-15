@@ -11,9 +11,13 @@ siehe_auch: [entwickler-generalprobe-1-0, nutzer-kurzanleitung]
 
 # Handtest 1.0 – Checkliste für den Tester
 
-**Wer nutzt das wofür?** Eine einzelne Person prüft von Hand, ob der Weg eines Kunden funktioniert: alte Version einrichten, mit dem Install-Creator 1.0 selbst bauen, zwei Arbeitsplätze auf 1.0.0 bringen, das Update 1.0.1 bauen und verteilen, und dabei kommen Alarme immer an. Fachwissen über den Programmcode ist nicht nötig. Vorbereitet sind nur zwei Dateien (die beiden Install-Creator-Pakete) und ein aktuelles Windows. Alles andere erledigen Sie selbst, wie ein Kunde oder dessen Betreuer: es sind keine fertigen Installer vorbereitet.
+**Wer nutzt das wofür?** Eine einzelne Person prüft von Hand, ob der Weg eines Kunden funktioniert: alte Version einrichten, mit dem Install-Creator 1.0 selbst bauen, zwei Arbeitsplätze auf 1.0.0 bringen, das Update 1.0.1 bauen und verteilen, und dabei kommen Alarme immer an. Fachwissen über den Programmcode ist nicht nötig. Vorbereitet sind nur die beiden Install-Creator-Pakete (plus der Quellstand 1.0.1 für Schritt 7, nur auf A) und ein aktuelles Windows. Alles andere erledigen Sie selbst, wie ein Kunde oder dessen Betreuer: es sind keine fertigen Installer vorbereitet.
 
 Begriffe:
+- **Handgriff**: jede Bedienung an B oder C außer dem Schließen von Alarm-Fenstern und dem Klick auf „Jetzt aktualisieren“ im Update-Hinweis (der Klick wird mitgezählt, ist aber erlaubt).
+- **Test-Installer**: Häkchen im Creator; der Installer trägt dann eine Test-Kennzeichnung und eine eigene Test-Kundennummer. Er verhält sich sonst wie ein Kunden-Installer. **Kundennummer** ist die Nummer, die Sie im Creator sehen; die interne Kundengruppe (lange Kennung) gehört dazu und wird automatisch vergeben, Sie müssen sie nie eintragen.
+- **Räume**: A heißt Raum „Empfang“ (Nr. 1), B „Bürgerbüro 1“ (Nr. 2), C „Besprechung“ (Nr. 3). Der Installer fragt beim Einrichten nach Raumbezeichnung und Raumnummer: so eintragen.
+- **Projektleitung melden**: Sie melden Funde in Ihrem Protokoll an Hannes bzw. der Projektleitung, die Sie beauftragt hat (nicht von den VMs aus).
 - **A** ist der Verwaltungs-PC (VM 9110, Adresse 10.10.30.110). **B** und **C** sind normale Arbeitsplätze (VM 9111 mit 10.10.30.111, VM 9112 mit 10.10.30.112). Anmeldung an allen dreien als `hmadmin`.
 - **Creator 0.46.1** und **Creator 1.0**: die zwei Pakete des Install-Creators (je eine ZIP-Datei im Ordner Downloads). Mit dem Creator bauen Sie die Installer.
 - **Dashboard**: das Verwaltungsfenster auf A (Startmenü „HälpMi Konfiguration“, dann „Admin-Dashboard öffnen“).
@@ -41,12 +45,14 @@ Der Install-Creator baut die Installer selbst aus dem mitgelieferten Quellcode. 
 
 ## Vorher
 
-- [ ] Alle drei VMs laufen (Windows 11, aktueller Stand, sonst nichts installiert). Anmeldung an der Proxmox-Konsole als `hmadmin` (Passwort aus der Übergabe der Projektleitung).
+- [ ] Alle drei VMs laufen (Windows 11, aktueller Stand, sonst nichts installiert). Anmeldung an der Proxmox-Konsole als `hmadmin` (Adresse der Proxmox-Oberfläche und Passwort stehen in der Übergabe-Nachricht der Projektleitung, die Sie zusammen mit dieser Checkliste bekommen).
 - [ ] Im Ordner `C:\Users\hmadmin\Downloads` liegen auf A, B und C die beiden Creator-Pakete `HaelpMi-InstallCreator-0.46.1.zip` und `HaelpMi-InstallCreator-1.0.0.zip`; auf A zusätzlich der Quellstand `HaelpMi-InstallCreator-1.0.1.zip`.
 - [ ] Prüfsummen: in PowerShell `Get-FileHash -Algorithm SHA256 <Datei>` im Ordner Downloads; die Werte müssen mit diesen übereinstimmen (Stand 15.12.2026). Wenn nicht: nicht starten, melden.
   - `HaelpMi-InstallCreator-0.46.1.zip`: `b1db0dd5ded357ef0eb80f23a987d7cbf5bf036aab9459a570929cf1f66034f3`
   - `HaelpMi-InstallCreator-1.0.0.zip`: `c606cb89bc686be839287b4e4efe115d4bec9d090087772c9e4c86135487836b`
   - `HaelpMi-InstallCreator-1.0.1.zip` (nur auf A): `df20765658589bfc555d126d5e0d1b7a858e065e4b5ddc8f1318821b74317733`
+- [ ] Dateien von A nach B und C kopieren (nötig in Schritt 1 und 5): in PowerShell auf A `scp -O <Datei> hmadmin@10.10.30.111:C:/Users/hmadmin/Downloads/` (und `.112`), Passwort von `hmadmin`; danach auf B bzw. C den Hash prüfen. Alternativ die Übertragung per Remote-Desktop-Zwischenablage.
+- [ ] Zeit auf den drei VMs gleich (Windows-Einstellungen, Uhrzeit); falls die VMs nicht frisch auf dem Snapshot `clean-base` stehen, melden. Töne: Läuft kein Ton in der VM, notieren und den Signalton als „nicht prüfbar“ eintragen.
 - [ ] Protokollvorlage `docs/generalprobe/handtest-vorlage.md` kopieren und öffnen; zu jedem Schritt Uhrzeit und Ergebnis eintragen. Am Handy genügt eine Notiz mit denselben Angaben.
 - [ ] Ihre Vaultwarden-Zugangsdaten (Adresse, E-Mail, Master-Passwort, ggf. Code für den zweiten Faktor) halten Sie bereit. Sie geben sie nur im Creator 1.0 und im Update-Skript ein, nie in eine Datei oder ins Protokoll. Passwörter der Installer notieren Sie nur auf Papier oder im Passwortmanager, nie in der Protokollvorlage.
 - [ ] Voraussetzungen Nr. 1 und 2 auf A installiert (siehe oben).
@@ -58,8 +64,8 @@ Schritt 1: Alte Version einrichten (etwa 45 bis 90 Minuten, das meiste ist Bauen
 - [ ] Im Creator: Häkchen „Test-Installer“ setzen, Kundenname `Handtest`, Kundennummer den Vorschlag übernehmen (merken, Sie brauchen sie in Schritt 2). „Admin-Installer erstellen“; das Passwort erscheint unten und wird nirgends gespeichert: notieren. Den Admin-Installer (Ordner `installer\Output`) auf A ausführen.
 - [ ] Im Creator Reiter „Lizenzen“: für diesen Kunden eine Lizenz für mindestens 5 Geräte erstellen; den Lizenzschlüssel im Dashboard auf A einspielen (Reiter „Geräte / Lizenz“).
 - [ ] Im Dashboard von A den User-Installer exportieren (landet in Downloads), auf B und C kopieren und dort ausführen.
-- [ ] Im Dashboard Profil P1 und Profil P4 anlegen (Alarm-Regeln mit eigenem Tastenkürzel, Empfänger wie im Begriffsabschnitt) und mit P1 einen Alarm auslösen.
-- Erwartung: B und C zeigen ein rotes Fenster mit Raum und Signalton. Fenster schließen. Der Creator 0.46.1 bleibt auf A liegen und wird nicht wieder gestartet, nachdem Creator 1.0 die Daten übernommen hat.
+- [ ] Im Dashboard Profil P1 und Profil P4 anlegen (Alarm-Regeln mit eigenem Tastenkürzel, Empfänger wie im Begriffsabschnitt) und mit P1 einen Alarm auslösen. Tastenkürzel: im Profil das Feld „Tastenkürzel“ anklicken und die Tasten drücken, z. B. Strg+Alt+F9 für P1 und Strg+Alt+F10 für P4; notieren. Der Admin-Installer fragt nach Raum (siehe Räume) und dem Passwort aus dem Creator; die User-Installer auf B und C brauchen kein Passwort.
+- Erwartung: B und C zeigen ein rotes Fenster mit Raum und Signalton. Fenster schließen. 
 
 Schritt 2: Creator 1.0 und Admin-Installer 1.0.0 bauen (etwa 30 bis 60 Minuten)
 - Vorher Voraussetzung Nr. 3 (Bitwarden-CLI) installieren.
@@ -68,7 +74,7 @@ Schritt 2: Creator 1.0 und Admin-Installer 1.0.0 bauen (etwa 30 bis 60 Minuten)
 - [ ] Wichtig für „denselben Kunden“: Der Creator 1.0 kennt den Kunden aus Schritt 1 nicht von selbst. Der Creator 0.46.1 hat Kunden, Lizenzen und Schlüssel in Dateien unter `%LOCALAPPDATA%\HaelpMi.InstallCreator\` abgelegt, Creator 1.0 liest nur aus Vaultwarden. Deshalb zuerst Reiter „Kundendaten“, „Alte Daten übernehmen …“, Standardordner lassen, „Weiter“, Zahlen ansehen (1 Testkunde, 1 Lizenz erwartet), „Jetzt übernehmen“. Danach im Reiter „Lizenzen“ nachsehen: Kunde „Handtest“ mit der Kundennummer aus Schritt 1 ist da. Die alten Dateien lassen Sie liegen (nicht „sicher löschen“); die VM wird danach ohnehin zurückgesetzt.
 - [ ] Im Reiter „Installer erstellen“ Häkchen „Test-Installer“ setzen, denselben Kundennamen und dieselbe Kundennummer wie in Schritt 1 eintragen, Admin-Installer bauen; Passwort notieren.
 - Erwartung: Der Bau läuft ohne Handgriffe außerhalb des Creators durch und endet mit einer Erfolgsmeldung. Meldungen mit Lösungsweg im Wortlaut notieren. Der Testkunde liegt danach in Ihrem Vaultwarden (Eintrag „HälpMi InstallCreator – Kundendaten“); er bleibt dort und ist kein Fehler.
-- Offener Prüfpunkt (nicht aus dem Code belegt, hier zu beobachten): Behält der Kunde dieselbe Kundengruppe und Lizenz wie in Schritt 1? Dokumentiert ist: Kundengruppe und Lizenzschlüssel eines übernommenen Kunden bleiben gleich (`docs/handbuch/entwickler-kundendaten-vaultwarden.md`); ob der Admin-Installer 1.0.0 die bestehende Installation von Schritt 1 ohne Neu-Einrichtung übernimmt, zeigt Schritt 3 (Gruppen und Profile noch da). Geht Schritt 3 schief („fremde Gruppe“, Profile weg), ist das der Fund; mit ❌ melden.
+- Zu beobachten: Behält der Kunde dieselbe Kundengruppe und Lizenz wie in Schritt 1? Laut Entwicklerdoku bleiben Kundengruppe und Lizenzschlüssel eines übernommenen Kunden gleich; ob der Admin-Installer 1.0.0 die bestehende Installation von Schritt 1 ohne Neu-Einrichtung übernimmt, zeigt Schritt 3 (Gruppen und Profile noch da). Geht Schritt 3 schief („fremde Gruppe“, Profile weg), ist das der Fund; Schritt 3 bekommt dann das ❌, Schritt 2 nur, wenn der Bau selbst scheitert.
 
 Schritt 3: Verwaltungs-PC zuerst
 - [ ] Auf A den neuen Admin-Installer 1.0.0 ausführen.
@@ -119,7 +125,7 @@ Schritt 12: Version prüfen
 - Erwartung: 1.0.1; im Task-Manager läuft genau ein `HaelpMi.Agent.exe`.
 
 Schritt 13: Protokolldateien
-- [ ] Auf jedem PC in `C:\ProgramData\HaelpMi` die Dateien `agent.log`, `audit.log` und das Betriebs-Log des Update-Dienstes öffnen (Editor) und nach „FEHLER“ suchen (Strg+F); der Dateiname des Update-Dienst-Logs steht im Ordner neben den anderen Logs.
+- [ ] Auf jedem PC in `C:\ProgramData\HaelpMi` die Dateien `agent.log`, `audit.log` und das Betriebs-Log des Update-Dienstes öffnen (Editor) und nach „FEHLER“ suchen (Strg+F). Der Update-Dienst schreibt `service.log` und `audit.log` nach `C:\Program Files\HaelpMi-Update\`; Selbsttest-Eintrag: nach „Selbsttest“ suchen.
 - Erwartung: keine FEHLER-Zeilen. Vom Update-Dienst steht ein Eintrag zum Selbsttest mit Ergebnis „ok“. Jede FEHLER-Zeile abschreiben.
 
 ## Zusatzläufe
