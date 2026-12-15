@@ -1,7 +1,11 @@
 # Datenblatt HälpMi 1.0 – Vorlage für die Website
 
-Stand: 2026-12-11, geschrieben nach dem Stand von `develop` v0.48.46; v0.48.47 ändert nur Doku. Die Vorlage ist ein **Entwurf**: Sie ist noch nicht
+Stand: 2026-12-15, aktualisiert nach dem Stand von `develop` v0.48.57 (geschrieben am 2026-12-11 nach v0.48.46). Die Vorlage ist ein **Entwurf**: Sie ist noch nicht
 vom Repo-Owner freigegeben, und die Generalprobe der Updates unter Windows (#325) steht noch aus.
+
+> **OFFEN – nicht veröffentlichen, bevor Abschnitt 4 Punkt 11 geklärt ist (Ticket #409; Prüfsumme #381):** Prüfsumme/Bezugsweg der Installer, Zahl und Ersatz der Verwaltungsrechner, Datenschutz, stiller Installationsmodus, Skalierung, Windows Server/Terminalserver und Supportkontakt sind im Repo nicht belegt und im Text bewusst nicht beantwortet.
+
+**Zielgruppe:** IT-Verantwortliche öffentlicher Verwaltungen und von Unternehmen mit Publikumsverkehr (Bürgerbüros, Ämter, Schalter, Empfang, Kundencenter). Sie prüfen technisch, ob sich HälpMi in ihr Netz einfügt, und wollen vorab einen Überblick. Das Datenblatt ist **kein Verkaufstext**: Es nennt auch, was HälpMi nicht kann. HälpMi ist nicht für Arztpraxen oder andere Einrichtungen mit Patientendaten gedacht; das Datenblatt macht dazu keine Aussage und bewirbt dafür nichts.
 
 Zweck: Das Datenblatt auf der Website (Seite `haelpmi-datenblatt`, Repo der Website, gepflegt von Lio) soll für HälpMi 1.0 überarbeitet
 werden. Dieses Dokument liefert dafür (1) den heutigen Text, (2) den neuen Text je Abschnitt, (3) die Liste der sichtbaren Änderungen
@@ -110,7 +114,7 @@ Die Formulierung „geschützt“ ist bewusst auf die Einstellungen beschränkt.
 
 Unverändert. Der Alarmweg ändert sich in 1.0 nicht sichtbar. Ein Satz kommt hinzu, weil Updates nun den Alarmablauf berühren können:
 
-> Während eines Alarms erscheint kein Update-Hinweis und es startet kein Update.
+> Während eines Alarms erscheint am Rechner kein Update-Hinweis und es startet dort kein Update aus der Verteilung. **Ausnahme:** Der Administrator kann am eigenen Verwaltungsrechner „Nur diesen Rechner aktualisieren“ wählen; das beendet dort auch einen laufenden Alarm (siehe 2.12).
 
 Beleg: `docs/handbuch/admin-updates.md`, „Wie die PCs vorgehen“, Punkt „Nie mitten im Alarm“; `docs/handbuch/nutzer-update-hinweis.md`, letzter Punkt der Liste.
 
@@ -126,11 +130,11 @@ Die fünf Karten bleiben. Neue Karten (nur Funktionen, die der Anwender oder Adm
 >
 > **Verteilung anhalten** – Scheitern zu viele Rechner, hält die Verteilung von selbst an. Der Administrator kann sie auch jederzeit selbst stoppen.
 >
-> **Rechner zulassen** – Neue Rechner erscheinen beim Administrator als „noch nicht zugelassen“. Er vergleicht sechs Prüfwörter, die der Rechner anzeigt, und lässt ihn zu oder sperrt ihn. Der Alarm funktioniert auch bei Rechnern, die noch nicht zugelassen sind.
+> **Rechner zulassen** – Neue Rechner erscheinen beim Administrator als „noch nicht zugelassen“. Er vergleicht sechs Prüfwörter, die der Rechner anzeigt, und lässt ihn zu oder sperrt diesen einzelnen Rechner im Dashboard. Ein Widerruf durch den Anbieter (Sperrliste für Verwaltungsrechner oder Installer) ist in 1.0 noch nicht möglich. Der Alarm funktioniert auch bei Rechnern, die noch nicht zugelassen sind.
 >
 > **Rechner deaktivieren** – Der Administrator kann einen Rechner im Dashboard deaktivieren. Auch das gilt nur mit Bestätigung eines Verwaltungsrechners.
 >
-> **Hinweis vor dem Update** – Am Rechner erscheint vor einem Update ein Hinweis. Der Nutzer kann die Erinnerung zweimal um eine Stunde verschieben.
+> **Hinweis vor dem Update** – Am Rechner erscheint vor einem Update ein Hinweis. Der Nutzer kann die Erinnerung zweimal um eine Stunde verschieben; beim dritten Hinweis beginnt das Update eine Stunde später ohne weitere Frage. Wird der Hinweis gar nicht beantwortet, startet das Update nicht, der Rechner bleibt dann auf dem alten Stand.
 >
 > **Admin-Installer mit Passwort** – Der Installer für Verwaltungsrechner ist verschlüsselt und nur mit Passwort zu öffnen.
 
@@ -162,12 +166,16 @@ Unverändert, wörtlich:
 
 ### 2.7 Lizenz
 
-Platzhalter, bleibt bei Lio. In 1.0 gibt es **keine Lizenzsperre nach Ablauf einer Frist**; das Datenblatt macht dazu keine Aussage, ob mit oder ohne Sperre.
+Platzhalter, bleibt bei Lio. In 1.0 gibt es **keine Lizenzsperre nach Ablauf einer Frist**. Fehlt die Lizenz oder ist sie ungültig, senden und empfangen Rechner ohne Admin-Rolle keine Alarme (Hinweis „Keine gültige Lizenz“); Rechner mit Admin-Rolle senden und empfangen weiter (`docs/release-notes/1.0.0.md`). Diese Folge gehört in den Teil „Für Ihre IT“, damit ein Lizenzfehler nicht überrascht.
 Beleg für die Abgrenzung: `docs/wissen/vertrag-anlage-lizenzkontrolle.md` („D – Sperre nach Frist (#353): nicht Teil von 1.0“); die Lizenz- und Sperrhinweise #133 ff. sind nur Hinweise (`docs/STATUS.md`).
 
 ### 2.8 Kontakt
 
-Platzhalter, bleibt bei Lio. Der Kontakt des Installationspartners im Programm ist noch nicht hinterlegt (siehe Offene Punkte).
+Platzhalter, bleibt bei Lio. Der Kontakt des Installationspartners ist noch nicht bekannt und bleibt als Platzhalter im Text:
+
+> **[Kontakt Installationspartner – OFFEN, vor Veröffentlichung eintragen]**
+
+Im Programm ist er ebenfalls noch nicht hinterlegt (siehe Offene Punkte).
 
 ### 2.9 Für Ihre IT – Einleitung
 
@@ -177,7 +185,7 @@ Beleg zum zweiten Satz: `docs/betrieb.md`, „Installation und Start“, dritter
 
 ### 2.10 Rechner
 
-> - Windows 11 oder Windows 10, jeweils 64 Bit. Eine Mindestversion von Windows 10 nennt die Vorlage nicht (siehe Offene Punkte).
+> - Windows 11 oder Windows 10, jeweils 64 Bit. Der Schutz gegen untergeschobene Verzeichnis-Umleitungen (Junctions und Symlinks) wirkt nur auf Windows 11 und Windows 10 22H2; auf anderen Windows-10-Ständen ist er nicht geprüft. Eine Mindestversion von Windows 10 nennt die Vorlage nicht (siehe Offene Punkte).
 > - .NET muss nicht extra installiert werden, HälpMi bringt alles mit.
 > - Kein Internet und kein eigener Server nötig.
 > - Für die Installation braucht man Administratorrechte. Im Alltag läuft HälpMi ohne diese Rechte.
@@ -185,6 +193,8 @@ Beleg zum zweiten Satz: `docs/betrieb.md`, „Installation und Start“, dritter
 > - Der Installer richtet den Windows-Dienst „HaelpMiUpdateService“ ein. Er ist auf automatischen Start gestellt (der Installer wartet den Start nicht ab), läuft mit Systemrechten, installiert die freigegebenen Updates und spricht nie ins Netzwerk.
 > - **Verwaltungsrechner:** Auf jedem Rechner, der das Dashboard bietet, wird der verschlüsselte Admin-Installer mit Passwort ausgeführt. Dabei legt der Administrator fest, welches Windows-Konto das Dashboard öffnen darf.
 > - Die Installer sind in 1.0 noch nicht mit einer Windows-Codesignatur versehen. Windows zeigt daher bei der Installation eine Warnung („Der Computer wurde durch Windows geschützt“, Herausgeber „Unbekannt“); sie lässt sich mit „Weitere Informationen“ → „Trotzdem ausführen“ bestätigen. Wer Software zentral verteilt oder einen Virenscanner einsetzt, richtet für `C:\Program Files\HaelpMi` und `C:\Program Files\HaelpMi-Update` bei Bedarf eine Ausnahme ein.
+> - Die Installer legen die Lizenztexte der verwendeten Fremdsoftware unter `C:\Program Files\HaelpMi\Lizenzen` ab.
+> - Hängt ein Windows-Hilfsprogramm bei der Installation (zum Beispiel die Firewall-Verwaltung), bricht der Installer es nach einer Frist ab. Antwortet die Windows-Firewall nicht, legt er die Regeln nicht an und weist auf der Abschlussseite darauf hin; der Installer im Reparaturmodus holt das nach. Dann sind die Ports (siehe 2.11) von Hand oder per Richtlinie freizugeben.
 > - Ausnahme: Auf Rechnern mit dem eingebauten Windows-Konto „Administrator“ läuft HälpMi nach einem Update mit erhöhten Rechten, weil es dort kein eingeschränktes Konto gibt.
 
 | Satz | Beleg |
@@ -198,6 +208,8 @@ Beleg zum zweiten Satz: `docs/betrieb.md`, „Installation und Start“, dritter
 | Dienst: Name, SYSTEM, Autostart, spricht nie ins Netz | `docs/betrieb.md` (derselbe Punkt); `docs/release-notes/1.0.0.md`, „Update-Dienst“ |
 | Admin-Installer verschlüsselt, Passwort, Windows-Konto | `docs/handbuch/admin-installer-passwort.md`, „Installieren“ Schritt 2 |
 | Installer ohne Codesignatur, Windows-Warnung | `docs/handbuch/admin-installer-passwort.md`, „Windows-Warnung bei der Installation (SmartScreen)“; `docs/release-notes/1.0.0.md`, „Bekannte Einschränkungen“ |
+| Lizenztexte im Installer | `installer/HaelpMiCommon.iss.inc` Zeilen 63 und 64 (`{app}\Lizenzen`); `docs/release-notes/1.0.0.md`, „Lizenztexte der Bestandteile“ |
+| Frist für Hilfsaufrufe, Firewall-Regeln bei hängender Firewall übersprungen | `installer/HaelpMiGemeinsam.iss.inc` (`ExecMitFrist`, `FirewallAntwortetNicht`, `FirewallHinweis`); `installer/HaelpMiCommon.iss.inc` Zeile 531 (Abschlussseite) |
 | Eingebautes Administratorkonto | `docs/handbuch/admin-updates.md`, „Wenn Sie das eingebaute Administratorkonto nutzen“; `docs/release-notes/1.0.0.md`, „Bekannte Einschränkungen“ |
 
 Nicht aufgenommen, weil nicht belegt oder technisch zu tief für ein Datenblatt: die Sicherung des Update-Dienstes beim Rückweg (Details in `docs/wissen/update-dienst.md`).
@@ -232,6 +244,11 @@ Der bisherige Satz zur Verschlüsselung bleibt. Ergänzt wird, was 1.0 absichert
 > - Die Daten, die die Rechner untereinander schicken, sind aktuell nicht verschlüsselt. Die Verschlüsselung ist noch nicht umgesetzt.
 > - Einstellungen, Gerätestatus und freigegebene Updates sind dagegen auf Echtheit geprüft: Ein Rechner übernimmt sie nur mit der Signatur eines Verwaltungsrechners.
 > - Alarme selbst sind in 1.0 noch nicht auf diese Weise geprüft.
+> - Das Update über „Nur diesen Rechner aktualisieren“ beendet am Verwaltungsrechner alle HälpMi-Programme, auch bei einem laufenden Alarm. Der Administrator führt es deshalb nur außerhalb eines Alarms aus.
+> - Der Signalton ertönt bei jedem eingehenden Signal neu (etwa alle 5 Sekunden), bis der Alarm beendet ist.
+> - Ist ein Rechner gesperrt (Windows-Taste + L), wird das Alarmfenster nicht auf dem Sperrbildschirm erzwungen. Nach dem Entsperren erscheint es, solange der Auslöser noch wiederholt (höchstens etwa 5 Minuten). Verpasste Alarme werden nicht nachgereicht.
+> - HälpMi zeigt am Rechner nicht an, ob die Verbindung zu den anderen Rechnern besteht. Der Selbsttest prüft Fenster und Ton am eigenen Rechner.
+> - Die Installer sind nicht von Microsoft signiert (siehe 2.10); Windows zeigt dafür eine Warnung.
 > - Ein Update dauert an einem Rechner etwa 10 bis 40 Sekunden. In dieser Zeit ist er nicht alarmbereit und kann keinen Alarm auslösen. Ein Alarm, der in dieser Zeit eintrifft, wird bis zu fünf Minuten lang wiederholt und erreicht den Rechner danach.
 
 | Satz | Beleg |
@@ -240,6 +257,8 @@ Der bisherige Satz zur Verschlüsselung bleibt. Ergänzt wird, was 1.0 absichert
 | Einstellungen, Gerätestatus signiert geprüft | `docs/wissen/signierte-konfiguration.md`; `docs/release-notes/1.0.0.md`, „Signierte Einstellungen“ |
 | Updates nur mit Anbieter-Signatur und Admin-Freigabe | `docs/handbuch/admin-updates.md`, „Was Updates nicht können“; `AGENTS.md` Teil B „Architekturprinzipien“, Punkt „Automatische Programm-Updates“ |
 | Alarme noch nicht geprüft | `docs/release-notes/1.0.0.md`, „Alarme, Quittungen und Rückmeldungen sind in 1.0 noch ungeprüft“; `docs/STATUS.md` („Beschlossen am 2026-12-07“) |
+| Update „Nur diesen PC“ beendet alle Programme auch im Alarm (#393) | `docs/handbuch/admin-updates.md`, „Achtung bei „Nur diesen PC aktualisieren““; `docs/release-notes/1.0.0.md` |
+| Signalton je Signal, gesperrter PC, keine Nachlieferung, kein Verbindungshinweis | `docs/release-notes/1.0.0.md`, „Bekannte Einschränkungen“; `docs/handbuch/nutzer-kurzanleitung.md`, „Was passiert, wenn ich nicht am Platz bin“ |
 | 10 bis 40 Sekunden, Alarm danach erreicht | `docs/handbuch/admin-updates.md`, „Wie die PCs vorgehen“, Punkt „Kurze Unterbrechung“; `docs/handbuch/nutzer-update-hinweis.md` |
 
 ---
@@ -252,7 +271,7 @@ Alle Punkte stehen so in `docs/release-notes/1.0.0.md` (Entwurf) und im Handbuch
 | # | Änderung | Wo im Datenblatt | Beleg |
 |---|---|---|---|
 | 1 | **Updates über das Dashboard:** Der Administrator liest ein Update ein, aktualisiert zuerst seinen Rechner und gibt es dann für alle frei. Kein Rechner installiert ohne Freigabe. | 2.2, 2.4 | `docs/handbuch/admin-updates.md`; `docs/release-notes/1.0.0.md` |
-| 2 | **Verteilung in Wellen:** nacheinander, zuerst ein Rechner, dann wachsend; nie mitten im Alarm. | 2.3, 2.4 | `docs/handbuch/admin-updates.md`, „Wie die PCs vorgehen“; `docs/architektur.md` |
+| 2 | **Verteilung in Wellen:** nacheinander, zuerst ein Rechner, dann wachsend; nie mitten im Alarm (Ausnahme: „Nur diesen Rechner“ am eigenen Verwaltungsrechner). | 2.3, 2.4 | `docs/handbuch/admin-updates.md`, „Wie die PCs vorgehen“; `docs/architektur.md` |
 | 3 | **Anhalten:** von selbst bei 3 gescheiterten Rechnern oder 10 % der bestätigten (zugelassenen) Rechner (was zuerst eintritt); jederzeit auch per Hand. | 2.4 | `docs/handbuch/admin-updates.md`, „Wenn etwas nicht klappt“; `docs/wissen/update-verteilung.md` |
 | 4 | **Automatischer Rückweg** bei einem fehlgeschlagenen Update. Ob er im Alltag unter Windows zuverlässig greift, belegt erst die Generalprobe (#325). | 2.4 | `docs/handbuch/admin-updates.md`; `docs/STATUS.md` („Noch offen für 1.0“, AP 8) |
 | 5 | **Signierte Einstellungen:** Gruppen, Alarmarten, Zuordnungen, Gerätestatus und Geräteverzeichnis gelten nur mit der Signatur eines Verwaltungsrechners. | 2.2, 2.12 | `docs/wissen/signierte-konfiguration.md`; `docs/release-notes/1.0.0.md` |
@@ -277,18 +296,19 @@ Nicht sichtbar bzw. nicht im Datenblatt: Schlüsselarten, Ausweise, Replay-Schut
 
 Vor der Veröffentlichung klären oder bewusst als Einschränkung stehen lassen:
 
-1. **Platzhalter `[Kontakt Installationspartner]`:** Im Dashboard-Bereich „Updates“ ist der Kontakt des Installationspartners noch nicht hinterlegt
+1. **Platzhalter `[Kontakt Installationspartner]` (offen, bewusst stehen gelassen):** Im Dashboard-Bereich „Updates“ ist der Kontakt des Installationspartners noch nicht hinterlegt
    (`docs/STATUS.md`, Offene Annahmen zu #321 und #324; `docs/handbuch/admin-updates.md`, letzter Absatz). Das Datenblatt nennt den Kontakt nur über den bestehenden Kontaktblock von Lio.
 2. **Prüfwörter-Liste ist Entwurf** und wartet auf die Durchsicht durch Hannes (`docs/wissen/pruefwoerter-liste.md`). Ein Release mit den Prüfwörtern darf erst nach der Freigabe erscheinen. Das Datenblatt sagt deshalb nur „sechs Prüfwörter“, nennt keine Wörter und keine Anzahl der Wörter in der Liste.
 3. **Windows-Mindestversion:** Die Website nennt „ab Version 1607“. Das ist im Repo nicht belegt und steht deshalb **nicht** in der Vorlage; belegt ist nur „Windows 10 oder Windows 11, 64 Bit“ (`docs/release-notes/0.48.21.md`, `docs/release-notes/1.0.0.md`). Der Schutz gegen untergeschobene Verzeichnis-Umleitungen wirkt nur auf Windows 11 und Windows 10 22H2, Windows 10 ist damit nicht geprüft (`docs/release-notes/1.0.0.md`, „Systemvoraussetzungen“). Empfehlung: „ab 1607“ auf der Website streichen oder durch den Repo-Owner belegen lassen.
 4. **Generalprobe und Handtest stehen aus** (#325, `docs/STATUS.md`): Aussagen zum Rückweg, zum Dienst nach Neustart und zur Wellenverteilung sind aus Code und Handbuch belegt, aber noch nicht unter Windows in der Generalprobe bestätigt. Das Datenblatt erst nach deren Abschluss veröffentlichen.
-5. **Echte Anbieter- und Reserveschlüssel:** eingebaut sind noch Platzhalter (`docs/STATUS.md`, „Anbieter-Signatur und Update-Paket“). Ohne sie gibt es kein echtes Update; die Datenblatt-Texte zu Updates gelten erst mit dem Release.
+5. **Anbieter- und Reserveschlüssel:** Die öffentlichen Teile sind seit v0.48.52 eingetragen (#362, `docs/release-notes/1.0.0.md`); die Wiederherstellung des Reserveschlüssels wird vor dem Release geübt. Die Datenblatt-Texte zu Updates gelten erst mit dem Release.
 6. **Offene Entscheidung für Hannes – Ehrlichkeit zur Absicherung:** Abschnitt 2.12 nennt, dass Alarme in 1.0 noch nicht geprüft sind und dass der Netzverkehr unverschlüsselt ist. Der Verschlüsselungs-Satz steht schon im heutigen Datenblatt. Ob der Zusatz zu Alarmen ins Datenblatt kommt, entscheidet der Repo-Owner; er enthält absichtlich keine Termine.
 7. **Karte „Rechner deaktivieren“ (2.4)** ist für Entscheider unter Umständen zu technisch; Lio kann sie weglassen. Fachlich belegt ist sie.
 8. **Begriffe:** Website sagt „Rechner“ und „Administrator“, das Programm „PC“ und „Admin“. Vorschlag: im Datenblatt „Rechner“ und „Administrator“ beibehalten, den Begriff „Verwaltungsrechner“ einmal erklären („Rechner mit dem Admin-Installer, auf dem das Dashboard läuft“).
 9. **Medien, die veralten:** Was in HälpMi-Seite und Datenblatt an Bildern oder Videos hängt (Videos laut `site.json` mit `videos`-Einstellungen, Vorführung des Alarms), zeigt Dashboard und Alarmfenster des Stands 0.46.x. Neu sind in 1.0 der Reiter „Updates“, die Spalte „Zulassung“, die Erstbestätigung, das Info-Fenster mit Prüfwörtern und der Update-Hinweis am Rechner. Alles, was das Dashboard (Geräte/Lizenz, Updates) zeigt, muss neu aufgenommen werden. Das Alarmfenster ist unverändert. Die Optik des Bereichs „Updates“ ist bisher nur im Quelltext geprüft, nicht unter Windows (`docs/STATUS.md`, Offene Annahmen zu #324).
 10. **Kundenbezug und Preise:** Die Abschnitte „Im Einsatz bei“, „Lizenz“ (Preise, Einrichtung) und „Kontakt“ bleiben allein auf der Website. Nichts davon gehört in dieses öffentliche Repo.
-11. **Nicht versprochen:** signierte Alarme und Quittungen, Sperren durch den Anbieter, Verschlüsselung und die Lizenzsperre nach Frist (#353) kommen im Datenblatt 1.0 nicht vor.
+11. **OFFEN – Fund aus dem Nutzertest IT, noch zu klären (nicht aus dem Repo belegbar; Ticket #409, Prüfsumme #381; Datenblatt nicht veröffentlichen, bevor das geklärt ist):** Prüfsumme oder anderer Echtheitsnachweis der Installer neben der Windows-Warnung (belegt ist nur: in 1.0 gibt es keine Prüfsumme und keine Signatur, Verlass auf den Übergabeweg und bei Zweifel telefonische Rückfrage, `docs/handbuch/admin-installer-passwort.md`, „Echtheit“; diese Einschränkung gehört offen ins Datenblatt, ob und wann eine Prüfsumme kommt, ist #381) und Bezugsweg der Installer und Update-Dateien; Zahl und Ersatz der Verwaltungsrechner; Datenschutz (welche Daten, wo, wie lange); stiller Installationsmodus für Softwareverteilung (im Repo belegt: `/VERYSILENT /SUPPRESSMSGBOXES /PASSWORTDATEI= /KONTO=`, `docs/handbuch/admin-installer-passwort.md`, `docs/betrieb.md`; fehlt nur noch im Datenblatt-Text, ein Verteilprogramm mit Signaturpflicht lehnt die unsignierten Installer ab); Umfang und Skalierung; Windows Server und Terminalserver; Support- und Sicherheitskontakt. Dieses Dokument ist ein internes Arbeitspapier für die Website; Belegtabellen und interne Hinweise gehören nicht in den Kundentext. „Ohne Server“ in 2.2 ist zu präzisieren: Verwaltungsrechner liefern Updates aus (TCP 51506), ein zentraler Server des Anbieters oder Kunden ist trotzdem nicht nötig. Die Einschränkungen aus 2.12 gehören in der Veröffentlichung nach vorn.
+12. **Nicht versprochen:** signierte Alarme und Quittungen, Sperren durch den Anbieter, Verschlüsselung und die Lizenzsperre nach Frist (#353) kommen im Datenblatt 1.0 nicht vor.
 
 ## 5. Fundstellen (Übersicht)
 
