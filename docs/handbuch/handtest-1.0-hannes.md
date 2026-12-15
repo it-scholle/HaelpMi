@@ -18,18 +18,18 @@ Begriffe:
 - **Creator 0.46.1** und **Creator 1.0**: die zwei Pakete des Install-Creators (je eine ZIP-Datei im Ordner Downloads). Mit dem Creator bauen Sie die Installer.
 - **Dashboard**: das Verwaltungsfenster auf A (Startmenü „HälpMi Konfiguration“, dann „Admin-Dashboard öffnen“).
 - **Alarm** heißt hier eine Übung. Auslösen mit dem Tastenkürzel des Profils; nachsehen im Tray-Symbol (rechte Maustaste, „HälpMi konfigurieren“, „Meine Alarme“, Spalte „Tastenkürzel“).
-- **Profil**: eine Alarm-Regel, die Sie selbst im Dashboard anlegen: P1 geht von A an B und C und gilt als „bestätigt“, wenn 2 Empfänger reagiert haben. P2 geht von A nur an B. P4 geht von B und C an A.
+- **Profil**: eine Alarm-Regel, die Sie selbst im Dashboard anlegen: P1 geht von A an B und C und gilt als „bestätigt“, wenn 2 Empfänger reagiert haben. P4 geht von B und C an A.
 
 Dauer: mehrere Stunden, das meiste ist Bauen und Warten. Jeder Zusatzlauf etwa 30 bis 60 Minuten.
 
-Regel für den ganzen Lauf: Ab Schritt 8 fassen Sie B und C nicht mehr an. Erlaubt ist nur der Klick auf „Jetzt aktualisieren“ im Hinweis „HälpMi wird aktualisiert“ und das Schließen von Alarm-Fenstern. Jeder andere Handgriff macht den Lauf ungültig: aufschreiben, stoppen, Projektleitung melden.
+Regel für den Update-Ablauf (Schritt 8 bis 10): B und C bedienen Sie nicht. Erlaubt ist nur der Klick auf „Jetzt aktualisieren“ im Hinweis „HälpMi wird aktualisiert“ und das Schließen von Alarm-Fenstern; jeden Klick auf „Jetzt aktualisieren“ zählen Sie als Handgriff. Ab Schritt 11 dürfen Sie B und C zum Auslösen von Alarmen und zum Nachsehen (Version, Logs) benutzen; das zählt nicht. Jeder andere Eingriff in den Update-Ablauf macht den Lauf ungültig: aufschreiben, stoppen, Projektleitung melden (`leitstand report frieda`).
 
 ## Vorher
 
 - [ ] Alle drei VMs laufen. Anmeldung an der Proxmox-Konsole als `hmadmin` (Passwort aus der Übergabe der Projektleitung).
 - [ ] Protokollvorlage `docs/generalprobe/handtest-vorlage.md` kopieren und öffnen; zu jedem Schritt Uhrzeit und Ergebnis eintragen. Am Handy genügt eine Notiz mit denselben Angaben.
-- [ ] Prüfsummen: in PowerShell `Get-FileHash <Datei>` im Ordner Downloads; die Werte der beiden Creator-Pakete müssen mit der Übergabe der Projektleitung übereinstimmen. Wenn nicht: nicht starten, melden.
-- [ ] Ihre Vaultwarden-Zugangsdaten halten Sie bereit (sie geben Sie nur im Creator 1.0 ein, nie in eine Datei).
+- [ ] Prüfsummen: in PowerShell `Get-FileHash -Algorithm SHA256 <Datei>` im Ordner Downloads (die Creator-Pakete liegen dort auf A, B und C); die Werte der beiden Creator-Pakete müssen mit der Übergabe der Projektleitung übereinstimmen. Wenn nicht: nicht starten, melden.
+- [ ] Ihre Vaultwarden-Zugangsdaten halten Sie bereit (sie geben Sie nur im Creator 1.0 ein, nie in eine Datei oder ins Protokoll). Passwörter der Installer notieren Sie nur auf Papier oder im Passwortmanager, nie in der Protokollvorlage.
 - Keine Programme wie .NET, Inno Setup oder Entwicklerwerkzeuge sind vorinstalliert. Was der Creator braucht und selbst holt, gehört zum Test: Fehlt etwas, was ein Kunde nicht hätte, oder ist die Meldung unklar, notieren Sie den Wortlaut.
 
 ## Hauptablauf
@@ -37,7 +37,7 @@ Regel für den ganzen Lauf: Ab Schritt 8 fassen Sie B und C nicht mehr an. Erlau
 Schritt 1: Alte Version einrichten
 - [ ] Auf A das ZIP „Creator 0.46.1“ entpacken, den Creator starten und den Admin-Installer bauen; Passwort notieren. Den Admin-Installer auf A ausführen.
 - [ ] Im Dashboard von A den User-Installer exportieren (landet in Downloads), auf B und C kopieren und dort ausführen.
-- [ ] Profil P1 anlegen und einen Alarm auslösen.
+- [ ] Im Dashboard Profil P1 und Profil P4 anlegen (Alarm-Regeln mit eigenem Tastenkürzel, Empfänger wie im Begriffsabschnitt) und mit P1 einen Alarm auslösen.
 - Erwartung: B und C zeigen ein rotes Fenster mit Raum und Signalton. Fenster schließen.
 
 Schritt 2: Creator 1.0 und Admin-Installer 1.0.0 bauen
@@ -49,7 +49,7 @@ Schritt 3: Verwaltungs-PC zuerst
 - [ ] Auf A den neuen Admin-Installer 1.0.0 ausführen.
 - Erwartung: Das Dashboard öffnet sich, Gruppen und Profile sind noch da. Ein Alarm von A erreicht B und C.
 
-Schritt 4: Geräte zulassen
+Schritt 4: Geräte zulassen (B und C sind hier noch auf 0.46.1; erscheinen sie nicht, nach Schritt 5 wiederholen und das notieren)
 - [ ] Im Dashboard auf A, Reiter „Geräte / Lizenz“: „Alle zulassen“ wählen. Zeigen A und B bzw. C dabei Prüfwörter an (kurze Wörter zur Kontrolle), müssen sie auf beiden Geräten gleich sein.
 - Erwartung: B und C stehen als „zugelassen“ da.
 
@@ -58,12 +58,12 @@ Schritt 5: Arbeitsplätze auf 1.0.0
 - Erwartung: keine Frage nach Raum, keine Firewall-Abfrage.
 
 Schritt 6: Alarmprobe
-- [ ] Nach den Schritten 3, 4 und 5 je einen Alarm von A auslösen.
+- [ ] Nach den Schritten 3, 4 und 5 je einen Alarm mit Profil P1 von A auslösen (der Alarm in Schritt 3 zählt dazu).
 - Erwartung: kommt jedes Mal an B und C an.
 
 Schritt 7: Update 1.0.1 bauen
 - [ ] Im Creator 1.0 auf A das Update-Paket für 1.0.1 bauen (Ergebnis: die Dateien `HaelpMi-Update-1.0.1.exe` und `.manifest`).
-- Erwartung: Beide Dateien liegen im Ausgabeordner des Creators. Fehlt dafür eine Schaltfläche oder bricht der Bau ab: Wortlaut notieren, melden, stoppen.
+- Erwartung: Beide Dateien liegen im Ausgabeordner des Creators. Fehlt dafür eine Schaltfläche oder bricht der Bau ab: Wortlaut notieren, melden, stoppen. Ergebnis ist die Dateiversion 1.0.1; Ausgabeordner und Schlüssel (kommt aus Vaultwarden) zeigt der Creator an.
 
 Schritt 8: Verwaltungs-PC auf 1.0.1
 - [ ] Im Dashboard auf A, Reiter „Updates“: „Update-Dateien einlesen“ wählen und die beiden Dateien aus Schritt 7 auswählen. Dann „Nur diesen PC aktualisieren“.
@@ -86,12 +86,12 @@ Schritt 12: Version prüfen
 - Erwartung: 1.0.1; im Task-Manager läuft genau ein `HaelpMi.Agent.exe`.
 
 Schritt 13: Protokolldateien
-- [ ] Auf jedem PC in `C:\ProgramData\HaelpMi` die Dateien `agent.log`, `audit.log` und das Betriebs-Log des Update-Dienstes öffnen und nach „FEHLER“ suchen.
+- [ ] Auf jedem PC in `C:\ProgramData\HaelpMi` die Dateien `agent.log`, `audit.log` und das Betriebs-Log des Update-Dienstes öffnen (Editor) und nach „FEHLER“ suchen (Strg+F); der Dateiname des Update-Dienst-Logs steht im Ordner neben den anderen Logs.
 - Erwartung: keine FEHLER-Zeilen. Vom Update-Dienst steht ein Eintrag zum Selbsttest mit Ergebnis „ok“. Jede FEHLER-Zeile abschreiben.
 
 ## Zusatzläufe
 
-Nur wenn die Projektleitung sie ausdrücklich nennt. Jeder Lauf beginnt wieder mit zurückgesetzten VMs. Die Liste und genaue Beschreibung der Zusatzläufe (auch in der Protokollvorlage) liegt bei der Projektleitung, die die gewünschten Läufe benennt; die wichtigsten sind: C bei der Freigabe ausgeschaltet, zwei Windows-Konten auf C, Neustart mitten im Update, Sperren mit Win+L, Hinweis ignorieren.
+Nur wenn die Projektleitung sie ausdrücklich nennt. Jeder Lauf beginnt wieder mit zurückgesetzten VMs. Die Zusatzläufe stehen in der Protokollvorlage; die Projektleitung benennt, welche zu fahren sind, und beschreibt sie dann einzeln.
 
 ## Was Sie melden
 
