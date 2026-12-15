@@ -2,17 +2,17 @@
 
 Kopie dieser Vorlage nach `docs/generalprobe/handtest-<Datum>.md`, ausfüllen, im PR verlinken. Ablauf: `docs/handbuch/entwickler-generalprobe-1.0.md`, Checkliste: `docs/handbuch/handtest-1.0-hannes.md`.
 
-Durchgeführt von: …    Ergebnis: ✅ / ❌    Handgriffe an B und C ab Schritt 6: 0 / <Anzahl, wo>
+Durchgeführt von: …    Ergebnis: ✅ / ❌    Handgriffe an B und C ab Schritt 8: 0 / <Anzahl, wo>
 
-VM-Zustand vor dem Lauf: 9110 (A) · 9111 (B) · 9112 (C) auf Snapshot clean-base zurückgesetzt: ☐  Uhrzeit synchron: ☐  Kundengruppe: <nur Kürzel, kein Klartext>  Lizenz: ≥ 5 Geräte ☐
+VM-Zustand vor dem Lauf (nur Windows aktuell, keine Entwicklerwerkzeuge): 9110 (A) · 9111 (B) · 9112 (C) auf Snapshot clean-base zurückgesetzt: ☐  Uhrzeit synchron: ☐  Kundengruppe: <nur Kürzel, kein Klartext>  Lizenz: ≥ 5 Geräte ☐
 
 | Datei | SHA-256 | Quelle |
 |---|---|---|
-| Admin-Setup 0.46.1 | | |
-| User-Setup 0.46.1 | | |
-| Admin-Setup 1.0.0 | | |
-| User-Setup 1.0.0 | | |
-| Update-Paket 1.0.1 (Manifest, Datei) | | |
+| Creator-Paket 0.46.1 (ZIP) | | Übergabe Projektleitung |
+| Creator-Paket 1.0 (ZIP) | | Übergabe Projektleitung |
+| Admin-Installer 0.46.1 (selbst gebaut) | | Creator 0.46.1 |
+| Admin-Installer 1.0.0 (selbst gebaut) | | Creator 1.0 |
+| Update-Paket 1.0.1 (Datei, Manifest; selbst gebaut) | | Creator 1.0 |
 
 | # | Uhrzeit | Gerät | Ergebnis ✅/❌ | Beobachtung (Meldungen im Wortlaut, Fundstelle im Log) |
 |---|---|---|---|---|
@@ -27,6 +27,8 @@ VM-Zustand vor dem Lauf: 9110 (A) · 9111 (B) · 9112 (C) auf Snapshot clean-bas
 | 9 | | | | |
 | 10 | | | | |
 | 11 | | | | |
+| 12 | | | | |
+| 13 | | | | |
 
 Zusatzläufe: C aus ☐ · Zwei Sitzungen ☐ · Rückweg ☐ · Stromausfall ☐ · Gesperrter Admin ☐ · Update-Dateien einlesen ☐ · Win+L ☐ · Neustart im Update ☐ · Hinweis ignorieren ☐ · Admin-Update im Alarm ☐ · Deinstallation ☐
 
