@@ -80,6 +80,31 @@ internal static class Tray
         return eintraege;
     }
 
+    /// <summary>Öffnet das Kontextmenü, fotografiert Menü und Taskleisten-Ecke (Bereich "Screenshots") und schließt es wieder.</summary>
+    public static async Task KontextmenueFotografierenAsync(UIA3Automation automation, string name)
+    {
+        var symbol = FindeSymbol(automation);
+        Mouse.RightClick(Mitte(symbol));
+        AutomationElement? menue = null;
+        var bis = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (menue is null && DateTime.UtcNow < bis)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(300));
+            menue = Menue(automation);
+        }
+
+        Assert.True(menue is not null, "Nach dem Rechtsklick auf das Tray-Symbol erscheint kein Kontextmenü des Agents.");
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        var menueRahmen = menue!.BoundingRectangle;
+        var symbolRahmen = symbol.BoundingRectangle;
+        var bildschirm = FlaUI.Core.Capturing.Capture.Screen();
+        var links = Math.Max(0, Math.Min(menueRahmen.Left, symbolRahmen.Left) - 40);
+        var oben = Math.Max(0, menueRahmen.Top - 40);
+        Bildschirmfotos.Rechteck(System.Drawing.Rectangle.FromLTRB(links, oben, bildschirm.Bitmap.Width, bildschirm.Bitmap.Height), name);
+        Bildschirmfotos.Bildschirm(name + "-bildschirm");
+        Keyboard.Type(FlaUI.Core.WindowsAPI.VirtualKeyShort.ESCAPE);
+    }
+
     private static AutomationElement? Menue(UIA3Automation automation)
     {
         var pids = Process.GetProcessesByName(HaelpMiApp.AgentProzess).Select(p => { using (p) return p.Id; }).ToHashSet();
