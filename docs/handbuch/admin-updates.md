@@ -22,13 +22,17 @@ Einlesen, Freigeben und Anhalten gehen nur an einem **Admin-PC** und nur im Wind
 3. **Für alle PCs freigeben:** erst möglich, wenn Ihr PC das Update erfolgreich hinter sich hat. Lassen Sie ihn vorher einige Zeit arbeiten; vor der Freigabe zeigt der Bereich Laufzeit und Fehlerzahl des PCs an, empfohlen sind 30 Minuten ohne Fehler (nur ein Hinweis, kein Zwang).
    Danach holen sich die PCs das Update selbst von einem Admin-PC.
 
+> **Achtung bei „Nur diesen PC aktualisieren“ (gilt für 1.0):** Starten Sie diesen Schritt **nie, während auf Ihrem PC ein Alarm läuft** oder gerade einer erwartet wird.
+> Anders als bei der Verteilung an die anderen PCs prüft HälpMi hier nicht, ob ein Alarm läuft. Das Update beendet alle HälpMi-Programme Ihres PCs. Ein laufender Alarm endet dann an Ihrem PC: Das Absender-Fenster verschwindet und Rückmeldungen („Bin unterwegs“) gehen verloren. Der PC ist anschließend etwa 10 bis 40 Sekunden nicht alarmbereit.
+> Wählen Sie für das Update einen ruhigen Zeitpunkt und sagen Sie den Kollegen vorher Bescheid. Eine Sperre im Programm ist für 1.0.1 vorgesehen.
+
 Die Freigabe gilt für genau diese Update-Dateien. Ein Update lässt sich nur von Hand und mit Ihrer Bestätigung freigeben, nie automatisch.
 
 ## Wie die PCs vorgehen
 
 - **Nacheinander, nie alle gleichzeitig.** Zuerst genau ein PC. Erst wenn er den Erfolg gemeldet hat, folgen weitere; die Zahl der PCs, die gleichzeitig dran sind, wächst mit der Zahl der schon aktualisierten.
   Nur zugelassene PCs zählen dabei (siehe „PCs zulassen und sperren“). Nicht zugelassene PCs kommen zuletzt.
-- **Nie mitten im Alarm.** Während eines Alarms wird weder ein Hinweis gezeigt noch ein Update gestartet.
+- **Nie mitten im Alarm (nur bei der Verteilung an andere PCs).** Während eines Alarms wird auf diesen PCs weder ein Hinweis gezeigt noch ein Update gestartet. Für „Nur diesen PC aktualisieren“ an Ihrem Admin-PC gilt das in 1.0 nicht, siehe Achtung oben.
 - **Kurze Unterbrechung.** Ein PC ist während des Updates etwa 10 bis 40 Sekunden nicht alarmbereit und kann in dieser Zeit selbst keinen Alarm auslösen. Ein Alarm, der in dieser Zeit eintrifft, wird alle paar Sekunden bis zu fünf Minuten lang wiederholt und erreicht den PC danach.
 - **Ausgeschaltete PCs** holen das Update nach, sobald sie wieder laufen und jemand angemeldet ist. Ist niemand angemeldet, läuft kein Agent und es wird nichts geladen.
 - **Neue PCs** starten mit dem Stand ihres Installers und aktualisieren sich danach selbst. Dazu halten die Admin-PCs Update und Freigabe bereit.
@@ -36,6 +40,7 @@ Die Freigabe gilt für genau diese Update-Dateien. Ein Update lässt sich nur vo
 ## Wenn etwas nicht klappt
 
 - **Ein PC schafft das Update nicht:** Er stellt den alten Zustand selbst wieder her (automatischer Rückweg) und meldet den Fehler. Der Bereich zeigt den PC als „fehlgeschlagen“ mit Lösungsweg. Dasselbe Update versucht dieser PC nicht noch einmal; es hilft ein nächstes Update des Anbieters mit höherer Version. Nur wenn der Bereich „Rückweg gescheitert“ meldet, ist eine Reparatur-Installation an diesem PC nötig (derselbe Installer, mit dem der PC eingerichtet wurde).
+- **Ein PC bleibt auf dem alten Stand:** Bestätigt ein Nutzer den Update-Hinweis nicht, startet das Update an diesem PC nicht von selbst; erst nach zwei Aufschüben beginnt es automatisch (siehe „Hinweis für die Nutzer“). Ob der Hinweis nach dem Schließen mit dem X wiederkehrt, ist in 1.0 nicht zugesichert (#382). Fragen Sie in diesem Fall am PC nach.
 - **Die Verteilung hält von selbst an,** wenn zu viele bestätigte PCs scheitern: bei 3 gescheiterten PCs oder bei 10 % der zugelassenen PCs, je nachdem, was zuerst eintritt (bis 10 PCs also schon beim ersten, ab 21 PCs bei 3). Der Admin-PC liefert dann nichts mehr aus.
   Der Bereich zeigt „Angehalten von selbst am …“. Fortgesetzt wird nur mit einer neuen, bewusst erteilten Freigabe.
 - **Verteilung anhalten:** Sie können die Verteilung jederzeit selbst stoppen. Der Admin-PC liefert sofort nichts mehr aus und bestätigt keine Aktualität mehr; mit „Anhalten für alle PCs bestätigen“ signieren Sie den Stopp für alle PCs. Ein Stopp gilt immer vor einer gleichzeitigen Freigabe gleicher Nummer.
