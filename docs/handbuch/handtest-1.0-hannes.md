@@ -11,7 +11,7 @@ siehe_auch: [entwickler-generalprobe-1-0, nutzer-kurzanleitung]
 
 # Handtest 1.0 – Checkliste für den Tester
 
-**Wer nutzt das wofür?** Eine einzelne Person prüft von Hand, ob der Weg eines Kunden funktioniert: alte Version einrichten, mit dem Install-Creator 1.0 selbst bauen, zwei Arbeitsplätze auf 1.0.0 bringen, das Update 1.0.1 bauen und verteilen, und dabei kommen Alarme immer an. Fachwissen über den Programmcode ist nicht nötig. Vorbereitet sind nur die beiden Install-Creator-Pakete (plus der Quellstand 1.0.1 für Schritt 7, nur auf A) und ein aktuelles Windows. Alles andere erledigen Sie selbst, wie ein Kunde oder dessen Betreuer: es sind keine fertigen Installer vorbereitet.
+**Wer nutzt das wofür?** Eine einzelne Person prüft von Hand, ob der Weg eines Kunden funktioniert: alte Version einrichten, mit dem Install-Creator 1.0 selbst bauen, zwei Arbeitsplätze auf 1.0.0 bringen, das Update 1.0.1 bauen und verteilen, und dabei kommen Alarme immer an. Fachwissen über den Programmcode ist nicht nötig. Vorbereitet sind nur die beiden Install-Creator-Pakete (plus der Quellstand 1.0.1 für Schritt 7, nur auf A) und ein aktuelles Windows; auf A sind zusätzlich .NET SDK, Inno Setup und Bitwarden-CLI vorinstalliert. Alles andere erledigen Sie selbst, wie ein Kunde oder dessen Betreuer: es sind keine fertigen Installer vorbereitet.
 
 Begriffe:
 - **Handgriff**: jede Bedienung an B oder C außer dem Schließen von Alarm-Fenstern und dem Klick auf „Jetzt aktualisieren“ im Update-Hinweis (der Klick wird mitgezählt, ist aber erlaubt).
@@ -38,8 +38,9 @@ Der Install-Creator baut die Installer selbst aus dem mitgelieferten Quellcode. 
 | Inno Setup | Creator baut damit die Installer-Dateien | 7.1.1 |
 | Bitwarden-CLI (`bw.exe`) | Creator 1.0 holt Kunden und Schlüssel aus Vaultwarden; das Update-Skript in Schritt 7 holt den Update-Schlüssel | 2026.11.2 |
 
-- Prüfen (neues PowerShell-Fenster): `dotnet --list-sdks` zeigt eine Zeile mit `10.`, `bw --version` zeigt eine Versionsnummer, `C:\Program Files\Inno Setup 7\ISCC.exe` ist vorhanden. Ein bereits offenes Fenster oder ein schon laufender Creator kennt den neuen Suchpfad nicht: Fenster bzw. Creator neu öffnen.
+- Prüfen (neues PowerShell-Fenster; die Ausgaben sollen zu den Versionen in der Tabelle passen): `dotnet --list-sdks` zeigt eine Zeile mit `10.`, `bw --version` zeigt eine Versionsnummer, `C:\Program Files\Inno Setup 7\ISCC.exe` ist vorhanden. Ein bereits offenes Fenster oder ein schon laufender Creator kennt den neuen Suchpfad nicht: Fenster bzw. Creator neu öffnen.
 - Der Creator 0.46.1 braucht nur .NET SDK und Inno Setup, kein Vaultwarden und kein Internet außer für das Laden der Pakete.
+- Fehlt ein Programm ganz (z. B. weil A nicht auf dem vorbereiteten Stand ist): nicht nachinstallieren, aufschreiben und der Projektleitung melden (`leitstand report frieda`).
 - Findet der Creator oder das Skript ein Programm trotzdem nicht, ist die Meldung ein Testgegenstand: Wortlaut notieren, ob sie sagt, was zu tun ist.
 
 ## Vorher
