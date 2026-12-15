@@ -20,7 +20,7 @@ eigene HälpMi-Lizenz (`LICENSE`, noch ungeprüft) umfassen.
 
 | Ampel | Nr. | Was ist zu tun | Wer |
 |---|---|---|---|
-| Rot (vor dem ersten Verkauf) | 1 | Die Lizenztexte der Fremdsoftware liegen den Installern nicht bei, obwohl die Lizenzen das verlangen. Lösung: Datei in den Installer legen und im Info-Fenster verlinken (kleine Entwicklungsaufgabe, eigenes Ticket). | Entwicklung nach Auftrag |
+| Rot (vor dem ersten Verkauf) | 1 | Die Lizenztexte der Fremdsoftware liegen den Installern nicht bei, obwohl die Lizenzen das verlangen. Teil 1 ist erledigt (#396, ab 0.48.57): Die Texte liegen in `{app}\Lizenzen`. Offen: Link „Lizenzen“ im Info-Fenster (neuer Bildschirmtext, vorher Mockup an den Auftraggeber). | Entwicklung nach Auftrag |
 | Gelb | 2 | Der Installer-Baukasten (Inno Setup) ist für kommerzielle Nutzung erlaubt; der Hersteller bittet kommerzielle Nutzer aber, eine Lizenz zu kaufen (Pflicht ist es laut Lizenztext nicht). Entscheidung: kaufen oder bewusst darauf verzichten. Der Preis steht auf der Bestellseite des Herstellers (`https://jrsoftware.org/isorder.php`). | Repo-Owner |
 | Gelb | 3 | Die 2048 Prüfwörter haben keine dokumentierte Herkunft. Sie sind vermutlich selbst (mit KI-Hilfe) zusammengestellt; ob fremde Listen Vorlage waren, ist unbekannt. Lösung: Herkunft schriftlich festhalten oder Liste ersetzen. | Repo-Owner, Entwicklung |
 | Grün | 4 bis 5 | Kleinigkeiten ohne Folgen für den Verkauf (Einzel-Lizenzen im Inno-Paket, eine Testbibliothek mit nur einer Lizenz-Webadresse). | Bei Gelegenheit |
@@ -44,7 +44,7 @@ klein, weil das Teil nicht ausgeliefert wird oder die Lizenz des Projekts bekann
 
 | Nr. | Problem | Betroffenes Teil | Vorschlag |
 |---|---|---|---|
-| 1 | Hinweispflicht: MIT, BSD und ähnliche Lizenzen verlangen den Lizenztext „in allen Kopien“. `THIRD-PARTY-NOTICES` liegt nur im Repo, nicht im Installer, und im Programm gibt es kein „Lizenzen“-Fenster; die BSD-Hinweise der .NET-Laufzeit werden nur per Link genannt. | Installer, Info-Fenster (`AboutWindow`), Self-contained-Auslieferung | `THIRD-PARTY-NOTICES` und die Hinweisdatei der Laufzeit (`THIRD-PARTY-NOTICES.TXT` aus dem Laufzeit-Paket) nach `{app}\Lizenzen\` installieren und im Info-Fenster verlinken. Aufwand klein bis mittel (Inno-Skript, ein Link, ein E2E-Testfall). Nicht gebaut. |
+| 1 | Hinweispflicht: MIT, BSD und ähnliche Lizenzen verlangen den Lizenztext „in allen Kopien“. `THIRD-PARTY-NOTICES` lag nur im Repo (seit 0.48.57 liegt sie im Installer), im Programm gibt es noch kein „Lizenzen“-Fenster; die BSD-Hinweise der .NET-Laufzeit werden nur per Link genannt. | Installer, Info-Fenster (`AboutWindow`), Self-contained-Auslieferung | `THIRD-PARTY-NOTICES` und die Hinweisdatei der Laufzeit (`THIRD-PARTY-NOTICES.TXT` aus dem Laufzeit-Paket) nach `{app}\Lizenzen\` installieren und im Info-Fenster verlinken. Aufwand klein bis mittel (Inno-Skript, ein Link, ein E2E-Testfall). Dateien installieren: gebaut (#396); die Laufzeit-Hinweisdatei liegt als Kopie in `installer/lizenzen/`, die CI vergleicht sie mit der Datei des Laufzeitpakets der Nutzlast. Link im Info-Fenster: nicht gebaut. |
 | 2 | Inno Setup: kommerziell erlaubt, Kauf einer Lizenz vom Hersteller erbeten (laut Lizenztext Pflicht nur: Copyright und Web-Adressen in den Setup-Dateien nicht entfernen; die Bitte steht auf der Bestellseite, Abruf 2026-12-14). Kauf fehlt: kein Lizenzbruch, aber Risiko für den Ruf und falls der Hersteller die Bedingungen ändert. | Alle Installer | Lizenz kaufen oder bewusst verzichten und hier festhalten. |
 | 3 | Herkunft der Wortliste (2048 Prüfwörter) nicht dokumentiert; Erstellungsskript nicht im Repo. Einzelne Wörter sind nicht schützbar, eine übernommene fremde Liste könnte es sein; zudem ist offen, wie mit KI-Hilfe erstellte Listen rechtlich einzuordnen sind (juristisch klären lassen). | `src/HaelpMi.Core/Vertrauen/Pruefwoerter.v1.txt` | Herkunft festhalten (wer, womit, wann) in `docs/wissen/pruefwoerter-liste.md`; bei fremder Vorlage Quelle und Lizenz nachtragen oder ersetzen. Die Liste ist ohnehin ein nicht freigegebener Entwurf. |
 | 4 | Die Installer enthalten außer Inno Setup selbst weitere Teile des Inno-Pakets (u. a. Pascal Script, Sprachdatei `German.isl`); deren Einzel-Lizenzen sind hier nicht geprüft. | Installer | Mit der Prüfung nach Nr. 2 klären (prüfen lassen). Unklar (gering). |
@@ -52,7 +52,7 @@ klein, weil das Teil nicht ausgeliefert wird oder die Lizenz des Projekts bekann
 
 ## Ausgeliefert an Kunden
 
-Pflicht „Text mitliefern“ heißt: Lizenztext und Copyright stehen in `THIRD-PARTY-NOTICES` (im Repo; ins Installationspaket noch nicht, siehe Nr. 1). „Weitergabe binär“ ist in allen Fällen erlaubt.
+Pflicht „Text mitliefern“ heißt: Lizenztext und Copyright stehen in `THIRD-PARTY-NOTICES` (im Repo; seit 0.48.57 auch im Installationspaket unter `{app}\Lizenzen`, siehe Nr. 1). „Weitergabe binär“ ist in allen Fällen erlaubt.
 
 | Komponente | Version | Lizenz (SPDX) | Quelle der Angabe | Kommerziell | Pflichten | Ausgeliefert |
 |---|---|---|---|---|---|---|

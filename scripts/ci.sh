@@ -60,6 +60,7 @@ step_mit_dotnet() { # name command...
 step "gitleaks (whole history)" gitleaks git --redact --verbose --no-banner .
 step "shellcheck hooks und scripts" shellcheck_skripte
 step "exec-bits hooks und scripts" ausfuehrbar_bits
+step "lizenztexte im installer" python3 -I ci/installer-lizenzdateien-pruefen.py
 step "e2e-auswertung selbsttest" python3 -m unittest discover -s ci/e2e/tests -v
 step_mit_dotnet "lizenzen dritter (NuGet)" lizenzen_dritter
 step_mit_dotnet "release-gate platzhalterschluessel" ci/release-gate-pruefen.sh

@@ -73,6 +73,8 @@ Erzeugt einen ganzen Ordner voller Dateien (`HaelpMi.Agent.exe` + `HaelpMi.Core.
 `HälpMi\installer\payload\` - das `[Files]`-Statement in `HaelpMiCommon.iss.inc` kopiert
 per `recursesubdirs` ohnehin den ganzen Ordner, das war schon immer so vorbereitet.
 
+Die Lizenztexte Dritter (`THIRD-PARTY-NOTICES` im Repo-Stamm und `installer\lizenzen\THIRD-PARTY-NOTICES-dotnet.txt`) gehören nicht zur Nutzlast: Die Installer-Skripte holen sie direkt aus dem Repo nach `{app}\Lizenzen`, auch der Install-Creator braucht dafür nichts Zusätzliches. Wechselt die .NET-Laufzeit, meldet die CI (`ci/installer-lizenzdateien-pruefen.py --payload installer\payload`), wenn die Kopie der Hinweisdatei nicht mehr zu ihr passt: Datei `THIRD-PARTY-NOTICES.TXT` aus dem Laufzeitpaket im NuGet-Ordner dorthin kopieren.
+
 > **06.08.2026 - `PublishReadyToRun` erneut versucht, diesmal mit Erfolg:** der erste
 > Versuch (05.08.2026) hatte tatsächlich zwei voneinander unabhängige Probleme
 > übereinandergestapelt: (1) `-r win-x64` ohne explizites `-p:Platform=x64` bei Projekten

@@ -73,6 +73,20 @@ function AlsSystem([string] $Schritt, [string] $Exe, [string[]] $Argumente) {
 }
 function Protokoll([string] $Schritt) { Get-Content -LiteralPath (Join-Path $Protokolle "$Schritt.log") -Raw }
 
+# Lizenztexte Dritter (#396): im Programmordner, byteweise die Dateien aus dem Repo (Hinweispflicht von MIT/BSD/Apache).
+$repoWurzel = Split-Path -Parent $PSScriptRoot
+function PruefeLizenzen([string] $Wo) {
+    $erwartet = @{
+        'THIRD-PARTY-NOTICES.txt'            = Join-Path $repoWurzel 'THIRD-PARTY-NOTICES'
+        'THIRD-PARTY-NOTICES-dotnet.txt'     = Join-Path $repoWurzel 'installer\lizenzen\THIRD-PARTY-NOTICES-dotnet.txt'
+    }
+    foreach ($name in $erwartet.Keys) {
+        $ziel = Join-Path $app "Lizenzen\$name"
+        Pruefe (Test-Path -LiteralPath $ziel) "$Wo`: $name liegt in Lizenzen"
+        Pruefe ((Get-FileHash -LiteralPath $ziel).Hash -eq (Get-FileHash -LiteralPath $erwartet[$name]).Hash) "$Wo`: $name ist die Datei aus dem Repo"
+    }
+}
+
 # Update-Dienst und sein Ordner (#346). Namen wie in installer/HaelpMiKonstanten.iss.inc.
 $dienstName = 'HaelpMiUpdateService'
 $updateOrdner = Join-Path $env:ProgramFiles 'HaelpMi-Update'
@@ -197,6 +211,7 @@ foreach ($nutzer in 'hm-dashboard', 'hm-größe') { Pruefe ((AlsNutzer $nutzer $
 $dienstProzess1 = PruefeDienst '01-user'
 PruefeUpdateOrdner '01-user'
 PruefeKeineFirewallRegelFuerDenDienst
+PruefeLizenzen '01-user'
 Pruefe (@((Get-Acl $daten).Access | Where-Object { $_.IdentityReference.Value -eq 'BUILTIN\Users' -and $_.FileSystemRights -match 'Modify' }).Count -gt 0) 'Datenordner bleibt für Nutzer beschreibbar (der Dienst ändert nichts daran)'
 # Ein Zeichen des Bestands im Ordner des Dienstes (Zähler, Anker, Sicherung): Reparatur und Upgrade dürfen ihn nicht verwerfen.
 Set-Content -LiteralPath "$updateOrdner\bestand.txt" -Value 'bleibt'
@@ -215,6 +230,7 @@ KeineBeitrittsschluessel
 $dienstProzess2 = PruefeDienst '02-admin'
 Pruefe ($dienstProzess2 -ne $dienstProzess1) 'Upgrade über eine 0.48.x-Installation: Dienst wurde gestoppt, ersetzt und neu gestartet'
 PruefeUpdateOrdner '02-admin'
+PruefeLizenzen '02-admin'
 Pruefe ((Get-FileHash "$updateOrdner\bestand.txt").Hash -eq $updateBestand) 'Upgrade behält den Inhalt von HaelpMi-Update'
 
 # --- Reparatur: ohne Kontoangabe bleibt das bestätigte Konto ---
@@ -366,6 +382,7 @@ Pruefe ($null -ne (DienstWmi) -and (Get-Service $dienstName).Status -eq 'Stopped
 Start-Service $dienstName
 $null = PruefeDienst '10a-update'
 PruefeUpdateOrdner '10a-update'
+PruefeLizenzen '10a-update'
 Pruefe ((Get-ItemProperty $uninstall).DisplayVersion -eq '99.0.0') 'Version unter „Installierte Apps“ ist die des Updates'
 Pruefe ((Get-ItemProperty $uninstall).DisplayName -eq $anzeigename) "Name unter „Installierte Apps“ unverändert (vorher '$anzeigename', jetzt '$((Get-ItemProperty $uninstall).DisplayName)')"
 Pruefe ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{{4B6C0A6E-6D9C-4A2E-8C7E-2E7B7E1A5F3D}_is1' -ErrorAction SilentlyContinue).DisplayVersion -eq '99.0.0') 'Version auch unter dem Schlüssel für 0.46.1'
@@ -387,12 +404,13 @@ Pruefe ($code -eq 1 -and (Protokoll '10b-update-erneut').Contains('nicht neuer')
 # Aufgabe „beim Hochfahren fortsetzen“, wie sie ein laufendes Update hinterlässt: Die Deinstallation muss sie entfernen.
 Register-ScheduledTask -TaskName 'HaelpMiUpdateResume' -Action (New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c exit 0') -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
 Pruefe ($null -ne (Get-ScheduledTask -TaskName 'HaelpMiUpdateResume' -ErrorAction SilentlyContinue)) 'Fortsetzungs-Aufgabe des Updates vor der Deinstallation angelegt'
+Pruefe (Test-Path -LiteralPath "$app\Lizenzen") 'Lizenzen vor der Deinstallation vorhanden'
 $null = Starte '11-deinstallation' "$app\unins000.exe" @() 0
 # Der Deinstaller arbeitet in einer Kopie weiter, nachdem der gestartete Prozess beendet ist.
 $bis = (Get-Date).AddMinutes(2)
 while (((Test-Path $app) -or (Test-Path $daten)) -and (Get-Date) -lt $bis) { Start-Sleep 1 }
 Pruefe ($null -eq (Schluessel $geraeteName) -and $null -eq (Schluessel $adminName)) 'beide Schlüssel nach der Deinstallation entfernt'
-Pruefe (-not (Test-Path $app) -and -not (Test-Path $daten)) 'Programm- und Datenordner entfernt'
+Pruefe (-not (Test-Path $app) -and -not (Test-Path $daten)) 'Programm- und Datenordner entfernt (damit auch Lizenzen)'
 Pruefe ($null -eq (DienstWmi)) 'Update-Dienst nach der Deinstallation entfernt'
 Pruefe (-not (Test-Path $updateOrdner)) 'Ordner HaelpMi-Update nach der Deinstallation entfernt'
 Pruefe ($null -eq (Get-ScheduledTask -TaskName 'HaelpMiUpdateResume' -ErrorAction SilentlyContinue)) 'Fortsetzungs-Aufgabe des Updates nach der Deinstallation entfernt'

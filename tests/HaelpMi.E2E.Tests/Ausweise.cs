@@ -16,9 +16,10 @@ internal static class Ausweise
     /// <summary>Altstände (produkt_ref) haben Installer ohne Schlüssel; der aktuelle Stand muss welche haben.</summary>
     private static bool Erwartet => E2EUmgebung.ProduktRef is null || !string.IsNullOrEmpty(Installation.KundenwurzelHex);
 
-    /// <summary>T41: beide Schlüssel nutzbar, Ausweise gültig, Dashboard an die angemeldete Person gebunden, keine Beitrittsschlüssel auf dem PC.</summary>
+    /// <summary>T41: Lizenztexte vorhanden (#396), beide Schlüssel nutzbar, Ausweise gültig, Dashboard an die angemeldete Person gebunden, keine Beitrittsschlüssel auf dem PC.</summary>
     public static void Pruefe(Role rolle, Guid geraeteId, string log)
     {
+        Lizenztexte.Pruefe(log);
         if (!Erwartet)
         {
             return;

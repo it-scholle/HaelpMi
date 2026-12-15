@@ -11,6 +11,7 @@ Noch nicht freigegeben; der Umfang ist in `docs/release-notes/1.0.0.md` beschrie
 - Einstellungen, Gerätestatus und das Geräteverzeichnis gelten nur noch mit der Signatur eines Admin-PCs dieses Kunden; PCs lassen sich anhand von Prüfwörtern zulassen oder sperren (#321)
 - Der Admin-Installer ist mit einem Passwort verschlüsselt und legt das Windows-Konto fest, das das Dashboard öffnen darf; jeder PC bekommt einen eigenen Schlüssel und Ausweis (#319, #320)
 ### Verbessert
+- Die Installer legen die Lizenztexte der eingebundenen Fremdsoftware (`THIRD-PARTY-NOTICES.txt` und die Hinweisdatei der .NET-Laufzeit) in den Ordner `Lizenzen` im Programmordner; die Deinstallation entfernt sie (#396)
 - HälpMi wird immer nach `C:\Program Files\HaelpMi` installiert (#320)
 - Der Installer hängt am Ende nicht mehr gelegentlich bei „Installation wird beendet“: Das Aufräumen alter Firewall-Block-Regeln läuft ohne PowerShell, und jeder Hilfsaufruf des Installers (außer den eigenen Programmen) hat eine Frist
 - Antwortet die Windows-Firewall bei der Installation nicht, wartet der Installer nur einmal 60 Sekunden, überspringt dann die Firewall-Schritte und weist im Setup-Log und auf der Abschlussseite darauf hin; ein erneuter Lauf (Reparatur) legt die Regeln an (#387)
