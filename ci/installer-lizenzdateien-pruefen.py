@@ -5,7 +5,7 @@ Immer: THIRD-PARTY-NOTICES und installer/lizenzen/THIRD-PARTY-NOTICES-dotnet.txt
 des Admin-/User-Installers (HaelpMiCommon.iss.inc) und des Update-Installers (HaelpMi-Update.iss) installieren beide nach
 {app}\\Lizenzen.
 Mit --payload <ordner> (nach dem Veröffentlichen der Programme): die Hinweisdatei der .NET-Laufzeit im Repo ist
-die des Laufzeitpakets, das tatsächlich in der Nutzlast steckt. Weicht sie ab, die Datei aus dem Laufzeitpaket
+die des Laufzeitpakets, das tatsächlich in der Nutzlast steckt (oder die einer neueren Laufzeit, Stand in THIRD-PARTY-NOTICES-dotnet.version). Weicht sie ab, die Datei aus dem Laufzeitpaket
 (NuGet-Ordner, Datei THIRD-PARTY-NOTICES.TXT) nach installer/lizenzen/THIRD-PARTY-NOTICES-dotnet.txt kopieren.
 """
 import argparse
@@ -26,6 +26,7 @@ SKRIPTE = {
         r'Source:\s*"lizenzen\\THIRD-PARTY-NOTICES-dotnet\.txt";\s*DestDir:\s*"\{app\}\\Lizenzen"',
     ],
 }
+DOTNET_VERSION = os.path.join(repo, "installer", "lizenzen", "THIRD-PARTY-NOTICES-dotnet.version")
 fehler = []
 
 
@@ -34,12 +35,16 @@ def lies(pfad):
         return f.read()
 
 
+def kennzahl(version):
+    return tuple(int(t) for t in re.findall(r"\d+", version.split("-")[0]))
+
+
 def normal(text):
     return text.replace("\r\n", "\n").lstrip("﻿").strip()
 
 
-for datei in (os.path.join(repo, "THIRD-PARTY-NOTICES"), DOTNET_DATEI):
-    if not os.path.isfile(datei) or os.path.getsize(datei) < 1000:
+for datei in (os.path.join(repo, "THIRD-PARTY-NOTICES"), DOTNET_DATEI, DOTNET_VERSION):
+    if not os.path.isfile(datei) or os.path.getsize(datei) < (1 if datei == DOTNET_VERSION else 1000):
         fehler.append(f"{os.path.relpath(datei, repo)} fehlt oder ist (fast) leer")
 
 for skript, muster in SKRIPTE.items():
@@ -64,13 +69,18 @@ if args.payload:
         paket = os.path.join(nuget, "microsoft.netcore.app.runtime.win-x64", version, "THIRD-PARTY-NOTICES.TXT")
         if not os.path.isfile(paket):
             fehler.append(f"Hinweisdatei des Laufzeitpakets {version} nicht gefunden: {paket}")
-        elif normal(lies(paket)) != normal(lies(DOTNET_DATEI)):
-            fehler.append(f"installer/lizenzen/THIRD-PARTY-NOTICES-dotnet.txt weicht von der Hinweisdatei der Laufzeit {version} ab: "
-                          f"die Laufzeit wurde aktualisiert und die Hinweisdatei hat sich geändert (Text muss mitgeliefert werden). "
-                          f"Beheben: cp {paket} installer/lizenzen/THIRD-PARTY-NOTICES-dotnet.txt, danach die Laufzeitversion "
-                          f"in THIRD-PARTY-NOTICES und docs/wissen/drittsoftware-lizenzen.md nachtragen")
         else:
-            print(f"OK: Hinweisdatei der .NET-Laufzeit {version} stimmt mit installer/lizenzen überein")
+            stand = lies(DOTNET_VERSION).strip()
+            if kennzahl(version) < kennzahl(stand):
+                # Die Hinweisdatei im Repo stammt aus einer neueren Laufzeit und enthält alles der älteren (Runner-Images wechseln).
+                print(f"OK: Laufzeit {version} in der Nutzlast ist älter als die Hinweisdatei im Repo ({stand})")
+            elif normal(lies(paket)) != normal(lies(DOTNET_DATEI)):
+                fehler.append(f"installer/lizenzen/THIRD-PARTY-NOTICES-dotnet.txt (Stand {stand}) passt nicht zur Laufzeit {version} der Nutzlast: "
+                              f"die Hinweisdatei der Laufzeit hat sich geändert (Text muss mitgeliefert werden). "
+                              f"Beheben: cp {paket} installer/lizenzen/THIRD-PARTY-NOTICES-dotnet.txt; echo {version} > installer/lizenzen/THIRD-PARTY-NOTICES-dotnet.version; "
+                              f"danach die Laufzeitversion in THIRD-PARTY-NOTICES und docs/wissen/drittsoftware-lizenzen.md nachtragen")
+            else:
+                print(f"OK: Hinweisdatei der .NET-Laufzeit {version} stimmt mit installer/lizenzen überein")
 
 if fehler:
     for f in fehler:
