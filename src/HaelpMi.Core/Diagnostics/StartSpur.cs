@@ -1,5 +1,9 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 namespace HaelpMi.Core.Diagnostics;
 
@@ -27,24 +31,85 @@ public static class StartSpur
         {
             Directory.CreateDirectory(ordner);
             var pfad = Path.Combine(ordner, DateiName);
-            var info = new FileInfo(pfad);
-            if (info.Exists && (info.Attributes.HasFlag(FileAttributes.ReparsePoint) || info.Length > MaxBytes))
-            {
-                return;
-            }
-
             if (new DirectoryInfo(ordner).Attributes.HasFlag(FileAttributes.ReparsePoint))
             {
                 return;
             }
 
+            // Erst öffnen, dann am geöffneten Handle prüfen: Eine Prüfung vor dem Öffnen ließe sich dazwischen austauschen.
             using var datei = new FileStream(pfad, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            if (!IstEigeneEinzelDatei(datei, pfad) || datei.Length > MaxBytes)
+            {
+                return;
+            }
+
             var bytes = Encoding.UTF8.GetBytes(zeile + Environment.NewLine);
             datei.Write(bytes, 0, bytes.Length);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             Debug.WriteLine($"StartSpur: {ex.GetType().Name}");
         }
     }
+
+    /// <summary>
+    /// Die geöffnete Datei muss genau die erwartete sein (kein Symlink oder Junction auf ein anderes Ziel), darf nur einen
+    /// Verzeichniseintrag haben (kein Hardlink auf eine fremde Datei) und gehört dem aktuellen Benutzer, den Administratoren oder SYSTEM.
+    /// </summary>
+    internal static bool IstEigeneEinzelDatei(FileStream datei, string erwarteterPfad)
+    {
+        var handle = datei.SafeFileHandle;
+        if (!GetFileInformationByHandle(handle, out var info) || info.NumberOfLinks != 1)
+        {
+            return false;
+        }
+
+        if ((info.FileAttributes & (uint)FileAttributes.ReparsePoint) != 0)
+        {
+            return false;
+        }
+
+        var endpfad = new StringBuilder(1024);
+        if (GetFinalPathNameByHandle(handle, endpfad, (uint)endpfad.Capacity, 0) == 0)
+        {
+            return false;
+        }
+
+        var tatsaechlich = endpfad.ToString();
+        tatsaechlich = tatsaechlich.StartsWith(@"\\?\UNC\", StringComparison.Ordinal) ? @"\\" + tatsaechlich[8..] :
+            tatsaechlich.StartsWith(@"\\?\", StringComparison.Ordinal) ? tatsaechlich[4..] : tatsaechlich;
+        if (!string.Equals(Path.GetFullPath(tatsaechlich), Path.GetFullPath(erwarteterPfad), StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        using var identitaet = WindowsIdentity.GetCurrent();
+        var besitzer = datei.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier;
+        return besitzer is not null
+            && (besitzer.Equals(identitaet.User)
+                || besitzer.IsWellKnown(WellKnownSidType.LocalSystemSid)
+                || besitzer.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid));
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ByHandleFileInformation
+    {
+        public uint FileAttributes;
+        public System.Runtime.InteropServices.ComTypes.FILETIME CreationTime;
+        public System.Runtime.InteropServices.ComTypes.FILETIME LastAccessTime;
+        public System.Runtime.InteropServices.ComTypes.FILETIME LastWriteTime;
+        public uint VolumeSerialNumber;
+        public uint FileSizeHigh;
+        public uint FileSizeLow;
+        public uint NumberOfLinks;
+        public uint FileIndexHigh;
+        public uint FileIndexLow;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandle(SafeFileHandle handle, out ByHandleFileInformation info);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint GetFinalPathNameByHandle(SafeFileHandle handle, StringBuilder pfad, uint laenge, uint flags);
 }

@@ -1,14 +1,7 @@
-[UninstallRun]
 ; Deinstallation für Admin- und User-Installer; der Update-Installer bindet dieselbe Datei ein. Jede Installation über eine
 ; vorhandene ersetzt deren Deinstallations-Code: Fehlt er, bleiben Datenordner, Schlüssel und Autostart-Aufgabe zurück.
 ; Braucht MyAppVersion, MyAgentExeName, MyConfigExeName, MyNotifyExeName, AgentFirewallRule, ConfigFirewallRule und die Update-Dienst-Namen
 ; sowie die Bausteine aus HaelpMiGemeinsam.iss.inc.
-
-; Mirror of EnsureFirewallRules, run in reverse on uninstall - a stale allow-rule
-; for a program that's no longer installed is exactly the kind of leftover Pflichtenheft
-; 6. warns about avoiding.
-Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#AgentFirewallRule}"""; Flags: runhidden; RunOnceId: "HaelpMiRemoveAgentRule"
-Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#ConfigFirewallRule}"""; Flags: runhidden; RunOnceId: "HaelpMiRemoveConfigRule"
 
 [Code]
 // --- Uninstall: remove every trace, not just {app} ---------------------------------
@@ -73,9 +66,10 @@ end;
 // Muss vor dem Löschen der Programmdateien laufen. Der Aufruf selbst braucht weder Netz noch Datenordner.
 procedure EntferneSchluessel();
 var
+  Ausgabe: String;
   ResultCode: Integer;
 begin
-  if Exec(ExpandConstant('{app}\{#MyAgentExeName}'), '--schluessel-entfernen', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+  if ExecProgrammMitFrist(ExpandConstant('{app}\{#MyAgentExeName}'), '--schluessel-entfernen', 'Schlüssel entfernen', 60, Ausgabe, ResultCode) and (ResultCode = 0) then
   begin
     LogUninstallDiagnostics('Schlüssel aus dem Windows-Schlüsselspeicher entfernt.');
     Exit;
@@ -112,6 +106,11 @@ begin
     // Zähler und Sicherung (die Sicherung enthält eine vollständige alte Programmversion).
     EntferneUpdateDienst();
 
+    // Spiegel von EnsureFirewallRules: eine übrige Allow-Regel für ein nicht mehr installiertes Programm soll nicht bleiben.
+    // Mit Frist über RunNetsh statt als [UninstallRun]-Eintrag, damit ein hängender Firewall-Dienst die Deinstallation nie blockiert.
+    RunNetsh('advfirewall firewall delete rule name="{#AgentFirewallRule}"');
+    RunNetsh('advfirewall firewall delete rule name="{#ConfigFirewallRule}"');
+
     // Issue #61-Nachtrag (Nutzerwunsch 08.09.2026 "der Admin sollte im besten Fall auch
     // gar nicht händisch deaktivieren müssen"): meldet die eigene Deinstallation aktiv ans
     // Netz (Broadcast + Direct-Unicast an jeden bisher bekannten Peer, siehe
@@ -123,7 +122,7 @@ begin
     // erzwingt genau die Reihenfolge "erst melden, dann killen". Best-effort: ein
     // Fehlschlag (z. B. kein Netz mehr) darf die eigentliche Deinstallation nicht
     // aufhalten - Exec liefert dafür ohnehin nur einen Ergebniscode, kein Abbruch.
-    ExecMitFrist(ExpandConstant('{app}\{#MyAgentExeName}'), '--notify-uninstall', 'Deinstallation melden', 30, Ausgabe, ResultCode);
+    ExecProgrammMitFrist(ExpandConstant('{app}\{#MyAgentExeName}'), '--notify-uninstall', 'Deinstallation melden', 30, Ausgabe, ResultCode);
 
     // Bugfix 06.08.2026 ("Uninstall entfernt Programm-Ordner nicht", Fehlerbericht): hier
     // stand bisher NUR der Agent-Kill - HaelpMi.Config.exe (Dashboard/Konfigurationsfenster,

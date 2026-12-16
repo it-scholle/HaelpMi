@@ -277,7 +277,7 @@ end;
 procedure RichteAusweiseEin();
 #ifdef Baudaten
 var
-  Parameter: String;
+  Parameter, Ausgabe: String;
   Ergebnis: TArrayOfString;
   ResultCode: Integer;
 #endif
@@ -293,7 +293,7 @@ begin
     ExtractTemporaryFile('beitritt-admin.p8');
     Parameter := Parameter + ' --konto=' + KontoSid;
 #endif
-    if not Exec(ExpandConstant('{app}\{#MyAgentExeName}'), Parameter, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    if not ExecProgrammMitFrist(ExpandConstant('{app}\{#MyAgentExeName}'), Parameter, 'Ausweise einrichten', 120, Ausgabe, ResultCode) then
       AusweisFehler := 'HaelpMi.Agent.exe ließ sich nicht starten: ' + SysErrorMessage(ResultCode) + ' Bitte den Installer noch einmal ausführen.'
     else if ResultCode <> 0 then
     begin
