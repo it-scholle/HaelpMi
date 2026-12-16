@@ -37,7 +37,7 @@
 param(
     [Parameter(Mandatory)] [string] $Payload,
     [Parameter(Mandatory)] [string] $Ausgabe,
-    [int] $UserLimit = 5,
+    [int] $UserLimit = 25,
     [int] $GueltigTage = 365,
     [int] $KurzAbstandMinuten = 1,
     [int] $KurzStunden = 8
