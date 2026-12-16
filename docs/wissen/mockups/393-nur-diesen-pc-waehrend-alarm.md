@@ -17,7 +17,7 @@ Begründung: Ein Alarm ist sicherheitsrelevant (Bedrohung, Notfall im Büro). Ei
 
 Für 1.0 bleibt der Handbuch-Hinweis (`admin-updates.md`). Umsetzung a+b: 1.0.1.
 
-Offene Frage an die Entwickler (kein Annahme-Entscheid der UX): Kann das Dashboard zuverlässig wissen, dass **an diesem PC** ein Alarm läuft (selbst ausgelöst **oder** empfangen)? Wenn nur eigene Alarme erkennbar sind, zählt der Text „auf diesem PC“ nur dafür; dann muss das Handbuch den Rest nennen.
+**Voraussetzung für a (Entscheidung vor dem Bauen):** Das Dashboard muss zuverlässig wissen, dass **an diesem PC** ein Alarm läuft (selbst ausgelöst **oder** empfangen). Ist das nicht belegbar, wird nur b umgesetzt und im Handbuch steht, dass keine Sperre existiert. Eine halbzuverlässige Sperre ist schlimmer als keine, weil Admins sich darauf verlassen.
 
 ## Zustand 1: kein Alarm, Dialog „Zuerst nur diesen PC aktualisieren“ (mit Warnung b)
 
@@ -36,7 +36,7 @@ Offene Frage an die Entwickler (kein Annahme-Entscheid der UX): Kann das Dashboa
 │                                                                    │
 │  Danach gibt es noch keine Freigabe für andere PCs.               │
 │                                                                    │
-│  ▸ Technische Details (für die IT)                                │
+│  [+] Technische Details (für die IT)                                │
 │                                                                    │
 │  Wird in der Liste aller Änderungen festgehalten.                 │
 │                                                                    │
@@ -53,33 +53,33 @@ Offene Frage an die Entwickler (kein Annahme-Entscheid der UX): Kann das Dashboa
 Der Knopf „Nur diesen PC aktualisieren“ im Reiter bleibt anklickbar (ein ausgegrauter Knopf ohne Grund ist unverständlich), öffnet aber diesen Dialog:
 
 ```
-┌─ Jetzt nicht möglich: Auf diesem PC läuft ein Alarm ───────────────┐
+┌─ Jetzt nicht möglich ──────────────────────────────────────────────┐
 │                                                                    │
-│  Das Update würde den Alarm beenden. Deshalb wird es jetzt nicht   │
-│  eingespielt.                                                      │
+│  Auf diesem PC läuft gerade ein Alarm. Das Update würde ihn        │
+│  beenden und wird deshalb jetzt nicht eingespielt.                 │
+│  Alle anderen PCs alarmieren unverändert weiter.                   │
 │                                                                    │
-│  Was möchten Sie tun?                                              │
+│  Wenn Sie „Nach dem Alarm einspielen“ wählen, erscheint nach dem   │
+│  Ende des Alarms ein Hinweis mit 60 Sekunden Wartezeit. Wenn Sie   │
+│  dann nichts tun, wird das Update eingespielt; Sie können vorher   │
+│  abbrechen. Wählen Sie „Nichts ändern“, starten Sie das Update     │
+│  später selbst.                                                    │
 │                                                                    │
-│  (•) Update nach dem Alarm einspielen                              │
-│      Sobald der Alarm vorbei ist, erscheint ein Hinweis mit 60     │
-│      Sekunden Wartezeit. Sie können dann noch abbrechen.           │
-│  ( ) Nichts ändern                                                 │
-│      Sie starten das Update später selbst.                         │
-│                                                                    │
-│                              [ Nichts ändern ]*  [ Auswahl übernehmen ] │
+│       [ Nichts ändern ]*        [ Nach dem Alarm einspielen ]      │
 └────────────────────────────────────────────────────────────────────┘
 ```
 
-Vereinfachung, falls das zu schwer wirkt: zwei Knöpfe statt Auswahl: `[ Nichts ändern ]*  [ Nach dem Alarm einspielen ]`. **Empfohlen ist die Zwei-Knopf-Fassung** (weniger Klicks, gleiche Wahl).
+
 
 ## Zustand 3: Hinweis nach Ende des Alarms (nur wenn „Nach dem Alarm einspielen“ gewählt)
 
-Kleines Fenster unten rechts, nimmt den Fokus nicht (es darf niemanden stören, der gerade nach dem Alarm aufräumt), liest sich per Screenreader aber automatisch vor:
+Kleines Fenster unten rechts, nimmt den Fokus nicht (es darf niemanden stören, der gerade nach dem Alarm aufräumt), liest sich per Screenreader aber automatisch vor. Es ist per Alt+Tab und Tab erreichbar; die Knöpfe haben die Zugriffstasten Alt+A (Abbrechen) und Alt+J (Jetzt einspielen), Esc im Fenster = Abbrechen. Es spielt einmal den normalen Hinweiston. „Jetzt einspielen“ ist nie der Standardknopf.
 
 ```
 ┌──────────────────────────────────────────────┐
 │ Der Alarm ist vorbei.                        │
-│ Das Update wird in 60 Sekunden eingespielt.  │
+│ Wenn Sie nichts tun, wird das Update in 60   │
+│ Sekunden eingespielt.                        │
 │ Dieser PC kann dann etwa 10 bis 40 Sekunden  │
 │ keinen Alarm auslösen.                       │
 │                                              │
@@ -92,10 +92,10 @@ Kleines Fenster unten rechts, nimmt den Fokus nicht (es darf niemanden stören, 
 - Warum 60 Sekunden: Nach einem Alarm ist oft noch jemand mit der Auswertung beschäftigt.
 
 ## Zustand 4: Alarm beginnt während der Wartezeit
-Der Zähler stoppt, der Hinweis ändert sich zu „Es läuft wieder ein Alarm. Das Update wird danach eingespielt.“ Knopf „Abbrechen“ bleibt.
+Der Zähler stoppt, der Hinweis ändert sich zu „Es läuft wieder ein Alarm. Das Update wird danach eingespielt.“ Knopf „Abbrechen“ bleibt. Nach „Abbrechen“ steht: „Das Update wurde nicht eingespielt. Sie können es im Reiter „Updates“ jederzeit selbst starten.“
 
 ## Zustand 5: Der Alarm beginnt genau im Zeitfenster der Installation
-Nicht verhinderbar. Hier gilt nur die Warnung aus Zustand 1; im Handbuch steht derselbe Satz.
+Nicht verhinderbar. Hier gilt nur die Warnung aus Zustand 1; im Handbuch steht derselbe Satz. Ersatzweg: Nach dem Einspielen erscheint wie bisher die Ergebnismeldung („Update eingespielt“ bzw. „nicht geklappt, alter Zustand wiederhergestellt“, Fenster `UpdateResultToast`); bis dahin Kollegen auf anderem Weg (Telefon, Zuruf) warnen. Der Grund für 10 bis 40 Sekunden: Der Update-Dienst beendet HälpMi, spielt ein und startet es neu; die Dauer hängt vom PC ab. Dauert es länger, bleibt der Hinweis „Das Update wird eingespielt“ im Reiter stehen. Auch das Dashboard wird dabei beendet und startet danach nicht von selbst; öffnen Sie es neu.
 
 ## Tastatur und Lesbarkeit
 - Tab-Reihenfolge: Warnung (lesbar), Technische Details, linker Knopf, rechter Knopf. Enter = fokussierter Knopf, Esc = „Nichts ändern“.
@@ -106,7 +106,10 @@ Nicht verhinderbar. Hier gilt nur die Warnung aus Zustand 1; im Handbuch steht d
 | Schlüssel | Text |
 |---|---|
 | `ThisPc.Warn` | Dieser PC kann dabei etwa 10 bis 40 Sekunden keinen Alarm auslösen. Ein Alarm, der gerade läuft, wird beendet. |
-| `ThisPc.Blocked.Title` | Jetzt nicht möglich: Auf diesem PC läuft ein Alarm |
-| `ThisPc.Blocked.Text` | Das Update würde den Alarm beenden. Deshalb wird es jetzt nicht eingespielt. |
+| `ThisPc.Blocked.Title` | Jetzt nicht möglich |
+| `ThisPc.Blocked.Text` | Auf diesem PC läuft gerade ein Alarm. Das Update würde ihn beenden und wird deshalb jetzt nicht eingespielt. Alle anderen PCs alarmieren unverändert weiter. |
+| `ThisPc.Again` | Es läuft wieder ein Alarm. Das Update wird danach eingespielt. |
+| `ThisPc.Cancelled` | Das Update wurde nicht eingespielt. Sie können es im Reiter „Updates“ jederzeit selbst starten. |
+| Knöpfe | Nichts ändern · Nach dem Alarm einspielen · Abbrechen · Jetzt einspielen |
 | `ThisPc.Blocked.Later` | Nach dem Alarm einspielen |
-| `ThisPc.Afterwards.Text` | Der Alarm ist vorbei. Das Update wird in {0} Sekunden eingespielt. |
+| `ThisPc.Afterwards.Text` | Der Alarm ist vorbei. Wenn Sie nichts tun, wird das Update in {0} Sekunden eingespielt. |
