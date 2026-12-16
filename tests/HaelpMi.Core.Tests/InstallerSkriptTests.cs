@@ -179,11 +179,12 @@ public class InstallerSkriptTests
     [Fact]
     public void EigeneAgentAufrufe_LaufenMitFristUndWartenAufDasProgrammende()
     {
-        var code = InnoCode();
-        Assert.Contains("ExecProgrammMitFrist(ExpandConstant('{app}\\{#MyAgentExeName}'), Parameter, 'Ausweise einrichten'", code);
-        Assert.Contains("ExecProgrammMitFrist(ExpandConstant('{app}\\{#MyAgentExeName}'), '--schluessel-entfernen'", code);
-        Assert.Contains("ExecProgrammMitFrist(ExpandConstant('{app}\\{#MyAgentExeName}'), '--notify-uninstall'", code);
-        var wartend = Prozedur(code, "ExecMitFrist", "function");
+        var ausweise = Skript("HaelpMiAusweise.iss.inc");
+        var deinstallation = Skript("HaelpMiDeinstallation.iss.inc");
+        Assert.Contains("ExecProgrammMitFrist(ExpandConstant('{app}\\{#MyAgentExeName}'), Parameter, 'Ausweise einrichten'", ausweise);
+        Assert.Contains("ExecProgrammMitFrist(ExpandConstant('{app}\\{#MyAgentExeName}'), '--schluessel-entfernen'", deinstallation);
+        Assert.Contains("ExecProgrammMitFrist(ExpandConstant('{app}\\{#MyAgentExeName}'), '--notify-uninstall'", deinstallation);
+        var wartend = Prozedur(InnoCode(), "ExecMitFrist", "function");
         Assert.Contains("start \"\" /wait", wartend);
     }
 
@@ -193,7 +194,7 @@ public class InstallerSkriptTests
         var datei = File.ReadAllText(Path.Combine(InstallerOrdner, "HaelpMiDeinstallation.iss.inc"));
         Assert.DoesNotContain("[UninstallRun]\n", datei.Replace("\r\n", "\n"), StringComparison.Ordinal);
         Assert.DoesNotContain("netsh.exe\";", datei, StringComparison.Ordinal);
-        var schritt = Prozedur(InnoCode(), "CurUninstallStepChanged");
+        var schritt = Prozedur(Skript("HaelpMiDeinstallation.iss.inc"), "CurUninstallStepChanged");
         Assert.Contains("RunNetsh('advfirewall firewall delete rule name=\"{#AgentFirewallRule}\"');", schritt);
         Assert.Contains("RunNetsh('advfirewall firewall delete rule name=\"{#ConfigFirewallRule}\"');", schritt);
     }

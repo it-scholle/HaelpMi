@@ -1,7 +1,7 @@
-; Deinstallation für Admin- und User-Installer; der Update-Installer bindet dieselbe Datei ein. Jede Installation über eine
-; vorhandene ersetzt deren Deinstallations-Code: Fehlt er, bleiben Datenordner, Schlüssel und Autostart-Aufgabe zurück.
-; Braucht MyAppVersion, MyAgentExeName, MyConfigExeName, MyNotifyExeName, AgentFirewallRule, ConfigFirewallRule und die Update-Dienst-Namen
-; sowie die Bausteine aus HaelpMiGemeinsam.iss.inc.
+// Deinstallation für Admin- und User-Installer; der Update-Installer bindet dieselbe Datei ein. Jede Installation über eine
+// vorhandene ersetzt deren Deinstallations-Code: Fehlt er, bleiben Datenordner, Schlüssel und Autostart-Aufgabe zurück.
+// Braucht MyAppVersion, MyAgentExeName, MyConfigExeName, MyNotifyExeName, AgentFirewallRule, ConfigFirewallRule und die Update-Dienst-Namen
+// sowie die Bausteine aus HaelpMiGemeinsam.iss.inc.
 
 [Code]
 // --- Uninstall: remove every trace, not just {app} ---------------------------------
