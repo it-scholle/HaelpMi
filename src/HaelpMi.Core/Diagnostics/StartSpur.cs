@@ -1,7 +1,5 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Security.AccessControl;
-using System.Security.Principal;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
@@ -53,42 +51,28 @@ public static class StartSpur
     }
 
     /// <summary>
-    /// Die geöffnete Datei muss genau die erwartete sein (kein Symlink oder Junction auf ein anderes Ziel), darf nur einen
-    /// Verzeichniseintrag haben (kein Hardlink auf eine fremde Datei) und gehört dem aktuellen Benutzer, den Administratoren oder SYSTEM.
+    /// Die geöffnete Datei darf nur einen Verzeichniseintrag haben (kein Hardlink auf eine fremde Datei) und muss unter dem erwarteten
+    /// Namen liegen (kein Symlink auf ein anderes Ziel). Ein Besitzer-Vergleich entfällt bewusst: Der Ordner ist für alle Benutzer des
+    /// PCs gemeinsam, ein zweiter Benutzer würde sonst nie mehr schreiben; Hardlink und Symlink sind damit schon ausgeschlossen.
+    /// Der Ordner wird nicht verglichen, weil Kurznamen (8.3), Junctions und subst ihn legitim anders schreiben.
     /// </summary>
     internal static bool IstEigeneEinzelDatei(FileStream datei, string erwarteterPfad)
     {
         var handle = datei.SafeFileHandle;
-        if (!GetFileInformationByHandle(handle, out var info) || info.NumberOfLinks != 1)
+        if (!GetFileInformationByHandle(handle, out var info) || info.NumberOfLinks != 1
+            || (info.FileAttributes & (uint)FileAttributes.ReparsePoint) != 0)
         {
             return false;
         }
 
-        if ((info.FileAttributes & (uint)FileAttributes.ReparsePoint) != 0)
+        var endpfad = new StringBuilder(2048);
+        var laenge = GetFinalPathNameByHandle(handle, endpfad, (uint)endpfad.Capacity, 0);
+        if (laenge == 0 || laenge >= endpfad.Capacity)
         {
             return false;
         }
 
-        var endpfad = new StringBuilder(1024);
-        if (GetFinalPathNameByHandle(handle, endpfad, (uint)endpfad.Capacity, 0) == 0)
-        {
-            return false;
-        }
-
-        var tatsaechlich = endpfad.ToString();
-        tatsaechlich = tatsaechlich.StartsWith(@"\\?\UNC\", StringComparison.Ordinal) ? @"\\" + tatsaechlich[8..] :
-            tatsaechlich.StartsWith(@"\\?\", StringComparison.Ordinal) ? tatsaechlich[4..] : tatsaechlich;
-        if (!string.Equals(Path.GetFullPath(tatsaechlich), Path.GetFullPath(erwarteterPfad), StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        using var identitaet = WindowsIdentity.GetCurrent();
-        var besitzer = datei.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier;
-        return besitzer is not null
-            && (besitzer.Equals(identitaet.User)
-                || besitzer.IsWellKnown(WellKnownSidType.LocalSystemSid)
-                || besitzer.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid));
+        return string.Equals(Path.GetFileName(endpfad.ToString()), Path.GetFileName(erwarteterPfad), StringComparison.OrdinalIgnoreCase);
     }
 
     [StructLayout(LayoutKind.Sequential)]

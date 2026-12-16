@@ -114,7 +114,7 @@ Programm-Updates sind davon unabhängig durch den Schlüssel des Anbieters und d
 | `crash.log` (Agent, Config, UI) | `%ProgramData%\HaelpMi\` | unbehandelte Ausnahmen (Typ, Meldung, Stacktrace), nie Alarmtext |
 | `audit.log` | wie `crash.log` | Ereignis-Metadaten (wer hat was wann ausgelöst/empfangen), nie Alarmtext |
 | Dienst-Logs `service.log`, `audit.log`, `installer.log` | `C:\Program Files\HaelpMi-Update\` | Update-Dienst und Helfer: Ablauf, Ablehnungen mit Grund (auch abgelehnte Signatur), Installer-Protokoll; `audit.log` mit Hash-Kette. Keine Paketinhalte, kein Schlüsselmaterial |
-| Startspur `agent-start.log` | `%ProgramData%\HaelpMi\` | Agent: eine Zeile je Start (Zeitpunkt, Prozess, Sitzung, ob Update-Einmalwert), bei zweiter Instanz die laufenden Agents, beim Ende der Exit-Code; entsteht vor dem Betriebs-Log, wächst höchstens bis 1 MB, keine Argumente, keine Werte; geschrieben wird nur in eine Datei mit genau einem Verzeichniseintrag (kein Hardlink), ohne Symlink-Umleitung und im Besitz des Benutzers, der Administratoren oder von SYSTEM |
+| Startspur `agent-start.log` | `%ProgramData%\HaelpMi\` | Agent: eine Zeile je Start (Zeitpunkt, Prozess, Sitzung, ob Update-Einmalwert), bei zweiter Instanz die laufenden Agents, beim Ende der Exit-Code; entsteht vor dem Betriebs-Log, wächst höchstens bis 1 MB, keine Argumente, keine Werte; geschrieben wird nur in eine Datei mit genau einem Verzeichniseintrag (kein Hardlink) und ohne Symlink-Umleitung |
 | Helfer-Spur `agent-start-helper.log` | `C:\Program Files\HaelpMi-Update\` | Update-Helfer: gestarteter Agent, Überleben in den ersten 3 s, Neustart, laufende Agents |
 | `crash.log` (Install-Creator) | `%LocalAppData%\HaelpMi-InstallCreator\` | unbehandelte Ausnahmen des Entwickler-Tools |
 
