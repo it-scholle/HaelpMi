@@ -6,9 +6,9 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
 # Teil A – Allgemeine Regeln (Blueprint-Stand v1.0.0)
 
 ## Grundprinzip
-- **Unklarheiten und Verbesserungsvorschläge:** Bei Unklarheiten, Annahmen, Widersprüchen oder Lücken zuerst nachfragen, nie still entscheiden. Vorschläge für sauberere Projektentwicklung (Struktur, Architektur, Tests, Sicherheit, Vorgehen) aktiv machen und vor der Umsetzung besprechen. Weichen Vorgaben oder Vorgehen von bewährten Standards ab oder sind sie fehleranfällig: freundlich, aber klar darauf hinweisen und begründen. Umgesetzt wird erst nach Freigabe.
-- Das gilt auch für Dinge, nach denen niemand gefragt hat.
-- Fragen in einfacher Sprache stellen, Fachbegriffe kurz erklären, eine Empfehlung nennen.
+- **Unklarheiten und Verbesserungsvorschläge:** Bei Unklarheiten, Annahmen, Widersprüchen oder Lücken zuerst nachfragen, nie still entscheiden. Vorschläge für sauberere Projektentwicklung (Struktur, Architektur, Tests, Sicherheit, Vorgehen) aktiv machen. Weichen Vorgaben oder Vorgehen von bewährten Standards ab oder sind sie fehleranfällig: freundlich, aber klar darauf hinweisen und begründen. Das gilt auch für Dinge, nach denen niemand gefragt hat.
+- Offensichtliche, umkehrbare Fixes sofort umsetzen und danach mit Rückweg berichten; Richtungsentscheidungen vorher besprechen.
+- Fragen gebündelt stellen, wo das Werkzeug es erlaubt als Optionen zum Antippen: bis zu 4 Fragen, benannte Optionen, eine Empfehlung, die Erklärung in einfacher Sprache steht in der Frage selbst.
 
 ## Rangfolge und Regeländerungen
 - Rangfolge: 1. AGENTS.md, 2. aktueller Auftrag bzw. Ticket, 3. übrige Doku. Bei Widerspruch stoppen und mit Verweis auf beide Stellen fragen; bis zur Klärung gilt die höhere Stelle.
@@ -23,15 +23,15 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
   - Große Themen (Architektur, Infrastruktur, neue Technologien, Datenmodell, Sicherheit, Rechte, Risiko von Datenverlust): per Ticket bzw. PR-/Commit-Nachricht an die Regel-Verantwortlichen übergeben. Nur dieser Teil der Aufgabe wartet.
 
 ## Rollen
-- **Auftraggeber:** wer die Session startet. Beantwortet Rückfragen, gibt Pläne frei, gibt das OK für den Merge nach `develop`.
+- **Auftraggeber:** wer die Session startet. Beantwortet Rückfragen und trifft Richtungsentscheidungen.
 - **Release-Verantwortliche:** geben Releases und Hotfixes nach `main` frei.
 - **Regel-Verantwortliche:** entscheiden über Änderungen an AGENTS.md.
 - Zuständigkeiten nach Themen stehen in Teil B. Änderungen an einem fremden Thema brauchen die Zustimmung der zuständigen Person.
 
 ## Autonomie
-- **Frei:** lesen, analysieren, Tests ausführen, auf dem eigenen Branch committen und pushen, Draft-PR öffnen.
-- **Nach Freigabe des Plans:** die Umsetzung.
-- **Immer vorher fragen:** Merge, Löschen, Produktivsysteme und Remote-Hosts, neue Abhängigkeiten, Architekturänderungen.
+- **Frei:** lesen, analysieren, Tests ausführen, auf dem eigenen Branch committen und pushen, PR öffnen. Ein eindeutiger Arbeitsauftrag ist die Freigabe für die Umsetzung.
+- **Ohne Freigabe:** Merge nach `develop`, wenn eine frische Instanz geprüft hat (Review) und die CI grün ist. Ausrollen in den Betrieb bzw. Veröffentlichen, wenn alle Anforderungen erfüllt und alle Anweisungen geklärt sind. Offensichtliche, umkehrbare Fixes sofort, danach berichten mit Rückweg.
+- **Freigabe bleibt Pflicht:** Root- bzw. Administratorrechte, Zugänge und Konten, DNS und Firewall, Löschen außerhalb des Repos, neue Abhängigkeiten, Lockern von Vorgaben, welche Daten das Gerät oder Netz nicht verlassen dürfen, Releases nach `main`. Teil B kann weitere Punkte nennen.
 
 ## Sessionstart und -ende
 - AGENTS.md, `docs/STATUS.md` und das Ticket lesen.
@@ -45,7 +45,7 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
 - `docs/STATUS.md` (Projektstand, offene Annahmen, nächste Schritte) im PR mit aktualisieren, wenn sich der Projektstand durch den Merge ändert.
 
 ## Tickets
-- Ablauf: Issue → sich zuweisen und `status:in-progress` → Branch aus dem Issue → PR mit `Closes #N` → Review → `status:review` → OK → der Merge schließt das Issue. Issues nie von Hand schließen. Fehlt eines der Labels `status:in-progress`, `status:review` oder `regel-vorschlag` im Repo, anlegen.
+- Ablauf: Issue → sich zuweisen und `status:in-progress` → Branch aus dem Issue → PR mit `Closes #N` → Review → `status:review` → Merge (siehe „Autonomie“) schließt das Issue. Issues nie von Hand schließen. Fehlt eines der Labels `status:in-progress`, `status:review` oder `regel-vorschlag` im Repo, anlegen.
 - Nur im Umfang des Tickets arbeiten; Kleinkram nur, wenn er zum Ticket gehört.
 - Funde außerhalb des Tickets (nur Bugs, Sicherheit, relevante Optimierungen): kurz beschreiben und fragen, ob ein Issue angelegt wird; vorher Duplikate prüfen. Sicherheit und kritische Bugs sofort melden, den Rest gesammelt am Ende.
 - Sicherheitslücken in öffentlichen Repos nie als öffentliches Issue, nur als privates Security Advisory oder im Chat.
@@ -53,8 +53,8 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
 ## Review
 - Vor `status:review` prüft eine frische Agent-Instanz ohne Kenntnis der Umsetzung (Subagent oder eigene Session) den Diff gegen Ticket und AGENTS.md.
 - Eine Review-Session liest nur und ändert nichts; sie ist von den Regeln zu Sessionstart und paralleler Arbeit ausgenommen.
-- Schwere Funde (Sicherheit, Datenverlust, Hauptfunktion unbrauchbar, Ticket nicht gelöst) werden behoben, die übrigen im PR unter „Review“ aufgeführt; der Auftraggeber entscheidet beim OK. Geht die Behebung über das Ticket hinaus oder zweifelt der Agent an einem schweren Fund, fragt er den Auftraggeber. Wurde danach mehr als eine Kleinigkeit geändert, wird erneut geprüft.
-- Ist keine frische Instanz verfügbar, prüft der Agent den Diff selbst, vermerkt das im PR und weist den Auftraggeber in einfacher Sprache darauf hin.
+- Schwere Funde (Sicherheit, Datenverlust, Hauptfunktion unbrauchbar, Ticket nicht gelöst) werden behoben, die übrigen im PR unter „Review“ aufgeführt und im Bericht an den Auftraggeber genannt. Geht die Behebung über das Ticket hinaus oder zweifelt der Agent an einem schweren Fund, fragt er den Auftraggeber. Wurde danach mehr als eine Kleinigkeit geändert, wird erneut geprüft.
+- Ist keine frische Instanz verfügbar, prüft der Agent den Diff selbst, vermerkt das im PR und weist den Auftraggeber in einfacher Sprache darauf hin; gemergt wird dann erst nach dessen OK.
 
 ## Branches, Commits, Merge
 - `main`: nur Releases. Kein direkter Push und kein Force-Push, für niemanden (Hook `.githooks/pre-push`, bei öffentlichen Repos zusätzlich Branch-Schutz auf GitHub).
@@ -62,11 +62,11 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
 - Hooks und Prüfungen nie umgehen (`--no-verify` o. Ä.). Einzige Ausnahme ist die ausdrücklich freigegebene Bereinigung der Historie.
 - Ein Branch pro Ticket, abgezweigt von `develop`. Vor dem PR den aktuellen Stand von `develop` einmergen. Kein Rebase, kein Force-Push.
 - Commits nach Conventional Commits: `typ: Beschreibung (#N)`, z. B. `fix: Absturz beim Export (#42)`. Keine Versionsnummer im Commit; Feature-PRs ändern die Version nicht.
-- Merge durch den Agent nach OK des Auftraggebers:
+- Merge durch den Agent, sobald Review und CI es erlauben (siehe „Autonomie“):
   1. Aktuellen Stand von `develop` per Merge in den Branch holen.
   2. Eindeutige Konflikte lösen, sonst fragen.
   3. Tests, Lint und Build lokal und in der CI. CI-Status mit `gh pr checks`; ist das nicht verfügbar, mit `gh run list --branch <branch>`.
-  4. Rot: siehe „Feststecken“. Wurde mehr als eine Kleinigkeit geändert, vor dem Merge erneut zeigen.
+  4. Rot: siehe „Feststecken“. Wurde mehr als eine Kleinigkeit geändert, vor dem Merge erneut prüfen lassen.
   5. Hat sich `develop` inzwischen bewegt: ab Schritt 1 wiederholen.
   6. Squash-Merge, danach Branch lokal und remote löschen.
 
@@ -88,7 +88,7 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
 - Zuerst fragen. Lässt sich eine Annahme nicht vermeiden:
   - im Code mit `ANNAHME: …` markieren,
   - in `docs/STATUS.md` unter „Offene Annahmen“ führen,
-  - im PR offenlegen; der Auftraggeber entscheidet beim OK.
+  - im PR offenlegen und dem Auftraggeber gebündelt vorlegen.
 - Vor dem Release klären oder als bekannte Einschränkung in die Release-Notizen aufnehmen.
 - Geklärte Annahmen aufräumen (Marker entfernen), bei Bedarf eine Entscheidung in `docs/entscheidungen/` anlegen.
 
@@ -99,13 +99,15 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
 - Mocks und Fixtures statt echter Systeme und echter Daten.
 - Tests nie abschwächen, auskommentieren oder überspringen, um grün zu werden. Veraltete Tests nur mit Begründung im PR entfernen.
 - Flaky Tests reparieren, nicht ignorieren.
+- **Nutzergruppen-Tester:** Pro Meilenstein bzw. relevantem Release, und bei neuen Dokumenten oder Seiten vor der ersten Veröffentlichung, zuerst festhalten, wer das Ergebnis wofür nutzt. Dann prüft je Nutzergruppe eine frische Instanz in dieser Rolle ohne Vorwissen und meldet, was sie nicht versteht, was fehlt und was nicht passt (Ton, Tiefe, Form).
+- Funde einarbeiten, bis jede Gruppe zufrieden ist; das Ergebnis kurz im PR nennen.
 - Die CI führt Lint, Tests und Build mit den Befehlen aus Teil B aus. Enthält das Projekt Code, aber der Prüfteil in `.github/workflows/ci.yml` ist noch auskommentiert: melden und das Einrichten vorschlagen.
 
 ## Feststecken
 - Nicht raten. Wer nicht weiterkommt, stoppt und erklärt verständlich: was versucht wurde, was beobachtet wurde, welche Vermutung besteht.
 
 ## Code
-- Kommentare sparsam: das Warum, nicht das Was. Keine Daten, Namen oder Ticketnummern im Code.
+- Kommentare sparsam: das Warum, nicht das Was; in der Sprache des Codes. Keine Daten, Namen oder Ticketnummern im Code.
 - Fehler nie stillschweigend verschlucken.
 - Fehlermeldungen für Nutzer nennen einen Lösungsweg: direkte Korrektur oder Link zur Stelle, an der man es beheben kann. Fehlt diese Stelle in der UI, eine schaffen.
 - Keine fest eingebauten Werte (Pfade, Schwellen, URLs); alles konfigurierbar.
@@ -129,6 +131,9 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
 - Neues Element für einen Zweck, den es schon gibt: fragen, ob es das alte ersetzt (dann alle Kombinationen und Verwendungen anpassen) oder nur einmalig genutzt wird (eigener Name, Katalog-Vermerk „Ausnahme, Standard ist X“).
 
 ## UI
+- **Vor jedem Oberflächenbau** (auch bei sichtbaren Änderungen) erstellt eine frische Planer-Instanz (Rolle „UX/UI-Planer“) eine kurze Skizze: wer nutzt es wofür auf welchem Gerät, Zustände (leer, eins, viele, Fehler, offline), Namen der Elemente, Abgleich mit diesem Abschnitt und gängigen UX-Regeln. Design-Vorgaben des Auftraggebers (Bilder, Skizzen) sind Grundlage und Abnahmekriterium.
+- **Vor dem Merge** prüft eine frische Instanz die Oberfläche mit Screenshots in Handy- und Desktop-Breite gegen Skizze und Vorgaben.
+- Desktop und Mobil immer zusammen planen, bauen und prüfen; beide gleichwertig, alles ist mobilkompatibel.
 - Schlicht und modern, für alle Nutzer ohne Vorwissen verständlich.
 - Seiten nicht überladen: Übersicht möglichst ohne Scrollen, Details in eigenen Bereichen.
 - Jedes Thema hat genau eine Stelle; mehrere Wege führen zur selben Seite bzw. zum selben Modul.
@@ -138,9 +143,8 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
 - Barrierefreiheit ist nicht verhandelbar. Immer: Information nie nur über Farbe, ausreichender Kontrast, vollständig per Tastatur bedienbar, Textalternativen. Für Web- und App-Oberflächen gilt zusätzlich WCAG 2.2 Stufe AA.
 
 ## Geschwindigkeit
-- Grundgerüst sofort anzeigen, Daten mit Platzhaltern nachladen.
-- Lazy Loading, wo möglich. Absehbare nächste Schritte sparsam vorausladen; Aktionen nie vorab ausführen.
-- Unabhängige Daten parallel laden.
+- Ziel: Jede Seite ist so schnell wie möglich nutzbar. Seiten und Felder erscheinen sofort als Gerüst mit Platzhaltern, auch wenn die Daten noch fehlen.
+- Vorladen statt Warten: Daten der wahrscheinlich nächsten Seiten im Hintergrund vorab holen, unabhängige Daten parallel. Nachladen erst beim Scrollen nur ergänzend für sehr lange Listen. Aktionen nie vorab ausführen.
 - Rückmeldung nach Dauer: unter 0,1 s keine, ab ~1 s Ladeanzeige, ab ~10 s Fortschritt mit Restzeit und Abbrechen.
 - Wichtige Daten: letzten Stand sofort anzeigen und beim Öffnen im Hintergrund aktualisieren. Werte ohne Sprung ersetzen, dezentes Aktualisieren-Symbol, bei Fehlschlag „angezeigt wird Stand von …“. Keine Relativzeit wie „vor 2 Min.“.
 
@@ -151,11 +155,11 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
 - Ein geleaktes Secret gilt als kompromittiert und wird rotiert.
 - Least Privilege für Programme und Zugänge. Die gemeinsamen Agent-Freigaben (`.claude/settings.json`) enthalten nur Sperren und den Guard; wie frei der Agent arbeitet, legt jede Person mit ihrer Stufe fest.
 - Der Guard (`.claude/hooks/guard.sh`) ist die harte Grenze in jeder Stufe. Nie umgehen; Guard, Stufen und Settings ändert nur ein Mensch. Blockiert der Guard etwas Nötiges: Grund nennen und fragen.
-- Neue Abhängigkeiten nur mit Begründung und nach CVE-Prüfung; Lockdatei committen.
+- Neue Abhängigkeiten nur nach Freigabe, mit Begründung und nach CVE-Prüfung; Lockdatei committen.
 - Datensparsamkeit; keine personenbezogenen Daten in Logs.
 - Eingaben von außen immer validieren.
 - gitleaks läuft vor jedem Commit und in der CI; Dependabot ist aktiv.
-- Dependabot-PRs vor dem Merge prüfen: CI grün, Changelog der neuen Version auf inkompatible Änderungen gelesen und im PR zusammengefasst; Merge nach OK wie jeder PR. HAUPT-Versionssprünge einzeln mit eigenem Ticket.
+- Dependabot-PRs vor dem Merge prüfen: CI grün, Changelog der neuen Version auf inkompatible Änderungen gelesen und im PR zusammengefasst; Merge wie jeder PR. HAUPT-Versionssprünge einzeln mit eigenem Ticket.
 - Meldet gitleaks einen Fund: nie selbst als Fehlalarm einstufen. Fund (maskiert) zeigen und fragen. Einträge in `.gitleaksignore` nur nach Freigabe, mit Begründung im Commit.
 
 ## Öffentliche Repos
@@ -166,11 +170,17 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
 
 ## Produktivsysteme und echte Daten
 - Originaldaten nie verändern.
-- Vor jeder Änderung einen Dry-Run vorlegen.
+- Vor jeder Änderung einen Dry-Run ausführen und das Ergebnis im Bericht nennen.
 - Vorher sichern und den Rückweg beschreiben.
 - Neues parallel zum Alten betreiben, bis es validiert ist.
 - Fremde Systeme nur ergänzen, nicht umbauen.
 - Jede Änderung im Audit-Format protokollieren.
+
+## Ereignis-Log und Auswertung
+- Jede Entscheidung, Anfrage, Weitergabe, jeder Skill- und Werkzeugaufruf und jedes Ergebnis wird automatisch als strukturiertes Ereignis geloggt: wer, wann, was, Weg bzw. Modell, Skill bzw. Werkzeug (nur Name), Dauer, Ergebnis oder Fehler, Bezug (Ticket, Vorgangs-ID). Nur Metadaten: keine Inhalte, keine Secrets, keine personenbezogenen Daten, nichts, was das Gerät oder Netz nicht verlassen darf.
+- Die Ereignisse gehen an die Sammelstelle aus Teil B, zur Auswertung und Optimierung. Fehlerhafte Ergebnisse (CI rot, Review-Fund, Abbruch, Nacharbeit) werden mit Ursache erfasst.
+- Jeder Auftrag endet im Abschlussbericht bzw. Ticket-Kommentar mit der Zeile „Gefehlt hat: …, gehakt hat: …“ (gern „nichts“).
+- Das Ereignis-Log dient der Auswertung; Audit-Log (Nachweis) und Betriebs-Log (Fehlersuche) gelten daneben wie unten.
 
 ## Audit-Log (Anwendungen und laufende Systeme)
 - Protokolliert werden: Löschen, Rechte und Rollen, sicherheitsrelevante Einstellungen, An- und Abmeldung inkl. Fehlversuchen, Exporte. Genaue Liste in Teil B.
@@ -201,7 +211,6 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
 - `docs/handbuch/`: Handbuch als Markdown mit Front Matter (`id`, `titel`, `kapitel`, `reihenfolge`, `zielgruppe: nutzer|admin|entwickler`, `ab_version`, `schlagworte`, `siehe_auch`). Das ist die einzige Quelle; DB oder JSON für die Anwendung werden nur daraus erzeugt, nie direkt bearbeitet. Die `id` ist fest (für kontextbezogene Hilfe) und wird nie geändert; wird eine Seite gelöscht oder aufgeteilt, bleibt ihre `id` als Weiterleitung auf die neue Stelle bestehen.
 - Doku und Handbuch in jedem PR mitpflegen; vor dem Release ist das ein Pflicht-Check.
 - PR-Vorlage `.github/pull_request_template.md` vollständig ausfüllen; nicht Zutreffendes als „entfällt“ markieren.
-- Sprache: Deutsch, sofern Teil B nichts anderes festlegt.
 
 # Teil B – HälpMi
 
@@ -307,7 +316,8 @@ Teil A gilt projektübergreifend und kommt aus der MasterAgents-Blueprint. Teil 
 - Ein Ticket = eine in sich abgeschlossene Einheit: Der Ticket-Branch landet als eigenständiger Commit im Ziel-Branch (Zwischen-Commits vorher zusammenfassen), ohne unabhängige Nebenänderungen, damit sich jeder Ticket-Commit einzeln cherry-picken oder zurücknehmen lässt.
 - Branch aus dem Issue erzeugen (`gh issue develop <nr> --checkout` bzw. „Create a branch“ am Issue). Präfix nach Grad: `feature/…` (MINOR), `fix/…` (PATCH-Bugfix), `chore/…` (PATCH ohne Verhaltensänderung).
 - Den Branch schon während der Arbeit nach `origin` pushen. Nach dem Merge den Branch lokal und remote löschen.
-- Ticket-Status: `status:in-progress` beim Start, `status:review` bei Fertigstellung. Eine Session schließt ein Issue nie auf eigene Initiative; das tut der Merge nach OK des Auftraggebers bzw. die Session auf dessen ausdrückliche Anweisung.
+- Merge nach `develop` ohne zusätzliches OK des Auftraggebers, wenn eine frische Instanz geprüft hat und die CI grün ist (Teil A „Autonomie“). Für Produktcode zusätzlich voller E2E-Lauf (`a,b,c`, ohne Filter) auf genau dem Stand, der gemergt wird (ersetzt für Produktcode die Gate-Stufen Patch und Minor unter „E2E-Tests“; Dauerfreigabe Hannes, Vorgang v-ea34ac0a74c1, siehe „Ausnahmen von Teil A“); reine Doku und Skripte brauchen keinen E2E. Release und Tags nach `main`, Ausrollen bei Kunden und alles unter „Freigabe bleibt Pflicht“ weiter nur mit Freigabe von Hannes.
+- Ticket-Status: `status:in-progress` beim Start, `status:review` bei Fertigstellung. Eine Session schließt ein Issue nie auf eigene Initiative; das tut der Merge bzw. die Session auf ausdrückliche Anweisung des Auftraggebers.
 - Issues mit `status:in-progress` oder `status:review` nicht anfassen. Ausnahme: Der Auftraggeber verweist ausdrücklich auf ein Issue in `status:review` und fordert Nacharbeit; dann normal übernehmen (`scripts/claim-issue.sh` entfernt `status:review`).
 - Bei aktiver Branch- oder Versionsarbeit den Stand im Chat als Tabelle zusammenfassen (Bereich, Branch, Version Ziel-Branch, Version dieser Änderung, Status), ohne Fettdruck. Vorlage: `docs/wissen/git-workflow.md`.
 
@@ -340,7 +350,7 @@ Suite `tests/HaelpMi.E2E.Tests` (FlaUI auf PVE-VMs, Testfälle T1 ff. mit Trait 
   - Bricht ein bestehender Test durch eine gewollte Verhaltensänderung, wird er im selben Ticket angepasst und die Änderung im PR begründet.
 - Release (`develop` bzw. `release-X.Y` → `main`) und Hotfix nur mit einem grünen E2E-Lauf (volle Suite `a,b,c`, ohne Filter) auf genau dem Stand, der nach `main` geht; die Lauf-URL steht im Release- bzw. Hotfix-PR. Ein Verzicht ist hier nicht möglich.
 - Gate, zusätzlich zu „Test-Stufen“: Patch – Lauf der betroffenen Bereiche, sofern E2E-relevant; Minor – volle Suite (`a,b,c`, ohne Filter); Major/1.0+ – volle Suite einschließlich aller Regressionsfälle wie T10 (`Bereich=R136`) mindestens mit Standard-Zyklenzahl.
-- Voraussetzung: pve-nzxt und die Test-VMs laufen. Kommt kein Lauf zustande (pve-nzxt aus, Wecken nicht automatisiert, Suite noch nicht im Ziel-Branch), steht im PR „E2E: ausstehend“ mit Grund und die Session meldet das dem Auftraggeber, statt grün zu behaupten. Gemergt wird erst nach grünem Lauf oder ausdrücklichem Verzicht des Auftraggebers.
+- Voraussetzung: pve-nzxt und die Test-VMs laufen. Kommt kein Lauf zustande (pve-nzxt aus, Wecken nicht automatisiert, Suite noch nicht im Ziel-Branch), steht im PR „E2E: ausstehend“ mit Grund und die Session meldet das dem Auftraggeber, statt grün zu behaupten. Gemergt wird erst nach grünem Lauf oder ausdrücklichem Verzicht des Auftraggebers (nur bei Produktcode; reine Doku und Skripte brauchen keinen E2E).
 
 ## Logging
 - Audit-Ereignisse: Alarm ausgelöst, empfangen, beantwortet (Geräte-IDs, Zeitpunkte, nie Alarmtext); Autostart-Einrichtung inkl. Fehler; Rollen- und Lizenzänderungen; Updates und Signaturen: Freigabe, Stopp, Installation, Rückweg, Sperre, abgelehnte Signatur. Klarnamen nur im Alarm-Log (siehe Datenschutz).
@@ -356,5 +366,21 @@ Format: Regel – Grund – Datum – Freigabe. „Offen“ heißt: Die bisherig
 - Release-Stabilisierung über `release-X.Y`: Ist der Umfang eines Release-Milestones in `develop` erledigt, wird `develop` per Fast-Forward nach `release-X.Y` (aktuell `release-2.0`) übernommen. Ab da nimmt `release-X.Y` nur noch Fehlerbehebungen per PR an (Ticket-Branch von `release-X.Y`), während `develop` weiterläuft. Das Release geht `release-X.Y` → `main` statt direkt `develop` → `main`, danach `release-X.Y` in `develop` mergen. Bis zur Übernahme ruht `release-X.Y`, niemand committet darauf – der Repo-Owner testet vor dem Release einen eingefrorenen Stand – 2026-11-19 – Repo-Owner (2026-11-19, #194). Vorgeschichte: `docs/entscheidungen/0004-branch-modell-release-zyklen.md`, Umstellung: `docs/entscheidungen/0010-vorschlag-branch-modell-develop-main.md`.
 - Version und Tag pro Merge nach `develop`: Jeder Squash-Merge nach `develop` erhöht die PATCH-Version und bekommt den Tag `vX.Y.Z` auf dem Merge-Commit; PR- und Commit-Titel `vX.Y.Z: Beschreibung (#N)`. Parallele PRs nehmen beim Merge die nächste freie Nummer. Den Typ für die Release-Ableitung (`fix`, `feat`, `chore` …) liefert das Branch-Präfix bzw. die Commits des Ticket-Branches (dort weiter Conventional Commits). Den Release-Tag setzt der Repo-Owner – statt Conventional Commits auf `develop` und „Keine Versionsnummer im Commit; Feature-PRs ändern die Version nicht“ – 2026-11-24 – Repo-Owner (#204, Punkt 12).
 - Versionsnummer an zwei Stellen (`Directory.Build.props` und `installer/HaelpMiCommon.iss.inc`, von Hand synchron) – Inno Setup liest die MSBuild-Version nicht automatisch – 2026-08-06 – Repo-Owner (2026-11-18): bis #168 umgesetzt ist (ISPP liest die Version aus `Directory.Build.props`).
+- Merge nach `develop` ohne Freigabe des Auftraggebers, bei Produktcode nur mit vollem E2E-Lauf auf dem Merge-Stand (Teil A „Autonomie“, Teil B „Arbeitsablauf“) – Projektregel für Produktcode – 2026-12-15 – Hannes (Dauerfreigabe, Vorgang v-ea34ac0a74c1).
 - Fest eingebaute Ports und Pipe-Namen (`AppConstants.cs`) – eine Änderung erfordert ein Lockstep-Update aller Geräte, Konfigurierbarkeit wäre fehleranfälliger – Repo-Owner (2026-11-18), dauerhaft.
 - Secrets: kein `.env`; die App selbst braucht keine Secrets in Dateien (Geräte- und Admin-Schlüssel liegen im Windows-Schlüsselspeicher), der private Update-Schlüssel liegt in Vaultwarden und wird nie auf die Platte geschrieben – Repo-Owner (2026-11-18), dauerhaft. Ergänzung: Beitrittsschlüssel liegen in Vaultwarden und in den kundenspezifischen Installern; beim Bauen stehen sie und das Installer-Passwort nur für die Dauer des Kompilierens in einer kurzlebigen Datei (`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`) – 2026-12-07 – Folge der Entscheidung des Repo-Owners (Vorgang v-bf37c0348d0f, Wahl A), festgelegt durch die Projektleitung; Umsetzungsstand: `docs/STATUS.md`.
+
+## Abweichungen von der Vorgabe
+- Gelesener Stand von `docs/standards/anforderungen-programme.md` (MasterAgents, Branch `develop`): Commit `dfff54d`. Teil A entspricht `vorlage/AGENTS.md` dieses Stands.
+- Grundlage der Liste: `docs/wissen/abgleich-anforderungen-1-0.md` (Stand 2026-12-15, Ticket #406). „Freigegeben“ nennt die vorhandene Freigabe (siehe „Ausnahmen von Teil A“); bei den übrigen steht die Entscheidung der Projektleitung bzw. von Hannes noch aus.
+- Repo öffentlich statt privat (8.1, 8.2): bewusst, source-available mit Lizenz im Repo; freigegeben (Repo-Owner).
+- Fest eingebaute Ports und Pipe-Namen (2.4): freigegeben (Repo-Owner, dauerhaft).
+- Version an zwei Stellen (2.7): freigegeben bis #168.
+- PATCH-Version und Tag pro Merge nach `develop` (8.5, 8.7): freigegeben (Repo-Owner, #204).
+- Kein `.env` für Secrets (6.8): freigegeben (Repo-Owner, dauerhaft).
+- Ereignis-Log ans Calypso-Register nicht im Produkt (10.1, 10.2): Das Programm läuft auf Kunden-PCs ohne Zugang zum Homelab und hat keinen zentralen Server; für die Entwicklungs-Sessions gilt die Vorgabe. Freigabe offen.
+- Akzentfarbe `#0071E3` statt IT-Scholle-Blau (1.29): bewusst Apple-nah, Statusfarben noch nicht festgelegt (L24). Freigabe offen.
+- Desktop und Mobil zusammen, Handy-Breite, Web-Regeln (1.1, 1.19 bis 1.25): nicht zutreffend, WPF-Desktop-App ohne Web- und Mobil-Oberfläche. Freigabe offen.
+- Code, Kommentare und Oberfläche deutsch, nur Deutsch (3.1, 3.2, 1.26): HälpMi bleibt deutsch, keine Mehrsprachigkeit. Freigabe offen.
+- Mockups als Markdown statt Webseite (1.16, 1.17): Freigabe offen.
+- Bekannte Lücken, die vor dem Release geschlossen werden und keine gewollte Abweichung sind: Linter und Formatierer (2.5, 5.3, #162), Audit-Log ohne Hash-Kette und Aufbewahrung (10.5), Farbe und Kontrast (1.5, 1.6), Fehlermeldungen mit Lösungsweg (1.7). Stand: `docs/STATUS.md`.
