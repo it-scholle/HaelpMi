@@ -616,6 +616,38 @@ jobs:
           $tmp = Join-Path $rv ".ende.$([guid]::NewGuid().ToString('N')).tmp"
           Set-Content -LiteralPath $tmp -Value '' -NoNewline
           Move-Item -LiteralPath $tmp -Destination (Join-Path $rv "$($env:GERAET.ToLower())-ende") -Force
+      # Nur lesen: Gerätelisten und Lizenzdatei dieser VM. Aus beidem lässt sich der Sperrgrund einer Lizenzsperre
+      # (LicenseLimitGuard.GetBlockReasons) nachrechnen, ohne dass der Test dafür etwas ändert. Nur bei Fehlern.
+      - name: Gerätelisten und Lizenzstand sichern (nur lesen, bei Fehler)
+        if: failure() || cancelled()
+        continue-on-error: true
+        run: |
+          $ziel = Join-Path $env:HAELPMI_E2E_DIR 'out\zustand'
+          New-Item -ItemType Directory -Force -Path $ziel | Out-Null
+          foreach ($datei in 'devices.json', 'lizenz.json', 'lizenz-pending.json') {
+              $quelle = Join-Path $env:ProgramData "HaelpMi\$datei"
+              if (Test-Path -LiteralPath $quelle) { Copy-Item -LiteralPath $quelle -Destination $ziel -Force }
+              else { "fehlt: $datei" >> (Join-Path $ziel 'fehlt.txt') }
+          }
+      # Testnamen-Tabelle dieser VM (grün/rot je Test) aus der trx in die Job-Zusammenfassung.
+      - name: Testergebnisse in die Zusammenfassung
+        if: always()
+        continue-on-error: true
+        run: |
+          $trxDir = Join-Path $env:HAELPMI_E2E_DIR 'out\trx'
+          $dateien = if (Test-Path -LiteralPath $trxDir) { @(Get-ChildItem -LiteralPath $trxDir -Filter *.trx -Recurse) } else { @() }
+          if (-not $dateien) { "### Tests auf VM $env:GERAET`n`nKeine trx-Datei vorhanden.`n" >> $env:GITHUB_STEP_SUMMARY; return }
+          $zeilen = foreach ($d in $dateien) {
+              $xml = [xml](Get-Content -LiteralPath $d.FullName -Raw)
+              foreach ($r in $xml.TestRun.Results.UnitTestResult) {
+                  $name = ($r.testName -replace '^.*\.(?=[^.]+$)', '')
+                  $marke = switch ($r.outcome) { 'Passed' { 'grün' } 'Failed' { 'ROT' } default { [string]$r.outcome } }
+                  "| $name | $marke | $($r.duration) |"
+              }
+          }
+          $rot = @($zeilen | Where-Object { $_ -match '\| ROT \|' }).Count
+          "### Tests auf VM $env:GERAET ($(@($zeilen).Count) Tests, $rot rot)`n`n| Test | Ergebnis | Dauer |`n|---|---|---|" >> $env:GITHUB_STEP_SUMMARY
+          $zeilen | Sort-Object >> $env:GITHUB_STEP_SUMMARY
       # upload-artifact nimmt hier nur Pfade unterhalb des Workspace an.
       - name: Ergebnisse einsammeln
         if: always()
