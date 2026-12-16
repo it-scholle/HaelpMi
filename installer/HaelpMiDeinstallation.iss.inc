@@ -106,11 +106,6 @@ begin
     // Zähler und Sicherung (die Sicherung enthält eine vollständige alte Programmversion).
     EntferneUpdateDienst();
 
-    // Spiegel von EnsureFirewallRules: eine übrige Allow-Regel für ein nicht mehr installiertes Programm soll nicht bleiben.
-    // Mit Frist über RunNetsh statt als [UninstallRun]-Eintrag, damit ein hängender Firewall-Dienst die Deinstallation nie blockiert.
-    RunNetsh('advfirewall firewall delete rule name="{#AgentFirewallRule}"');
-    RunNetsh('advfirewall firewall delete rule name="{#ConfigFirewallRule}"');
-
     // Issue #61-Nachtrag (Nutzerwunsch 08.09.2026 "der Admin sollte im besten Fall auch
     // gar nicht händisch deaktivieren müssen"): meldet die eigene Deinstallation aktiv ans
     // Netz (Broadcast + Direct-Unicast an jeden bisher bekannten Peer, siehe
@@ -139,6 +134,12 @@ begin
     // Bilddateinamen, unabhängig vom Pfad - trifft also auch eine herrenlose Testinstanz
     // unter {app}\versions\... (siehe Log-Ausgabe oben), sofern sie überhaupt noch läuft.
     RunSystemTool('taskkill.exe', '/IM {#MyAgentExeName} /F', 'taskkill {#MyAgentExeName}');
+    // Erst nach dem Beenden der Programme: Löschte man die Regeln vorher, fragt Windows bei einer noch laufenden Anwendung
+    // beim nächsten Netzzugriff mit einem Firewall-Fenster nach, das die Oberfläche verdeckt.
+    // Spiegel von EnsureFirewallRules: eine übrige Allow-Regel für ein nicht mehr installiertes Programm soll nicht bleiben.
+    // Mit Frist über RunNetsh statt als [UninstallRun]-Eintrag, damit ein hängender Firewall-Dienst die Deinstallation nie blockiert.
+    RunNetsh('advfirewall firewall delete rule name="{#AgentFirewallRule}"');
+    RunNetsh('advfirewall firewall delete rule name="{#ConfigFirewallRule}"');
     // Task name must match AutostartRegistrar.TaskName in HaelpMi.Core exactly ("HaelpMi
     // Agent", plain ASCII spelling - not "HälpMi") or this silently deletes nothing.
     RunSystemTool('schtasks.exe', '/Delete /TN "HaelpMi Agent" /F', 'Autostart-Aufgabe entfernen');

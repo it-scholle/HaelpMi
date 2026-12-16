@@ -199,6 +199,21 @@ public class InstallerSkriptTests
         Assert.Contains("RunNetsh('advfirewall firewall delete rule name=\"{#ConfigFirewallRule}\"');", schritt);
     }
 
+    /// <summary>Eine laufende Anwendung ohne Firewall-Regel löst ein Abfragefenster aus; die Regeln fallen deshalb erst nach dem Beenden der Programme.</summary>
+    [Fact]
+    public void Deinstallation_LoeschtFirewallRegelnErstNachDemBeendenDerProgramme()
+    {
+        var schritt = Prozedur(Skript("HaelpMiDeinstallation.iss.inc"), "CurUninstallStepChanged");
+        var regeln = schritt.IndexOf("RunNetsh('advfirewall firewall delete rule name=\"{#AgentFirewallRule}\"');", StringComparison.Ordinal);
+        var konfigRegel = schritt.IndexOf("RunNetsh('advfirewall firewall delete rule name=\"{#ConfigFirewallRule}\"');", StringComparison.Ordinal);
+        foreach (var exe in new[] { "MyAgentExeName", "MyConfigExeName", "MyNotifyExeName" })
+        {
+            var kill = schritt.IndexOf($"RunSystemTool('taskkill.exe', '/IM {{#{exe}}} /F'", StringComparison.Ordinal);
+            Assert.True(kill >= 0, $"taskkill für {exe} fehlt.");
+            Assert.True(kill < regeln && kill < konfigRegel, $"taskkill {exe} muss vor dem Löschen der Firewall-Regeln stehen.");
+        }
+    }
+
     /// <summary>Rechte des Programmordners sind sicherheitsrelevant: Fristablauf und Fehlercode dürfen nicht nur still im Log stehen.</summary>
     [Fact]
     public void RunIcacls_MeldetFristablaufUndFehlercodeAlsFehler()
