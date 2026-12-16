@@ -24,7 +24,7 @@ Ein Alarm erreicht Sie nur, wenn Ihr PC bereit ist. Diese Seite zeigt, woran Sie
 3. Der PC ist **nicht gesperrt** (Sperrbildschirm, zum Beispiel nach Windows-Taste + L).
 4. Der PC ist mit dem **Netzwerk des Hauses** verbunden (Kabel steckt oder WLAN ist verbunden).
 
-HälpMi zeigt Ihnen **keine Warnung**, wenn einer dieser Punkte nicht stimmt, und meldet auch keine verpassten Alarme. Prüfen Sie deshalb ab und zu selbst. Prüfen Sie einmal pro Woche und nach jedem Neustart. Sicherheit gibt der **Probealarm**: Rechtsklick auf das HälpMi-Symbol, „HälpMi konfigurieren“, „Selbsttest“. Er geht nur an Ihren PC und zeigt, ob Fenster und Ton da sind (Einzelheiten in der [Kurzanleitung](nutzer-kurzanleitung.md)). Er prüft aber nicht, ob Ihr PC bei den Alarmen der Kollegen eingetragen ist (letzter Fall unten). Dafür brauchen Sie keine besonderen Rechte. Wenn der Probealarm nicht klappt, rufen Sie Ihren Admin an.
+HälpMi zeigt Ihnen **keine Warnung**, wenn einer dieser Punkte nicht stimmt, und meldet auch keine verpassten Alarme. Prüfen Sie deshalb selbst, zum Beispiel einmal pro Woche und nach jedem Neustart. Sicherheit gibt der **Probealarm**: Rechtsklick auf das HälpMi-Symbol, „HälpMi konfigurieren“, „Selbsttest“. Er geht nur an Ihren PC und zeigt, ob Fenster und Ton da sind (Einzelheiten in der [Kurzanleitung](nutzer-kurzanleitung.md)). Er prüft aber nicht, ob Ihr PC bei den Alarmen der Kollegen eingetragen ist (letzter Fall unten). Wenn der Probealarm nicht klappt, rufen Sie Ihren Admin an.
 
 ## Auf einen Blick
 
