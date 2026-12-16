@@ -95,6 +95,7 @@ var
   ExecZaehler: Integer;
   ExecDauerMs: Integer;
   LetzterAufrufAbgelaufen: Boolean;
+  AufProgrammEndeWarten: Boolean;
 
 // Startet ein Programm mit Frist, damit ein hängender Aufruf (Defender, Richtlinien, WMI, Firewall-Dienst) die Installation nie blockiert.
 // Inno kann einen gestarteten Prozess nicht selbst abfragen; deshalb führt cmd.exe das Programm aus und schreibt danach den
@@ -107,7 +108,8 @@ var
 function ExecMitFrist(const Programm, Parameter, Zweck: String; const FristSekunden: Integer;
   var Ausgabe: String; var ResultCode: Integer): Boolean;
 var
-  AusgabeDatei, CodeDatei: String;
+  AusgabeDatei, CodeDatei, CmdZeile, Aufruf: String;
+  Sonderzeichen: Boolean;
   Zeilen: TArrayOfString;
   Start, Jetzt: Cardinal;
   I, Dummy: Integer;
@@ -118,24 +120,35 @@ begin
   Result := False;
   LetzterAufrufAbgelaufen := False;
   ExecZaehler := ExecZaehler + 1;
+  // cmd wartet nur auf Konsolenprogramme; die eigenen Programme (WinExe) brauchen "start /wait", sonst liefe der Code sofort mit 0.
+  if AufProgrammEndeWarten then
+    Aufruf := 'start "" /wait "' + Programm + '"'
+  else
+    Aufruf := '"' + Programm + '"';
+  AufProgrammEndeWarten := False;
   AusgabeDatei := ExpandConstant('{tmp}\exec-') + IntToStr(ExecZaehler) + '.out';
   CodeDatei := ExpandConstant('{tmp}\exec-') + IntToStr(ExecZaehler) + '.rc';
   DeleteFile(AusgabeDatei);
   DeleteFile(CodeDatei);
   ExecDauerMs := 0;
-  // /V:ON wertet "!" und "%" in Pfaden und Parametern aus; dann (z. B. Benutzername mit "!") ohne Frist, wie früher, direkt starten.
-  if (Pos('!', AusgabeDatei + Programm + Parameter) > 0) or (Pos('%', AusgabeDatei + Programm + Parameter) > 0) or (Pos('^', AusgabeDatei + Programm + Parameter) > 0) then
+  // Nur % lässt sich in cmd nicht maskieren (eine Variable gleichen Namens würde eingesetzt): dann direkt ohne Frist starten.
+  if Pos('%', AusgabeDatei + Programm + Parameter) > 0 then
   begin
-    Log(Format('%s: Pfad oder Parameter enthält ! %% oder ^, Start ohne Frist', [Zweck]));
+    Log(Format('WARNUNG: %s: Pfad oder Parameter enthält %%, Start ohne Frist', [Zweck]));
     Result := Exec(Programm, Parameter, ExpandConstant('{sys}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Exit;
   end;
+  // /V:ON wertet "!" aus und "^" ist Escape-Zeichen; bei diesen Zeichen läuft cmd ohne verzögerte Erweiterung, den
+  // Rückgabecode liefert dann "call echo %^ERRORLEVEL%". Pfade stehen in Anführungszeichen, dort ist "^" wörtlich.
+  Sonderzeichen := (Pos('!', AusgabeDatei + Programm + Parameter) > 0) or (Pos('^', AusgabeDatei + Programm + Parameter) > 0);
   // Der Eintrag vor dem Start zeigt im Setup-Log, wo ein Lauf stehen geblieben ist, auch wenn kein Fristablauf mehr folgt.
   Log(Format('%s: gestartet (Frist %d s)', [Zweck, FristSekunden]));
   // Arbeitsverzeichnis {sys}: cmd sucht nackte Programmnamen zuerst dort und nicht im (oft beschreibbaren) Ordner des Setups.
-  if not Exec(ExpandConstant('{sys}\cmd.exe'),
-    '/S /V:ON /C ""' + Programm + '" ' + Parameter + ' > "' + AusgabeDatei + '" 2>&1 & echo !ERRORLEVEL!> "' + CodeDatei + '""',
-    ExpandConstant('{sys}'), SW_HIDE, ewNoWait, Dummy) then
+  if Sonderzeichen then
+    CmdZeile := '/S /V:OFF /C "' + Aufruf + ' ' + Parameter + ' > "' + AusgabeDatei + '" 2>&1 & call echo %^ERRORLEVEL%> "' + CodeDatei + '""'
+  else
+    CmdZeile := '/S /V:ON /C "' + Aufruf + ' ' + Parameter + ' > "' + AusgabeDatei + '" 2>&1 & echo !ERRORLEVEL!> "' + CodeDatei + '""';
+  if not Exec(ExpandConstant('{sys}\cmd.exe'), CmdZeile, ExpandConstant('{sys}'), SW_HIDE, ewNoWait, Dummy) then
   begin
     Log(Format('%s: nicht gestartet: %s', [Zweck, SysErrorMessage(Dummy)]));
     Exit;
@@ -180,6 +193,14 @@ begin
     LetzterAufrufAbgelaufen := True;
     Log(Format('WARNUNG: %s: nach %d s nicht fertig, wird abandoniert (Prozess läuft weiter, wird nicht beendet)', [Zweck, FristSekunden]));
   end;
+end;
+
+// Wie ExecMitFrist für ein eigenes Programm ohne Konsole (HaelpMi.Agent.exe): wartet auf dessen Ende und liefert den Rückgabecode.
+function ExecProgrammMitFrist(const Programm, Parameter, Zweck: String; const FristSekunden: Integer;
+  var Ausgabe: String; var ResultCode: Integer): Boolean;
+begin
+  AufProgrammEndeWarten := True;
+  Result := ExecMitFrist(Programm, Parameter, Zweck, FristSekunden, Ausgabe, ResultCode);
 end;
 
 // Für einen PowerShell-String in einfachen Anführungszeichen (z. B. /DIR mit Apostroph im Pfad).
@@ -313,7 +334,11 @@ begin
     RunNetsh(ExpandConstant('advfirewall firewall add rule name="{#ConfigFirewallRule}" dir=in action=allow profile=any program="{app}\{#MyConfigExeName}"'));
 end;
 
-// Die Frist ist großzügig, weil icacls den ganzen Programmordner durchläuft; bei Fristablauf steht ResultCode -1 (WARNUNG) im Setup-Log.
+// Fristablauf oder ein Rückgabecode <> 0 (auch bei /reset) gilt als Fehler: Die Rechte des Programmordners sind sicherheitsrelevant.
+// Die Frist ist großzügig, weil icacls den ganzen Programmordner durchläuft.
+var
+  OrdnerrechteFehler: Boolean;
+
 procedure RunIcacls(const Parameter: String);
 var
   Ausgabe: String;
@@ -322,6 +347,11 @@ begin
   if not ExecMitFrist(ExpandConstant('{sys}\icacls.exe'), '"' + ExpandConstant('{app}') + '" ' + Parameter + ' /T /L /Q', 'icacls ' + Parameter, 120, Ausgabe, ResultCode) then
     ResultCode := -1;
   Log(Format('icacls %s -> Rückgabecode %d', [Parameter, ResultCode]));
+  if ResultCode <> 0 then
+  begin
+    OrdnerrechteFehler := True;
+    Log(Format('FEHLER: icacls %s ist fehlgeschlagen oder nicht fertig geworden; die Rechte des Programmordners sind nicht gesichert', [Parameter]));
+  end;
 end;
 
 // Je nach Richtlinie gehören neue Dateien dem installierenden Administrator persönlich. Zuerst der Besitzer: Aus ihm

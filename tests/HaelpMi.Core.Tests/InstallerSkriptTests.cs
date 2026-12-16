@@ -135,7 +135,7 @@ public class InstallerSkriptTests
 
     /// <summary>
     /// Ein Hilfsprogramm ohne Frist kann die Installation beliebig lange blockieren (Fehlerbild: „Installation wird beendet“ minutenlang).
-    /// Nur eigene Programme (Agent) und der Rückfall in ExecMitFrist (Pfad mit ! % ^) werden noch ohne Frist gestartet; alles andere läuft über ExecMitFrist.
+    /// Nur der Rückfall in ExecMitFrist (Pfad mit %) wird noch ohne Frist gestartet; alles andere, auch die eigenen Programme, läuft über ExecMitFrist bzw. ExecProgrammMitFrist.
     /// </summary>
     [Fact]
     public void HilfsaufrufeDesInstallers_HabenEineFrist()
@@ -148,7 +148,6 @@ public class InstallerSkriptTests
             {
                 var code = OhneKommentar(zeilen[i]);
                 if (Regex.IsMatch(code, @"(?<![\w.])Exec\s*\(") && code.Contains("ewWaitUntilTerminated", StringComparison.Ordinal)
-                    && !code.Contains("{#MyAgentExeName}", StringComparison.Ordinal)
                     && !code.Contains("Exec(Programm, Parameter,", StringComparison.Ordinal))
                 {
                     ohneFrist.Add($"{Path.GetFileName(datei)}:{i + 1}: {zeilen[i].Trim()}");
@@ -175,6 +174,65 @@ public class InstallerSkriptTests
         Assert.DoesNotContain("Runden", prozedur);
         Assert.Single(Regex.Matches(prozedur, @"ewNoWait"));
         Assert.Single(Regex.Matches(prozedur, @"(?<![\w.])Exec\s*\(\s*ExpandConstant\('\{sys\}\\cmd\.exe'\)"));
+    }
+
+    [Fact]
+    public void EigeneAgentAufrufe_LaufenMitFristUndWartenAufDasProgrammende()
+    {
+        var ausweise = Skript("HaelpMiAusweise.iss.inc");
+        var deinstallation = Skript("HaelpMiDeinstallation.iss.inc");
+        Assert.Contains("ExecProgrammMitFrist(ExpandConstant('{app}\\{#MyAgentExeName}'), Parameter, 'Ausweise einrichten'", ausweise);
+        Assert.Contains("ExecProgrammMitFrist(ExpandConstant('{app}\\{#MyAgentExeName}'), '--schluessel-entfernen'", deinstallation);
+        Assert.Contains("ExecProgrammMitFrist(ExpandConstant('{app}\\{#MyAgentExeName}'), '--notify-uninstall'", deinstallation);
+        var wartend = Prozedur(InnoCode(), "ExecMitFrist", "function");
+        Assert.Contains("start \"\" /wait", wartend);
+    }
+
+    [Fact]
+    public void Deinstallation_LoeschtFirewallRegelnMitFrist_NichtPerUninstallRun()
+    {
+        var datei = File.ReadAllText(Path.Combine(InstallerOrdner, "HaelpMiDeinstallation.iss.inc"));
+        Assert.DoesNotContain("[UninstallRun]\n", datei.Replace("\r\n", "\n"), StringComparison.Ordinal);
+        Assert.DoesNotContain("netsh.exe\";", datei, StringComparison.Ordinal);
+        var schritt = Prozedur(Skript("HaelpMiDeinstallation.iss.inc"), "CurUninstallStepChanged");
+        Assert.Contains("RunNetsh('advfirewall firewall delete rule name=\"{#AgentFirewallRule}\"');", schritt);
+        Assert.Contains("RunNetsh('advfirewall firewall delete rule name=\"{#ConfigFirewallRule}\"');", schritt);
+    }
+
+    /// <summary>Eine laufende Anwendung ohne Firewall-Regel löst ein Abfragefenster aus; die Regeln fallen deshalb erst nach dem Beenden der Programme.</summary>
+    [Fact]
+    public void Deinstallation_LoeschtFirewallRegelnErstNachDemBeendenDerProgramme()
+    {
+        var schritt = Prozedur(Skript("HaelpMiDeinstallation.iss.inc"), "CurUninstallStepChanged");
+        var regeln = schritt.IndexOf("RunNetsh('advfirewall firewall delete rule name=\"{#AgentFirewallRule}\"');", StringComparison.Ordinal);
+        var konfigRegel = schritt.IndexOf("RunNetsh('advfirewall firewall delete rule name=\"{#ConfigFirewallRule}\"');", StringComparison.Ordinal);
+        foreach (var exe in new[] { "MyAgentExeName", "MyConfigExeName", "MyNotifyExeName" })
+        {
+            var kill = schritt.IndexOf($"RunSystemTool('taskkill.exe', '/IM {{#{exe}}} /F'", StringComparison.Ordinal);
+            Assert.True(kill >= 0, $"taskkill für {exe} fehlt.");
+            Assert.True(kill < regeln && kill < konfigRegel, $"taskkill {exe} muss vor dem Löschen der Firewall-Regeln stehen.");
+        }
+    }
+
+    /// <summary>Rechte des Programmordners sind sicherheitsrelevant: Fristablauf und Fehlercode dürfen nicht nur still im Log stehen.</summary>
+    [Fact]
+    public void RunIcacls_MeldetFristablaufUndFehlercodeAlsFehler()
+    {
+        var prozedur = Prozedur(InnoCode(), "RunIcacls");
+        Assert.Contains("if ResultCode <> 0 then", prozedur);
+        Assert.Contains("OrdnerrechteFehler := True;", prozedur);
+        Assert.Contains("FEHLER:", prozedur);
+    }
+
+    /// <summary>! und ^ im Temp-Pfad (z. B. Benutzername) laufen ohne verzögerte Erweiterung, aber weiter mit Frist; nur % bleibt ohne Frist.</summary>
+    [Fact]
+    public void ExecMitFrist_SonderzeichenImPfad_BehaeltFristAusserBeiProzent()
+    {
+        var prozedur = Prozedur(InnoCode(), "ExecMitFrist", "function");
+        Assert.Contains("/V:OFF", prozedur);
+        Assert.Contains("call echo %^ERRORLEVEL%", prozedur);
+        Assert.Contains("if Pos('%', AusgabeDatei + Programm + Parameter) > 0 then", prozedur);
+        Assert.DoesNotContain("Pos('!', AusgabeDatei + Programm + Parameter) > 0 then", prozedur);
     }
 
     /// <summary>

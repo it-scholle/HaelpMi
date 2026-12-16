@@ -25,15 +25,15 @@
   (0 = Regeln gelöscht, 1 = keine vorhanden) und die Dauer. Per GPO verteilte Regeln, Regeln für andere Programme und
   ausgehende Regeln bleiben unberührt (Prüfung: `Get-NetFirewallRule -Action Block -ErrorAction SilentlyContinue`).
   Der Installer startet dafür keine PowerShell mehr; die Dauer hängt nicht mehr von WMI ab (vorher gelegentlich Minuten bis
-  zum Hänger bei „Installation wird beendet“). Jeder Hilfsaufruf des Installers außer den eigenen Programmen (netsh, sc, schtasks, icacls, taskkill, tasklist)
-  hat eine Frist (30 bis 120 s); danach steht eine WARNUNG im Setup-Log und die Installation läuft weiter. Ein Aufruf, der die Frist
+  zum Hänger bei „Installation wird beendet“). Jeder Hilfsaufruf des Installers (netsh, sc, schtasks, icacls, taskkill, tasklist) und jeder Aufruf des eigenen Agents (Ausweise einrichten, Schlüssel entfernen, Deinstallation melden)
+  hat eine Frist (30 bis 120 s); die Firewall-Regeln löscht die Deinstallation ebenfalls mit Frist (kein `[UninstallRun]`-Eintrag mehr). Nur ein `%` im Temp-Pfad lässt den Aufruf ohne Frist laufen (Setup-Log-WARNUNG); `!` und `^` sind abgedeckt; danach steht eine WARNUNG im Setup-Log und die Installation läuft weiter. Ein Aufruf, der die Frist
   überschreitet, wird nicht beendet (ein in RPC/Firewall-Dienst hängender Prozess lässt sich nicht beenden), sondern abandoniert.
   Antwortet die Windows-Firewall nicht (erster netsh-Aufruf läuft in die Frist), überspringt der Installer alle weiteren
   Firewall-Aufrufe, endet mit Code 0 und schreibt „WARNUNG: Windows-Firewall antwortet nicht; Regeln wurden nicht angelegt/aufgeräumt …“
   ins Setup-Log (bei sichtbarer Installation zusätzlich auf die Abschlussseite). Abhilfe: Dienst „Windows-Firewall“ (MpsSvc) und
   „Basisfiltermodul“ (BFE) prüfen, dann den Installer erneut ausführen (Reparatur); er legt die Regeln an. Das Überspringen ist bewusst
   fail-open: Fehlt die Allow-Regel, fragt Windows beim ersten Start selbst oder Alarme kommen nicht an. Die Prüfung des vorhandenen Programmordners, Ausweise
-  und Schlüssel bleiben fail-closed; ein icacls, das die Frist überschreitet, wird nur protokolliert und nicht mehr beendet (es kann dann
+  und Schlüssel bleiben fail-closed; ein icacls, das die Frist überschreitet oder einen Fehlercode liefert, steht als FEHLER im Setup-Log (die Installation läuft bisher weiter, offen: Abbruch) und wird nicht beendet (es kann dann
   parallel zum nächsten icacls laufen). Bei Update/Reparatur kann auch eine vorher vorhandene Allow-Regel fehlen, wenn netsh erst beim
   Löschen/Anlegen hängt; der Reparaturlauf stellt sie wieder her. Hinweis: Weder Agent noch Dashboard melden bisher „Firewall-Regel fehlt“.
   Wer die Firewall per GPO verwaltet und lokale Regeln nicht zulässt, gibt die beiden Programme
@@ -114,7 +114,7 @@ Programm-Updates sind davon unabhängig durch den Schlüssel des Anbieters und d
 | `crash.log` (Agent, Config, UI) | `%ProgramData%\HaelpMi\` | unbehandelte Ausnahmen (Typ, Meldung, Stacktrace), nie Alarmtext |
 | `audit.log` | wie `crash.log` | Ereignis-Metadaten (wer hat was wann ausgelöst/empfangen), nie Alarmtext |
 | Dienst-Logs `service.log`, `audit.log`, `installer.log` | `C:\Program Files\HaelpMi-Update\` | Update-Dienst und Helfer: Ablauf, Ablehnungen mit Grund (auch abgelehnte Signatur), Installer-Protokoll; `audit.log` mit Hash-Kette. Keine Paketinhalte, kein Schlüsselmaterial |
-| Startspur `agent-start.log` | `%ProgramData%\HaelpMi\` | Agent: eine Zeile je Start (Zeitpunkt, Prozess, Sitzung, ob Update-Einmalwert), bei zweiter Instanz die laufenden Agents, beim Ende der Exit-Code; entsteht vor dem Betriebs-Log, wächst höchstens bis 1 MB, keine Argumente, keine Werte |
+| Startspur `agent-start.log` | `%ProgramData%\HaelpMi\` | Agent: eine Zeile je Start (Zeitpunkt, Prozess, Sitzung, ob Update-Einmalwert), bei zweiter Instanz die laufenden Agents, beim Ende der Exit-Code; entsteht vor dem Betriebs-Log, wächst höchstens bis 1 MB, keine Argumente, keine Werte; geschrieben wird nur in eine Datei mit genau einem Verzeichniseintrag (kein Hardlink) und ohne Symlink-Umleitung |
 | Helfer-Spur `agent-start-helper.log` | `C:\Program Files\HaelpMi-Update\` | Update-Helfer: gestarteter Agent, Überleben in den ersten 3 s, Neustart, laufende Agents |
 | `crash.log` (Install-Creator) | `%LocalAppData%\HaelpMi-InstallCreator\` | unbehandelte Ausnahmen des Entwickler-Tools |
 
