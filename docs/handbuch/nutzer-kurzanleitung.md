@@ -6,7 +6,7 @@ reihenfolge: 10
 zielgruppe: nutzer
 ab_version: 1.0.0
 schlagworte: [alarm, auslösen, empfangen, hotkey, tastenkürzel, bin unterwegs, symbol, selbsttest, lizenz]
-siehe_auch: [nutzer-update-hinweis]
+siehe_auch: [nutzer-kein-alarm, nutzer-update-hinweis]
 ---
 
 # Kurzanleitung für Mitarbeiter
