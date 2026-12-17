@@ -76,6 +76,7 @@ public sealed class InnoSetupLaderTests : IDisposable
         var lader = Lader((_, _, _) => throw new InvalidOperationException("darf nicht laden"));
         Directory.CreateDirectory(lader.ZielOrdner(Version));
         await File.WriteAllTextAsync(lader.IsccPfad(Version), "x");
+        await File.WriteAllTextAsync(Path.Combine(lader.ZielOrdner(Version), ".haelpmi-geladen"), "x");
 
         var e = await lader.BereitstellenAsync(Version, _log.Add);
 
@@ -94,6 +95,53 @@ public sealed class InnoSetupLaderTests : IDisposable
 
         Assert.Null(e.IsccPfad);
         Assert.Equal("bleibt", await File.ReadAllTextAsync(fremd));
+    }
+
+    private static InnoSetupLader.Quelle TestQuelle() => new(Version, "x.exe", "https://example.invalid/x.exe", Convert.ToHexString(SHA256.HashData(Inhalt)));
+
+    [Fact]
+    public async Task Erfolg_startet_mit_festen_Argumenten_und_legt_Marker_an()
+    {
+        IReadOnlyList<string>? args = null;
+        var lader = new InnoSetupLader(_wurzel,
+            (_, ziel, _) => File.WriteAllBytesAsync(ziel, Inhalt),
+            (_, a, _) =>
+            {
+                args = a;
+                Directory.CreateDirectory(Path.Combine(_wurzel, Version));
+                File.WriteAllText(Path.Combine(_wurzel, Version, "ISCC.exe"), "x");
+                return Task.FromResult(0);
+            },
+            [TestQuelle()]);
+
+        var e = await lader.BereitstellenAsync(Version, _log.Add);
+
+        Assert.Equal(lader.IsccPfad(Version), e.IsccPfad);
+        Assert.Contains("/CURRENTUSER", args!);
+        Assert.Contains("/VERYSILENT", args!);
+        Assert.Contains($"/DIR={lader.ZielOrdner(Version)}", args!);
+        Assert.True(File.Exists(Path.Combine(lader.ZielOrdner(Version), ".haelpmi-geladen")));
+        Assert.Contains(_log, l => l.Contains("installiert"));
+        Assert.Empty(Directory.GetFiles(_wurzel));
+    }
+
+    [Fact]
+    public async Task Fehlgeschlagene_Installation_raeumt_Zielordner_auf()
+    {
+        var lader = new InnoSetupLader(_wurzel,
+            (_, ziel, _) => File.WriteAllBytesAsync(ziel, Inhalt),
+            (_, _, _) =>
+            {
+                Directory.CreateDirectory(Path.Combine(_wurzel, Version));
+                File.WriteAllText(Path.Combine(_wurzel, Version, "ISCC.exe"), "x");
+                return Task.FromResult(2);
+            },
+            [TestQuelle()]);
+
+        var e = await lader.BereitstellenAsync(Version, _log.Add);
+
+        Assert.Null(e.IsccPfad);
+        Assert.False(Directory.Exists(lader.ZielOrdner(Version)));
     }
 
     [Fact]

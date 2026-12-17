@@ -35,8 +35,8 @@ nicht nur Code gelesen) - was unten steht, ist tatsächlich geprüft, nicht nur 
    (github.com/jrsoftware/issrc, verlinkt von <https://jrsoftware.org/isdl.php>), prüft die fest hinterlegte
    SHA-256-Prüfsumme und installiert sie ohne Adminrechte nach `%LocalAppData%\HaelpMi-InstallCreator\inno\7.1.1`.
    Eine vorhandene Inno-Setup-Installation bleibt unberührt. Schlägt das Laden fehl (offline, Prüfsumme falsch), bricht der Bau mit
-   einer Meldung im Protokoll ab; dann Inno Setup 7.1.1 von Hand installieren. Ist nur die Version einer
-   vorhandenen Installation nicht lesbar, warnt er und baut weiter (direkter ISCC-Aufruf prüft nichts). Andere Versionen
+   einer Meldung im Protokoll ab; dann Inno Setup 7.1.1 von Hand installieren. Lässt sich die Version einer
+   vorhandenen Installation nicht lesen, versucht er zuerst das Laden; scheitert das, warnt er und baut mit der vorhandenen weiter (direkter ISCC-Aufruf prüft nichts). Andere Versionen
    können Installer erzeugen, die abstürzen (Access violation). Der alte Stand 0.46.x braucht 7.0.2 und prüft/lädt nichts.
    Die Versions- und Prüfsummenliste steht in `InnoSetupLader.cs`.
 3. Kompletten Inhalt deiner Inno-Setup-Installation (nicht nur `ISCC.exe` - welche
