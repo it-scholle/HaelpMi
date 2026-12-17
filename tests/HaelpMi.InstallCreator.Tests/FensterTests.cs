@@ -42,4 +42,21 @@ public class FensterTests
             Assert.NotNull(new ImportFenster(rechner.Speicher).Inhalt.Content);
         });
     }
+
+    [Fact]
+    public async Task Hauptfenster_IstGroessenveraenderbarMitMindestgroesse()
+    {
+        var rechner = await TestRechner.AnmeldenAsync(new TresorServer());
+
+        StaFact.Run(() =>
+        {
+            var fenster = new MainWindow(rechner.Speicher, TresorServer.Adresse);
+            var import = new ImportFenster(rechner.Speicher);
+
+            Assert.Equal(ResizeMode.CanResize, fenster.ResizeMode);
+            Assert.True(fenster.MinWidth > 0 && fenster.MinHeight > 0);
+            Assert.True(fenster.Height <= SystemParameters.WorkArea.Height);
+            Assert.Equal(ResizeMode.CanResize, import.ResizeMode);
+        });
+    }
 }

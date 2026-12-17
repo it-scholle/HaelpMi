@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:HaelpMi.InstallCreator.Controls"
         Title="HälpMi Install-Creator"
-        Width="1000" Height="680"
-        ResizeMode="NoResize"
+        Width="1000" Height="680" MinWidth="720" MinHeight="400"
+        ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen">
     <!-- Breitbild statt Hochformat (Nutzerwunsch 06.08.2026): links wie bisher Kundenname/
          Checkbox/Passwort, rechts auf voller Fensterhöhe das Protokoll. Vorher stand das Log
@@ -29,7 +29,8 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <StackPanel Grid.Column="0">
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,12,0">
             <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                 <Image Source="Assets/haelpmi_icon.ico" Width="36" Height="36" Margin="0,0,12,0" />
                 <StackPanel VerticalAlignment="Center">
@@ -99,6 +100,7 @@
                 </StackPanel>
             </Border>
         </StackPanel>
+        </ScrollViewer>
 
         <DockPanel Grid.Column="2">
             <TextBlock DockPanel.Dock="Top" Text="Protokoll" FontWeight="SemiBold" Margin="0,0,0,6" />
@@ -112,7 +114,7 @@
              dieselbe volle Höhe wie die dortige StackPanel-Zelle ein, VerticalAlignment=Bottom
              kombiniert mit dem HorizontalAlignment=Right aus VersionWatermarkStyle setzt den
              Text damit in die untere rechte Ecke der linken Spalte. -->
-        <TextBlock x:Name="VersionText" Grid.Column="0" VerticalAlignment="Bottom" Style="{StaticResource VersionWatermarkStyle}" />
+        <TextBlock x:Name="VersionText" Grid.Column="0" VerticalAlignment="Bottom" IsHitTestVisible="False" Style="{StaticResource VersionWatermarkStyle}" />
     </Grid>
     </TabItem>
 
@@ -215,6 +217,7 @@
     </TabItem>
 
     <TabItem Header="Kundendaten">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="24" MaxWidth="640" HorizontalAlignment="Left">
         <TextBlock Text="Kundendaten in Vaultwarden" FontSize="16" FontWeight="Bold" Margin="0,0,0,4" />
         <TextBlock x:Name="TresorServerText" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,0,0,16" />
@@ -238,6 +241,7 @@
                        Text="Auf diesem Rechner liegen noch alte Dateien mit Kundendaten und privaten Schlüsseln im Klartext. Bitte übernehmen und danach löschen." />
         </StackPanel>
     </StackPanel>
+    </ScrollViewer>
     </TabItem>
     </TabControl>
 </Window>
