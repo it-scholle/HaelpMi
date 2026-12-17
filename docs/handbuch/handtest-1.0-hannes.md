@@ -18,7 +18,7 @@ Begriffe:
 - **Test-Installer**: Häkchen im Creator; der Installer trägt dann eine Test-Kennzeichnung und eine eigene Test-Kundennummer. Er verhält sich sonst wie ein Kunden-Installer. **Kundennummer** ist die Nummer, die Sie im Creator sehen; die interne Kundengruppe (lange Kennung) gehört dazu und wird automatisch vergeben, Sie müssen sie nie eintragen.
 - **Räume**: A heißt Raum „Empfang“ (Nr. 1), B „Bürgerbüro 1“ (Nr. 2), C „Besprechung“ (Nr. 3). Der Installer fragt beim Einrichten nach Raumbezeichnung und Raumnummer: so eintragen.
 - **Projektleitung melden**: Sie melden Funde in Ihrem Protokoll an Hannes bzw. der Projektleitung, die Sie beauftragt hat (nicht von den VMs aus).
-- **A** ist der Verwaltungs-PC (VM 9110, Adresse 10.10.30.110). **B** und **C** sind normale Arbeitsplätze (VM 9111 mit 10.10.30.111, VM 9112 mit 10.10.30.112). Anmeldung an allen dreien als `hmadmin`.
+- **A** ist der Verwaltungs-PC (VM 9110, Adresse 10.10.30.110). **B** und **C** sind normale Arbeitsplätze (VM 9111 mit 10.10.30.111, VM 9112 mit 10.10.30.112). Anmeldung an allen dreien als `hmadmin` oder als `hmtest`.
 - **Creator 0.46.1** und **Creator 1.0**: die zwei Pakete des Install-Creators (je eine ZIP-Datei im Ordner Downloads). Mit dem Creator bauen Sie die Installer.
 - **Dashboard**: das Verwaltungsfenster auf A (Startmenü „HälpMi Konfiguration“, dann „Admin-Dashboard öffnen“).
 - **Alarm** heißt hier eine Übung. Auslösen mit dem Tastenkürzel des Profils; nachsehen im Tray-Symbol (rechte Maustaste, „HälpMi konfigurieren“, „Meine Alarme“, Spalte „Tastenkürzel“).
@@ -46,7 +46,7 @@ Der Install-Creator baut die Installer selbst aus dem mitgelieferten Quellcode. 
 ## Vorher
 
 - [ ] Alle drei VMs laufen (Windows 11, aktueller Stand; auf A zusätzlich die drei Voraussetzungen, sonst nichts installiert). Anmeldung an der Proxmox-Konsole als `hmadmin` (Adresse der Proxmox-Oberfläche und Passwort stehen in der Übergabe-Nachricht der Projektleitung, die Sie zusammen mit dieser Checkliste bekommen).
-- [ ] Im Ordner `C:\Users\hmadmin\Downloads` liegen auf A, B und C die beiden Creator-Pakete `HaelpMi-InstallCreator-0.46.1.zip` und `HaelpMi-InstallCreator-1.0.0.zip`; auf A zusätzlich der Quellstand `HaelpMi-InstallCreator-1.0.1.zip`.
+- [ ] Im Ordner Downloads (`C:\Users\hmadmin\Downloads` und `C:\Users\hmtest\Downloads`, die Pakete liegen in beiden Profilen) liegen auf A, B und C die beiden Creator-Pakete `HaelpMi-InstallCreator-0.46.1.zip` und `HaelpMi-InstallCreator-1.0.0.zip`; auf A zusätzlich der Quellstand `HaelpMi-InstallCreator-1.0.1.zip`.
 - [ ] Prüfsummen: in PowerShell `Get-FileHash -Algorithm SHA256 <Datei>` im Ordner Downloads; die Werte müssen mit diesen übereinstimmen (Stand 15.12.2026). Wenn nicht: nicht starten, melden.
   - `HaelpMi-InstallCreator-0.46.1.zip`: `b1db0dd5ded357ef0eb80f23a987d7cbf5bf036aab9459a570929cf1f66034f3`
   - `HaelpMi-InstallCreator-1.0.0.zip`: `c606cb89bc686be839287b4e4efe115d4bec9d090087772c9e4c86135487836b`
