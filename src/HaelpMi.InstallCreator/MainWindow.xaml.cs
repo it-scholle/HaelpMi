@@ -327,9 +327,22 @@ public partial class MainWindow : Window
         var isccPath = FindIscc();
         if (isccPath is null)
         {
-            Log("Fehler: ISCC.exe (Inno Setup 6 Compiler) wurde nicht gefunden. " +
+            Log("Fehler: ISCC.exe (Inno Setup Compiler) wurde nicht gefunden. " +
                 "Bitte Inno Setup installieren oder ISCC.exe zum PATH hinzufügen.");
             return;
+        }
+
+        var innoVersion = InnoVersionPruefung.VersionLesen(isccPath);
+        var innoErgebnis = InnoVersionPruefung.Pruefen(innoVersion);
+        Log($"Inno Setup: {innoVersion ?? "unbekannt"} ({isccPath})");
+        if (innoErgebnis == InnoVersionPruefung.Ergebnis.NichtGetestet)
+        {
+            Log("Fehler: " + InnoVersionPruefung.Meldung(innoVersion));
+            return;
+        }
+        if (innoErgebnis == InnoVersionPruefung.Ergebnis.Unbekannt)
+        {
+            Log("Achtung: " + InnoVersionPruefung.Meldung(innoVersion));
         }
 
         var userScriptPath = Path.Combine(installerDir, "HaelpMi.iss");

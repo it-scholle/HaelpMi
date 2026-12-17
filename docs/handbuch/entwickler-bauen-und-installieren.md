@@ -30,8 +30,11 @@ nicht nur Code gelesen) - was unten steht, ist tatsächlich geprüft, nicht nur 
 ## Einmalige Einrichtung (nur auf deinem eigenen Rechner, nicht beim Kunden)
 
 1. [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-2. Inno Setup (aktuell Version 7, 6 geht laut Hersteller auch) von
-   <https://jrsoftware.org/isdl.php> - kostenlos, normal installieren.
+2. Inno Setup in genau der getesteten Version **7.1.1** (Stand 1.0) von
+   <https://jrsoftware.org/isdl.php> - normal installieren. Der Install-Creator liest die Version vor dem Bau
+   und bricht bei jeder anderen ab; andere Versionen erzeugen unter Umständen Installer, die abstürzen
+   (Access violation). Der alte Stand 0.46.x braucht 7.0.2. Die Liste der getesteten Versionen steht in
+   `InnoVersionPruefung.cs`.
 3. Kompletten Inhalt deiner Inno-Setup-Installation (nicht nur `ISCC.exe` - welche
    Begleitdateien der Compiler exakt braucht, lässt sich nicht zuverlässig eingrenzen,
    daher lieber alles) hierher kopieren:
@@ -166,7 +169,7 @@ In der App:
    **das** ist die eine Datei für den Sysadmin.
 4. Links erscheint das Passwort für genau diesen Installer. Jetzt kopieren und auf getrenntem Weg
    weitergeben (z. B. am Telefon). Es wird nirgends gespeichert; geht es verloren, den Installer neu
-   bauen. Nötig ist Inno Setup 6.7 oder neuer.
+   bauen. Nötig ist die getestete Inno-Setup-Version 7.1.1.
 
 Das Protokollfenster zeigt die verwendete Kunden-Gruppen-ID (nie das Passwort - das landet
 absichtlich nirgends, auch nicht im Log).
