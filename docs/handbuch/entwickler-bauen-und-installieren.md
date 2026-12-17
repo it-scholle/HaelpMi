@@ -32,7 +32,7 @@ nicht nur Code gelesen) - was unten steht, ist tatsächlich geprüft, nicht nur 
 1. [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 2. Inno Setup in genau der getesteten Version **7.1.1** (Stand 1.0) von
    <https://jrsoftware.org/isdl.php> - normal installieren. Der Install-Creator liest die Version vor dem Bau
-   und bricht bei jeder anderen ab; andere Versionen erzeugen unter Umständen Installer, die abstürzen
+   und bricht bei jeder anderen lesbaren Version ab (ist die Version nicht lesbar, warnt er nur; direkter ISCC-Aufruf prüft nichts); andere Versionen erzeugen unter Umständen Installer, die abstürzen
    (Access violation). Der alte Stand 0.46.x braucht 7.0.2. Die Liste der getesteten Versionen steht in
    `InnoVersionPruefung.cs`.
 3. Kompletten Inhalt deiner Inno-Setup-Installation (nicht nur `ISCC.exe` - welche
