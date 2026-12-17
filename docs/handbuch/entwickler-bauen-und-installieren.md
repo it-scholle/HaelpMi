@@ -30,11 +30,15 @@ nicht nur Code gelesen) - was unten steht, ist tatsächlich geprüft, nicht nur 
 ## Einmalige Einrichtung (nur auf deinem eigenen Rechner, nicht beim Kunden)
 
 1. [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-2. Inno Setup in genau der getesteten Version **7.1.1** (Stand 1.0) von
-   <https://jrsoftware.org/isdl.php> - normal installieren. Der Install-Creator liest die Version vor dem Bau
-   und bricht bei jeder anderen lesbaren Version ab (ist die Version nicht lesbar, warnt er nur; direkter ISCC-Aufruf prüft nichts); andere Versionen erzeugen unter Umständen Installer, die abstürzen
-   (Access violation). Der alte Stand 0.46.x braucht 7.0.2. Die Liste der getesteten Versionen steht in
-   `InnoVersionPruefung.cs`.
+2. Inno Setup: nichts zu tun. Der Install-Creator braucht genau die getestete Version **7.1.1** (Stand 1.0). Findet er
+   keine solche Installation, lädt er sie beim ersten Bau selbst von der Hersteller-Quelle
+   (github.com/jrsoftware/issrc, verlinkt von <https://jrsoftware.org/isdl.php>), prüft die fest hinterlegte
+   SHA-256-Prüfsumme und installiert sie ohne Adminrechte nach `%LocalAppData%\HaelpMi-InstallCreator\inno\7.1.1`.
+   Eine vorhandene Inno-Setup-Installation bleibt unberührt. Schlägt das Laden fehl (offline, Prüfsumme falsch), bricht der Bau mit
+   einer Meldung im Protokoll ab; dann Inno Setup 7.1.1 von Hand installieren. Ist nur die Version einer
+   vorhandenen Installation nicht lesbar, warnt er und baut weiter (direkter ISCC-Aufruf prüft nichts). Andere Versionen
+   können Installer erzeugen, die abstürzen (Access violation). Der alte Stand 0.46.x braucht 7.0.2 und prüft/lädt nichts.
+   Die Versions- und Prüfsummenliste steht in `InnoSetupLader.cs`.
 3. Kompletten Inhalt deiner Inno-Setup-Installation (nicht nur `ISCC.exe` - welche
    Begleitdateien der Compiler exakt braucht, lässt sich nicht zuverlässig eingrenzen,
    daher lieber alles) hierher kopieren:
@@ -169,7 +173,7 @@ In der App:
    **das** ist die eine Datei für den Sysadmin.
 4. Links erscheint das Passwort für genau diesen Installer. Jetzt kopieren und auf getrenntem Weg
    weitergeben (z. B. am Telefon). Es wird nirgends gespeichert; geht es verloren, den Installer neu
-   bauen. Nötig ist die getestete Inno-Setup-Version 7.1.1.
+   bauen. Nötig ist die getestete Inno-Setup-Version 7.1.1 (der Creator lädt sie bei Bedarf selbst).
 
 Das Protokollfenster zeigt die verwendete Kunden-Gruppen-ID (nie das Passwort - das landet
 absichtlich nirgends, auch nicht im Log).

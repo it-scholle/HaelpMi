@@ -14,7 +14,7 @@ using HaelpMi.InstallCreator.Licensing;
 namespace HaelpMi.InstallCreator;
 
 /// <summary>
-/// Ruft ISCC.exe (Inno Setup 6) für HaelpMi-Admin.iss auf. Baut absichtlich AUSSCHLIESSLICH
+/// Ruft ISCC.exe (Inno Setup) für HaelpMi-Admin.iss auf. Baut absichtlich AUSSCHLIESSLICH
 /// den Admin-Installer (Nutzerwunsch) - der bringt einen Bausatz (Skripte + Nutzlast +
 /// einen mitgelieferten Inno-Setup-Compiler) mit hinein, aus dem das Admin-Dashboard beim
 /// Kunden später selbst, beliebig oft, einen passenden User-Installer exportiert (siehe
@@ -324,25 +324,10 @@ public partial class MainWindow : Window
 
         var installerDir = FindInstallerDirectory();
 
-        var isccPath = FindIscc();
+        var isccPath = await InnoBereitstellenAsync();
         if (isccPath is null)
         {
-            Log("Fehler: ISCC.exe (Inno Setup Compiler) wurde nicht gefunden. " +
-                "Bitte Inno Setup installieren oder ISCC.exe zum PATH hinzufügen.");
             return;
-        }
-
-        var innoVersion = InnoVersionPruefung.VersionLesen(isccPath);
-        var innoErgebnis = InnoVersionPruefung.Pruefen(innoVersion);
-        Log($"Inno Setup: {innoVersion ?? "unbekannt"} ({isccPath})");
-        if (innoErgebnis == InnoVersionPruefung.Ergebnis.NichtGetestet)
-        {
-            Log("Fehler: " + InnoVersionPruefung.Meldung(innoVersion));
-            return;
-        }
-        if (innoErgebnis == InnoVersionPruefung.Ergebnis.Unbekannt)
-        {
-            Log("Achtung: " + InnoVersionPruefung.Meldung(innoVersion));
         }
 
         var userScriptPath = Path.Combine(installerDir, "HaelpMi.iss");
@@ -620,11 +605,47 @@ public partial class MainWindow : Window
         }
     }
 
+    // Nimmt eine vorhandene getestete Installation, sonst lädt der Creator die getestete Version selbst
+    // (eigener Ordner, vorhandene Installationen bleiben unberührt). Null: Abbruch ist schon protokolliert.
+    private async Task<string?> InnoBereitstellenAsync()
+    {
+        var kandidaten = FindIscc().Select(pfad => (Pfad: pfad, Version: InnoVersionPruefung.VersionLesen(pfad))).ToList();
+        foreach (var (pfad, version) in kandidaten)
+        {
+            Log($"Inno Setup: {version ?? "unbekannt"} ({pfad})");
+        }
+        var getestet = kandidaten.FirstOrDefault(k => InnoVersionPruefung.Pruefen(k.Version) == InnoVersionPruefung.Ergebnis.Getestet);
+        if (getestet.Pfad is not null)
+        {
+            return getestet.Pfad;
+        }
+
+        var lader = new InnoSetupLader(InnoSetupLader.StandardWurzel());
+        var geladen = await lader.BereitstellenAsync(InnoVersionPruefung.GetesteteVersionen[0], Log);
+        if (geladen.IsccPfad is not null)
+        {
+            return geladen.IsccPfad;
+        }
+
+        var unlesbar = kandidaten.FirstOrDefault(k => k.Version is null);
+        if (unlesbar.Pfad is not null)
+        {
+            Log("Achtung: " + geladen.Fehler + " " + InnoVersionPruefung.Meldung(null));
+            return unlesbar.Pfad;
+        }
+
+        Log("Fehler: " + geladen.Fehler);
+        Log("Fehler: " + (kandidaten.Count == 0
+            ? "ISCC.exe (Inno Setup Compiler) wurde nicht gefunden. Bitte Inno Setup installieren oder ISCC.exe zum PATH hinzufügen."
+            : InnoVersionPruefung.Meldung(kandidaten[0].Version)));
+        return null;
+    }
+
     // Sucht sowohl Inno Setup 7 (aktuell) als auch 6 (falls das schon vorhanden ist -
     // laut Hersteller weitgehend abwärtskompatibel, unsere Skripte brauchen keine der
     // beiden Versionen zwingend). Deckt sowohl die "für alle Nutzer" (Program Files) als
     // auch die "nur für mich" Installationsoption ab (%LOCALAPPDATA%\Programs\...).
-    private static string? FindIscc()
+    private static IEnumerable<string> FindIscc()
     {
         var versionFolderNames = new[] { "Inno Setup 7", "Inno Setup 6" };
         var roots = new[]
@@ -641,7 +662,7 @@ public partial class MainWindow : Window
                 var candidate = Path.Combine(root, versionFolderName, "ISCC.exe");
                 if (File.Exists(candidate))
                 {
-                    return candidate;
+                    yield return candidate;
                 }
             }
         }
@@ -652,11 +673,9 @@ public partial class MainWindow : Window
             var candidate = Path.Combine(dir, "ISCC.exe");
             if (File.Exists(candidate))
             {
-                return candidate;
+                yield return candidate;
             }
         }
-
-        return null;
     }
 
     // Install-Creator läuft sowohl per "dotnet run" aus dem Repo als auch als eigenständig
