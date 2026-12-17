@@ -9,6 +9,8 @@ public partial class ImportFenster : Window
     internal ImportFenster(KundenSpeicher speicher)
     {
         InitializeComponent();
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         var ansicht = new ImportAnsicht(speicher);
         Inhalt.Content = ansicht;
         ansicht.Fertig += (_, _) => Close();

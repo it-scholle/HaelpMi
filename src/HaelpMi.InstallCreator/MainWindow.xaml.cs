@@ -40,6 +40,8 @@ public partial class MainWindow : Window
         _speicher = speicher;
         _serverAdresse = serverAdresse;
         InitializeComponent();
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
 
         // Kein ProjectReference auf HaelpMi.Core (siehe .csproj), daher hier lokal statt
         // LiveIdentityFactory.CurrentProgramVersion.
