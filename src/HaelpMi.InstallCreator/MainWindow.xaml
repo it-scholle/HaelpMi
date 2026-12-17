@@ -114,7 +114,7 @@
              dieselbe volle Höhe wie die dortige StackPanel-Zelle ein, VerticalAlignment=Bottom
              kombiniert mit dem HorizontalAlignment=Right aus VersionWatermarkStyle setzt den
              Text damit in die untere rechte Ecke der linken Spalte. -->
-        <TextBlock x:Name="VersionText" Grid.Column="0" VerticalAlignment="Bottom" Style="{StaticResource VersionWatermarkStyle}" />
+        <TextBlock x:Name="VersionText" Grid.Column="0" VerticalAlignment="Bottom" IsHitTestVisible="False" Style="{StaticResource VersionWatermarkStyle}" />
     </Grid>
     </TabItem>
 

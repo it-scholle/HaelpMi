@@ -12,7 +12,5 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <ContentControl x:Name="Inhalt" Margin="24" Focusable="False" />
-    </ScrollViewer>
+    <ContentControl x:Name="Inhalt" Margin="24" Focusable="False" />
 </Window>
