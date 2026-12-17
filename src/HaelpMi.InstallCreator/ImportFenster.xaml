@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Alte Daten übernehmen"
-        Width="760" Height="600"
-        ResizeMode="NoResize"
+        Width="760" Height="600" MinWidth="520" MinHeight="360"
+        ResizeMode="CanResize"
         WindowStartupLocation="CenterOwner">
     <Window.Resources>
         <ResourceDictionary>
@@ -12,5 +12,7 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>
-    <ContentControl x:Name="Inhalt" Margin="24" Focusable="False" />
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ContentControl x:Name="Inhalt" Margin="24" Focusable="False" />
+    </ScrollViewer>
 </Window>
