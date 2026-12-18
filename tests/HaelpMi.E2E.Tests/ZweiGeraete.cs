@@ -142,11 +142,12 @@ internal static class ZweiGeraete
     /// shared-config.json mit <paramref name="version"/>. Die Erstbestätigung in T47 übernimmt sie später.
     /// </param>
     public static async Task BereiteAlarmprofilVorAsync(
-        Guid sender, IReadOnlyList<Guid> empfaenger, int version, int schwelle, string text, bool vorErsterSignatur = false)
+        Guid sender, IReadOnlyList<Guid> empfaenger, int version, int schwelle, string text, bool vorErsterSignatur = false,
+        string profilName = "E2E-Alarm")
     {
         PruefeLizenz();
         HaelpMiApp.BeendeAlles();
-        var profile = BaueProfile(sender, empfaenger, schwelle, text);
+        var profile = BaueProfile(sender, empfaenger, schwelle, text, profilName);
 
         if (vorErsterSignatur)
         {
@@ -176,12 +177,12 @@ internal static class ZweiGeraete
         await Task.Delay(AgentAnlaufzeit);
     }
 
-    private static List<AlarmProfile> BaueProfile(Guid sender, IReadOnlyList<Guid> empfaenger, int schwelle, string text) =>
+    private static List<AlarmProfile> BaueProfile(Guid sender, IReadOnlyList<Guid> empfaenger, int schwelle, string text, string profilName = "E2E-Alarm") =>
     [
         new AlarmProfile
         {
             Id = ProfilId,
-            Name = "E2E-Alarm",
+            Name = profilName,
             Text = text,
             Hotkey = AlarmHotkey,
             ResponseThreshold = schwelle,
