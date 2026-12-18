@@ -25,7 +25,7 @@ public class GeruestSofortTests
     // Ausnahmen für „kein await vor dem ersten Fenster in OnStartup“. Die Liste darf nur schrumpfen.
     private static readonly Dictionary<string, string> WartenVorFensterErlaubt = new()
     {
-        ["src/HaelpMi.Config/App.xaml.cs"] = "Agent-Ping (bis 1 s) läuft vor Dashboard und Konfigurationsfenster; Umbau siehe wartezeit-konzept.md, Zeile 13",
+        ["src/HaelpMi.Config/App.xaml.cs"] = "Agent-Ping (bis 1 s) läuft vor Dashboard und Konfigurationsfenster; Umbau siehe wartezeit-konzept.md, Inventar Nr. 13",
     };
 
     private static readonly Regex Blockierend = new(@"\.GetAwaiter\(\)\.GetResult\(\)|\.Result\b|\.Wait\(", RegexOptions.Compiled);

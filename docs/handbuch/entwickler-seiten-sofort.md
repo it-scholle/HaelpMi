@@ -22,6 +22,10 @@ Grundlage: AGENTS.md Teil A „Geschwindigkeit“ und Teil B „Ladevorgänge“
 
 Die Ausnahmelisten können nur schrumpfen: Folgt ein Eintrag der Regel schon, schlägt der Test fehl, bis er von der Liste genommen ist.
 
+## Grenzen des Tests
+
+Der Test erkennt nur blockierendes Warten und ein `await` vor dem ersten Fenster. IPC- oder Netzaufrufe im Konstruktor eines Fensters findet er nicht; das prüft der UI-Review (Prüfpunkt in AGENTS.md).
+
 ## Neues Fenster
 
 - Konstruktor und `OnStartup` lesen keine Daten über IPC oder Netz und warten nicht auf den Agent.
