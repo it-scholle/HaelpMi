@@ -190,23 +190,18 @@ public sealed class ConfigSyncService : IAsyncDisposable
     }
 
     /// <summary>
-    /// Ob die nächste Veröffentlichung eine bisher unsignierte Konfiguration zum ersten Mal signiert. Das Dashboard zeigt vorher
-    /// eine Zusammenfassung zur Bestätigung, damit ein Admin nichts unwissentlich beglaubigt, was ein Altgerät eingeschleust hat.
+    /// Ob die nächste Veröffentlichung eine bisher unsignierte Konfiguration zum ersten Mal signiert. Das geschieht auf einem PC mit
+    /// Admin-Schlüssel still und mit Eintrag im Änderungsprotokoll (<see cref="ErsteSignaturKonfiguration"/>).
     /// </summary>
     public static bool ErsteSignaturAusstehend => KonfigurationsVertrauen.Aktuell is not null && !SharedConfigStore.HatSignierte;
 
-    private static volatile bool _ersteSignaturBestaetigt;
-
-    /// <summary>Das Dashboard setzt dies, nachdem der Admin die Zusammenfassung aus <see cref="ErsteSignaturZusammenfassung"/> bestätigt hat.</summary>
-    public static void BestaetigeErsteSignatur() => _ersteSignaturBestaetigt = true;
-
     /// <summary>
-    /// Die bisher unsignierte Konfiguration, die die nächste Veröffentlichung zum ersten Mal signieren würde; <c>null</c>, wenn nichts
-    /// zu bestätigen ist (schon signiert, keine Kundenwurzel, nichts Eigenes enthalten oder schon bestätigt).
+    /// Die bisher unsignierte Konfiguration, die die nächste Veröffentlichung zum ersten Mal signiert; <c>null</c>, wenn nichts
+    /// zu übernehmen ist (schon signiert, keine Kundenwurzel oder nichts Eigenes enthalten).
     /// </summary>
     public static SharedConfig? ErsteSignaturKonfiguration()
     {
-        if (!ErsteSignaturAusstehend || _ersteSignaturBestaetigt)
+        if (!ErsteSignaturAusstehend)
         {
             return null;
         }
@@ -222,21 +217,29 @@ public sealed class ConfigSyncService : IAsyncDisposable
         return inhalt == 0 ? null : alt;
     }
 
-    /// <summary>Kurzfassung von <see cref="ErsteSignaturKonfiguration"/> für Fehlermeldungen; <c>null</c>, wenn nichts zu bestätigen ist.</summary>
-    public static string? ErsteSignaturZusammenfassung() =>
-        ErsteSignaturKonfiguration() is { } alt
-            ? $"{alt.DeviceGroups.Count(g => g.Id != AppConstants.AllDevicesGroupId)} Gruppen, {alt.AlarmProfiles.Count} Alarmarten, {alt.DeviceAssignments.Count} Zuordnungen"
-            : null;
+    private void ProtokolliereErsteSignatur(SharedConfig alt, int neueVersion)
+    {
+        var identity = _identityProvider();
+        var history = _historyStore.Load();
+        ConfigHistoryStore.Append(history, new ConfigHistoryEntry
+        {
+            ScopeKind = EditScopeKind.UpdateRollout,
+            ScopeId = Guid.Empty,
+            ChangedAtUtc = DateTimeOffset.UtcNow,
+            ChangedByUser = identity.User,
+            ChangedByDeviceId = identity.DeviceId,
+            FieldPath = "Vorhandene Einstellungen übernommen",
+            NewValue = $"{alt.DeviceGroups.Count(g => g.Id != AppConstants.AllDevicesGroupId)} Gruppen, {alt.AlarmProfiles.Count} Alarmarten, {alt.DeviceAssignments.Count} Zuordnungen",
+            ResultingConfigVersion = neueVersion,
+            PreviousConfigSnapshotJson = string.Empty,
+        });
+        _historyStore.Save(history);
+    }
 
     private SharedConfig Speichere(Func<SharedConfig, SharedConfig> mutate, out string previousSnapshotJson, out long epoche)
     {
         var vertrauen = KonfigurationsVertrauen.Aktuell;
-        if (vertrauen is not null && ErsteSignaturZusammenfassung() is { } unbestaetigt)
-        {
-            throw new CryptographicException(
-                $"Auf diesem PC liegt eine unsignierte Konfiguration ({unbestaetigt}), die noch nie von einem Admin bestätigt wurde. " +
-                "Im Dashboard die Zusammenfassung prüfen und bestätigen; sie stammt eventuell von einem Altgerät.");
-        }
+        var erstUebernahme = vertrauen is null ? null : ErsteSignaturKonfiguration();
 
         epoche = 0;
         var bekannt = vertrauen is null ? null : _configStore.LadeSigniert();
@@ -261,6 +264,10 @@ public sealed class ConfigSyncService : IAsyncDisposable
             var signiert = vertrauen.Signiere(updated, DateTimeOffset.UtcNow, bekannt);
             _configStore.Speichere(signiert);
             epoche = signiert.Stand.Epoche;
+            if (erstUebernahme is not null)
+            {
+                ProtokolliereErsteSignatur(erstUebernahme, updated.ConfigVersion);
+            }
         }
 
         return updated;
