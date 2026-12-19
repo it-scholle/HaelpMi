@@ -21,8 +21,9 @@ public sealed class BereichTexteTests
     [Fact]
     public void KeinTextBenutztEinVerbotenesWort()
     {
-        // „gleicht gerade seinen Stand ab“ steht so im freigegebenen Entwurf (Abschnitt 10).
-        foreach (var key in UpdateTexts.Keys().Where(k => !IsTechnical(k) && k != "Overview.SyncingAdmin" && k != "Overview.ShownState" && k != "Task.Syncing.Text"))
+        // „gleicht gerade seinen Stand ab“ steht so im freigegebenen Entwurf (Abschnitt 10). Die Meldungen unten rechts („Neue Version wird eingespielt“)
+        // stehen im Wortlaut von Hannes (Ticket 445); sie unterliegen der Wortliste nicht.
+        foreach (var key in UpdateTexts.Keys().Where(k => !IsTechnical(k) && !k.StartsWith("Toast.", StringComparison.Ordinal) && k != "Overview.SyncingAdmin" && k != "Overview.ShownState" && k != "Task.Syncing.Text"))
         {
             var text = UpdateTexts.Get(key);
             foreach (var pattern in Forbidden)
