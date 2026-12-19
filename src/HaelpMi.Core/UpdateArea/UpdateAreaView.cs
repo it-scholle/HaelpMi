@@ -2,12 +2,10 @@ using HaelpMi.Core.UpdateDistribution;
 
 namespace HaelpMi.Core.UpdateArea;
 
-/// <param name="Symbol">Das Zeichen vor dem Zustand (✔ ⏳ ⏻ 🔔 ! ■ ◌); nie wird ein Zustand nur über Farbe gezeigt.</param>
+/// <param name="Symbol">Das Zeichen vor dem Zustand (✔ ▶ ⏳ ⏻ 🔔 ! ■ ◌); nie wird ein Zustand nur über Farbe gezeigt.</param>
 /// <param name="StateText">Symbol und Text, wie sie in der Spalte „Zustand“ stehen.</param>
 /// <param name="ScreenReader">Name für Screenreader: Gerät, Raum, Update und Zustand in ganzen Sätzen.</param>
 public sealed record PcRowView(PcRow Row, string Symbol, string StateText, string VersionText, string ScreenReader, bool HasSolution);
-
-public sealed record StepView(string Title, string Reason, bool Done, bool Current);
 
 /// <summary>Die fertigen Texte für den Reiter „Updates“: eine Aufgabenzeile mit höchstens zwei Knöpfen, ein Banner und die PC-Liste.</summary>
 public sealed record UpdateAreaViewModel(

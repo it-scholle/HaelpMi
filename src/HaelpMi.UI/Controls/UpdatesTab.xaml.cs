@@ -330,8 +330,13 @@ public partial class UpdatesTab : UserControl
             _expectDone = false;
             ShowFeedback(UpdateTexts.Get("Feedback.Failed"));
         }
-        else if (snapshot.Rows.Count > 0 && snapshot.Rows.All(r => r.State is PcState.Current or PcState.NotConfirmed or PcState.Offline)
-            && snapshot.Rows.Any(r => r.State == PcState.Current) && snapshot.Task is UpdateTask.ApproveAll or UpdateTask.NoAdmin or UpdateTask.ReadFiles)
+        else if (snapshot.Task == UpdateTask.ApproveAll)
+        {
+            _expectDone = false;
+            ShowFeedback(UpdateTexts.Get("Feedback.DoneThisPc", snapshot.InstalledVersion));
+        }
+        else if (snapshot.Rows.Any(r => r.State == PcState.Current)
+            && snapshot.Rows.All(r => r.State is PcState.Current or PcState.NotConfirmed or PcState.Offline))
         {
             _expectDone = false;
             ShowFeedback(UpdateTexts.Get("Feedback.Done", snapshot.NewestImported ?? snapshot.InstalledVersion));
@@ -345,7 +350,7 @@ public partial class UpdatesTab : UserControl
     private void UpdateWatch(UpdateAreaSnapshot snapshot)
     {
         var active = IsVisible && (snapshot.OwnUpdateRunning || snapshot.Task == UpdateTask.Running
-            || snapshot.Rows.Any(r => r.State is PcState.Pending or PcState.Running));
+            || (snapshot.Release is { AllDevices: true, Stopped: false } && snapshot.Rows.Any(r => r.State is PcState.Pending or PcState.Running)));
         if (!active)
         {
             _watch?.Stop();
@@ -489,7 +494,6 @@ public partial class UpdatesTab : UserControl
                 await ShowResignAsync(s);
                 break;
             case UpdateTask.Conflict:
-                var contact = Contact;
                 var window = new UpdateDialogWindow(UpdateAreaDialogs.Conflict(s)) { Owner = _owner };
                 window.ShowDialog();
                 if (window.ResultId == "all")
@@ -497,7 +501,6 @@ public partial class UpdatesTab : UserControl
                     await ConfirmAsync(UpdateAreaDialogs.All(s), UpdateAreaAction.ApproveAll);
                 }
 
-                _ = contact;
                 break;
         }
     }

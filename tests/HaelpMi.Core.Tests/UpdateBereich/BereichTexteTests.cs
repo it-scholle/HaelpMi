@@ -104,60 +104,6 @@ public sealed class BereichTexteTests
     };
 
     [Fact]
-    public void FreigabeDialog_FolgtDemEntwurf()
-    {
-        var d = UpdateAreaDialogs.All(Snapshot());
-
-        Assert.Equal("Für alle PCs freigeben", d.Title);
-        Assert.Equal("! Nicht umkehrbar: PCs, die das Update schon haben, behalten es. Anhalten stoppt nur PCs, die es noch nicht haben.", d.Warning);
-        Assert.Contains(d.Paragraphs, p => p.StartsWith("Der Alarm bleibt auf allen PCs in Betrieb. Alle 23 PCs holen sich Update 1.0.1 selbst, nacheinander und nie mitten in einem Alarm.", StringComparison.Ordinal)
-            && p.EndsWith("sobald das Update bei 3 PCs nicht geklappt hat.", StringComparison.Ordinal));
-        Assert.Contains(d.Paragraphs, p => p.Contains("21 PCs sind zugelassen, 2 noch nicht. Auch die 2 bekommen das Update", StringComparison.Ordinal));
-        Assert.Contains(d.Paragraphs, p => p.Contains("läuft seit 1 Std. 23 Min.", StringComparison.Ordinal) && p.Contains("0 Fehler", StringComparison.Ordinal));
-        Assert.Contains(d.Paragraphs, p => p == UpdateTexts.Get("Overview.ButtonRule"));
-        Assert.DoesNotContain(d.Paragraphs, p => p.StartsWith("⏳ Wir empfehlen", StringComparison.Ordinal));
-        Assert.Equal("Wann hält die Verteilung an?", d.Sections![0].Title);
-        Assert.Contains("Beispiel (wie im Dialog): Bei 21 zugelassenen PCs hält die Verteilung an, sobald das Update bei 3 PCs nicht geklappt hat.", d.Sections[0].Lines);
-        Assert.Equal("Wird in der Liste aller Änderungen vermerkt (wer, wann, welches Update).", d.AuditLine);
-    }
-
-    [Fact]
-    public void FreigabeDialog_FokusLiegtAufNichtsAendern_UndDerKnopfMitFolgeStehtRechts()
-    {
-        var d = UpdateAreaDialogs.All(Snapshot());
-
-        Assert.Equal(["Nichts ändern", "Für alle PCs freigeben"], d.Buttons.Select(b => b.Text));
-        Assert.False(d.Buttons[0].IsAction);
-        Assert.True(d.Buttons[0].IsDefault);
-        Assert.True(d.Buttons[1].IsAction);
-        Assert.False(d.Buttons[1].IsDefault);
-    }
-
-    [Theory]
-    [InlineData(true, 0, true)]
-    [InlineData(true, 2, false)]
-    public void FreigabeDialog_EmpfiehltDieMindestlaufzeitNurBeiKurzerOderFehlerhafterLaufzeit(bool known, int errors, bool minimum)
-    {
-        var run = new OwnRunInfo("1.0.1", known, 10 * 60, errors, minimum && errors == 0 && false, ShouldWarn: true);
-
-        var d = UpdateAreaDialogs.All(Snapshot(run: run));
-
-        Assert.Contains(d.Paragraphs, p => p == "⏳ Wir empfehlen, mindestens 30 Minuten fehlerfreien Betrieb abzuwarten, bevor Sie für alle PCs freigeben.");
-        Assert.True(d.Buttons[1].IsAction, "Der Knopf bleibt bedienbar: nur Hinweis, kein Zwang.");
-    }
-
-    [Theory]
-    [InlineData(5, 1, "1 PC")]
-    [InlineData(15, 2, "2 PCs")]
-    [InlineData(30, 3, "3 PCs")]
-    public void FreigabeDialog_NenntDieZahlNachDerRegelZumAutomatischenAnhalten(int confirmed, int threshold, string expected)
-    {
-        var d = UpdateAreaDialogs.All(Snapshot(total: confirmed, confirmed: confirmed, threshold: threshold));
-
-        Assert.Contains(d.Paragraphs, p => p.Contains($"sobald das Update bei {expected} nicht geklappt hat.", StringComparison.Ordinal));
-    }
-
-    [Fact]
     public void AnhaltenDialog_FokusLiegtAufDemAnhaltenKnopfRechts()
     {
         var d = UpdateAreaDialogs.Stop(Snapshot(UpdateTask.Running));

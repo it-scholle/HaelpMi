@@ -69,9 +69,10 @@
   <data name="Overview.AutoHaltedBanner" xml:space="preserve"><value>■ Die Verteilung wurde von selbst angehalten.</value></data>
   <data name="Overview.SyncingAdmin" xml:space="preserve"><value>Dieser PC gleicht gerade seinen Stand ab. Der Alarm funktioniert unverändert. Schalten Sie einen weiteren Admin-PC ein.</value></data>
   <data name="Overview.Loading" xml:space="preserve"><value>Wird geladen …</value></data>
-  <data name="Overview.Refresh" xml:space="preserve"><value>Aktualisieren</value></data>
+  <data name="Overview.Refresh" xml:space="preserve"><value>Liste neu laden</value></data>
   <data name="Feedback.Started" xml:space="preserve"><value>Update gestartet.</value></data>
   <data name="Feedback.Done" xml:space="preserve"><value>Fertig: alle PCs auf Version {0}.</value></data>
+  <data name="Feedback.DoneThisPc" xml:space="preserve"><value>Fertig: dieser PC auf Version {0}.</value></data>
   <data name="Feedback.Failed" xml:space="preserve"><value>Update fehlgeschlagen. Lösung in der Liste.</value></data>
   <data name="Overview.ServiceNote" xml:space="preserve"><value>Der Update-Dienst (das Hintergrundprogramm, das Updates einspielt) antwortet nicht. Der Alarm funktioniert unverändert. Wenden Sie sich an Ihre IT.</value></data>
   <data name="Task.Import.Text" xml:space="preserve"><value>Update-Dateien einlesen:</value></data>
