@@ -191,7 +191,7 @@ public sealed class FreigabeModelleTests
         Assert.True(dialog.SperrenErlaubt);
         Assert.Equal(DeviceApprovalAction.Block, dialog.SperrAnfrage().Aktion);
         Assert.Equal(Fp('b'), dialog.SperrAnfrage().Fingerabdruck);
-        Assert.Contains("PC-0107 (Büro (12)) meldet sich anders als bei der Zulassung.", dialog.Kopfzeile);
+        Assert.Contains("PC-0107 (Büro (12)) meldet sich anders als beim Verifizieren.", dialog.Kopfzeile);
         Assert.Equal("Dieser PC bekommt keine Alarme und keine Einstellungen mehr, bis Sie ihn wieder verifizieren.", dialog.Rueckfrage);
         Assert.Contains("Seit wann: erstmals bemerkt am", dialog.SeitWann);
 
