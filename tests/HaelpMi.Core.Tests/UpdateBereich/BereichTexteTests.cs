@@ -192,7 +192,7 @@ public sealed class BereichTexteTests
 
         var view = UpdateAreaView.Build(Snapshot() with { Rows = rows });
 
-        Assert.Equal(["✔", "▶", "⏳", "⏻", "🔔", "!", "■", "◌"], view.Rows.Select(r => r.Symbol));
+        Assert.Equal(["✔", "⏳", "▶", "⏻", "🔔", "!", "■", "◌"], view.Rows.Select(r => r.Symbol));
         Assert.All(view.Rows, r =>
         {
             Assert.StartsWith(r.Symbol, r.StateText, StringComparison.Ordinal);
