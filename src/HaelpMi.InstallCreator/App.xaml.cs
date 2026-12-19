@@ -54,7 +54,7 @@ public partial class App : System.Windows.Application
                 return;
             }
 
-            var window = new MainWindow(speicher, anmeldung.Ansicht.ServerAdresse);
+            var window = new MainWindow(speicher, anmeldung.Ansicht.ServerAdresse, anmeldung.Ansicht.Tresor);
             MainWindow = window;
             ShutdownMode = ShutdownMode.OnMainWindowClose;
             InDenVordergrund(window);

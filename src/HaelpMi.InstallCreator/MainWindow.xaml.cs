@@ -26,6 +26,7 @@ public partial class MainWindow : Window
 {
     private readonly KundenSpeicher _speicher;
     private readonly string _serverAdresse;
+    private readonly Updates.IUpdateSchluesselQuelle? _updateQuelle;
     private CustomerListItem? _selectedLicenseCustomer;
     private bool _installerWirdGebaut;
     private bool _schliessenNachAbbruch;
@@ -35,9 +36,10 @@ public partial class MainWindow : Window
     private string _letztesPasswort = string.Empty;
     private bool _passwortSichtbar;
 
-    internal MainWindow(KundenSpeicher speicher, string serverAdresse)
+    internal MainWindow(KundenSpeicher speicher, string serverAdresse, Updates.IUpdateSchluesselQuelle? updateQuelle = null)
     {
         _speicher = speicher;
+        _updateQuelle = updateQuelle;
         _serverAdresse = serverAdresse;
         InitializeComponent();
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
@@ -65,6 +67,7 @@ public partial class MainWindow : Window
         TestInstallerCheckBox.Checked += TestInstallerCheckBox_Changed;
         TestInstallerCheckBox.Unchecked += TestInstallerCheckBox_Changed;
 
+        UpdatePaketVorbelegen();
         KundendatenAnzeigen();
         AltdatenHinweisPanel.Visibility = Altdaten.Vorhanden(Altdaten.StandardOrdner) ? Visibility.Visible : Visibility.Collapsed;
         Closing += MainWindow_Closing;
@@ -81,7 +84,7 @@ public partial class MainWindow : Window
 
         var wurdeGebaut = _installerWirdGebaut;
         if (_installerWirdGebaut && !_buildWirdEingetragen && System.Windows.MessageBox.Show(
-                "Es wird gerade ein Installer erstellt. Beim Schließen wird das abgebrochen. Trotzdem schließen?",
+                "Es wird gerade ein Installer oder Update-Paket erstellt. Beim Schließen wird das abgebrochen. Trotzdem schließen?",
                 "HälpMi Install-Creator", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
         {
             e.Cancel = true;
@@ -311,6 +314,10 @@ public partial class MainWindow : Window
         TestInstallerCheckBox.IsEnabled = !busy;
         CustomerNameBox.IsEnabled = !busy;
         CustomerNumberBox.IsEnabled = !busy;
+        UpdatePaketButton.IsEnabled = !busy;
+        VersionBox.IsEnabled = !busy;
+        AusgangsversionBox.IsEnabled = !busy;
+        UpdateTestkanalCheckBox.IsEnabled = !busy;
     }
 
     private async Task BuildAdminInstallerAsync(Guid? bekannterKreis, int customerNumber, bool isTestInstaller, string customerNameOrTestLabel)
@@ -702,7 +709,9 @@ public partial class MainWindow : Window
     private void Log(string message)
     {
         LogBox.AppendText($"{DateTime.Now:HH:mm:ss} {message}{Environment.NewLine}");
-        LogBox.ScrollToEnd(); // Nutzerwunsch: Protokoll immer "live" am Ende, kein manuelles Nachscrollen
+        LogBox.ScrollToEnd();
+        UpdateLogBox.AppendText($"{DateTime.Now:HH:mm:ss} {message}{Environment.NewLine}");
+        UpdateLogBox.ScrollToEnd(); // Nutzerwunsch: Protokoll immer "live" am Ende, kein manuelles Nachscrollen
     }
 
     // Issue #18 - Reiter "Lizenzen". Zeigt Test- und Produktivkunden zusammen an: für die
