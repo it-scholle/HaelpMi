@@ -1,5 +1,7 @@
 # Entwurf der Oberfläche: Einstellungen bestätigen und Geräte zulassen (AP 4)
 
+> **Teilweise ersetzt durch Nr. 437 (Hannes, 19.12.2026):** Die Spalte „Zulassung“ heißt künftig „Verifiziert“, das Zulassen-Fenster wird auf Prüfsumme, Bestätigen und Schließen gekürzt und die Prüfwörter wandern aus „Info“ in den neuen Eintrag „Gerät verifizieren“ (Umsetzung im zweiten Teil von Nr. 437). Bis dahin gilt dieses Mockup unverändert; danach gilt bei Widerspruch Nr. 437.
+
 **Status: von Hannes freigegeben am 08.12.2026 (Vorgang v-1fa945afe65a, Wahl A); die Fenster sind gebaut (AP 4, #321, PR #341).** Das Mockup
 bleibt verbindlich für Texte, Knöpfe, Standardknöpfe und Reihenfolge; Abweichungen stehen im PR. Alle Bausteine kommen aus dem
 Design-System (`design/KATALOG.md`), nichts davon wird neu gestaltet. Umsetzung: `docs/wissen/signierte-konfiguration.md`, Abschnitt „Oberfläche“.

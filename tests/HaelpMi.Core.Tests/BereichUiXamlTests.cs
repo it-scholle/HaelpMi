@@ -87,6 +87,20 @@ public class BereichUiXamlTests
     }
 
     [Fact]
+    public void ReiterUpdates_HatKeineAusklappfelder()
+    {
+        var doc = XDocument.Load(Path.Combine(Root, "src/HaelpMi.UI/Controls/UpdatesTab.xaml"));
+        Assert.Empty(doc.Descendants(Presentation + "Expander"));
+    }
+
+    [Fact]
+    public void VersionsSpalte_HeisstVersion()
+    {
+        Assert.Equal("Version", UpdateTexts.Get("Overview.ColUpdate"));
+        Assert.Equal("Aktualisieren", UpdateTexts.Get("Btn.Update"));
+    }
+
+    [Fact]
     public void Kopieren_LaeuftNurUeberClipboardCopier()
     {
         foreach (var datei in Directory.EnumerateFiles(Path.Combine(Root, "src/HaelpMi.UI"), "Update*.xaml.cs", SearchOption.AllDirectories)

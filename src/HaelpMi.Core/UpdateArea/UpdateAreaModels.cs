@@ -22,6 +22,9 @@ public enum PcState
 {
     Current,
     Pending,
+
+    /// <summary>Das Update wird gerade auf dem PC eingespielt (nur für den eigenen PC bekannt).</summary>
+    Running,
     Offline,
 
     /// <summary>Im Modell, aber ohne Datenquelle: Ein PC meldet nicht, dass gerade ein Alarm läuft (L3, nicht in 1.0).</summary>
@@ -101,6 +104,7 @@ public enum UpdateAreaAction
     CheckFiles,
     ImportFiles,
     ApproveThisPc,
+
     ApproveAll,
     Stop,
     Resign,

@@ -26,8 +26,11 @@ public partial class UpdatesTab : UserControl
     private Window? _owner;
     private UpdateAreaSnapshot? _snapshot;
     private UpdateAreaViewModel? _view;
-    private bool _introShown;
+    private UpdatesAnsichtAktualisierung? _aktualisierung;
     private bool _loading;
+
+    // Kam während des Ladens ein weiterer Anstoß (Geräteliste geändert), wird danach noch einmal geladen statt ihn zu verwerfen.
+    private bool _reloadRequested;
 
     // Letzter erfolgreich angezeigter Stand: wird beim erneuten Öffnen sofort gezeigt und im Hintergrund aufgefrischt.
     private static UpdateAreaSnapshot? _lastSnapshot;
@@ -36,7 +39,6 @@ public partial class UpdatesTab : UserControl
     {
         InitializeComponent();
         TaskTitleText.Text = UpdateTexts.Get("Overview.TaskTitle");
-        IntroExpander.Header = UpdateTexts.Get("Intro.Toggle");
         PcsTitleText.Text = UpdateTexts.Get("Overview.PcsTitle");
         RefreshButton.Content = "⟳";
         AutomationProperties.SetName(RefreshButton, UpdateTexts.Get("Overview.Refresh"));
@@ -45,25 +47,37 @@ public partial class UpdatesTab : UserControl
         AutomationProperties.SetName(TrustListButton, UpdateTexts.Get("Btn.ImportTrustList"));
         AutomationProperties.SetName(TaskText, UpdateTexts.Get("Overview.TaskTitle"));
         AutomationProperties.SetName(PcList, UpdateTexts.Get("Overview.PcsTitle"));
-        AutomationProperties.SetName(TechnicalBox, UpdateTexts.Get("Technical.Title"));
-        TechnicalExpander.Header = UpdateTexts.Get("Technical.Title");
-        CopyButtonText.Text = UpdateTexts.Get("Technical.Copy");
         ColPc.Header = UpdateTexts.Get("Overview.ColPc");
         ColRoom.Header = UpdateTexts.Get("Overview.ColRoom");
         ColVersion.Header = UpdateTexts.Get("Overview.ColUpdate");
         ColState.Header = UpdateTexts.Get("Overview.ColState");
-        VersionHelpText.Text = UpdateTexts.Get("Overview.UpdateColumnHelp");
         AutomationProperties.SetName(BusyBar, UpdateTexts.Get("Overview.Loading"));
         TrustListButton.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>Gibt dem Reiter den Weg zum Agent; einmal beim Aufbau des Dashboards.</summary>
-    public void Initialize(Func<UpdateAreaRequest, Task<UpdateAreaReply?>> send, Func<string?> supportContact, Window owner)
+    public void Initialize(Func<UpdateAreaRequest, Task<UpdateAreaReply?>> send, Func<string?> supportContact, Window owner, Func<Task<bool>> searchAgain)
     {
         _send = send;
         _contact = supportContact;
         _owner = owner;
+        _aktualisierung = new UpdatesAnsichtAktualisierung(searchAgain, LoadSnapshotAsync, Task.Delay, SearchGrace);
     }
+
+    /// <summary>Wartezeit nach der Suche, in der die Geräte antworten, bevor der Stand neu geholt wird (wie im Reiter Geräte / Lizenz).</summary>
+    private static readonly TimeSpan SearchGrace = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>Der Stand wurde neu geholt und angezeigt; der Reiter Geräte / Lizenz richtet seine Knöpfe danach aus.</summary>
+    public event EventHandler<UpdateAreaSnapshot>? SnapshotLoaded;
+
+    /// <summary>Der zuletzt geholte Stand, auch wenn der Reiter noch nie geöffnet war.</summary>
+    public UpdateAreaSnapshot? LastSnapshot => _snapshot;
+
+    /// <summary>Holt den Stand neu, ohne die Geräte zu fragen (etwa wenn sich die Geräteliste geändert hat).</summary>
+    public Task<bool> ReloadAsync() => LoadSnapshotAsync();
+
+    /// <summary>Fragt die Geräte nach ihrer Version und holt danach den Stand.</summary>
+    public Task<bool> RefreshWithSearchAsync() => _aktualisierung?.AktualisierenAsync() ?? Task.FromResult(false);
 
     /// <summary>Beim Wählen des Reiters: Gerüst und letzten Stand sofort zeigen, dann im Hintergrund auffrischen.</summary>
     public async Task ShowAsync()
@@ -84,17 +98,37 @@ public partial class UpdatesTab : UserControl
             SecondaryTaskButton.Visibility = Visibility.Collapsed;
         }
 
-        var ok = await RefreshAsync();
+        var ok = await RefreshWithSearchAsync();
         if (ok && _snapshot is { } snapshot)
         {
             await OfferPendingDialogAsync(snapshot);
         }
     }
 
-    private async Task<bool> RefreshAsync()
+    private Task<bool> RefreshAsync() => LoadSnapshotAsync();
+
+    private async Task<bool> LoadSnapshotAsync()
     {
-        if (_send is null || _loading)
+        var ok = await LoadOnceAsync();
+        while (_reloadRequested && !_loading)
         {
+            _reloadRequested = false;
+            ok = await LoadOnceAsync();
+        }
+
+        return ok;
+    }
+
+    private async Task<bool> LoadOnceAsync()
+    {
+        if (_send is null)
+        {
+            return false;
+        }
+
+        if (_loading)
+        {
+            _reloadRequested = true;
             return false;
         }
 
@@ -107,6 +141,7 @@ public partial class UpdatesTab : UserControl
             {
                 _lastSnapshot = snapshot;
                 Apply(snapshot, stale: false);
+                SnapshotLoaded?.Invoke(this, snapshot);
                 return true;
             }
 
@@ -141,14 +176,6 @@ public partial class UpdatesTab : UserControl
         var view = UpdateAreaView.Build(snapshot);
         _view = view;
 
-        IntroText.Text = view.Intro;
-        if (!_introShown)
-        {
-            _introShown = true;
-            IntroExpander.IsExpanded = !IntroSeen();
-            MarkIntroSeen();
-        }
-
         SetOptional(BannerBorder, BannerText, view.Banner);
         TaskText.Text = view.TaskText;
         TaskButton.Visibility = view.ButtonId is null || !snapshot.CanAdminister ? Visibility.Collapsed : Visibility.Visible;
@@ -161,34 +188,6 @@ public partial class UpdatesTab : UserControl
         FailedHintButton.Content = UpdateTexts.Get("Btn.ViewFailed");
         AutomationProperties.SetName(FailedHintButton, UpdateTexts.Get("Btn.ViewFailed"));
 
-        StatusLine.Text = view.StatusLine;
-        SetOptional(WhoWhenText, view.WhoWhen);
-        SetOptional(InfoLine, view.InfoLine);
-        SetOptional(AdminPcsLine, view.AdminPcsLine);
-
-        StepTitleText.Text = view.CurrentStepTitle;
-        StepLinesPanel.Children.Clear();
-        foreach (var line in view.CurrentStepLines)
-        {
-            StepLinesPanel.Children.Add(new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
-        }
-
-        AllStepsExpander.Header = view.AllStepsTitle;
-        AllStepsPanel.Children.Clear();
-        foreach (var step in view.Steps)
-        {
-            var text = new TextBlock { Text = step.Title + " – " + step.Reason, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) };
-            if (step.Current)
-            {
-                text.FontWeight = FontWeights.SemiBold;
-            }
-
-            AllStepsPanel.Children.Add(text);
-        }
-
-        TechnicalBox.Text = string.Join(Environment.NewLine, view.Technical);
-        TechnicalExpander.Visibility = view.Technical.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-
         TrustListButton.Visibility = snapshot.CanAdminister ? Visibility.Visible : Visibility.Collapsed;
         UpdatedAtText.Text = "(" + UpdateTexts.Get("Overview.UpdatedAt", UpdateAreaDialogs.Time(snapshot.CreatedAt)) + ")";
         SetOptional(StaleText, stale ? UpdateTexts.Get("Overview.ShownState", UpdateAreaDialogs.Time(snapshot.CreatedAt)) : null);
@@ -196,14 +195,15 @@ public partial class UpdatesTab : UserControl
         ColState.Width = view.ShowsPcStateColumn ? 320 : 0;
         SetOptional(NoDistributionText, view.ShowsPcStateColumn ? null : view.NoDistributionText);
         PcList.ItemsSource = view.Rows.Select(ToItem).ToList();
-        PcHelpText.Text = "";
+        ShowCompletion(snapshot);
+        UpdateWatch(snapshot);
     }
 
     private static UpdatesPcItem ToItem(PcRowView r)
     {
         var help = UpdateAreaView.StateHelp(r.Row.State);
         return new UpdatesPcItem(
-            r, r.Row.Name, r.Row.Room, r.VersionText, r.Symbol + " " + r.StateText, r.ScreenReader, help, !string.IsNullOrEmpty(help),
+            r, r.Row.Name, r.Row.Room, r.VersionText, r.StateText, r.ScreenReader, help, !string.IsNullOrEmpty(help),
             UpdateTexts.Get("Btn.ViewSolution"));
     }
 
@@ -217,37 +217,6 @@ public partial class UpdatesTab : UserControl
     {
         block.Text = text ?? "";
         border.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private void PcList_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
-        PcHelpText.Text = PcList.SelectedItem is UpdatesPcItem item ? item.Help : "";
-
-    // ---- Hinweis „Was bedeutet das?“: beim ersten Öffnen ausgeklappt, danach eingeklappt.
-    private static string IntroMarkerPath => System.IO.Path.Combine(HaelpMi.Core.Storage.AppPaths.RootFolder, "updates-intro-seen");
-
-    private static bool IntroSeen()
-    {
-        try
-        {
-            return System.IO.File.Exists(IntroMarkerPath);
-        }
-        catch (Exception ex)
-        {
-            CrashLogger.Log(nameof(HaelpMi.UI), "UpdatesTab.IntroSeen", ex);
-            return false;
-        }
-    }
-
-    private static void MarkIntroSeen()
-    {
-        try
-        {
-            System.IO.File.WriteAllText(IntroMarkerPath, "1");
-        }
-        catch (Exception ex)
-        {
-            CrashLogger.Log(nameof(HaelpMi.UI), "UpdatesTab.MarkIntroSeen", ex);
-        }
     }
 
     // ---- Aufgaben und Fenster
@@ -291,11 +260,18 @@ public partial class UpdatesTab : UserControl
                 await ImportAsync(UpdateImportKind.UpdateFiles);
                 break;
             case "this-pc":
-                await ConfirmAsync(s.OwnFailedVersion is { } failed && failed == s.NewestImported
-                    ? UpdateAreaDialogs.ThisPcFailed(s, null) : UpdateAreaDialogs.ThisPc(s), UpdateAreaAction.ApproveThisPc);
+                if (s.OwnFailedVersion is { } failed && failed == s.NewestImported)
+                {
+                    await ConfirmAsync(UpdateAreaDialogs.ThisPcFailed(s, null), UpdateAreaAction.ApproveThisPc);
+                }
+                else
+                {
+                    await StartDirectAsync(UpdateAreaAction.ApproveThisPc);
+                }
+
                 break;
             case "all":
-                await ConfirmAsync(UpdateAreaDialogs.All(s), UpdateAreaAction.ApproveAll);
+                await StartDirectAsync(UpdateAreaAction.ApproveAll);
                 break;
             case "stop":
                 await ConfirmAsync(UpdateAreaDialogs.Stop(s), UpdateAreaAction.Stop);
@@ -306,6 +282,116 @@ public partial class UpdatesTab : UserControl
             case "resign":
                 await ShowResignAsync(s);
                 break;
+        }
+    }
+
+    /// <summary>Ein Schritt ohne Rückfrage: Knopf, dann die Meldung „Update gestartet“ oder der Fehler mit Lösungsweg.</summary>
+    private async Task StartDirectAsync(UpdateAreaAction action)
+    {
+        var reply = await _send!(new UpdateAreaRequest(action));
+        if (reply is { Ok: true })
+        {
+            _expectDone = true;
+            ShowFeedback(UpdateTexts.Get("Feedback.Started"));
+        }
+        else
+        {
+            ShowFeedback(reply is null
+                ? UpdateTexts.Get("Import.Fail.Unreachable") + " " + UpdateTexts.NoOwnIt(Contact)
+                : UpdateAreaDialogs.ErrorTextForAction(action, reply.Code, Contact));
+        }
+
+        await RefreshAsync();
+    }
+
+    private void ShowFeedback(string text)
+    {
+        FeedbackText.Text = text;
+        FeedbackText.Visibility = Visibility.Visible;
+    }
+
+    // Nach einem gestarteten Update meldet der Reiter das Ende (alle aktuell oder ein Fehler), sobald der Stand es zeigt.
+    private bool _expectDone;
+
+    private void ShowCompletion(UpdateAreaSnapshot snapshot)
+    {
+        if (!_expectDone)
+        {
+            return;
+        }
+
+        if (snapshot.Rows.Any(r => r.State == PcState.Failed))
+        {
+            _expectDone = false;
+            ShowFeedback(UpdateTexts.Get("Feedback.Failed"));
+        }
+        else if (snapshot.Task == UpdateTask.ApproveAll)
+        {
+            _expectDone = false;
+            ShowFeedback(UpdateTexts.Get("Feedback.DoneThisPc", snapshot.InstalledVersion));
+        }
+        else if (snapshot.Rows.Any(r => r.State == PcState.Current)
+            && snapshot.Rows.All(r => r.State is PcState.Current or PcState.NotConfirmed or PcState.Offline))
+        {
+            _expectDone = false;
+            ShowFeedback(UpdateTexts.Get("Feedback.Done", snapshot.NewestImported ?? snapshot.InstalledVersion));
+        }
+    }
+
+    // Während einer Verteilung wird der Stand alle 10 Sekunden lokal neu gelesen (kein Netzverkehr); sonst ruht der Zeitgeber.
+    private static readonly TimeSpan WatchInterval = TimeSpan.FromSeconds(10);
+    private System.Windows.Threading.DispatcherTimer? _watch;
+
+    private void UpdateWatch(UpdateAreaSnapshot snapshot)
+    {
+        var active = IsVisible && (snapshot.OwnUpdateRunning || snapshot.Task == UpdateTask.Running
+            || (snapshot.Release is { AllDevices: true, Stopped: false } && snapshot.Rows.Any(r => r.State is PcState.Pending or PcState.Running)));
+        if (!active)
+        {
+            _watch?.Stop();
+            return;
+        }
+
+        if (_watch is null)
+        {
+            _watch = new System.Windows.Threading.DispatcherTimer { Interval = WatchInterval };
+            _watch.Tick += async (_, _) =>
+            {
+                try
+                {
+                    await LoadSnapshotAsync();
+                }
+                catch (Exception ex)
+                {
+                    _watch?.Stop();
+                    ActionErrorHandler.Show(_owner, "Updates.Neu laden", ex);
+                }
+            };
+        }
+
+        _watch.Start();
+    }
+
+    /// <summary>„Aktualisieren“ am eigenen PC im Reiter Geräte / Lizenz: der Schritt „dieser PC“.</summary>
+    public async Task OfferToThisPcAsync()
+    {
+        if (_snapshot is { Task: UpdateTask.UpdateThisPc } s)
+        {
+            await RunTaskAsync(s, "this-pc");
+        }
+    }
+
+    /// <summary>„Alle aktualisieren“: zuerst der eigene PC, danach die Freigabe für alle (Regel „erst eigener PC“).</summary>
+    public async Task OfferToAllAsync()
+    {
+        if (_snapshot is not { } s)
+        {
+            return;
+        }
+
+        if (s.Task is UpdateTask.UpdateThisPc or UpdateTask.ApproveAll)
+        {
+            await RunTaskAsync(s, s.Task == UpdateTask.UpdateThisPc ? "this-pc" : "all");
         }
     }
 
@@ -403,15 +489,13 @@ public partial class UpdatesTab : UserControl
                 await ShowResignAsync(s);
                 break;
             case UpdateTask.Conflict:
-                var contact = Contact;
                 var window = new UpdateDialogWindow(UpdateAreaDialogs.Conflict(s)) { Owner = _owner };
                 window.ShowDialog();
                 if (window.ResultId == "all")
                 {
-                    await ConfirmAsync(UpdateAreaDialogs.All(s), UpdateAreaAction.ApproveAll);
+                    await StartDirectAsync(UpdateAreaAction.ApproveAll);
                 }
 
-                _ = contact;
                 break;
         }
     }
@@ -451,19 +535,16 @@ public partial class UpdatesTab : UserControl
         }
     }
 
-    private async void RefreshButton_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
-
-    private async void CopyButton_Click(object sender, RoutedEventArgs e)
+    private async void RefreshButton_Click(object sender, RoutedEventArgs e)
     {
         try
         {
-            var ok = await ClipboardCopier.TryCopyAsync(TechnicalBox.Text);
-            CopyStatusText.Text = UpdateTexts.Get(ok ? "Technical.Copied" : "Technical.CopyFailed");
+            await RefreshWithSearchAsync();
         }
         catch (Exception ex)
         {
-            CrashLogger.Log(nameof(HaelpMi.UI), "UpdatesTab.Copy", ex);
-            CopyStatusText.Text = UpdateTexts.Get("Technical.CopyFailed");
+            ActionErrorHandler.Show(_owner, "Updates.Aktualisieren", ex);
         }
     }
+
 }
