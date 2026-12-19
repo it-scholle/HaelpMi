@@ -595,8 +595,8 @@ public sealed class ConfigSyncService : IAsyncDisposable
             return;
         }
 
-        BetriebsLog.Warnung("Konfiguration", $"Protokoll von Zulassen und Sperren auffällig ({grund}).", objektId: originDeviceId.ToString());
-        _audit?.Invoke($"configsync: Protokoll von Zulassen und Sperren von device={originDeviceId} auffällig ({grund})");
+        BetriebsLog.Warnung("Konfiguration", $"Protokoll von Verifizieren und Sperren auffällig ({grund}).", objektId: originDeviceId.ToString());
+        _audit?.Invoke($"configsync: Protokoll von Verifizieren und Sperren von device={originDeviceId} auffällig ({grund})");
     }
 
     private sealed record Abruf(SharedConfig? Legacy, byte[]? Umschlag);

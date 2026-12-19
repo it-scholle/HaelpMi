@@ -46,7 +46,7 @@ public sealed class AenderungsListeTests
         var zeilen = AenderungsListe.Baue(MitZulassungUndSperre(), [Verlauf(1), Verlauf(3, "AlarmProfil.Text", "Feuer", EditScopeKind.Profile)], pcs);
 
         Assert.Equal(4, zeilen.Count);
-        Assert.Equal(["PC gesperrt: PC-0107", "Alarmart: AlarmProfil.Text → Feuer", "PC zugelassen: PC-0107", "Gruppe: Gruppe.Name → Büro"], zeilen.Select(z => z.Was));
+        Assert.Equal(["PC gesperrt: PC-0107", "Alarmart: AlarmProfil.Text → Feuer", "PC verifiziert: PC-0107", "Gruppe: Gruppe.Name → Büro"], zeilen.Select(z => z.Was));
         Assert.Equal(zeilen.OrderByDescending(z => z.ZeitpunktUtc), zeilen);
     }
 

@@ -200,7 +200,7 @@ public partial class AdminDashboardWindow
         }
         catch (Exception ex)
         {
-            ActionErrorHandler.Show(this, "Zulassen und Sperren", ex);
+            ActionErrorHandler.Show(this, "Verifizieren und Sperren", ex);
         }
         finally
         {
@@ -306,7 +306,7 @@ public partial class AdminDashboardWindow
         }
         catch (Exception ex)
         {
-            ActionErrorHandler.Show(this, "Alle angezeigten zulassen", ex);
+            ActionErrorHandler.Show(this, "Alle angezeigten verifizieren", ex);
         }
         finally
         {

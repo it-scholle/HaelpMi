@@ -22,12 +22,12 @@ public static class FreigabeTexte
 
     public const string EinleitungBestaetigen =
         "Bestätigen heißt: Sie sagen „Diese Einstellungen sind in Ordnung, so soll es gelten.“ " +
-        "Zulassen heißt: Sie sagen „Diesen PC kenne ich, er gehört zu uns.“ Im Zweifel lassen Sie nichts zu – der Alarm funktioniert trotzdem.";
+        "Verifizieren heißt: Sie sagen „Diesen PC kenne ich, er gehört zu uns.“ Im Zweifel verifizieren Sie nichts – der Alarm funktioniert trotzdem.";
 
     public const string EinleitungSorgfalt =
         "Warum die Sorgfalt? Wenn Sie hier etwas bestätigen, das nicht stimmt, kann ein fremder PC Einstellungen oder Alarme empfangen.";
 
-    public const string NurMitAdminRechten = "Zulassen und Sperren geht nur an einem PC mit Admin-Rechten.";
+    public const string NurMitAdminRechten = "Verifizieren und Sperren geht nur an einem PC mit Admin-Rechten.";
 
     public const string KennenSieDiesePcs =
         "Kennen Sie diese PCs und diese Personen? Gehen Sie Gerät für Gerät durch und vergleichen Sie die Prüfwörter mit der Anzeige am PC:";
@@ -67,7 +67,7 @@ public static class FreigabeTexte
     public const string PcAntwortetNicht =
         "Dieser PC antwortet gerade nicht. Der Alarm ist davon nicht betroffen. Bitte versuchen Sie es erneut, wenn der PC eingeschaltet ist.";
 
-    public const string SammelNurBisFuenf = "Bei mehr als 5 Geräten bitte einzeln zulassen – so prüfen Sie jedes Gerät.";
+    public const string SammelNurBisFuenf = "Bei mehr als 5 Geräten bitte einzeln verifizieren – so prüfen Sie jedes Gerät.";
 
     public const int MaxSammelzulassung = 5;
 
@@ -92,19 +92,19 @@ public static class FreigabeTexte
 
     public const string GeraetSperren = "Gerät sperren";
 
-    public const string NeuesGeraetZulassen = "Neues Gerät zulassen …";
+    public const string NeuesGeraetZulassen = "Neues Gerät verifizieren …";
 
     public const string WarnungAnsehen = "Warnung ansehen";
 
-    public const string TitelWiederZulassen = "Gesperrten PC wieder zulassen";
+    public const string TitelWiederZulassen = "Gesperrten PC wieder verifizieren";
 
     public const string IrgendwoVeraendertErklaerung =
         "Das ist normal, wenn der PC neu aufgesetzt wurde. Es kann aber auch ein fremdes Gerät sein, das sich als dieser PC ausgibt. " +
-        "Fragen Sie im Zweifel Ihre IT, bevor Sie etwas zulassen.";
+        "Fragen Sie im Zweifel Ihre IT, bevor Sie etwas verifizieren.";
 
-    public const string ImZweifelSperren = "Im Zweifel: sperren – Sie können es später wieder zulassen.";
+    public const string ImZweifelSperren = "Im Zweifel: sperren – Sie können es später wieder verifizieren.";
 
-    public const string SperrRueckfrage = "Dieser PC bekommt keine Alarme und keine Einstellungen mehr, bis Sie ihn wieder zulassen.";
+    public const string SperrRueckfrage = "Dieser PC bekommt keine Alarme und keine Einstellungen mehr, bis Sie ihn wieder verifizieren.";
 
     public static string Anzeigename(FreigabeZustand zustand) => zustand switch
     {
@@ -155,11 +155,11 @@ public static class FreigabeTexte
         return null;
     }
 
-    public static string SammelKnopf(int anzahl) => $"Alle angezeigten zulassen ({anzahl})";
+    public static string SammelKnopf(int anzahl) => $"Alle angezeigten verifizieren ({anzahl})";
 
-    public static string SammelTitel(int anzahl) => $"{anzahl} PCs zulassen";
+    public static string SammelTitel(int anzahl) => $"{anzahl} PCs verifizieren";
 
-    public static string SammelBestaetigen(int anzahl) => $"Diese {anzahl} PCs zulassen";
+    public static string SammelBestaetigen(int anzahl) => $"Diese {anzahl} PCs verifizieren";
 
     public static string ZulassenTitel(string geraetename) => $"{geraetename} verifizieren";
 
@@ -172,11 +172,11 @@ public static class FreigabeTexte
             : $"Haben Sie keine eigene IT, wenden Sie sich an {kontakt.Trim()}.";
 
     public static string ZulassenFehlgeschlagen(string geraetename, string? kontakt) =>
-        $"Zulassen ist fehlgeschlagen. {geraetename} ist noch nicht zugelassen. Der Alarm funktioniert unverändert. Bitte versuchen Sie es noch einmal. " +
+        $"Verifizieren ist fehlgeschlagen. {geraetename} ist noch nicht verifiziert. Der Alarm funktioniert unverändert. Bitte versuchen Sie es noch einmal. " +
         $"Klappt es wieder nicht, wenden Sie sich an Ihre IT. {OhneEigeneIt(kontakt)}";
 
     public static string WiederZulassenFehlgeschlagen(string geraetename) =>
-        $"Zulassen ist fehlgeschlagen. {geraetename} bleibt gesperrt.";
+        $"Verifizieren ist fehlgeschlagen. {geraetename} bleibt gesperrt.";
 
     public static string SperrenFehlgeschlagen(string geraetename, string? kontakt) =>
         $"Sperren ist fehlgeschlagen. {geraetename} ist noch nicht gesperrt. Bitte versuchen Sie es noch einmal. " +
@@ -184,10 +184,10 @@ public static class FreigabeTexte
 
     public static string SammelFehlgeschlagen(IReadOnlyList<string> fehlgeschlagen, IReadOnlyList<string> zugelassen)
     {
-        var text = $"Zulassen ist fehlgeschlagen für: {string.Join(", ", fehlgeschlagen)}.";
+        var text = $"Verifizieren ist fehlgeschlagen für: {string.Join(", ", fehlgeschlagen)}.";
         if (zugelassen.Count > 0)
         {
-            text += $" {string.Join(", ", zugelassen)} {(zugelassen.Count == 1 ? "wurde" : "wurden")} zugelassen.";
+            text += $" {string.Join(", ", zugelassen)} {(zugelassen.Count == 1 ? "wurde" : "wurden")} verifiziert.";
         }
 
         return text + " Der Alarm funktioniert unverändert.";
@@ -231,10 +231,10 @@ public static class FreigabeTexte
     /// <summary>Titel einer Zeile in der Liste aller Änderungen für Zulassen und Sperren.</summary>
     public static string Aktionstext(DeviceApprovalAction aktion) => aktion switch
     {
-        DeviceApprovalAction.Approve => "PC zugelassen",
+        DeviceApprovalAction.Approve => "PC verifiziert",
         DeviceApprovalAction.Block => "PC gesperrt",
-        DeviceApprovalAction.Unblock => "PC wieder zugelassen",
-        DeviceApprovalAction.ApproveNewKey => "Neues Gerät zugelassen",
+        DeviceApprovalAction.Unblock => "PC wieder verifiziert",
+        DeviceApprovalAction.ApproveNewKey => "Neues Gerät verifiziert",
         DeviceApprovalAction.Delete => "PC endgültig gelöscht",
         _ => "Änderung",
     };

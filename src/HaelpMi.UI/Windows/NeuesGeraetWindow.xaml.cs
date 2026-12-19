@@ -7,7 +7,7 @@ using HaelpMi.Core.Vertrauen;
 
 namespace HaelpMi.UI.Windows;
 
-/// <summary>„Neues Gerät zulassen …“ (Mockup Abschnitt 4): nur mit dem Haken „Ich habe geprüft, dass dieser PC neu aufgesetzt wurde.“</summary>
+/// <summary>„Neues Gerät verifizieren …“ (Mockup Abschnitt 4): nur mit dem Haken „Ich habe geprüft, dass dieser PC neu aufgesetzt wurde.“</summary>
 public partial class NeuesGeraetWindow : Window
 {
     private readonly NeuesGeraetDialog _dialog;
@@ -21,20 +21,20 @@ public partial class NeuesGeraetWindow : Window
         _ausfuehren = ausfuehren;
         _kontakt = kontakt;
 
-        KopfText.Text = $"{dialog.Geraet.Name} ({dialog.Geraet.Raum}) als neues Gerät zulassen";
+        KopfText.Text = $"{dialog.Geraet.Name} ({dialog.Geraet.Raum}) als neues Gerät verifizieren";
         SorgfaltText.Text = FreigabeTexte.Sorgfalt;
-        AltWoerter.Text = $"Bisher zugelassen:  {Pruefdarstellung.Text(dialog.Bisher, ansicht)}";
+        AltWoerter.Text = $"Bisher verifiziert:  {Pruefdarstellung.Text(dialog.Bisher, ansicht)}";
         AltNummer.Text = Pruefdarstellung.VollGruppiert(dialog.Bisher);
         NeuWoerter.Text = $"Jetzt gemeldet:  {Pruefdarstellung.Text(dialog.Neu, ansicht)}";
         NeuNummer.Text = Pruefdarstellung.VollGruppiert(dialog.Neu);
-        AutomationProperties.SetName(AltWoerter, $"Bisher zugelassen: {Pruefdarstellung.Sprechtext(dialog.Bisher, ansicht)}");
+        AutomationProperties.SetName(AltWoerter, $"Bisher verifiziert: {Pruefdarstellung.Sprechtext(dialog.Bisher, ansicht)}");
         AutomationProperties.SetName(NeuWoerter, $"Jetzt gemeldet: {Pruefdarstellung.Sprechtext(dialog.Neu, ansicht)}");
         HakenText.Text = FreigabeTexte.NeuAufgesetztBestaetigung;
         AutomationProperties.SetName(Haken, FreigabeTexte.NeuAufgesetztBestaetigung);
         TechnikText.Text = "Der Eintrag im Geräteverzeichnis wird durch die neue Prüfnummer ersetzt. Beide Prüfnummern stehen im Protokoll.";
         ProtokollText.Text = FreigabeTexte.Protokollzeile;
         Knopftext.Setze(SpaeterKnopf, FreigabeTexte.SpaeterEntscheiden);
-        Knopftext.Setze(ZulassenKnopf, "Neues Gerät zulassen");
+        Knopftext.Setze(ZulassenKnopf, "Neues Gerät verifizieren");
         Aktualisiere();
         Closing += (_, e) => e.Cancel = _dialog.Laeuft;
         Loaded += (_, _) => SpaeterKnopf.Focus();

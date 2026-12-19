@@ -185,7 +185,7 @@ public sealed class GeraetVeraendertDialog
 
     public string? Fehler { get; set; }
 
-    public string Kopfzeile => $"{Geraet.Name} ({Geraet.Raum}) meldet sich anders als bei der Zulassung.";
+    public string Kopfzeile => $"{Geraet.Name} ({Geraet.Raum}) meldet sich anders als beim Verifizieren.";
 
     public string SeitWann => ErstmalsBemerkt is { } z ? $"Seit wann: erstmals bemerkt am {z.ToLocalTime():dd.MM.yyyy} um {z.ToLocalTime():HH:mm}." : "Seit wann: gerade eben bemerkt.";
 
@@ -196,7 +196,7 @@ public sealed class GeraetVeraendertDialog
         "kann ein fremder PC Einstellungen oder Alarme empfangen.";
 
     public const string WennSieSperren =
-        "Dieser PC bekommt keine Alarme und keine Einstellungen mehr. Sie können ihn später wieder zulassen.";
+        "Dieser PC bekommt keine Alarme und keine Einstellungen mehr. Sie können ihn später wieder verifizieren.";
 
     public string Rueckfrage => FreigabeTexte.SperrRueckfrage;
 
@@ -243,7 +243,7 @@ public sealed class SammelzulassungDialog
     {
         if (geraete.Count is 0 or > FreigabeTexte.MaxSammelzulassung)
         {
-            throw new ArgumentException($"Die Sammelzulassung gilt für 1 bis {FreigabeTexte.MaxSammelzulassung} PCs. Bitte die PCs einzeln zulassen.", nameof(geraete));
+            throw new ArgumentException($"Das Sammel-Verifizieren gilt für 1 bis {FreigabeTexte.MaxSammelzulassung} PCs. Bitte die PCs einzeln verifizieren.", nameof(geraete));
         }
 
         Geraete = geraete;

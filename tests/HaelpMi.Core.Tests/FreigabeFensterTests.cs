@@ -210,8 +210,8 @@ public sealed class FreigabeFensterTests
         var dialog = new SammelzulassungDialog([(Pc("PC-0922"), Fp('a')), (Pc("PC-0933"), Fp('b'))]);
         var fenster = new SammelzulassungWindow(dialog, Nichts, PruefAnsicht.Woerter, _ => { }, null);
 
-        Assert.Equal("2 PCs zulassen", fenster.Title);
-        Assert.Equal("Diese 2 PCs zulassen", Knopftext.Lies(Finde<Button>(fenster, "ZulassenKnopf")));
+        Assert.Equal("2 PCs verifizieren", fenster.Title);
+        Assert.Equal("Diese 2 PCs verifizieren", Knopftext.Lies(Finde<Button>(fenster, "ZulassenKnopf")));
         Assert.True(Finde<Button>(fenster, "SpaeterKnopf").IsDefault);
         Assert.False(Finde<Button>(fenster, "ZulassenKnopf").IsEnabled);
         Assert.Equal(2, ((System.Collections.IEnumerable)Finde<ItemsControl>(fenster, "Liste").ItemsSource).Cast<object>().Count());

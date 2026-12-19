@@ -17,7 +17,7 @@ Jeder PC hat einen eigenen Schlüssel, den Windows nicht herausgibt. Admin-PCs h
 |---|---|
 | Admin-PC defekt | Neuen PC mit dem Admin-Installer und seinem Passwort einrichten. Die Einstellungen kommen von den anderen Geräten zurück. Der Altgerät-Ausweis bleibt gültig, bis er gesperrt wird (siehe unten). |
 | Letzter Admin-PC weg | Wie oben. Die Einstellungen holt der neue Admin-PC von einem beliebigen Gerät. |
-| User-PC neu aufgesetzt | User-Installer ausführen. Der PC bekommt eine neue Geräte-ID und erscheint als neues Gerät, das Sie zulassen. |
+| User-PC neu aufgesetzt | User-Installer ausführen. Der PC bekommt eine neue Geräte-ID und erscheint als neues Gerät, das Sie verifizieren. |
 | User-PC wurde nur neu installiert (gleiche Geräte-ID, anderer Schlüssel) | Das Dashboard zeigt „Gerät hat sich verändert“. Prüfen Sie, dass der PC wirklich neu aufgesetzt wurde, und lassen Sie ihn als „Neues Gerät“ zu. |
 | Passwort des Admin-Installers verloren | Ihr Installationspartner erstellt einen neuen Admin-Installer mit neuem Passwort. Bereits eingerichtete Admin-PCs laufen weiter. |
 | Admin-PC gestohlen oder verloren | Melden Sie das sofort Ihrem Installationspartner (siehe „Sperren“). |
@@ -33,4 +33,4 @@ Ein verlorener oder fremder Admin-PC lässt sich sperren, indem der Anbieter ein
 - Ein gestohlener Admin-Installer samt Passwort lässt sich nicht widerrufen.
 - Sicherheitsrelevante Vorfälle melden Sie Ihrem Installationspartner; er nennt Ihnen den Stand und mögliche Zwischenlösungen (zum Beispiel neue Installer für alle PCs).
 
-Ein einzelner User-PC lässt sich dagegen schon heute im Dashboard sperren (siehe „PCs zulassen und sperren“).
+Ein einzelner User-PC lässt sich dagegen schon heute im Dashboard sperren (siehe „PCs verifizieren und sperren“).

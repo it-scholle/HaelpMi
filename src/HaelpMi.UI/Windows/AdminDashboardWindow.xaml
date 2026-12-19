@@ -593,7 +593,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Text="Liste aller Änderungen (wer, wann, was). Zulassen und Sperren eines PCs stehen hier mit Prüfwörtern und Prüfnummer."
+                    <TextBlock Grid.Row="0" Text="Liste aller Änderungen (wer, wann, was). Verifizieren und Sperren eines PCs stehen hier mit Prüfwörtern und Prüfnummer."
                                TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{StaticResource TextSecondaryBrush}" />
                     <ListView Grid.Row="1" x:Name="AenderungenListe" AutomationProperties.Name="Liste aller Änderungen">
                         <ListView.ItemContainerStyle>

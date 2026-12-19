@@ -77,7 +77,7 @@ public sealed class FreigabeModelleTests
         var achtung = FreigabeTexte.Hinweis(offen: 2, veraendert: 1)!;
         Assert.True(achtung.Achtung);
         Assert.Equal(
-            "Achtung: 1 Gerät hat sich verändert. Der Alarm funktioniert dort weiter, bis Sie das Gerät sperren. Im Zweifel: sperren – Sie können es später wieder zulassen.",
+            "Achtung: 1 Gerät hat sich verändert. Der Alarm funktioniert dort weiter, bis Sie das Gerät sperren. Im Zweifel: sperren – Sie können es später wieder verifizieren.",
             achtung.Text);
         Assert.Contains("2 Geräte haben sich verändert", FreigabeTexte.Hinweis(0, 2)!.Text);
         Assert.Null(FreigabeTexte.Hinweis(0, 0));
@@ -91,7 +91,7 @@ public sealed class FreigabeModelleTests
     public void Sammelzulassung_NurBisFuenfOffeneGeraete(int offen, bool angeboten)
     {
         Assert.Equal(angeboten, GeraeteFreigabe.SammelzulassungAngeboten(offen));
-        Assert.Equal(offen > 5 ? "Bei mehr als 5 Geräten bitte einzeln zulassen – so prüfen Sie jedes Gerät." : null, GeraeteFreigabe.SammelHinweis(offen));
+        Assert.Equal(offen > 5 ? "Bei mehr als 5 Geräten bitte einzeln verifizieren – so prüfen Sie jedes Gerät." : null, GeraeteFreigabe.SammelHinweis(offen));
     }
 
     // --- Dialog „Gerät verifizieren“ ---
@@ -192,7 +192,7 @@ public sealed class FreigabeModelleTests
         Assert.Equal(DeviceApprovalAction.Block, dialog.SperrAnfrage().Aktion);
         Assert.Equal(Fp('b'), dialog.SperrAnfrage().Fingerabdruck);
         Assert.Contains("PC-0107 (Büro (12)) meldet sich anders als bei der Zulassung.", dialog.Kopfzeile);
-        Assert.Equal("Dieser PC bekommt keine Alarme und keine Einstellungen mehr, bis Sie ihn wieder zulassen.", dialog.Rueckfrage);
+        Assert.Equal("Dieser PC bekommt keine Alarme und keine Einstellungen mehr, bis Sie ihn wieder verifizieren.", dialog.Rueckfrage);
         Assert.Contains("Seit wann: erstmals bemerkt am", dialog.SeitWann);
 
         var neu = dialog.NeuesGeraet();
@@ -215,8 +215,8 @@ public sealed class FreigabeModelleTests
         Assert.Throws<ArgumentException>(() => new SammelzulassungDialog(Enumerable.Range(0, 6).Select(Eintrag).ToList()));
 
         var dialog = new SammelzulassungDialog([Eintrag(0), Eintrag(1)]);
-        Assert.Equal("2 PCs zulassen", dialog.Titel);
-        Assert.Equal("Diese 2 PCs zulassen", dialog.ZulassenKnopf);
+        Assert.Equal("2 PCs verifizieren", dialog.Titel);
+        Assert.Equal("Diese 2 PCs verifizieren", dialog.ZulassenKnopf);
         Assert.False(dialog.ZulassenErlaubt);
         Assert.NotNull(dialog.ZulassenGrund);
 
@@ -232,7 +232,7 @@ public sealed class FreigabeModelleTests
     public void Sammelzulassung_Fehlertext_NenntBeideGruppen()
     {
         Assert.Equal(
-            "Zulassen ist fehlgeschlagen für: PC-0933. PC-0922 wurde zugelassen. Der Alarm funktioniert unverändert.",
+            "Verifizieren ist fehlgeschlagen für: PC-0933. PC-0922 wurde verifiziert. Der Alarm funktioniert unverändert.",
             FreigabeTexte.SammelFehlgeschlagen(["PC-0933"], ["PC-0922"]));
         Assert.Equal("Für PC-0933 erneut versuchen", FreigabeTexte.SammelErneutKnopf(["PC-0933"]));
     }
@@ -307,10 +307,10 @@ public sealed class FreigabeModelleTests
     {
         var mitKontakt = FreigabeTexte.ZulassenFehlgeschlagen("PC-0922", "it@beispiel.de");
         Assert.Equal(
-            "Zulassen ist fehlgeschlagen. PC-0922 ist noch nicht zugelassen. Der Alarm funktioniert unverändert. Bitte versuchen Sie es noch einmal. " +
+            "Verifizieren ist fehlgeschlagen. PC-0922 ist noch nicht verifiziert. Der Alarm funktioniert unverändert. Bitte versuchen Sie es noch einmal. " +
             "Klappt es wieder nicht, wenden Sie sich an Ihre IT. Haben Sie keine eigene IT, wenden Sie sich an it@beispiel.de.", mitKontakt);
         Assert.EndsWith("Der Kontakt Ihres Installationspartners steht in den Unterlagen zur Installation.", FreigabeTexte.ZulassenFehlgeschlagen("PC-0922", null));
-        Assert.Equal("Zulassen ist fehlgeschlagen. PC-0311 bleibt gesperrt.", FreigabeTexte.WiederZulassenFehlgeschlagen("PC-0311"));
+        Assert.Equal("Verifizieren ist fehlgeschlagen. PC-0311 bleibt gesperrt.", FreigabeTexte.WiederZulassenFehlgeschlagen("PC-0311"));
         Assert.Contains("PC-0107 ist noch nicht gesperrt", FreigabeTexte.SperrenFehlgeschlagen("PC-0107", null));
         Assert.StartsWith("Ihre Änderung wurde nicht gespeichert. Der Alarm funktioniert unverändert.", FreigabeTexte.KannNichtSpeichern(null));
     }
@@ -343,9 +343,9 @@ public sealed class FreigabeModelleTests
     [Fact]
     public void ZulassenUndSperren_StehenAlsAktionstextInDerListe()
     {
-        Assert.Equal("PC zugelassen", FreigabeTexte.Aktionstext(DeviceApprovalAction.Approve));
+        Assert.Equal("PC verifiziert", FreigabeTexte.Aktionstext(DeviceApprovalAction.Approve));
         Assert.Equal("PC gesperrt", FreigabeTexte.Aktionstext(DeviceApprovalAction.Block));
-        Assert.Equal("PC wieder zugelassen", FreigabeTexte.Aktionstext(DeviceApprovalAction.Unblock));
-        Assert.Equal("Neues Gerät zugelassen", FreigabeTexte.Aktionstext(DeviceApprovalAction.ApproveNewKey));
+        Assert.Equal("PC wieder verifiziert", FreigabeTexte.Aktionstext(DeviceApprovalAction.Unblock));
+        Assert.Equal("Neues Gerät verifiziert", FreigabeTexte.Aktionstext(DeviceApprovalAction.ApproveNewKey));
     }
 }

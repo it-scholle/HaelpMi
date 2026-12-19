@@ -111,12 +111,12 @@ public sealed class BereichTexteTests
         Assert.Equal("! Nicht umkehrbar: PCs, die das Update schon haben, behalten es. Anhalten stoppt nur PCs, die es noch nicht haben.", d.Warning);
         Assert.Contains(d.Paragraphs, p => p.StartsWith("Der Alarm bleibt auf allen PCs in Betrieb. Alle 23 PCs holen sich Update 1.0.1 selbst, nacheinander und nie mitten in einem Alarm.", StringComparison.Ordinal)
             && p.EndsWith("sobald das Update bei 3 PCs nicht geklappt hat.", StringComparison.Ordinal));
-        Assert.Contains(d.Paragraphs, p => p.Contains("21 PCs sind zugelassen, 2 noch nicht. Auch die 2 bekommen das Update", StringComparison.Ordinal));
+        Assert.Contains(d.Paragraphs, p => p.Contains("21 PCs sind verifiziert, 2 noch nicht. Auch die 2 bekommen das Update", StringComparison.Ordinal));
         Assert.Contains(d.Paragraphs, p => p.Contains("läuft seit 1 Std. 23 Min.", StringComparison.Ordinal) && p.Contains("0 Fehler", StringComparison.Ordinal));
         Assert.Contains(d.Paragraphs, p => p == UpdateTexts.Get("Overview.ButtonRule"));
         Assert.DoesNotContain(d.Paragraphs, p => p.StartsWith("⏳ Wir empfehlen", StringComparison.Ordinal));
         Assert.Equal("Wann hält die Verteilung an?", d.Sections![0].Title);
-        Assert.Contains("Beispiel (wie im Dialog): Bei 21 zugelassenen PCs hält die Verteilung an, sobald das Update bei 3 PCs nicht geklappt hat.", d.Sections[0].Lines);
+        Assert.Contains("Beispiel (wie im Dialog): Bei 21 verifizierten PCs hält die Verteilung an, sobald das Update bei 3 PCs nicht geklappt hat.", d.Sections[0].Lines);
         Assert.Equal("Wird in der Liste aller Änderungen vermerkt (wer, wann, welches Update).", d.AuditLine);
     }
 

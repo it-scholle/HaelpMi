@@ -98,7 +98,7 @@ public static class GeraeteZulassung
 
         if (anfrage.GeraeteId == anfrage.AdminGeraeteId)
         {
-            throw new GeraeteZulassungException("Ein PC kann sich nicht selbst zulassen oder sperren. Bitte an einem anderen PC mit Admin-Rechten durchführen.");
+            throw new GeraeteZulassungException("Ein PC kann sich nicht selbst verifizieren oder sperren. Bitte an einem anderen PC mit Admin-Rechten durchführen.");
         }
 
         var bisher = konfiguration.DeviceDirectory.GetValueOrDefault(anfrage.GeraeteId);
@@ -109,20 +109,20 @@ public static class GeraeteZulassung
         // Ein endgültig gelöschtes Gerät kommt nicht wieder: weder zulassen noch sperren noch noch einmal löschen.
         Verlange(status?.DeletedAtUtc is null, loeschen
             ? "Dieser PC ist bereits endgültig gelöscht."
-            : "Dieser PC wurde endgültig gelöscht und kann nicht mehr zugelassen oder gesperrt werden.");
+            : "Dieser PC wurde endgültig gelöscht und kann nicht mehr verifiziert oder gesperrt werden.");
 
         switch (anfrage.Aktion)
         {
             case DeviceApprovalAction.Approve:
-                Verlange(!gesperrt, "Dieser PC ist gesperrt. Bitte „Wieder zulassen“ verwenden.");
+                Verlange(!gesperrt, "Dieser PC ist gesperrt. Bitte „Wieder verifizieren“ verwenden.");
                 Verlange(bisher is null, bisher == fingerabdruck
-                    ? "Dieser PC ist bereits zugelassen."
-                    : "Dieser PC ist mit einem anderen Schlüssel zugelassen. Bitte „Neues Gerät zulassen“ verwenden, nachdem Sie geprüft haben, dass er neu aufgesetzt wurde.");
+                    ? "Dieser PC ist bereits verifiziert."
+                    : "Dieser PC ist mit einem anderen Schlüssel verifiziert. Bitte „Neues Gerät verifizieren“ verwenden, nachdem Sie geprüft haben, dass er neu aufgesetzt wurde.");
                 break;
             case DeviceApprovalAction.ApproveNewKey:
-                Verlange(!gesperrt, "Dieser PC ist gesperrt. Bitte „Wieder zulassen“ verwenden.");
-                Verlange(bisher is not null, "Dieser PC ist noch nicht zugelassen. Bitte „Zulassen“ verwenden.");
-                Verlange(bisher != fingerabdruck, "Der Schlüssel dieses PCs hat sich nicht geändert. Es ist nichts zuzulassen.");
+                Verlange(!gesperrt, "Dieser PC ist gesperrt. Bitte „Wieder verifizieren“ verwenden.");
+                Verlange(bisher is not null, "Dieser PC ist noch nicht verifiziert. Bitte „Verifizieren“ verwenden.");
+                Verlange(bisher != fingerabdruck, "Der Schlüssel dieses PCs hat sich nicht geändert. Es ist nichts zu verifizieren.");
                 Verlange(anfrage.NeuesGeraetBestaetigt, "Bitte bestätigen Sie, dass Sie geprüft haben, dass dieser PC neu aufgesetzt wurde.");
                 break;
             case DeviceApprovalAction.Block:
@@ -200,7 +200,7 @@ public static class GeraeteZulassung
         if (verzeichnisGeaendert || sperreGeaendert)
         {
             throw new GeraeteZulassungException(
-                "Zulassen und Sperren sind nur über die dafür vorgesehene Funktion möglich, damit sie im Protokoll stehen. Die Änderung wurde nicht gespeichert.");
+                "Verifizieren und Sperren sind nur über die dafür vorgesehene Funktion möglich, damit sie im Protokoll stehen. Die Änderung wurde nicht gespeichert.");
         }
     }
 }

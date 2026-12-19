@@ -589,7 +589,7 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
         Assert.True(new DeviceStore().Load().Single(d => d.DeviceId == _geraetB.Id).Removed);
     }
 
-    // --- #343: Protokoll von Zulassen und Sperren ---
+    // --- #343: Protokoll von Verifizieren und Sperren ---
 
     private GeraeteZulassungAnfrage Zulassung(DeviceApprovalAction aktion, TestGeraet geraet, bool neuBestaetigt = false) =>
         new(aktion, geraet.Id, "PC-0107", geraet.Fingerabdruck, neuBestaetigt, _admin.Id, "ADMIN-PC", "a.leiter");
@@ -724,7 +724,7 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
         // Ein Admin-PC liefert eine neuere Konfiguration, in der die bisherigen Einträge fehlen.
         var (ohne, meldungenOhne) = await RufeAb(AdminKonfiguration(6), 6, ich);
         Assert.Single(ohne);
-        Assert.Contains(meldungenOhne, m => m.Contains("Protokoll von Zulassen und Sperren", StringComparison.Ordinal) && m.Contains("auffällig", StringComparison.Ordinal));
+        Assert.Contains(meldungenOhne, m => m.Contains("Protokoll von Verifizieren und Sperren", StringComparison.Ordinal) && m.Contains("auffällig", StringComparison.Ordinal));
     }
 
     // --- Wirkung der Sperre (#321) ---

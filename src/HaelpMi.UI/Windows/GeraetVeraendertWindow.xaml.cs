@@ -42,9 +42,9 @@ public partial class GeraetVeraendertWindow : Window
         WennSperrenText.Text = GeraetVeraendertDialog.WennSieSperren;
         ImZweifelText.Text = FreigabeTexte.ImZweifelSperren;
         ErklaerungText.Text = FreigabeTexte.IrgendwoVeraendertErklaerung + " " + FreigabeTexte.OhneEigeneIt(kontakt);
-        ZugelassenWar.Text = $"Zugelassen war:  {Pruefdarstellung.Text(dialog.Zugelassen, ansicht)}";
+        ZugelassenWar.Text = $"Verifiziert war:  {Pruefdarstellung.Text(dialog.Zugelassen, ansicht)}";
         JetztGemeldet.Text = $"Jetzt gemeldet:  {Pruefdarstellung.Text(dialog.Gemeldet, ansicht)}";
-        AutomationProperties.SetName(ZugelassenWar, $"Zugelassen war: {Pruefdarstellung.Sprechtext(dialog.Zugelassen, ansicht)}");
+        AutomationProperties.SetName(ZugelassenWar, $"Verifiziert war: {Pruefdarstellung.Sprechtext(dialog.Zugelassen, ansicht)}");
         AutomationProperties.SetName(JetztGemeldet, $"Jetzt gemeldet: {Pruefdarstellung.Sprechtext(dialog.Gemeldet, ansicht)}");
         AlteNummer.Text = Pruefdarstellung.VollGruppiert(dialog.Zugelassen);
         NeueNummer.Text = Pruefdarstellung.VollGruppiert(dialog.Gemeldet);
