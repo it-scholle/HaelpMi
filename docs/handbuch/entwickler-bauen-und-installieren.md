@@ -117,8 +117,10 @@ Ohne echte Schlüssel im Programm bricht jeder Kunden-Build ab (Release-Gate, `-
 
 **Normalweg (Install-Creator):** Der Install-Creator kompiliert den Update-Installer, holt den geheimen Update-Schlüssel aus
 Vaultwarden (Notiz „HälpMi InstallCreator – Update-Schlüssel“), signiert im Arbeitsspeicher und schreibt Installer und Manifest in
-`Output`. Der Schlüssel liegt dabei nie auf der Platte. Die Schaltfläche dafür ist als Mockup vorgeschlagen (die Oberfläche
-entscheidet der Auftraggeber); bis dahin gibt es `UpdatePaketAblauf` nur im Code und in den Tests.
+`Output`. Der Schlüssel liegt dabei nie auf der Platte. Im Reiter „Update-Paket“ die Version (aus `Directory.Build.props`
+vorbelegt), die kleinste Ausgangsversion und bei Bedarf den Testkanal eintragen und „Update-Paket erstellen“ wählen; die
+Anmeldung bei Vaultwarden ist die vom Start des Creators. Danach zeigt „Ordner anzeigen“ Paket und Manifest. Skizze:
+`docs/wissen/mockups/update-paket-erstellen.md`.
 
 **Fallback und Notfall (`HaelpMi.UpdateSigner`, Schlüssel als Datei):**
 
