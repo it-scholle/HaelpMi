@@ -10,6 +10,7 @@ using HaelpMi.Core.Models;
 using HaelpMi.Core.Networking;
 using HaelpMi.Core.Runtime;
 using HaelpMi.Core.Storage;
+using HaelpMi.Core.UpdateArea;
 using HaelpMi.UI.Helpers;
 using HaelpMi.UI.ViewModels;
 
@@ -69,9 +70,10 @@ public partial class AdminDashboardWindow : Window
         Guid DeviceId, string ComputerName, string RoomDisplay, string User, string Note,
         bool IsNew, bool IsAdmin, bool IsActive, bool IsLicenseExceeded, bool CanToggle, bool CanDelete, string ToggleTooltip,
         bool IsUninstalled, string UninstalledSinceDisplay,
-        FreigabeSpalte Freigabe);
+        FreigabeSpalte Freigabe, string VersionText, bool ShowUpdateButton);
 
     private readonly AdminDashboardContext _context;
+    private UpdateAreaSnapshot? _updateSnapshot;
     private SharedConfig _config = null!;
     private List<DeviceChoice> _deviceChoices = new();
 
@@ -119,7 +121,12 @@ public partial class AdminDashboardWindow : Window
 
         VersionText.Text = $"v{LiveIdentityFactory.CurrentProgramVersion}";
 
-        UpdatesTabContent.Initialize(_context.SendUpdateArea, _context.GetSupportContact, this);
+        UpdatesTabContent.Initialize(_context.SendUpdateArea, _context.GetSupportContact, this, _context.RequestSearchAgain);
+        UpdatesTabContent.SnapshotLoaded += (_, snapshot) =>
+        {
+            _updateSnapshot = snapshot;
+            RefreshDevicesTab();
+        };
         UpdateUserLabelModeButtons();
         ReloadAll();
         RefreshLicenseBanner();
@@ -128,7 +135,18 @@ public partial class AdminDashboardWindow : Window
         // nur den zuletzt lokal gespeicherten Stand zu zeigen - siehe RefreshDevicesTabWithSearchAsync.
         _ = RefreshDevicesTabWithSearchAsync();
 
-        _deviceFileWatcher.Changed += (_, _) => RefreshDeviceDerivedViews();
+        _deviceFileWatcher.Changed += async (_, _) =>
+        {
+            RefreshDeviceDerivedViews();
+            try
+            {
+                await UpdatesTabContent.ReloadAsync();
+            }
+            catch (Exception ex)
+            {
+                ActionErrorHandler.Show(this, "Updates.Geräteliste", ex);
+            }
+        };
         Closed += (_, _) =>
         {
             _hotkeyCaptureGuard.Stop();
@@ -501,13 +519,17 @@ public partial class AdminDashboardWindow : Window
                     CanToggle: canToggle, CanDelete: !isOwnDevice, ToggleTooltip: toggleTooltip,
                     IsUninstalled: d.Removed,
                     UninstalledSinceDisplay: d.RemovedSetAtUtc is { } removedAt ? $"Deinstalliert seit {removedAt.ToLocalTime():dd.MM.yyyy HH:mm}" : "Deinstalliert",
-                    Freigabe: FreigabeSpalteFuer(d, isOwnDevice));
+                    Freigabe: FreigabeSpalteFuer(d, isOwnDevice),
+                    VersionText: "Version " + (isOwnDevice ? LiveIdentityFactory.CurrentProgramVersion
+                        : string.IsNullOrWhiteSpace(d.ProgramVersion) ? UpdateTexts.Get("Overview.UnknownVersion") : d.ProgramVersion),
+                    ShowUpdateButton: DeviceUpdateOffer.ShowDeviceButton(_updateSnapshot, d.DeviceId));
             })
             .OrderByDescending(r => r.IsNew)
             .ThenBy(r => r.ComputerName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
         DevicesList.ItemsSource = rows;
+        UpdateAllButton.Visibility = DeviceUpdateOffer.ShowAllButton(_updateSnapshot) ? Visibility.Visible : Visibility.Collapsed;
 
         RefreshFreigabeHinweise(devices, ownDevice);
         RefreshLicenseInfoRow(activeCount);
@@ -585,6 +607,33 @@ public partial class AdminDashboardWindow : Window
         RefreshDeviceDerivedViews();
     }
 
+    private async void DeviceUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (sender is Button { Tag: Guid deviceId })
+            {
+                await UpdatesTabContent.OfferToDeviceAsync(deviceId);
+            }
+        }
+        catch (Exception ex)
+        {
+            ActionErrorHandler.Show(this, "Gerät aktualisieren", ex);
+        }
+    }
+
+    private async void UpdateAllButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await UpdatesTabContent.OfferToAllAsync();
+        }
+        catch (Exception ex)
+        {
+            ActionErrorHandler.Show(this, "Alle aktualisieren", ex);
+        }
+    }
+
     private void DeleteDeviceButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: Guid deviceId })
@@ -638,6 +687,7 @@ public partial class AdminDashboardWindow : Window
             await Task.Delay(500);
             RefreshDevicesTab();
             await AktualisiereGemeldeteAsync();
+            await UpdatesTabContent.ReloadAsync();
         }
         catch (Exception ex)
         {

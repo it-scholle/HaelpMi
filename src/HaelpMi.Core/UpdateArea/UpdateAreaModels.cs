@@ -101,6 +101,9 @@ public enum UpdateAreaAction
     CheckFiles,
     ImportFiles,
     ApproveThisPc,
+
+    /// <summary>Gezielt einem anderen PC das Update jetzt anbieten (<see cref="UpdateAreaRequest.DeviceId"/>).</summary>
+    ApproveDevice,
     ApproveAll,
     Stop,
     Resign,
@@ -111,7 +114,7 @@ public enum UpdateAreaAction
 /// <param name="Manifest">Echtheitsdatei des Anbieters (Beispiel <c>HaelpMi-Update-1.0.1.manifest</c>).</param>
 /// <param name="Package">Programmdatei des Updates (Beispiel <c>HaelpMi-Update-1.0.1.exe</c>).</param>
 public sealed record UpdateAreaRequest(
-    UpdateAreaAction Action, string? Manifest = null, string? Package = null, string? BridgeManifest = null, string? BridgePackage = null, string? TrustList = null);
+    UpdateAreaAction Action, string? Manifest = null, string? Package = null, string? BridgeManifest = null, string? BridgePackage = null, string? TrustList = null, Guid? DeviceId = null);
 
 public enum UpdateAreaCode
 {

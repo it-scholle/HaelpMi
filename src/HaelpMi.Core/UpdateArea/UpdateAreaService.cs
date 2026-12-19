@@ -86,6 +86,8 @@ public sealed class UpdateAreaService
                 return await ImportAsync(request, ct);
             case UpdateAreaAction.ApproveThisPc:
                 return await ApproveThisPcAsync(ct);
+            case UpdateAreaAction.ApproveDevice:
+                return await ApproveDeviceAsync(request.DeviceId, ct);
             case UpdateAreaAction.ApproveAll:
                 return await ApproveAllAsync(ct);
             case UpdateAreaAction.Stop:
@@ -279,6 +281,52 @@ public sealed class UpdateAreaService
         return run.Step is RunStep.HandedToService or RunStep.Busy or RunStep.Postponed or RunStep.WaitingForAlarmEnd or RunStep.UpToDate
             ? new UpdateAreaReply(UpdateAreaCode.Ok, await SnapshotAsync(ct), packages.Newest, run.Step.ToString())
             : new UpdateAreaReply(UpdateAreaCode.Refused, await SnapshotAsync(ct), packages.Newest, run.Step.ToString());
+    }
+
+    /// <summary>
+    /// Bietet genau einem PC das neueste eingelesene Update an. Es gilt immer nur die jüngste Freigabe; sie ersetzt eine laufende
+    /// Freigabe für alle PCs. Darum ist das nur erlaubt, solange keine solche läuft (diese PCs holen sich das Update selbst).
+    /// </summary>
+    private async Task<UpdateAreaReply> ApproveDeviceAsync(Guid? deviceId, CancellationToken ct)
+    {
+        if (NotAllowed() is { } denied)
+        {
+            return new UpdateAreaReply(denied);
+        }
+
+        if (deviceId is not { } id || id == Guid.Empty)
+        {
+            return new UpdateAreaReply(UpdateAreaCode.NothingToDo);
+        }
+
+        if (id == _d.Self)
+        {
+            return await ApproveThisPcAsync(ct);
+        }
+
+        if (_d.Devices().All(d => d.Id != id) || !_d.Confirmed.IsConfirmed(id))
+        {
+            return new UpdateAreaReply(UpdateAreaCode.NothingToDo);
+        }
+
+        if (BuildPackages() is not { } packages)
+        {
+            return new UpdateAreaReply(UpdateAreaCode.NoImportedUpdate);
+        }
+
+        if (_d.Approvals.Current() is { Approval: { Scope: ApprovalScope.AllDevices, Stopped: false } })
+        {
+            return new UpdateAreaReply(UpdateAreaCode.Refused);
+        }
+
+        var result = _d.Issuer.Issue(new ApprovalRequest(ApprovalScope.ThisDevice, id, packages.Packages, _d.Distributors()));
+        if (!result.Success)
+        {
+            return new UpdateAreaReply(Map(result.Failure), Detail: result.Failure?.ToString());
+        }
+
+        _d.Announce();
+        return new UpdateAreaReply(UpdateAreaCode.Ok, await SnapshotAsync(ct), packages.Newest);
     }
 
     private async Task<UpdateAreaReply> ApproveAllAsync(CancellationToken ct)

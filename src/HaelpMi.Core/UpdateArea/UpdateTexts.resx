@@ -40,6 +40,11 @@
   <data name="Btn.Stop" xml:space="preserve"><value>Verteilung anhalten</value></data>
   <data name="Btn.ConfirmStop" xml:space="preserve"><value>Anhalten für alle PCs bestätigen</value></data>
   <data name="Btn.Resign" xml:space="preserve"><value>Erneut freigeben</value></data>
+  <data name="Btn.Update" xml:space="preserve"><value>Aktualisieren</value></data>
+  <!-- PLATZHALTER (Ticket 437, nicht von Hannes vorgegeben, Wortlaut noch abzustimmen): Device.* -->
+  <data name="Device.Title" xml:space="preserve"><value>Dieses Gerät aktualisieren</value></data>
+  <data name="Device.Lead" xml:space="preserve"><value>Das Update {2} wird jetzt nur dem Gerät {0} ({1}) angeboten und dort eingespielt. Der Alarm bleibt auf allen anderen Geräten unverändert in Betrieb. Während des Einspielens kann dieses Gerät keinen Alarm auslösen.</value></data>
+  <data name="Device.Refused" xml:space="preserve"><value>Das Update wurde diesem Gerät nicht angeboten, weil gerade eine Freigabe für alle PCs läuft. Die PCs holen sich das Update dabei selbst.</value></data>
   <data name="Btn.Nothing" xml:space="preserve"><value>Nichts ändern</value></data>
   <data name="Btn.Later" xml:space="preserve"><value>Später entscheiden</value></data>
   <data name="Btn.Remind" xml:space="preserve"><value>In 1 Stunde erinnern</value></data>
@@ -80,7 +85,7 @@
   <data name="Overview.ShownState" xml:space="preserve"><value>Angezeigt wird der Stand von {0}</value></data>
   <data name="Overview.ColPc" xml:space="preserve"><value>PC</value></data>
   <data name="Overview.ColRoom" xml:space="preserve"><value>Raum</value></data>
-  <data name="Overview.ColUpdate" xml:space="preserve"><value>Update</value></data>
+  <data name="Overview.ColUpdate" xml:space="preserve"><value>Version</value></data>
   <data name="Overview.ColState" xml:space="preserve"><value>Zustand</value></data>
   <data name="Overview.UpdateColumnHelp" xml:space="preserve"><value>Die Nummer zeigt, wie neu die Software ist.</value></data>
   <data name="Overview.UnknownVersion" xml:space="preserve"><value>–</value></data>
