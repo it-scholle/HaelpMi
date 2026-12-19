@@ -67,14 +67,6 @@ public static class UpdateAreaDialogs
             Technical: technical);
     }
 
-    // ------------------------------------------------------------------ Für alle PCs
-
-    public static UpdateDialog All(UpdateAreaSnapshot s) => new(
-        "all",
-        T("All.Title"),
-        [T("All.Confirm", s.NewestImported ?? s.InstalledVersion)],
-        [Safe("Btn.Nothing"), Act("Btn.All", "ok")]);
-
     // ------------------------------------------------------------------ Anhalten
 
     public static UpdateDialog Stop(UpdateAreaSnapshot s) => new(

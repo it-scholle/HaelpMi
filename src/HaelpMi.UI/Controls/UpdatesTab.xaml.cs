@@ -271,12 +271,7 @@ public partial class UpdatesTab : UserControl
 
                 break;
             case "all":
-                if (await ConfirmAsync(UpdateAreaDialogs.All(s), UpdateAreaAction.ApproveAll) == "ok")
-                {
-                    _expectDone = true;
-                    ShowFeedback(UpdateTexts.Get("Feedback.Started"));
-                }
-
+                await StartDirectAsync(UpdateAreaAction.ApproveAll);
                 break;
             case "stop":
                 await ConfirmAsync(UpdateAreaDialogs.Stop(s), UpdateAreaAction.Stop);
@@ -498,7 +493,7 @@ public partial class UpdatesTab : UserControl
                 window.ShowDialog();
                 if (window.ResultId == "all")
                 {
-                    await ConfirmAsync(UpdateAreaDialogs.All(s), UpdateAreaAction.ApproveAll);
+                    await StartDirectAsync(UpdateAreaAction.ApproveAll);
                 }
 
                 break;

@@ -45,7 +45,6 @@ Entfallen: `BannerBorder`, `StatusLine`, `WhoWhenText`, `InfoLine`, `AdminPcsLin
 - `FbError`: „{0} fehlgeschlagen. {1}“* (Lösungsweg je Fehler); `FbService`: siehe Tabelle*
 - `EmptyNone`: „Kein Update eingelesen.“*; `BtnRead`: „Update-Dateien einlesen“ (bestehend)
 - `StAktuell/Laeuft/Wartet/Aus/Fehler/Angehalten/NichtZugelassen`: Wörter siehe oben
-- `ConfirmAll`: ein Satz*, z. B. „Alle zugelassenen PCs werden aktualisiert. Das lässt sich nicht zurücknehmen.“ + [Alle aktualisieren] [Nichts ändern]
 
 ## Aktualisierung der Liste
 Beim Betreten, nach Änderung der Geräteliste, nach jedem Schritt, bei laufender Verteilung lokal alle ~10 s (kein Netzverkehr, vereinbar mit „kein Polling im Leerlauf“, solange nur lokal gelesen wird). Werte ohne Sprung ersetzen; bei Fehlschlag „Stand von hh:mm“, keine Relativzeit.
@@ -57,12 +56,12 @@ Beim Betreten, nach Änderung der Geräteliste, nach jedem Schritt, bei laufende
 
 ## Abgleich UX-Regeln
 - Eine Hauptaktion, klarer Knopfname, Rückmeldung nach jeder Aktion: erfüllt. Sichtbarer Systemstatus durch Tabelle: erfüllt.
-- Gefährliche Aktion „Alle“ braucht Bestätigung mit Folge in einem Satz: `ConfirmAll`. Fokus auf „Nichts ändern“.
+- „Alle aktualisieren“ ohne Bestätigungsdialog, ein Klick, danach „Update gestartet.“ (Vorgabe Hannes: wer das Update bekommt, hat es schon getestet).
 - Weniger Text als zuvor; Hilfe über Tooltip an der Zeile (nur Wartegrund), nicht als Textblock.
 
 ## Lücken und Widersprüche in den Vorgaben
 1. „Update-Dateien einlesen“ fehlt in der Vorgabe, bleibt aber nötig. Vorschlag: nur im Zustand „leer“ als Knopf in der Zeile; sonst als Eintrag eines Menüs am ⟳ („Neues Update einlesen“). Entscheidung Hannes.
-2. „Keine Bestätigungsdialoge mit Textwand“ vs. „Alle aktualisieren“ ist nicht umkehrbar (Teil A: Folgen klar benennen): Vorschlag Ein-Satz-Bestätigung (`ConfirmAll`), sonst Regelverstoß.
+2. Entschieden (Hannes, 19.12.): kein Bestätigungsdialog bei „Alle aktualisieren“; Freigabe ist nicht zurücknehmbar (nur im Bericht).
 3. „Keine Statuszeilen“ vs. Rückmeldung und Fehler-/Dienstmeldung: Rückmeldezeile bleibt, sonst keine Information bei Fehler. Zusatzzeile „Stand von …“ nur bei Fehlschlag der Aktualisierung.
 4. „Sperre/Vertrauensliste“ (`TrustListButton`), „Verteilung anhalten“ und „Erneut freigeben“ stehen nicht in den Vorgaben: Wohin? Ohne Anhalten gibt es keinen Not-Aus im Reiter (Architekturprinzip: Not-Aus pro Kreis). Vorschlag: Anhalten als Knopf nur im Zustand „läuft“; Sicherheitsliste ins ⟳-Menü.
 5. „Aktualisieren“ je Gerät an fremden PCs ist nach Stand des Update-Wegs nicht möglich (siehe Teil 1); nur „Alle aktualisieren“.

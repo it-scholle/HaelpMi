@@ -149,8 +149,6 @@
   <data name="ThisPc.Failed.Lead" xml:space="preserve"><value>! Der alte Zustand ist wieder da; der Alarm funktioniert auf diesem PC und auf allen anderen. Es wurde nichts an andere PCs verteilt.</value></data>
   <data name="ThisPc.Failed.What" xml:space="preserve"><value>Was Sie tun können: Starten Sie diesen PC neu und prüfen Sie, ob HälpMi läuft. Dieser PC versucht dasselbe Update nicht noch einmal. Wenden Sie sich an Ihre IT und bitten Sie den Installationspartner um ein neues Update.</value></data>
   <data name="ThisPc.Failed.Next" xml:space="preserve"><value>Sobald Sie neue Update-Dateien haben: Lesen Sie diese neuen Dateien ein und beginnen Sie wieder mit Schritt 2.</value></data>
-  <data name="All.Title" xml:space="preserve"><value>Alle aktualisieren</value></data>
-  <data name="All.Confirm" xml:space="preserve"><value>Version {0} auf allen PCs einspielen?</value></data>
   <data name="All.PcsOne" xml:space="preserve"><value>1 PC</value></data>
   <data name="All.PcsMany" xml:space="preserve"><value>{0} PCs</value></data>
   <data name="All.Failed" xml:space="preserve"><value>✖ Die Freigabe wurde nicht gespeichert. Es wird nichts verteilt. Der Alarm funktioniert unverändert. Versuchen Sie es noch einmal; klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>

@@ -128,18 +128,6 @@ public sealed class BereichTexteTests
     }
 
     [Fact]
-    public void AllenDialog_IstEinSatzMitZweiKnoepfen()
-    {
-        var d = UpdateAreaDialogs.All(Snapshot(UpdateTask.ApproveAll));
-
-        Assert.Equal("Alle aktualisieren", d.Title);
-        Assert.Single(d.Paragraphs);
-        Assert.Null(d.Warning);
-        Assert.Equal(["Nichts ändern", "Alle aktualisieren"], d.Buttons.Select(b => b.Text));
-        Assert.True(d.Buttons[0].IsDefault);
-    }
-
-    [Fact]
     public void JederFehlertextNenntDenAlarm_UndEndetMitDemHilfeSatz()
     {
         foreach (var code in new[]
