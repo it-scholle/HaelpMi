@@ -802,7 +802,7 @@ public partial class MainWindow : Window
                 .OrderByDescending(entry => entry.ErstelltAm)
                 .ToList();
         LicenseHistoryListBox.ItemsSource = history.Select(entry => new LicenseHistoryItem(
-            $"{LicenseTierLimits.GetDisplayLabel(entry.Tier, entry.UserLimit)} - erstellt {entry.ErstelltAm:d}, gültig bis {entry.Ablaufdatum:d}",
+            $"{LicenseTierLimits.GetDisplayLabel(entry.Tier, entry.UserLimit)} - erstellt {entry.ErstelltAm:d}, gültig bis {LicenseExpiry.ToLastValidDay(entry.Ablaufdatum):d}",
             entry.KeyText));
 
         BuildHistoryListBox.ItemsSource = _selectedLicenseCustomer is null
@@ -821,7 +821,7 @@ public partial class MainWindow : Window
         // ausgeblendet statt eine irreführend alte/ungültige Lizenz stehen zu lassen - gleicher
         // Ablauf-Vergleich wie in LicenseReader.Classify (ExpiryDateUtc < DateTime.UtcNow).
         var newest = history.FirstOrDefault();
-        if (newest is not null && newest.Ablaufdatum >= DateTime.Now)
+        if (newest is not null && DateTime.SpecifyKind(newest.Ablaufdatum, DateTimeKind.Utc) >= DateTime.UtcNow)
         {
             LicenseHistoryListBox.SelectedIndex = 0;
         }
@@ -878,6 +878,8 @@ public partial class MainWindow : Window
 
         var customer = _selectedLicenseCustomer.Entry;
         var issuedAtUtc = DateTime.UtcNow;
+        var lastValidDay = expiryDate.Date;
+        expiryDate = LicenseExpiry.ToExpiryUtc(lastValidDay);
         var unsigned = new License(customer.CustomerGroupId, tier, TierPicker.UserLimit, issuedAtUtc, expiryDate, SignatureBase64: string.Empty);
 
         CreateLicenseButton.IsEnabled = false;
@@ -914,7 +916,7 @@ public partial class MainWindow : Window
         LicenseKeyResultTextBox.Text = licenseKeyText;
         LicenseKeyResultPanel.Visibility = Visibility.Visible;
         LicenseStatusText.Text = "Lizenz erstellt.";
-        Log($"Lizenz für {customer.Kundenname} erstellt (Tier {tier}, gültig bis {expiryDate:d}).");
+        Log($"Lizenz für {customer.Kundenname} erstellt (Tier {tier}, gültig bis einschließlich {lastValidDay:d}).");
         KundendatenAnzeigen();
         // Die soeben erstellte Lizenz hat per ErstelltAm immer den neuesten Zeitstempel, steht in
         // der (absteigend sortierten) Historie also auf Index 0 - explizit erneut auswählen, falls
