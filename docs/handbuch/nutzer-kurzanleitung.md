@@ -74,9 +74,9 @@ Das Menü des HälpMi-Symbols (Rechtsklick) hat weitere Punkte. Für den Alltag 
 
 In „HälpMi konfigurieren“ können Sie außerdem den **Signalton** für eingehende Alarme auswählen.
 
-## Update-Hinweis
+## Update
 
-Manchmal erscheint der Hinweis, dass HälpMi aktualisiert werden soll. Sie können wählen, ob jetzt oder später. Mehr dazu: [Update-Hinweis am PC](nutzer-update-hinweis.md).
+Manchmal wird HälpMi still im Hintergrund aktualisiert; unten rechts erscheinen kurz zwei kleine Meldungen. Sie müssen nichts tun. Mehr dazu: [Update-Hinweis am PC](nutzer-update-hinweis.md).
 
 ## Häufige Fragen
 

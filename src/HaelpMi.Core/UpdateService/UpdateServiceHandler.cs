@@ -237,6 +237,21 @@ public sealed class UpdateServiceHandler(
                 return;
             }
 
+            // Letzte Prüfung unmittelbar vor dem Beenden des Agents: Ein Alarm, der seit der Übergabe begonnen hat, geht vor.
+            await Protocol.WriteAsync(stream, FrameType.AlarmQuery, ReadOnlyMemory<byte>.Empty, ct);
+            if (await ReadAsync(stream, Protocol.MaxFrame, limits.ChallengeWait, ct) is not { Type: FrameType.AlarmAnswer, Payload.Length: 1 } alarm)
+            {
+                await RejectAsync(stream, RejectionKind.Failed, ct);
+                return;
+            }
+
+            if (alarm.Payload[0] != 0)
+            {
+                audit.Append(Module, "update.deferred", pre.Manifest.Version, "-", "-", "Alarm");
+                await RejectAsync(stream, RejectionKind.AlarmActive, ct);
+                return;
+            }
+
             try
             {
                 preparer.Prepare(new UpdateJob(pre.Manifest.Version, device().Properties.InstallierteVersion, Convert.ToHexStringLower(pre.Manifest.PaketSha256), pre.Manifest.Groesse));

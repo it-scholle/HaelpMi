@@ -21,8 +21,9 @@ public sealed class BereichTexteTests
     [Fact]
     public void KeinTextBenutztEinVerbotenesWort()
     {
-        // „gleicht gerade seinen Stand ab“ steht so im freigegebenen Entwurf (Abschnitt 10).
-        foreach (var key in UpdateTexts.Keys().Where(k => !IsTechnical(k) && k != "Overview.SyncingAdmin" && k != "Overview.ShownState" && k != "Task.Syncing.Text"))
+        // „gleicht gerade seinen Stand ab“ steht so im freigegebenen Entwurf (Abschnitt 10). Die Meldungen unten rechts („Neue Version wird eingespielt“)
+        // stehen im Wortlaut von Hannes (Ticket 445); sie unterliegen der Wortliste nicht.
+        foreach (var key in UpdateTexts.Keys().Where(k => !IsTechnical(k) && !k.StartsWith("Toast.", StringComparison.Ordinal) && k != "Overview.SyncingAdmin" && k != "Overview.ShownState" && k != "Task.Syncing.Text"))
         {
             var text = UpdateTexts.Get(key);
             foreach (var pattern in Forbidden)
@@ -62,8 +63,18 @@ public sealed class BereichTexteTests
         Assert.Equal("Erneut freigeben", UpdateTexts.Get("Btn.Resign"));
         Assert.Equal("Nichts ändern", UpdateTexts.Get("Btn.Nothing"));
         Assert.Equal("Später entscheiden", UpdateTexts.Get("Btn.Later"));
-        Assert.Equal("In 1 Stunde erinnern", UpdateTexts.Get("Btn.Remind"));
         Assert.Equal("Anhalten für alle PCs bestätigen", UpdateTexts.Get("Btn.ConfirmStop"));
+    }
+
+    [Fact]
+    public void DieMeldungenAmPcSindKurz_UndEsGibtKeinenHinweisDialogMehr()
+    {
+        foreach (var kind in Enum.GetValues<UpdateToastKind>())
+        {
+            Assert.InRange(UpdateToastModel.TextFor(kind).Length, 1, 60);
+        }
+
+        Assert.DoesNotContain(UpdateTexts.Keys(), k => k.StartsWith("Notice.", StringComparison.Ordinal));
     }
 
     [Fact]

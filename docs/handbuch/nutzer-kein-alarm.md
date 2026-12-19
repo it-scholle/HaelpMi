@@ -68,7 +68,7 @@ HälpMi braucht **kein Internet**, aber das Netzwerk Ihres Hauses. „Kein Inter
 
 ## Update läuft gerade
 
-Haben Sie im Update-Hinweis „Jetzt aktualisieren“ gewählt (oder ist die Stunde um, nachdem Sie beim dritten Hinweis „In 1 Stunde aktualisieren“ gesehen haben; dann startet das Update von selbst), ist Ihr PC für etwa 10 bis 40 Sekunden nicht alarmbereit. Ein Alarm in dieser Zeit wird wiederholt und erreicht Sie danach. Sie müssen nichts tun. Starten Sie ein Update nicht, wenn Sie gerade Hilfe brauchen könnten: Wählen Sie beim Hinweis „In 1 Stunde erinnern“ (das geht zweimal). Mehr: [Update-Hinweis am PC](nutzer-update-hinweis.md). Startet HälpMi nach einem Update nicht wieder, rufen Sie Ihren Admin an.
+Beim Update (läuft still im Hintergrund) ist Ihr PC für etwa 10 bis 40 Sekunden nicht alarmbereit. Ein Alarm in dieser Zeit wird wiederholt und erreicht Sie danach. Während eines Alarms und 2 Minuten danach beginnt kein Update. Sie müssen nichts tun. Mehr: [Update am PC](nutzer-update-hinweis.md). Startet HälpMi nach einem Update nicht wieder, rufen Sie Ihren Admin an.
 
 ## Fernzugriff auf den Büro-PC
 

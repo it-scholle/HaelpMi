@@ -47,9 +47,12 @@ public sealed class UpdateServiceClient(string? pipeName = null, bool verifyServ
     /// <param name="requestFreshness">
     /// Holt die Aktualitätsantwort eines in der Freigabe genannten Admin-PCs zur Challenge des Dienstes (Netzwerkweg im Agent).
     /// </param>
+    /// <param name="alarmBlocked">
+    /// Antwort auf die letzte Frage des Dienstes vor dem Beenden des Agents: <c>true</c>, wenn ein Alarm läuft oder die Sperrzeit danach gilt.
+    /// </param>
     public async Task<ServiceReply> InstallAsync(
         ReadOnlyMemory<byte> manifest, ReadOnlyMemory<byte> approval, Stream package,
-        Func<byte[], CancellationToken, Task<byte[]>> requestFreshness, CancellationToken ct = default)
+        Func<byte[], CancellationToken, Task<byte[]>> requestFreshness, Func<bool> alarmBlocked, CancellationToken ct = default)
     {
         await using var connection = await ConnectAsync(ct);
         await Protocol.WriteAsync(connection, FrameType.Install, Protocol.Join(manifest, approval), ct);
@@ -75,19 +78,27 @@ public sealed class UpdateServiceClient(string? pipeName = null, bool verifyServ
 
         var answer = await requestFreshness(challenge.Payload, ct);
         await Protocol.WriteAsync(connection, FrameType.FreshnessResponse, answer, ct);
+
+        var next = await Protocol.ReadAsync(connection, Protocol.MaxFrame, ct);
+        if (next is not { Type: FrameType.AlarmQuery })
+        {
+            return ToReply(next);
+        }
+
+        await Protocol.WriteAsync(connection, FrameType.AlarmAnswer, new byte[] { alarmBlocked() ? (byte)1 : (byte)0 }, ct);
         return await ReadReplyAsync(connection, ct);
     }
 
-    private static async Task<ServiceReply> ReadReplyAsync(Stream stream, CancellationToken ct)
-    {
-        var frame = await Protocol.ReadAsync(stream, Protocol.MaxFrame, ct);
-        return frame switch
+    private static async Task<ServiceReply> ReadReplyAsync(Stream stream, CancellationToken ct) =>
+        ToReply(await Protocol.ReadAsync(stream, Protocol.MaxFrame, ct));
+
+    private static ServiceReply ToReply((FrameType Type, byte[] Payload)? frame) =>
+        frame switch
         {
             { Type: FrameType.Ok or FrameType.Challenge or FrameType.StatusReply } f => new ServiceReply(true, null, f.Payload),
             { Type: FrameType.Rejected, Payload.Length: 1 } f => new ServiceReply(false, (RejectionKind)f.Payload[0], []),
             _ => new ServiceReply(false, RejectionKind.Failed, []),
         };
-    }
 
     private async Task<NamedPipeClientStream> ConnectAsync(CancellationToken ct)
     {

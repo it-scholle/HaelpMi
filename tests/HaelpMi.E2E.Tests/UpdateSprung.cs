@@ -20,6 +20,9 @@ namespace HaelpMi.E2E.Tests;
 /// </summary>
 internal static class UpdateSprung
 {
+    /// <summary>Etwas kürzer als die Sperrzeit von 2 Minuten, damit die Prüfung nicht am Rand scheitert.</summary>
+    private static readonly TimeSpan SperrzeitPruefung = TimeSpan.FromSeconds(90);
+
     private const string KonfigText = "E2E-Alarm A an B (Konfig während Verteilung)";
 
     private static readonly TimeSpan PausenFrist = TimeSpan.FromSeconds(90);
@@ -129,6 +132,16 @@ internal static class UpdateSprung
         schliessen.Invoke();
         await WarteBisAsync(() => !app.AlarmfensterOffen(), TimeSpan.FromSeconds(10), "T56: Alarmfenster ist nach dem Schließen noch offen.");
         Rendezvous.Signal("t54-b-geschlossen");
+
+        // Sperrzeit nach dem Alarmende (2 Minuten): Das Update beginnt nicht sofort, sondern erst danach.
+        var sperrende = DateTime.UtcNow + SperrzeitPruefung;
+        while (DateTime.UtcNow < sperrende)
+        {
+            var status = await UpdateKette.DienstStatusAsync();
+            Assert.True(status.UpdatePhase is null && UpdateKette.InstallierteVersion() == vorher,
+                $"T56: In der Sperrzeit nach dem Alarmende startet ein Update (Phase {status.UpdatePhase}, Version {UpdateKette.InstallierteVersion()}).");
+            await Task.Delay(TimeSpan.FromSeconds(5));
+        }
 
         var text = (await Rendezvous.WaitForAsync("t54-konfig", GegenseiteTimeout)).Trim();
         await UpdateKette.WarteAufProfilTextAsync(text, UpdateKette.Verteilung, "B");
