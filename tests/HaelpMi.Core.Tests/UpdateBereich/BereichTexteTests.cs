@@ -57,8 +57,8 @@ public sealed class BereichTexteTests
     public void DieFestenKnopfnamenStehenWieImEntwurf()
     {
         Assert.Equal("Update-Dateien einlesen", UpdateTexts.Get("Btn.Import"));
-        Assert.Equal("Nur diesen PC aktualisieren", UpdateTexts.Get("Btn.ThisPc"));
-        Assert.Equal("Für alle PCs freigeben", UpdateTexts.Get("Btn.All"));
+        Assert.Equal("Aktualisieren", UpdateTexts.Get("Btn.ThisPc"));
+        Assert.Equal("Alle aktualisieren", UpdateTexts.Get("Btn.All"));
         Assert.Equal("Verteilung anhalten", UpdateTexts.Get("Btn.Stop"));
         Assert.Equal("Erneut freigeben", UpdateTexts.Get("Btn.Resign"));
         Assert.Equal("Nichts ändern", UpdateTexts.Get("Btn.Nothing"));
@@ -182,14 +182,14 @@ public sealed class BereichTexteTests
     }
 
     [Fact]
-    public void DieserPcDialog_NenntNameUndRaumUndDassKeineFreigabeFuerAndereEntsteht()
+    public void AllenDialog_IstEinSatzMitZweiKnoepfen()
     {
-        var d = UpdateAreaDialogs.ThisPc(Snapshot(UpdateTask.UpdateThisPc));
+        var d = UpdateAreaDialogs.All(Snapshot(UpdateTask.ApproveAll));
 
-        Assert.Equal("Zuerst nur diesen PC aktualisieren", d.Title);
-        Assert.Contains("(PC-0815, Empfang)", d.Paragraphs[0], StringComparison.Ordinal);
-        Assert.Equal("Danach gibt es noch keine Freigabe für andere PCs.", d.Paragraphs[1]);
-        Assert.Equal(["Nichts ändern", "Nur diesen PC aktualisieren"], d.Buttons.Select(b => b.Text));
+        Assert.Equal("Alle aktualisieren", d.Title);
+        Assert.Single(d.Paragraphs);
+        Assert.Null(d.Warning);
+        Assert.Equal(["Nichts ändern", "Alle aktualisieren"], d.Buttons.Select(b => b.Text));
         Assert.True(d.Buttons[0].IsDefault);
     }
 
@@ -223,17 +223,14 @@ public sealed class BereichTexteTests
 
         var view = UpdateAreaView.Build(snapshot);
 
-        Assert.Equal("Das Update läuft auf diesem PC einwandfrei. Geben Sie es für alle PCs frei.", view.TaskText);
-        Assert.Equal("Für alle PCs freigeben", view.ButtonText);
-        Assert.Equal("Der Alarm funktioniert auf allen PCs. 14 von 23 PCs haben das Update.", view.StatusLine);
-        Assert.Equal("Schritt 3 von 3: Für alle PCs freigeben", view.CurrentStepTitle);
-        Assert.Contains("Dieser PC (PC-0815, Empfang) läuft seit 1 Std. 23 Min. mit dem Update 1.0.1, ohne Fehler.", view.CurrentStepLines);
+        Assert.Equal("Version 1.0.1 ausrollen:", view.TaskText);
+        Assert.Equal("Alle aktualisieren", view.ButtonText);
     }
 
     [Theory]
     [InlineData(UpdateTask.ReadFiles, "Update-Dateien einlesen")]
-    [InlineData(UpdateTask.UpdateThisPc, "Nur diesen PC aktualisieren")]
-    [InlineData(UpdateTask.ApproveAll, "Für alle PCs freigeben")]
+    [InlineData(UpdateTask.UpdateThisPc, "Aktualisieren")]
+    [InlineData(UpdateTask.ApproveAll, "Alle aktualisieren")]
     [InlineData(UpdateTask.Running, "Verteilung anhalten")]
     [InlineData(UpdateTask.AutoHalted, "Anhalten für alle PCs bestätigen")]
     [InlineData(UpdateTask.Resign, "Erneut freigeben")]
@@ -250,8 +247,7 @@ public sealed class BereichTexteTests
         var view = UpdateAreaView.Build(Snapshot(UpdateTask.NoAdmin) with { CanAdminister = false });
 
         Assert.Null(view.ButtonText);
-        Assert.Equal("Nichts zu tun. Einlesen und Freigeben geht nur an einem Admin-PC.", view.TaskText);
-        Assert.Equal("Einlesen und Freigeben geht nur an einem Admin-PC.", view.InfoLine);
+        Assert.Equal("Nur am Admin-PC möglich.", view.TaskText);
     }
 
     [Fact]
@@ -262,7 +258,7 @@ public sealed class BereichTexteTests
 
         var view = UpdateAreaView.Build(Snapshot() with { Rows = rows });
 
-        Assert.Equal(["✔", "⏳", "⏻", "🔔", "!", "■", "◌"], view.Rows.Select(r => r.Symbol));
+        Assert.Equal(["✔", "▶", "⏳", "⏻", "🔔", "!", "■", "◌"], view.Rows.Select(r => r.Symbol));
         Assert.All(view.Rows, r =>
         {
             Assert.StartsWith(r.Symbol, r.StateText, StringComparison.Ordinal);
@@ -271,19 +267,6 @@ public sealed class BereichTexteTests
             Assert.Contains("PC-1, Raum, Version 1.0.0", r.ScreenReader, StringComparison.Ordinal);
             Assert.True(r.ScreenReader.Length > "PC-1, Raum, Version 1.0.0".Length);
         });
-    }
-
-    [Fact]
-    public void WerUndWann_StehtInDerUebersicht()
-    {
-        var released = Snapshot() with
-        {
-            Release = new ReleaseInfo("1.0.1", true, false, "PC-0815 (Empfang)", new DateTimeOffset(2026, 12, 8, 10, 50, 0, TimeSpan.Zero), 1, 2, "x"),
-        };
-
-        var view = UpdateAreaView.Build(released);
-
-        Assert.StartsWith("Freigegeben von PC-0815 (Empfang) am 08.12.2026 um ", view.WhoWhen, StringComparison.Ordinal);
     }
 
     [Theory]

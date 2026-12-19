@@ -91,6 +91,7 @@ Stand: 2026-12-10
   sind vom Repo-Owner am 2026-11-18 entschieden (`AGENTS.md` Teil B).
 
 ## Offene Annahmen
+- **Platzhaltertexte Reiter Updates (#437), Freigabe durch Hannes vor dem Merge:** „Version {0} ausrollen:“ (Aufgabenzeile, von Hannes), Knöpfe „Aktualisieren“ und „Alle aktualisieren“ (von Hannes; „Update starten“ aus dem Ticket entfällt, weil es dem Wunsch „Aktualisieren“ widerspricht), Bestätigung „Version {0} auf allen PCs einspielen?“, Rückmeldungen „Update gestartet.“, „Fertig: alle PCs auf Version {0}.“, „Update fehlgeschlagen. Lösung in der Liste.“, Zustände „▶ läuft“ und „⏳ Wartet, bis die PCs davor fertig sind“ (Wartegrund hängt an #445: fällt der Nutzerdialog weg, bleibt es die Staffelung), „Nur am Admin-PC möglich.“, „Update läuft.“, „Stand wird abgeglichen …“, „Update-Dateien einlesen:“.
 <!-- Jede mit Fundstelle (Datei oder Ticket). Sonst „keine“. -->
 
 - #321 (PR #341), Admin-PCs in der Spalte „Zulassung“: Als Admin-Gerät gilt nur der eigene PC; ein anderer PC, der sich als Admin meldet, steht als „noch nicht zugelassen“, weil die Rolle in der Geräteliste Selbstauskunft ist. Echte Admin-PCs bleiben so unbestätigt, bis eine Ausweisprüfung für die Rolle Admin gebaut ist (Folge-Ticket). Das Windows-Konto des Admins steht bewusst nicht im Zulassungsprotokoll (Klarnamen, Abstimmung mit dem Personalrat offen).

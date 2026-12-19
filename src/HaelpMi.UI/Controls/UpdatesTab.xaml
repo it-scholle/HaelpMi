@@ -34,15 +34,7 @@
                 </StackPanel>
             </Border>
 
-            <TextBlock x:Name="StatusLine" TextWrapping="Wrap" Margin="0,12,0,0" />
-            <TextBlock x:Name="WhoWhenText" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource TextSecondaryBrush}" />
-            <TextBlock x:Name="InfoLine" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource TextSecondaryBrush}" />
-            <TextBlock x:Name="AdminPcsLine" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource TextSecondaryBrush}" />
-
-            <TextBlock x:Name="StepTitleText" FontWeight="SemiBold" Margin="0,12,0,0" AutomationProperties.HeadingLevel="Level2" />
-            <StackPanel x:Name="StepLinesPanel" Margin="0,4,0,0" />
-
-            <DockPanel Margin="0,16,0,6" LastChildFill="False">
+            <DockPanel Margin="0,12,0,6" LastChildFill="False">
                 <Button x:Name="TrustListButton" DockPanel.Dock="Right" Padding="10,4" Margin="8,0,0,0" Click="TrustListButton_Click" />
                 <Button x:Name="RefreshButton" DockPanel.Dock="Right" Padding="8,4" Click="RefreshButton_Click" />
                 <TextBlock x:Name="PcsTitleText" DockPanel.Dock="Left" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
@@ -51,7 +43,7 @@
             <TextBlock x:Name="StaleText" TextWrapping="Wrap" Margin="0,0,0,6" Foreground="{StaticResource TextSecondaryBrush}" Visibility="Collapsed" />
             <TextBlock x:Name="NoDistributionText" TextWrapping="Wrap" Margin="0,0,0,6" Visibility="Collapsed" />
 
-            <ListView x:Name="PcList" AutomationProperties.LabeledBy="{Binding ElementName=PcsTitleText}" MaxHeight="360" SelectionMode="Single" SelectionChanged="PcList_SelectionChanged"
+            <ListView x:Name="PcList" AutomationProperties.LabeledBy="{Binding ElementName=PcsTitleText}" MaxHeight="360" SelectionMode="Single"
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListView.ItemContainerStyle>
                     <Style TargetType="ListViewItem">
@@ -98,8 +90,6 @@
                     </GridView>
                 </ListView.View>
             </ListView>
-            <TextBlock x:Name="VersionHelpText" Margin="0,4,0,0" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
-            <TextBlock x:Name="PcHelpText" Margin="0,4,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>
