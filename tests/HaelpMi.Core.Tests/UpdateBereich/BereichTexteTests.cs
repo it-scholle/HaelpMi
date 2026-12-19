@@ -266,6 +266,8 @@ public sealed class BereichTexteTests
         Assert.All(view.Rows, r =>
         {
             Assert.StartsWith(r.Symbol, r.StateText, StringComparison.Ordinal);
+            Assert.Equal(1, r.StateText.Split(r.Symbol).Length - 1);
+            Assert.NotEqual(r.Symbol, r.StateText.Trim());
             Assert.Contains("PC-1, Raum, Version 1.0.0", r.ScreenReader, StringComparison.Ordinal);
             Assert.True(r.ScreenReader.Length > "PC-1, Raum, Version 1.0.0".Length);
         });

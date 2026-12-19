@@ -215,7 +215,7 @@ public partial class UpdatesTab : UserControl
     {
         var help = UpdateAreaView.StateHelp(r.Row.State);
         return new UpdatesPcItem(
-            r, r.Row.Name, r.Row.Room, r.VersionText, r.Symbol + " " + r.StateText, r.ScreenReader, help, !string.IsNullOrEmpty(help),
+            r, r.Row.Name, r.Row.Room, r.VersionText, r.StateText, r.ScreenReader, help, !string.IsNullOrEmpty(help),
             UpdateTexts.Get("Btn.ViewSolution"));
     }
 
