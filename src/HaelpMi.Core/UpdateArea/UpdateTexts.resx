@@ -41,11 +41,6 @@
   <data name="Btn.ConfirmStop" xml:space="preserve"><value>Anhalten für alle PCs bestätigen</value></data>
   <data name="Btn.Resign" xml:space="preserve"><value>Erneut freigeben</value></data>
   <data name="Btn.Update" xml:space="preserve"><value>Aktualisieren</value></data>
-  <!-- PLATZHALTER (Ticket 437, nicht von Hannes vorgegeben, Wortlaut noch abzustimmen): Device.* -->
-  <data name="Device.Title" xml:space="preserve"><value>{0} aktualisieren</value></data>
-  <data name="Device.Lead" xml:space="preserve"><value>Auf {0} ({1}) wird jetzt Version {2} installiert. Das dauert etwa eine halbe Minute; HälpMi startet dort kurz neu und dieses Gerät kann in dieser Zeit keinen Alarm auslösen. Alle anderen Geräte bleiben unverändert in Betrieb. Klappt etwas nicht, stellt das Gerät den alten Zustand selbst wieder her.</value></data>
-  <data name="Device.Refused" xml:space="preserve"><value>Das Update wurde diesem Gerät nicht angeboten, weil gerade eine Freigabe für alle PCs angehalten, abgelaufen oder in Arbeit ist. Prüfen Sie den Reiter Updates.</value></data>
-  <data name="Device.Pending" xml:space="preserve"><value>Einem anderen Gerät wurde das Update schon angeboten und es ist dort noch nicht eingespielt. Warten Sie, bis es fertig ist, und versuchen Sie es dann noch einmal.</value></data>
   <data name="Btn.Nothing" xml:space="preserve"><value>Nichts ändern</value></data>
   <data name="Btn.Later" xml:space="preserve"><value>Später entscheiden</value></data>
   <data name="Btn.Remind" xml:space="preserve"><value>In 1 Stunde erinnern</value></data>

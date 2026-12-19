@@ -293,21 +293,13 @@ public partial class UpdatesTab : UserControl
         }
     }
 
-    /// <summary>„Aktualisieren“ am Gerät im Reiter Geräte / Lizenz: dem Gerät gezielt das Update anbieten (der eigene PC läuft über seinen Schritt).</summary>
-    public async Task OfferToDeviceAsync(Guid deviceId)
+    /// <summary>„Aktualisieren“ am eigenen PC im Reiter Geräte / Lizenz: der Schritt „dieser PC“.</summary>
+    public async Task OfferToThisPcAsync()
     {
-        if (_snapshot is not { } s || s.Rows.FirstOrDefault(r => r.DeviceId == deviceId) is not { } row)
-        {
-            return;
-        }
-
-        if (row.IsThisPc)
+        if (_snapshot is { Task: UpdateTask.UpdateThisPc } s)
         {
             await RunTaskAsync(s, "this-pc");
-            return;
         }
-
-        await ConfirmAsync(UpdateAreaDialogs.Device(s, row), UpdateAreaAction.ApproveDevice, deviceId);
     }
 
     /// <summary>„Alle aktualisieren“: zuerst der eigene PC, danach die Freigabe für alle (Regel „erst eigener PC“).</summary>
@@ -342,7 +334,7 @@ public partial class UpdatesTab : UserControl
     }
 
     /// <summary>Zeigt einen Dialog; bei „Folge“-Knopf läuft <paramref name="action"/> im Dialog mit Ladeanzeige.</summary>
-    private async Task<string> ConfirmAsync(UpdateDialog dialog, UpdateAreaAction action, Guid? deviceId = null)
+    private async Task<string> ConfirmAsync(UpdateDialog dialog, UpdateAreaAction action)
     {
         var contact = Contact;
         var window = new UpdateDialogWindow(dialog, async buttonId =>
@@ -352,7 +344,7 @@ public partial class UpdatesTab : UserControl
                 return null;
             }
 
-            var reply = await _send!(new UpdateAreaRequest(action, DeviceId: deviceId));
+            var reply = await _send!(new UpdateAreaRequest(action));
             return reply is null
                 ? UpdateTexts.Get("Import.Fail.Unreachable") + " " + UpdateTexts.NoOwnIt(contact)
                 : reply.Ok ? null : UpdateAreaDialogs.ErrorTextForAction(action, reply.Code, contact);

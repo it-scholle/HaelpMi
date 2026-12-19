@@ -3,9 +3,9 @@ using HaelpMi.Core.Updates;
 namespace HaelpMi.Core.UpdateArea;
 
 /// <summary>
-/// Wann die Knöpfe „Aktualisieren“ (je Gerät) und „Alle aktualisieren“ im Reiter Geräte/Lizenz stehen: nur, wenn für das Gerät
-/// ein eingelesenes Update vorliegt, das neuer ist als seine Version. Ist ein Gerät aktuell, entfällt sein Knopf; sind alle aktuell,
-/// entfällt auch der obere.
+/// Wann die Knöpfe „Aktualisieren“ (am eigenen PC) und „Alle aktualisieren“ im Reiter Geräte/Lizenz stehen: nur, wenn ein eingelesenes
+/// Update vorliegt, das neuer ist als die Version des Geräts, und der Schritt der Freigabe es zulässt. Ist ein Gerät aktuell,
+/// entfällt sein Knopf; sind alle aktuell, entfällt auch der obere.
 /// </summary>
 public static class DeviceUpdateOffer
 {
@@ -15,26 +15,23 @@ public static class DeviceUpdateOffer
         && Programmversion.TryParse(deviceVersion, out var device) && Programmversion.TryParse(newest, out var latest)
         && device.CompareTo(latest) < 0;
 
-    /// <summary>Knopf am Gerät: Admin-PC mit Schlüssel, Update liegt vor, Gerät ist veraltet und verifiziert, und die Rollout-Regel (erst der eigene PC) und der Schritt der Freigabe es zulassen.</summary>
+    /// <summary>
+    /// Knopf am Gerät. Heute nur am eigenen PC im Schritt „dieser PC“: Eine Freigabe nur für ein fremdes Gerät kennt der
+    /// Update-Weg nicht (die Prüfung der Freigabe lehnt fremde Geltungsbereiche ab).
+    /// </summary>
     public static bool ShowDeviceButton(UpdateAreaSnapshot? s, Guid deviceId)
     {
-        // Nur in den Schritten „dieser PC“ und „für alle freigeben“: Bei laufender, angehaltener oder neu zu signierender Freigabe würde ein Einzelangebot sie ersetzen.
-        if (s is not { CanAdminister: true } || s.Task is not (UpdateTask.UpdateThisPc or UpdateTask.ApproveAll))
+        if (s is not { CanAdminister: true, Task: UpdateTask.UpdateThisPc })
         {
             return false;
         }
 
         var row = s.Rows.FirstOrDefault(r => r.DeviceId == deviceId);
-        if (row is null || row.State == PcState.NotConfirmed || !IsOutdated(row.Version, s.NewestImported))
-        {
-            return false;
-        }
-
-        // Erst der eigene PC (Rollout-Regel); danach darf jedes veraltete Gerät.
-        return s.Task == UpdateTask.ApproveAll || row.IsThisPc;
+        return row is { IsThisPc: true } && IsOutdated(row.Version, s.NewestImported);
     }
 
-    /// <summary>Knopf oben: mindestens ein Gerät bekäme einen Knopf.</summary>
+    /// <summary>Knopf oben, in den Schritten „dieser PC“ und „für alle freigeben“, solange ein verifiziertes Gerät veraltet ist.</summary>
     public static bool ShowAllButton(UpdateAreaSnapshot? s) =>
-        s is { CanAdminister: true } && s.Rows.Any(r => ShowDeviceButton(s, r.DeviceId));
+        s is { CanAdminister: true, Task: UpdateTask.UpdateThisPc or UpdateTask.ApproveAll }
+        && s.Rows.Any(r => r.State != PcState.NotConfirmed && IsOutdated(r.Version, s.NewestImported));
 }

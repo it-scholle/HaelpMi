@@ -74,15 +74,6 @@ public static class UpdateAreaDialogs
             Technical: technical);
     }
 
-    // ------------------------------------------------------------------ Ein anderes Gerät
-
-    public static UpdateDialog Device(UpdateAreaSnapshot s, PcRow row) => new(
-        "device",
-        T("Device.Title", row.Name),
-        [T("Device.Lead", row.Name, row.Room, s.NewestImported ?? s.InstalledVersion)],
-        [Safe("Btn.Nothing"), Act("Btn.Update", "ok")],
-        AuditLine: T("Audit.Update"));
-
     // ------------------------------------------------------------------ Für alle PCs
 
     public static UpdateDialog All(UpdateAreaSnapshot s)
@@ -252,9 +243,7 @@ public static class UpdateAreaDialogs
     public static string ErrorTextForAction(UpdateAreaAction action, UpdateAreaCode code, string? contact) => (action, code) switch
     {
         (UpdateAreaAction.ApproveAll, UpdateAreaCode.OwnPcNotUpdated) => ErrorText(code, contact),
-        (UpdateAreaAction.ApproveDevice, UpdateAreaCode.Refused) => WithHelp(T("Device.Refused"), contact),
-        (UpdateAreaAction.ApproveDevice, UpdateAreaCode.OfferPending) => WithHelp(T("Device.Pending"), contact),
-        (UpdateAreaAction.ApproveAll or UpdateAreaAction.ApproveThisPc or UpdateAreaAction.ApproveDevice, UpdateAreaCode.NotAdmin or UpdateAreaCode.NoAdminKey) => ErrorText(code, contact),
+        (UpdateAreaAction.ApproveAll or UpdateAreaAction.ApproveThisPc, UpdateAreaCode.NotAdmin or UpdateAreaCode.NoAdminKey) => ErrorText(code, contact),
         (UpdateAreaAction.ApproveAll, _) => WithHelp(T("All.Failed"), contact),
         (UpdateAreaAction.Stop, _) => WithHelp(T("Stop.Failed"), contact),
         (UpdateAreaAction.Resign, _) => WithHelp(T("Resign.Failed"), contact),

@@ -611,10 +611,7 @@ public partial class AdminDashboardWindow : Window
     {
         try
         {
-            if (sender is Button { Tag: Guid deviceId })
-            {
-                await UpdatesTabContent.OfferToDeviceAsync(deviceId);
-            }
+            await UpdatesTabContent.OfferToThisPcAsync();
         }
         catch (Exception ex)
         {

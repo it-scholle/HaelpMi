@@ -13,21 +13,20 @@ Entfallen: „Was bedeutet das?“, „Alle Schritte“, „Technische Details�
 ## Reiter Geräte / Lizenz
 ```
  [Alle aktualisieren] [Lizenz einspielen]
- (o) PC-0815  Empfang   Version 1.0.1
- (o) PC-0922  Büro 12   Version 1.0.0 [Aktualisieren]
+ (o) PC-0815  Empfang   Version 1.0.1 [Aktualisieren]
+ (o) PC-0922  Büro 12   Version 1.0.0
 ```
 - Je Gerät „Version x.y.z“; unbekannt als „–“.
-- Knopf je Gerät nur, wenn ein Update eingelesen ist, die Gerätversion älter und das Gerät verifiziert ist und dieser PC den Admin-Schlüssel hat; ist das Gerät aktuell, verschwindet der Knopf.
-- „Alle aktualisieren“ nur, solange mindestens ein Einzelknopf steht. Ist der eigene PC noch nicht aktuell, führt der Knopf zuerst den Schritt „dieser PC“ aus, danach die Freigabe für alle.
-- Läuft eine Freigabe für alle PCs, stehen keine Einzelknöpfe (sie würde sonst ersetzt).
+- „Aktualisieren“ steht am eigenen PC, solange ein Update eingelesen ist und der eigene PC älter ist (Schritt „dieser PC“); ist er aktuell, verschwindet der Knopf.
+- „Alle aktualisieren“ steht oben, solange ein verifiziertes Gerät veraltet ist (Schritte „dieser PC“ und „für alle freigeben“). Ist der eigene PC noch nicht aktuell, führt der Knopf zuerst den Schritt „dieser PC“ aus, danach die Freigabe für alle. Sind alle aktuell oder läuft die Freigabe, verschwindet er.
+- **Offen:** „Aktualisieren“ an fremden Geräten. Der Update-Weg kennt keine Freigabe nur für ein fremdes Gerät (die Prüfung lehnt sie ab); das braucht eine Änderung am Vertrauens- und Freigabeweg und eine Entscheidung (siehe PR).
 - Ausgeblendet statt deaktiviert; Name des Knopfes „Aktualisieren <Gerätename>“.
-- Bestätigungsdialog je Gerät (Platzhaltertext, Standard „Nichts ändern“).
 
 ## Aktualisierung
 Beim Betreten (und Knopf ⟳): letzter Stand sofort, dann Suche bei den Geräten, nach 0,5 s Stand neu holen; Änderung der Geräteliste holt den Stand ebenfalls neu. Schlägt es fehl, bleibt der alte Stand mit „Angezeigt wird Stand von …“.
 
 ## Texte
-Von Hannes: Version, Aktualisieren, Alle aktualisieren. Alle übrigen neuen Texte sind Platzhalter (Schlüssel `Device.*` in `UpdateTexts.resx`).
+Von Hannes: Version, Aktualisieren, Alle aktualisieren. Es gibt keine weiteren neuen Texte.
 
 ## Nicht umgesetzt (Vorschlag der Skizze, offen)
 Hinweiszeilen bei laufender Verteilung/offline.
