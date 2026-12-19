@@ -458,6 +458,9 @@
                                 <Button DockPanel.Dock="Right" x:Name="ImportLicenseFromDevicesTabButton" Content="Lizenz einspielen"
                                         Padding="12,6" Background="White" BorderThickness="1" Margin="16,0,0,0"
                                         Click="ImportLicenseFromDevicesTabButton_Click" />
+                                <Button DockPanel.Dock="Right" x:Name="UpdateAllButton" Content="Alle aktualisieren" Padding="12,6" Margin="16,0,0,0"
+                                        Visibility="Collapsed" Click="UpdateAllButton_Click" AutomationProperties.AutomationId="UpdateAllButton"
+                                        AutomationProperties.Name="Alle aktualisieren" />
                                 <TextBlock x:Name="LicenseInfoRowText" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap" />
                             </DockPanel>
                         </Border>
@@ -502,6 +505,7 @@
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="150" />
+                                                <ColumnDefinition Width="Auto" MinWidth="200" />
                                                 <ColumnDefinition Width="Auto" MinWidth="230" />
                                                 <ColumnDefinition Width="140" />
                                                 <ColumnDefinition Width="Auto" />
@@ -544,6 +548,15 @@
 
                                             <!-- Spalte „Verifiziert“ (Mockup Abschnitt 2): Symbol UND Text, Screenreader-Name für das Symbol; nie nur Farbe. -->
                                             <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                <TextBlock Text="{Binding VersionText}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <Button Tag="{Binding DeviceId}" Padding="8,3" FontSize="12" VerticalAlignment="Center" Content="Aktualisieren"
+                                                        Visibility="{Binding ShowUpdateButton, Converter={x:Static conv:BoolToVisibilityConverter.Instance}}"
+                                                        Click="DeviceUpdateButton_Click"
+                                                        AutomationProperties.AutomationId="{Binding DeviceId, StringFormat='DeviceUpdateButton_{0}'}"
+                                                        AutomationProperties.Name="{Binding ComputerName, StringFormat='Aktualisieren {0}'}" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
                                                 <TextBlock Text="{Binding Freigabe.Symbol}" FontWeight="Bold" Margin="0,0,6,0" VerticalAlignment="Center"
                                                            AutomationProperties.Name="{Binding Freigabe.SymbolName}" />
                                                 <TextBlock Text="{Binding Freigabe.Text}" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="{Binding Freigabe.Gewicht}" />
@@ -556,10 +569,10 @@
                                                 </Button>
                                             </StackPanel>
 
-                                            <TextBox Grid.Column="4" Text="{Binding Note, Mode=TwoWay}" Tag="{Binding DeviceId}" Padding="4" FontSize="11"
+                                            <TextBox Grid.Column="5" Text="{Binding Note, Mode=TwoWay}" Tag="{Binding DeviceId}" Padding="4" FontSize="11"
                                                      Margin="0,0,10,0" VerticalAlignment="Center" LostFocus="DeviceNoteBox_LostFocus" ToolTip="Notiz (nur lokal auf diesem Admin-Gerät)" />
 
-                                            <StackPanel Grid.Column="5" Orientation="Horizontal">
+                                            <StackPanel Grid.Column="6" Orientation="Horizontal">
                                                 <!-- "Als deinstalliert markieren"/"Markierung aufheben" (Issue #61-Nachtrag) -
                                                      manuelle Rückfallebene, Normalfall ist die automatische Meldung durch
                                                      den Uninstaller selbst. Gezeichnetes Power-Symbol statt Unicode-Glyph

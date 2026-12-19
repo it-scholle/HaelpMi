@@ -1,5 +1,7 @@
 # Entwurf der Oberfläche: Bereich „Updates“ im Dashboard
 
+> **Ersetzt durch Nr. 437 (Hannes, 19.12.2026), soweit der Reiter „Updates“ betroffen ist:** Die Ausklappfelder (Einleitung „Was bedeutet das?“, „Alle Schritte“, „Technische Details“) entfallen, die Spalte heißt „Version“ statt „Update“ und im Reiter „Geräte / Lizenz“ steht je Gerät die Version mit den Knöpfen „Aktualisieren“ und „Alle aktualisieren“. Maßgeblich ist `docs/wissen/mockups/437-updates-geraete.md`; bei Widerspruch gilt Nr. 437.
+
 **So läuft ein Update: 1. Update-Dateien einlesen, 2. erst diesen PC aktualisieren, 3. dann für alle PCs freigeben.**
 „Freigabe“ heißt: Sie erlauben das Update. „Verteilung“ heißt: Die PCs holen es sich danach selbst. Beide Wörter stehen so in allen Texten.
 

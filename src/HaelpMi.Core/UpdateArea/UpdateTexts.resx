@@ -40,6 +40,7 @@
   <data name="Btn.Stop" xml:space="preserve"><value>Verteilung anhalten</value></data>
   <data name="Btn.ConfirmStop" xml:space="preserve"><value>Anhalten für alle PCs bestätigen</value></data>
   <data name="Btn.Resign" xml:space="preserve"><value>Erneut freigeben</value></data>
+  <data name="Btn.Update" xml:space="preserve"><value>Aktualisieren</value></data>
   <data name="Btn.Nothing" xml:space="preserve"><value>Nichts ändern</value></data>
   <data name="Btn.Later" xml:space="preserve"><value>Später entscheiden</value></data>
   <data name="Btn.Remind" xml:space="preserve"><value>In 1 Stunde erinnern</value></data>
@@ -80,9 +81,9 @@
   <data name="Overview.ShownState" xml:space="preserve"><value>Angezeigt wird der Stand von {0}</value></data>
   <data name="Overview.ColPc" xml:space="preserve"><value>PC</value></data>
   <data name="Overview.ColRoom" xml:space="preserve"><value>Raum</value></data>
-  <data name="Overview.ColUpdate" xml:space="preserve"><value>Update</value></data>
+  <data name="Overview.ColUpdate" xml:space="preserve"><value>Version</value></data>
   <data name="Overview.ColState" xml:space="preserve"><value>Zustand</value></data>
-  <data name="Overview.UpdateColumnHelp" xml:space="preserve"><value>Die Nummer zeigt, wie neu die Software ist.</value></data>
+  <data name="Overview.UpdateColumnHelp" xml:space="preserve"><value>Die Nummer zeigt die Programmversion auf dem PC. Hat ein PC eine niedrigere Nummer als die anderen, fehlt ihm die neueste Ausgabe. „–“ heißt: Version noch nicht bekannt, zum Beispiel weil der PC ausgeschaltet ist.</value></data>
   <data name="Overview.UnknownVersion" xml:space="preserve"><value>–</value></data>
   <data name="Overview.NoDistribution" xml:space="preserve"><value>Keine Verteilung aktiv.</value></data>
   <data name="Overview.NotAdminHint" xml:space="preserve"><value>Einlesen und Freigeben geht nur an einem Admin-PC.</value></data>

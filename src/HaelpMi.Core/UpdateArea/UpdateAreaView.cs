@@ -176,7 +176,7 @@ public static class UpdateAreaView
         var version = row.Version ?? T("Overview.UnknownVersion");
         return new PcRowView(
             row, symbol, text, version,
-            $"{row.Name}, {row.Room}, Update {version}" + (name.Length > 0 ? $", {name}" : ""),
+            $"{row.Name}, {row.Room}, {T("Overview.ColUpdate")} {version}" + (name.Length > 0 ? $", {name}" : ""),
             row.State == PcState.Failed);
     }
 

@@ -7,9 +7,10 @@ namespace HaelpMi.Core.Tests.UpdateBereich;
 /// <summary>Wortlaut und Knopfregeln aus <c>docs/wissen/mockup-updates.md</c>.</summary>
 public sealed class BereichTexteTests
 {
+    // „Version“ ist seit Nr. 437 (Hannes, 19.12.2026) ausdrücklich erlaubt und steht in der Spalte „Version“.
     private static readonly string[] Forbidden =
     [
-        @"\bVersion\b", @"\bFassung\b", @"\bStand\b", @"\bZwischenstand\b", @"Brückenversion", @"Update-Paket", @"Manifest\b", @"Installer",
+        @"\bFassung\b", @"\bStand\b", @"\bZwischenstand\b", @"Brückenversion", @"Update-Paket", @"Manifest\b", @"Installer",
         @"signiert", @"bestätigt", @"Epoche", @"Prüfnummer", @"Admin-Schlüssel", @"Selbsttest", @"Rollback", @"Rückweg", @"\bWelle\b", @"Rollout",
         @"PC mit Admin-Rechten", @"Verteiler",
     ];
@@ -265,8 +266,8 @@ public sealed class BereichTexteTests
         Assert.All(view.Rows, r =>
         {
             Assert.StartsWith(r.Symbol, r.StateText, StringComparison.Ordinal);
-            Assert.Contains("PC-1, Raum, Update 1.0.0", r.ScreenReader, StringComparison.Ordinal);
-            Assert.True(r.ScreenReader.Length > "PC-1, Raum, Update 1.0.0".Length);
+            Assert.Contains("PC-1, Raum, Version 1.0.0", r.ScreenReader, StringComparison.Ordinal);
+            Assert.True(r.ScreenReader.Length > "PC-1, Raum, Version 1.0.0".Length);
         });
     }
 

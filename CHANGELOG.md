@@ -11,6 +11,7 @@ Noch nicht freigegeben; der Umfang ist in `docs/release-notes/1.0.0.md` beschrie
 - Einstellungen, Gerätestatus und das Geräteverzeichnis gelten nur noch mit der Signatur eines Admin-PCs dieses Kunden; PCs lassen sich anhand von Prüfwörtern zulassen oder sperren (#321)
 - Der Admin-Installer ist mit einem Passwort verschlüsselt und legt das Windows-Konto fest, das das Dashboard öffnen darf; jeder PC bekommt einen eigenen Schlüssel und Ausweis (#319, #320)
 ### Verbessert
+- Updates: Die Versionsliste im Reiter „Updates“ fragt beim Öffnen und beim Aktualisieren die Geräte und zeigt so wieder den aktuellen Stand; die Ausklappfelder sind entfernt, die Spalte heißt „Version“. Im Reiter „Geräte / Lizenz“ steht je Gerät die Version, dazu die Knöpfe „Aktualisieren“ (je Gerät) und „Alle aktualisieren“, solange ein Update vorliegt (#437)
 - Die Installer legen die Lizenztexte der eingebundenen Fremdsoftware (`THIRD-PARTY-NOTICES.txt` und die Hinweisdatei der .NET-Laufzeit) in den Ordner `Lizenzen` im Programmordner; die Deinstallation entfernt sie (#396)
 - HälpMi wird immer nach `C:\Program Files\HaelpMi` installiert (#320)
 - Der Installer hängt am Ende nicht mehr gelegentlich bei „Installation wird beendet“: Das Aufräumen alter Firewall-Block-Regeln läuft ohne PowerShell, und jeder Hilfsaufruf des Installers (außer den eigenen Programmen) hat eine Frist

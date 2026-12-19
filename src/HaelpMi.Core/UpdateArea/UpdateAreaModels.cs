@@ -101,6 +101,7 @@ public enum UpdateAreaAction
     CheckFiles,
     ImportFiles,
     ApproveThisPc,
+
     ApproveAll,
     Stop,
     Resign,
