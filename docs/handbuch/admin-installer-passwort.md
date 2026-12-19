@@ -18,7 +18,7 @@ Wer die Datei und das Passwort hat, kann einen PC zum Admin-PC machen. Behandeln
 
 - Datei und Passwort immer **auf getrenntem Weg** weitergeben und aufbewahren (zum Beispiel Datei im Netz, Passwort im Passwort-Manager).
 - Das Passwort ist zufällig, wird beim Erstellen einmal angezeigt und von HälpMi nirgends gespeichert. Ist es verloren, erstellt Ihr Installationspartner einen neuen Admin-Installer.
-- Legen Sie die Datei nicht auf eine öffentlich zugängliche Ablage. Sie enthält den User-Installer; wer ihn hat, kann einen weiteren User-PC anmelden. Der PC erscheint im Dashboard als „noch nicht zugelassen“ und lässt sich sperren.
+- Legen Sie die Datei nicht auf eine öffentlich zugängliche Ablage. Sie enthält den User-Installer; wer ihn hat, kann einen weiteren User-PC anmelden. Der PC erscheint im Dashboard als „noch nicht verifiziert“ und lässt sich sperren.
 
 ## Installieren
 
@@ -32,7 +32,7 @@ Das Konto später wechseln: Admin-Installer erneut ausführen und das Konto änd
 ## Weitere Admin-PCs
 
 Mit demselben Admin-Installer und Passwort auf dem nächsten PC. Der neue Admin-PC übernimmt Einstellungen und den Stand der Updates von den anderen Admin-PCs.
-Ein PC kann sich nicht selbst zulassen oder sperren.
+Ein PC kann sich nicht selbst verifizieren oder sperren.
 
 ## Stille Installation (Softwareverteilung)
 
@@ -58,7 +58,7 @@ Ein PC kann sich nicht selbst zulassen oder sperren.
 **Updates sind etwas anderes:** Updates, die Sie im Dashboard einlesen, installiert ein PC nur, wenn sie mit dem Schlüssel des Anbieters signiert sind **und** ein Admin-PC sie freigegeben hat (siehe „Updates verteilen“). Dafür gibt es keine Windows-Warnung. Das schützt die Updates, nicht den ersten Installer.
 
 **Für die IT:**
-- Softwareverteilung: Die stille Installation (siehe unten „Stille Installation“) zeigt in der Regel keine Warnung. Erlaubt Ihre Richtlinie nur signierte Programme (z. B. AppLocker, WDAC oder eine Signaturpflicht im Verteilprogramm), lehnt sie die unsignierten Installer ab, solange es keine Signatur gibt. Die Datei lässt sich einzeln entsperren (Rechtsklick → Eigenschaften → „Zulassen“).
+- Softwareverteilung: Die stille Installation (siehe unten „Stille Installation“) zeigt in der Regel keine Warnung. Erlaubt Ihre Richtlinie nur signierte Programme (z. B. AppLocker, WDAC oder eine Signaturpflicht im Verteilprogramm), lehnt sie die unsignierten Installer ab, solange es keine Signatur gibt. Die Datei lässt sich einzeln entsperren (Rechtsklick → Eigenschaften → „Verifizieren“).
 - Virenscanner: Wir empfehlen eine Ausnahme für die Ordner `C:\Program Files\HaelpMi` und `C:\Program Files\HaelpMi-Update`. Netzwerkports und Firewall-Regeln stehen in `docs/betrieb.md` (Installation und Start).
 - Auch die Programmdateien in den Ordnern tragen in 1.0 keine Windows-Codesignatur.
 

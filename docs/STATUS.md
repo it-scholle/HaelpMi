@@ -60,7 +60,7 @@ Stand: 2026-12-10
   Signatur eines Admin-Geräts; geprüft beim Empfang und beim Laden von der Platte, Replay- und Konfliktregel (#184),
   signierte Abmeldung bei der Deinstallation, gemischter Betrieb mit 0.46.1. `docs/wissen/signierte-konfiguration.md`.
   Protokoll von Zulassen und Sperren mit Hash-Kette (#343). Oberfläche nach dem von Hannes freigegebenen Mockup
-  (`docs/wissen/mockup-signierte-konfiguration.md`): Erstbestätigung, Spalte „Zulassung“ im Geräte-Tab, Zulassen, Sammelzulassung, „Gerät hat sich
+  (`docs/wissen/mockup-signierte-konfiguration.md`): Erstbestätigung, Spalte „Verifiziert“ im Geräte-Tab, Zulassen, Sammelzulassung, „Gerät hat sich
   verändert“, Wieder-Zulassen, Liste aller Änderungen und Info-Fenster im Agent mit Prüfwörtern. Wirkung der Sperre auf Alarme und Einstellungen
   ist umgesetzt. Offen: Sammel-E2E (T43, T44 sind seit #325 gebaut und noch nie gelaufen; die Fensterfälle T45, T46 fehlen); Wortliste der Prüfwörter ist Entwurf und wartet auf
   die Durchsicht durch Hannes (`docs/wissen/pruefwoerter-liste.md`); Kontakt des Installationspartners im Install-Creator; Zählung bestätigter Geräte
@@ -92,8 +92,9 @@ Stand: 2026-12-10
 
 ## Offene Annahmen
 <!-- Jede mit Fundstelle (Datei oder Ticket). Sonst „keine“. -->
+- #437 (Teil 2), Platzhaltertexte (Wortlaut klären): `SpalteVerifiziertErklaerung`, `AmPcStehenDiePruefwoerter`, `CodesNochNichtSichtbar`, `VerifizierenOhneAusweis`, `VerifizierenHinweisAmPc`, Wort „verifizieren“ überall sichtbar (Zeilenknopf, Fenstertitel, Sammel-Verifizieren, „Neues Gerät verifizieren“, Fehlermeldungen, Protokollzeilen „PC verifiziert“, Handbuch, Update-Texte); Wortlaut der neu angepassten Sätze ist Platzhalter, insbesondere `EinleitungBestaetigen`, `SperrRueckfrage`, `SammelFehlgeschlagen`, `Aktionstext` und die Update-Texte `State.NotConfirmed*`, `All.Confirmed*` (Verweis jetzt auf den Reiter „Geräte / Lizenz“). Im Code bleiben die technischen Namen (Zulassung, Zugelassen, ZulassenKnopf, AutomationIds). Info-Fenster zeigt nur Rechnername und Version.
 
-- #321 (PR #341), Admin-PCs in der Spalte „Zulassung“: Als Admin-Gerät gilt nur der eigene PC; ein anderer PC, der sich als Admin meldet, steht als „noch nicht zugelassen“, weil die Rolle in der Geräteliste Selbstauskunft ist. Echte Admin-PCs bleiben so unbestätigt, bis eine Ausweisprüfung für die Rolle Admin gebaut ist (Folge-Ticket). Das Windows-Konto des Admins steht bewusst nicht im Zulassungsprotokoll (Klarnamen, Abstimmung mit dem Personalrat offen).
+- #321 (PR #341), Admin-PCs in der Spalte „Verifiziert“: Als Admin-Gerät gilt nur der eigene PC; ein anderer PC, der sich als Admin meldet, steht als „noch nicht verifiziert“, weil die Rolle in der Geräteliste Selbstauskunft ist. Echte Admin-PCs bleiben so unbestätigt, bis eine Ausweisprüfung für die Rolle Admin gebaut ist (Folge-Ticket). Das Windows-Konto des Admins steht bewusst nicht im Zulassungsprotokoll (Klarnamen, Abstimmung mit dem Personalrat offen).
 - #321 (PR #341), E2E: T45/T46 (Fenster per FlaUI) sind nicht gebaut (Dialoge ohne AutomationIds, nur manuell im Testplan, `docs/handbuch/entwickler-alpha-testplan.md`); Folge-Ticket. Die Erstbestätigung ist entfallen (19.12.2026): Der Admin-PC übernimmt die vorhandene Konfiguration still und protokolliert das.
 - #321 (PR #341), Fenster: (a) „Erstmals bemerkt am …“ in „Gerät hat sich verändert“ gilt nur für die Zeit, in der das Dashboard geöffnet ist
   (`AdminDashboardWindow.Freigabe.cs`, `_erstBemerkt`); ein dauerhafter Zeitpunkt bräuchte ein neues signiertes Feld. (b) Ob ein zugelassener PC

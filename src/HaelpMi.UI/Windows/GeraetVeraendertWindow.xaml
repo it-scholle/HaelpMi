@@ -39,9 +39,9 @@
             <TextBlock x:Name="ZugelassenWar" Margin="0,12,0,0" TextWrapping="Wrap" />
             <TextBlock x:Name="JetztGemeldet" TextWrapping="Wrap" />
             <TextBlock Text="Beide vollständigen Prüfnummern (zum genauen Vergleich):" Margin="0,8,0,2" TextWrapping="Wrap" />
-            <TextBox x:Name="AlteNummer" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" AutomationProperties.Name="Prüfnummer, wie zugelassen" />
+            <TextBox x:Name="AlteNummer" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" AutomationProperties.Name="Prüfnummer, wie verifiziert" />
             <Button x:Name="KopierenAlt" Content="Kopieren" HorizontalAlignment="Left" Padding="10,3" Margin="0,4,0,6" Click="KopierenAlt_Click"
-                    AutomationProperties.Name="Prüfnummer, wie zugelassen, kopieren" />
+                    AutomationProperties.Name="Prüfnummer, wie verifiziert, kopieren" />
             <TextBox x:Name="NeueNummer" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" AutomationProperties.Name="Prüfnummer, jetzt gemeldet" />
             <Button x:Name="KopierenNeu" Content="Kopieren" HorizontalAlignment="Left" Padding="10,3" Margin="0,4,0,0" Click="KopierenNeu_Click"
                     AutomationProperties.Name="Prüfnummer, jetzt gemeldet, kopieren" />
@@ -69,7 +69,7 @@
                     <Button x:Name="SperrenKnopf" Content="Gerät sperren" Padding="14,7" IsDefault="True" Style="{StaticResource AccentButtonStyle}" Click="SperrenKnopf_Click" />
                     <Button x:Name="SpaeterKnopf" Content="Später entscheiden" Padding="14,7" Margin="8,0,0,0" IsCancel="True" Click="SpaeterKnopf_Click" />
                 </StackPanel>
-                <Button x:Name="NeuesGeraetKnopf" Content="Neues Gerät zulassen …" Padding="8,3" FontSize="11" Margin="0,10,0,0" HorizontalAlignment="Left"
+                <Button x:Name="NeuesGeraetKnopf" Content="Neues Gerät verifizieren …" Padding="8,3" FontSize="11" Margin="0,10,0,0" HorizontalAlignment="Left"
                         Click="NeuesGeraetKnopf_Click" />
             </StackPanel>
         </StackPanel>

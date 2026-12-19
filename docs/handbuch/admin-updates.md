@@ -31,7 +31,7 @@ Die Freigabe gilt für genau diese Update-Dateien. Ein Update lässt sich nur vo
 ## Wie die PCs vorgehen
 
 - **Nacheinander, nie alle gleichzeitig.** Zuerst genau ein PC. Erst wenn er den Erfolg gemeldet hat, folgen weitere; die Zahl der PCs, die gleichzeitig dran sind, wächst mit der Zahl der schon aktualisierten.
-  Nur zugelassene PCs zählen dabei (siehe „PCs zulassen und sperren“). Nicht zugelassene PCs kommen zuletzt.
+  Nur verifizierte PCs zählen dabei (siehe „PCs verifizieren und sperren“). Nicht verifizierte PCs kommen zuletzt.
 - **Nie mitten im Alarm (nur bei der Verteilung an andere PCs).** Während eines Alarms wird auf diesen PCs weder ein Hinweis gezeigt noch ein Update gestartet. Für „Nur diesen PC aktualisieren“ an Ihrem Admin-PC gilt das in 1.0 nicht, siehe Achtung oben.
 - **Kurze Unterbrechung.** Ein PC ist während des Updates etwa 10 bis 40 Sekunden nicht alarmbereit und kann in dieser Zeit selbst keinen Alarm auslösen. Ein Alarm, der in dieser Zeit eintrifft, wird alle paar Sekunden bis zu fünf Minuten lang wiederholt und erreicht den PC danach.
 - **Ausgeschaltete PCs** holen das Update nach, sobald sie wieder laufen und jemand angemeldet ist. Ist niemand angemeldet, läuft kein Agent und es wird nichts geladen.
@@ -41,7 +41,7 @@ Die Freigabe gilt für genau diese Update-Dateien. Ein Update lässt sich nur vo
 
 - **Ein PC schafft das Update nicht:** Er stellt den alten Zustand selbst wieder her (automatischer Rückweg) und meldet den Fehler. Der Bereich zeigt den PC als „fehlgeschlagen“ mit Lösungsweg. Dasselbe Update versucht dieser PC nicht noch einmal; es hilft ein nächstes Update des Anbieters mit höherer Version. Nur wenn der Bereich „Rückweg gescheitert“ meldet, ist eine Reparatur-Installation an diesem PC nötig (derselbe Installer, mit dem der PC eingerichtet wurde).
 - **Ein PC bleibt auf dem alten Stand:** Bestätigt ein Nutzer den Update-Hinweis nicht, startet das Update an diesem PC nicht von selbst; erst nach zwei Aufschüben beginnt es automatisch (siehe „Hinweis für die Nutzer“). Ob der Hinweis nach dem Schließen mit dem X wiederkehrt, ist in 1.0 nicht zugesichert (#382). Fragen Sie in diesem Fall am PC nach.
-- **Die Verteilung hält von selbst an,** wenn zu viele bestätigte PCs scheitern: bei 3 gescheiterten PCs oder bei 10 % der zugelassenen PCs, je nachdem, was zuerst eintritt (bis 10 PCs also schon beim ersten, ab 21 PCs bei 3). Der Admin-PC liefert dann nichts mehr aus.
+- **Die Verteilung hält von selbst an,** wenn zu viele bestätigte PCs scheitern: bei 3 gescheiterten PCs oder bei 10 % der verifizierten PCs, je nachdem, was zuerst eintritt (bis 10 PCs also schon beim ersten, ab 21 PCs bei 3). Der Admin-PC liefert dann nichts mehr aus.
   Der Bereich zeigt „Angehalten von selbst am …“. Fortgesetzt wird nur mit einer neuen, bewusst erteilten Freigabe.
 - **Verteilung anhalten:** Sie können die Verteilung jederzeit selbst stoppen. Der Admin-PC liefert sofort nichts mehr aus und bestätigt keine Aktualität mehr; mit „Anhalten für alle PCs bestätigen“ signieren Sie den Stopp für alle PCs. Ein Stopp gilt immer vor einer gleichzeitigen Freigabe gleicher Nummer.
 - **Erneut freigeben:** Verlangt der Bereich das (zum Beispiel nach einer neuen Sicherheitsliste), signieren Sie die laufende Freigabe mit „Erneut freigeben“ noch einmal. Eine Frist dafür gibt es nicht.

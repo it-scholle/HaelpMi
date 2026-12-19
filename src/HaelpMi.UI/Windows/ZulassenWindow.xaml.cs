@@ -9,9 +9,9 @@ using HaelpMi.UI.Helpers;
 namespace HaelpMi.UI.Windows;
 
 /// <summary>
-/// „PC zulassen“ und „Gesperrten PC wieder zulassen“ (Mockup Abschnitt 3 und 4a). Beide Dialoge teilen sich dieselbe Prüfung:
-/// Zugelassen wird nur nach „Ja, sie stimmt überein.“; „Nein“ und „Ich kann den PC gerade nicht ansehen“ führen nur zu „Später
-/// entscheiden“ bzw. „PC gesperrt lassen“. <see cref="Window.DialogResult"/> ist <c>true</c>, wenn der PC zugelassen wurde.
+/// „Gerät verifizieren“ und „Gesperrten PC wieder verifizieren“ (Ticket 437). Beide Dialoge haben nur „Bestätigen“ und „Schließen“;
+/// Bestätigen geht erst, wenn die Codes angezeigt werden, Schließen ändert nichts. <see cref="Window.DialogResult"/> ist <c>true</c>,
+/// wenn der PC verifiziert wurde.
 /// </summary>
 public partial class ZulassenWindow : Window
 {
@@ -46,35 +46,23 @@ public partial class ZulassenWindow : Window
         Anzeige.Ansicht = ansicht;
         Anzeige.Fingerabdruck = dialog.Gemeldet;
         PruefnummerBox.Text = Pruefdarstellung.VollGruppiert(dialog.Gemeldet);
-        ProtokollText.Text = FreigabeTexte.Protokollzeile;
-        KennenSieText.Text = FreigabeTexte.KennenSieDiesenPc;
+        PruefsummeUeberschrift.Text = FreigabeTexte.VollstaendigePruefsumme + ":";
+        AutomationProperties.SetName(PruefnummerBox, FreigabeTexte.VollstaendigePruefsumme);
+        AutomationProperties.SetName(KopierenKnopf, FreigabeTexte.VollstaendigePruefsumme + " kopieren");
         AmPcText.Text = FreigabeTexte.AmPcStehenDiePruefwoerter;
-        Knopftext.Setze(JaKnopf, FreigabeTexte.VergleichJa);
-        Knopftext.Setze(NeinKnopf, FreigabeTexte.VergleichNein);
-        Knopftext.Setze(NichtSehenKnopf, FreigabeTexte.VergleichNichtSehen);
-        AdresseHilfeText.Text = FreigabeTexte.PcAdresseHilfe;
-        SorgfaltText.Text = FreigabeTexte.Sorgfalt;
+        Knopftext.Setze(SicherKnopf, FreigabeTexte.Schliessen);
 
         if (dialog is ZulassenDialog zulassen)
         {
             KopfText.Visibility = Visibility.Collapsed;
-            ErklaerungText.Text =
-                "Zulassen heißt: „Diesen PC kenne ich, er gehört zu uns.“ Der Alarm funktioniert auf diesem PC auch ohne Zulassung. " +
-                "Mit der Zulassung zählt er bei Updates mit und kann sich bei der Deinstallation selbst abmelden.";
-            LesenSieVorText.Text = FreigabeTexte.LesenSieVor;
-            FuelleDaten(zulassen.Geraet, vollstaendig: true);
-            Knopftext.Setze(SicherKnopf, FreigabeTexte.SpaeterEntscheiden);
-            Knopftext.Setze(ZulassenKnopf, zulassen.ZulassenKnopf);
+            FuelleDaten(zulassen.Geraet);
+            Knopftext.Setze(ZulassenKnopf, FreigabeTexte.Bestaetigen);
         }
         else if (dialog is WiederZulassenDialog wieder)
         {
             KopfText.Text = wieder.Kopfzeile;
-            ErklaerungText.Text =
-                "Solange der PC gesperrt ist, bekommt er keine Alarme und keine Einstellungen. Wenn Sie ihn wieder zulassen, bekommt er beides wieder.";
-            LesenSieVorText.Text = FreigabeTexte.LesenSieVorWiederZulassen;
-            FuelleDaten(wieder.Geraet, vollstaendig: false);
-            Knopftext.Setze(SicherKnopf, FreigabeTexte.PcGesperrtLassen);
-            Knopftext.Setze(ZulassenKnopf, wieder.ZulassenKnopf);
+            FuelleDaten(wieder.Geraet);
+            Knopftext.Setze(ZulassenKnopf, FreigabeTexte.Bestaetigen);
             if (wieder.AusweisGeaendert)
             {
                 AusweisGeaendertBereich.Visibility = Visibility.Visible;
@@ -91,28 +79,21 @@ public partial class ZulassenWindow : Window
             }
         }
 
+        // Die Codes sind gesetzt, bevor das Fenster erscheinen kann; ohne sie bliebe „Bestätigen“ gesperrt.
+        _dialog.CodesSichtbar = Anzeige.Visibility == Visibility.Visible && Anzeige.Fingerabdruck is not null;
         Aktualisiere();
         Closing += (_, e) => e.Cancel = _dialog.Laeuft;
         Loaded += (_, _) => SicherKnopf.Focus();
     }
 
-    private void FuelleDaten(GeraeteAnzeige g, bool vollstaendig)
+    private void FuelleDaten(GeraeteAnzeige g)
     {
-        var zeilen = new List<(string Name, string Wert)>();
-        if (vollstaendig)
+        var zeilen = new List<(string Name, string Wert)>
         {
-            zeilen.Add(("Gerät:", g.Name));
-        }
-
-        zeilen.Add(("Raum:", g.Raum));
-        zeilen.Add(("Angemeldeter Nutzer:", g.Nutzer));
-        zeilen.Add(("PC-Adresse im Netz:", g.Adresse));
-        if (vollstaendig)
-        {
-            zeilen.Add(("Erster Kontakt:", g.ErsterKontakt is { } e ? e.ToLocalTime().ToString("dd.MM.yyyy") : "unbekannt"));
-            zeilen.Add(("Zuletzt gesehen:", g.ZuletztGesehen is { } z ? z.ToLocalTime().ToString("dd.MM.yyyy HH:mm") : "unbekannt"));
-            zeilen.Add(("Stand der Software:", g.SoftwareStand));
-        }
+            ("Gerät:", g.Name),
+            ("Raum:", g.Raum),
+            ("Angemeldeter Nutzer:", g.Nutzer),
+        };
 
         for (var i = 0; i < zeilen.Count; i++)
         {
@@ -133,8 +114,6 @@ public partial class ZulassenWindow : Window
         ZulassenKnopf.IsEnabled = _dialog.ZulassenErlaubt;
         AutomationProperties.SetHelpText(ZulassenKnopf, _dialog.ZulassenGrund ?? string.Empty);
         ZulassenKnopf.ToolTip = _dialog.ZulassenGrund;
-        VergleichHinweisText.Text = _dialog.VergleichHinweis ?? string.Empty;
-        VergleichHinweisText.Visibility = _dialog.VergleichHinweis is null ? Visibility.Collapsed : Visibility.Visible;
 
         if (_fehlgeschlagen)
         {
@@ -145,12 +124,6 @@ public partial class ZulassenWindow : Window
         FehlerRahmen.Visibility = fehler is null ? Visibility.Collapsed : Visibility.Visible;
         FehlerText.Text = fehler ?? string.Empty;
         AutomationProperties.SetLiveSetting(FehlerText, AutomationLiveSetting.Assertive);
-    }
-
-    private void Vergleich_Checked(object sender, RoutedEventArgs e)
-    {
-        _dialog.Vergleich = sender == JaKnopf ? PruefVergleich.Ja : sender == NeinKnopf ? PruefVergleich.Nein : PruefVergleich.NichtSehen;
-        Aktualisiere();
     }
 
     private void NeuAufgesetzt_Changed(object sender, RoutedEventArgs e)
@@ -164,13 +137,10 @@ public partial class ZulassenWindow : Window
 
     private void Anzeige_AnsichtGeaendert(object sender, PruefAnsicht e) => _speichereAnsicht(e);
 
-    private void AdresseHilfe_Click(object sender, RoutedEventArgs e) =>
-        AdresseHilfeText.Visibility = AdresseHilfeText.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-
     private async void KopierenKnopf_Click(object sender, RoutedEventArgs e)
     {
         var geschafft = await ClipboardCopier.TryCopyAsync(Pruefdarstellung.VollGruppiert(_dialog.Gemeldet));
-        KopierenRueckmeldung.Text = geschafft ? "Kopiert." : "Kopieren hat nicht geklappt. Markieren Sie die Prüfnummer und kopieren Sie sie mit Strg+C.";
+        KopierenRueckmeldung.Text = geschafft ? "Kopiert." : "Kopieren hat nicht geklappt. Markieren Sie die Prüfsumme und kopieren Sie sie mit Strg+C.";
     }
 
     private void SicherKnopf_Click(object sender, RoutedEventArgs e) => DialogResult = false;
