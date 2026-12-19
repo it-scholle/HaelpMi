@@ -1089,6 +1089,7 @@ public partial class App : System.Windows.Application
         // (HaelpMi.Config.exe), da der Agent HaelpMi.UI ohnehin schon referenziert.
         menu.Items.Add("Über HälpMi", null, (_, _) => new AboutWindow(_deployment).Show());
         menu.Items.Add("Info", null, (_, _) => ZeigeInfo());
+        menu.Items.Add(FreigabeTexte.GeraetVerifizieren, null, (_, _) => ZeigeVerifizieren());
 
         _trayIcon = new System.Windows.Forms.NotifyIcon
         {
@@ -1110,8 +1111,23 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        _infoWindow = new InfoWindow(Environment.MachineName, typeof(App).Assembly.GetName().Version?.ToString(3) ?? string.Empty);
+        _infoWindow.Closed += (_, _) => _infoWindow = null;
+        _infoWindow.Show();
+    }
+
+    private VerifizierenWindow? _verifizierenWindow;
+
+    private void ZeigeVerifizieren()
+    {
+        if (_verifizierenWindow is not null)
+        {
+            _verifizierenWindow.Activate();
+            return;
+        }
+
         var fingerabdruck = KonfigurationsVertrauen.Aktuell?.EigenerFingerabdruck(Schluesselzweck.Geraet);
-        _infoWindow = new InfoWindow(
+        _verifizierenWindow = new VerifizierenWindow(
             Environment.MachineName, fingerabdruck, _settingsStore.Load().PruefAnsicht,
             ansicht =>
             {
@@ -1119,8 +1135,8 @@ public partial class App : System.Windows.Application
                 settings.PruefAnsicht = ansicht;
                 _settingsStore.Save(settings);
             });
-        _infoWindow.Closed += (_, _) => _infoWindow = null;
-        _infoWindow.Show();
+        _verifizierenWindow.Closed += (_, _) => _verifizierenWindow = null;
+        _verifizierenWindow.Show();
     }
 
     // Startet HaelpMi.Config.exe genau wie der Start-Menü-Eintrag - öffnet je nach Rolle

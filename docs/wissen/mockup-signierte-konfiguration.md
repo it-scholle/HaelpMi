@@ -1,5 +1,7 @@
 # Entwurf der Oberfläche: Einstellungen bestätigen und Geräte zulassen (AP 4)
 
+> **Ersetzt durch Ticket 437 (19.12.2026, Vorgabe von Hannes):** Spalte „Zulassung“ heißt „Verifiziert“; das Fenster „PC zulassen“ ist auf Codes, „Bestätigen“ und „Schließen“ gekürzt (keine Ja/Nein-Auswahl, keine Erklärung, keine Technikbereiche); die Codes stehen nicht mehr in „Info“, sondern unter „Gerät verifizieren“. Wo dieser Entwurf dem widerspricht, gilt `docs/wissen/mockups/437-verifizieren.md`.
+
 **Status: von Hannes freigegeben am 08.12.2026 (Vorgang v-1fa945afe65a, Wahl A); die Fenster sind gebaut (AP 4, #321, PR #341).** Das Mockup
 bleibt verbindlich für Texte, Knöpfe, Standardknöpfe und Reihenfolge; Abweichungen stehen im PR. Alle Bausteine kommen aus dem
 Design-System (`design/KATALOG.md`), nichts davon wird neu gestaltet. Umsetzung: `docs/wissen/signierte-konfiguration.md`, Abschnitt „Oberfläche“.

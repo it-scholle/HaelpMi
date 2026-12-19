@@ -14,6 +14,10 @@ public static class FreigabeTexte
 
     public const string Protokollzeile = "Wird in der Liste aller Änderungen vermerkt (wer, wann, welcher PC).";
 
+    public const string Sorgfalt = "Wenn Sie hier etwas bestätigen, das nicht stimmt, kann ein fremder PC Einstellungen oder Alarme empfangen.";
+
+    public const string SpaeterEntscheiden = "Später entscheiden";
+
     public const string WasBedeutetDas = "Was bedeutet das?";
 
     public const string EinleitungBestaetigen =
@@ -23,32 +27,36 @@ public static class FreigabeTexte
     public const string EinleitungSorgfalt =
         "Warum die Sorgfalt? Wenn Sie hier etwas bestätigen, das nicht stimmt, kann ein fremder PC Einstellungen oder Alarme empfangen.";
 
-    public const string Sorgfalt = "Wenn Sie hier etwas bestätigen, das nicht stimmt, kann ein fremder PC Einstellungen oder Alarme empfangen.";
-
     public const string NurMitAdminRechten = "Zulassen und Sperren geht nur an einem PC mit Admin-Rechten.";
-
-    public const string KennenSieDiesenPc = "Kennen Sie diesen PC und diese Person?";
 
     public const string KennenSieDiesePcs =
         "Kennen Sie diese PCs und diese Personen? Gehen Sie Gerät für Gerät durch und vergleichen Sie die Prüfwörter mit der Anzeige am PC:";
 
-    public const string AmPcStehenDiePruefwoerter = "(Am PC: HälpMi-Symbol unten rechts neben der Uhr → „Info“.)";
+    public const string SpalteVerifiziert = "Verifiziert";
 
-    public const string VergleichJa = "Ja, sie stimmt überein.";
+    /// <summary>Kleine Erklärung zur Spalte (fokussierbarer Hinweis); ersetzt die frühere Sorgfalt-Erklärung im Fenster. ANNAHME: Wortlaut Platzhalter.</summary>
+    public const string SpalteVerifiziertErklaerung =
+        "Verifiziert heißt: Sie haben diesen PC mit den Codes an seinem Bildschirm abgeglichen. Der Alarm funktioniert auch auf PCs, die noch nicht verifiziert sind. " + Sorgfalt;
 
-    public const string VergleichNein = "Nein, sie stimmt nicht überein.";
+    public const string GeraetVerifizieren = "Gerät verifizieren";
 
-    public const string VergleichNichtSehen = "Ich kann den PC gerade nicht ansehen.";
+    /// <summary>ANNAHME: Wortlaut Platzhalter; sagt nur, wo die Codes stehen.</summary>
+    public const string AmPcStehenDiePruefwoerter = "Die Codes finden Sie am PC: HälpMi-Symbol unten rechts neben der Uhr → „Gerät verifizieren“.";
 
-    public const string VergleichFolgeHinweis = "Dann entscheiden Sie später. Der PC bekommt bis dahin weiter Einstellungen und Alarme.";
+    /// <summary>ANNAHME: Wortlaut Platzhalter (Nutzertester); sagt der Person am PC, wozu die Codes da sind.</summary>
+    public const string VerifizierenHinweisAmPc = "Nur nötig, wenn Ihre IT danach fragt. Lesen Sie ihr die Wörter vor. Hier ändert sich nichts.";
 
-    public const string WiederZulassenFolgeHinweis = "Dann bleibt der PC gesperrt.";
+    public const string Bestaetigen = "Bestätigen";
 
-    public const string LesenSieVor = "Lesen Sie der Person am PC diese 6 Wörter vor. Stimmen sie mit der Anzeige am PC überein?";
+    public const string Schliessen = "Schließen";
 
-    public const string LesenSieVorWiederZulassen = "Stimmen sie mit der Anzeige am PC überein?";
+    public const string VollstaendigePruefsumme = "Vollständige Prüfsumme";
 
-    public const string SpaeterEntscheiden = "Später entscheiden";
+    /// <summary>ANNAHME: Wortlaut Platzhalter.</summary>
+    public const string CodesNochNichtSichtbar = "Bestätigen geht erst, wenn die Codes angezeigt werden.";
+
+    /// <summary>ANNAHME: Wortlaut Platzhalter.</summary>
+    public const string VerifizierenOhneAusweis = "Für diesen PC gibt es noch keine Codes. Der Alarm funktioniert unverändert. Bitte wenden Sie sich an Ihre IT.";
 
     public const string ErneutVersuchen = "Erneut versuchen";
 
@@ -90,8 +98,6 @@ public static class FreigabeTexte
 
     public const string TitelWiederZulassen = "Gesperrten PC wieder zulassen";
 
-    public const string PcGesperrtLassen = "PC gesperrt lassen";
-
     public const string IrgendwoVeraendertErklaerung =
         "Das ist normal, wenn der PC neu aufgesetzt wurde. Es kann aber auch ein fremdes Gerät sein, das sich als dieser PC ausgibt. " +
         "Fragen Sie im Zweifel Ihre IT, bevor Sie etwas zulassen.";
@@ -102,8 +108,8 @@ public static class FreigabeTexte
 
     public static string Anzeigename(FreigabeZustand zustand) => zustand switch
     {
-        FreigabeZustand.Zugelassen => "zugelassen",
-        FreigabeZustand.NochNichtZugelassen => "noch nicht zugelassen",
+        FreigabeZustand.Zugelassen => "verifiziert",
+        FreigabeZustand.NochNichtZugelassen => "noch nicht verifiziert",
         FreigabeZustand.GeraetVeraendert => "Gerät hat sich verändert",
         FreigabeZustand.Gesperrt => "gesperrt",
         _ => "Admin-PC",
@@ -118,12 +124,12 @@ public static class FreigabeTexte
         _ => "gesperrt",
     };
 
-    /// <summary>Beschriftung des Knopfs in der Spalte „Zulassung“; leer, wenn es für den Zustand keinen gibt.</summary>
+    /// <summary>Beschriftung des Knopfs in der Spalte „Verifiziert“; leer, wenn es für den Zustand keinen gibt.</summary>
     public static string Aktionsknopf(FreigabeZustand zustand, string geraetename) => zustand switch
     {
-        FreigabeZustand.NochNichtZugelassen => $"{geraetename} zulassen …",
+        FreigabeZustand.NochNichtZugelassen => $"{geraetename} verifizieren …",
         FreigabeZustand.GeraetVeraendert => WarnungAnsehen,
-        FreigabeZustand.Gesperrt => $"{geraetename} wieder zulassen …",
+        FreigabeZustand.Gesperrt => $"{geraetename} wieder verifizieren …",
         _ => string.Empty,
     };
 
@@ -143,7 +149,7 @@ public static class FreigabeTexte
             var geraete = offen == 1 ? "1 Gerät ist" : $"{offen} Geräte sind";
             return new FreigabeHinweis(
                 false,
-                $"Der Alarm funktioniert auf allen Geräten. {geraete} noch nicht zugelassen; das betrifft nur Updates und die automatische Abmeldung bei der Deinstallation.");
+                $"Der Alarm funktioniert auf allen Geräten. {geraete} noch nicht verifiziert; das betrifft nur Updates und die automatische Abmeldung bei der Deinstallation.");
         }
 
         return null;
@@ -155,9 +161,9 @@ public static class FreigabeTexte
 
     public static string SammelBestaetigen(int anzahl) => $"Diese {anzahl} PCs zulassen";
 
-    public static string ZulassenTitel(string geraetename) => $"{geraetename} zulassen";
+    public static string ZulassenTitel(string geraetename) => $"{geraetename} verifizieren";
 
-    public static string WiederZulassenKnopf(string geraetename) => $"{geraetename} wieder zulassen";
+    public static string WiederZulassenKnopf(string geraetename) => $"{geraetename} wieder verifizieren";
 
     /// <summary>Kontaktzeile für Kunden ohne eigene IT; ohne hinterlegten Kontakt der Verweis auf die Installationsunterlagen.</summary>
     public static string OhneEigeneIt(string? kontakt) =>
@@ -237,7 +243,7 @@ public static class FreigabeTexte
 /// <summary>Hinweis über der Geräteliste. <paramref name="Achtung"/> heißt: eigene Warnung, ganz oben und nicht wegklickbar.</summary>
 public sealed record FreigabeHinweis(bool Achtung, string Text);
 
-/// <summary>Zustand eines Geräts in der Spalte „Zulassung“.</summary>
+/// <summary>Zustand eines Geräts in der Spalte „Verifiziert“.</summary>
 public enum FreigabeZustand
 {
     Zugelassen,
@@ -264,11 +270,7 @@ public static class PruefanzeigeTexte
 
     public const string InfoTitel = "Info zu diesem PC";
 
-    public const string InfoErklaerung =
-        "Wenn ein Admin diesen PC zulassen will, liest er Ihnen diese Prüfwörter vor. Sie müssen genau so auf Ihrem Bildschirm stehen.";
-
-    public const string InfoOhneAusweis =
-        "Für diesen PC gibt es noch keine Prüfwörter. Der Alarm funktioniert unverändert. Bitte wenden Sie sich an Ihre IT.";
+    public const string Version = "Version";
 
     public const string Kopieren = "Kopieren";
 
@@ -281,5 +283,5 @@ public static class PruefanzeigeTexte
 
     /// <summary>Name der Anzeige für den Screenreader, z. B. „Prüfwörter: Birne, Wolke, …“.</summary>
     public static string Lesename(Fingerabdruck fingerabdruck, PruefAnsicht ansicht) =>
-        $"{(ansicht == PruefAnsicht.Zeichen ? "Prüfnummer, Ende" : Pruefwoerter)}: {Pruefdarstellung.Sprechtext(fingerabdruck, ansicht)}";
+        $"{(ansicht == PruefAnsicht.Zeichen ? "Vollständige Prüfsumme, Ende" : Pruefwoerter)}: {Pruefdarstellung.Sprechtext(fingerabdruck, ansicht)}";
 }

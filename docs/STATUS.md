@@ -92,6 +92,7 @@ Stand: 2026-12-10
 
 ## Offene Annahmen
 <!-- Jede mit Fundstelle (Datei oder Ticket). Sonst „keine“. -->
+- #437 (Teil 2), Platzhaltertexte (Wortlaut klären): `SpalteVerifiziertErklaerung`, `AmPcStehenDiePruefwoerter`, `CodesNochNichtSichtbar`, `VerifizierenOhneAusweis`, `VerifizierenHinweisAmPc`, Wort „verifizieren“ in Zeilenknopf und Fenstertitel; „zulassen“ bleibt in Sammelzulassung, Neues Gerät und Fehlermeldungen (Vereinheitlichung offen). Info-Fenster zeigt nur Rechnername und Version.
 
 - #321 (PR #341), Admin-PCs in der Spalte „Zulassung“: Als Admin-Gerät gilt nur der eigene PC; ein anderer PC, der sich als Admin meldet, steht als „noch nicht zugelassen“, weil die Rolle in der Geräteliste Selbstauskunft ist. Echte Admin-PCs bleiben so unbestätigt, bis eine Ausweisprüfung für die Rolle Admin gebaut ist (Folge-Ticket). Das Windows-Konto des Admins steht bewusst nicht im Zulassungsprotokoll (Klarnamen, Abstimmung mit dem Personalrat offen).
 - #321 (PR #341), E2E: T45/T46 (Fenster per FlaUI) sind nicht gebaut (Dialoge ohne AutomationIds, nur manuell im Testplan, `docs/handbuch/entwickler-alpha-testplan.md`); Folge-Ticket. Die bestehenden Dashboard-Tests bestätigen die Erstbestätigung selbst (`tests/HaelpMi.E2E.Tests/Erstbestaetigung.cs`).

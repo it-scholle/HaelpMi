@@ -162,7 +162,7 @@ public sealed class AdminDashboardContext
 
     /// <summary>
     /// Zulassen und Sperren (#321): ob dieser PC Konfiguration signieren darf. Ohne diese Fähigkeit zeigt der Geräte-Tab nur die
-    /// Spalte „Zulassung“ als Anzeige und den Satz „Zulassen und Sperren geht nur an einem PC mit Admin-Rechten.“.
+    /// Spalte „Verifiziert“ als Anzeige und den Satz „Zulassen und Sperren geht nur an einem PC mit Admin-Rechten.“.
     /// </summary>
     public required Func<bool> KannZulassen { get; init; }
 
