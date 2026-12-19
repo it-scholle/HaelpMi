@@ -1,4 +1,4 @@
-# Handtest-Hilfe: baut und signiert das Update-Paket 1.0.3 in einem Zug.
+﻿# Handtest-Hilfe: baut und signiert das Update-Paket 1.0.3 in einem Zug.
 # Nur der Tresor-Zugang braucht einen Menschen: Adresse (einmalig), E-Mail, Kennwort und ggf. Code fragt bw selbst ab.
 # Kennwörter und Schlüssel werden nie ausgegeben oder gespeichert; bw wird am Ende gesperrt bzw. abgemeldet.
 $ErrorActionPreference = 'Stop'
