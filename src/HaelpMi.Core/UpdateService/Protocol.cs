@@ -16,11 +16,17 @@ public enum FrameType : ushort
     PackageEnd = 11,
     FreshnessResponse = 12,
 
+    /// <summary>Antwort des Agents auf <see cref="AlarmQuery"/>: ein Byte, 0 = kein Alarm, 1 = Alarm oder Sperrzeit.</summary>
+    AlarmAnswer = 13,
+
     // Antworten des Dienstes
     Ok = 100,
     Rejected = 101,
     Challenge = 102,
     StatusReply = 103,
+
+    /// <summary>Frage des Dienstes unmittelbar vor dem Beenden des Agents: Läuft ein Alarm?</summary>
+    AlarmQuery = 104,
 }
 
 /// <summary>Grobe Ablehnungsart. Der Grund im Einzelnen steht nur im Protokoll des Dienstes, nie in der Antwort.</summary>
@@ -31,6 +37,9 @@ public enum RejectionKind : byte
     TooOften = 3,
     NotReady = 4,
     Failed = 5,
+
+    /// <summary>Es läuft ein Alarm oder die Sperrzeit nach einem Alarm; der Agent versucht es später erneut.</summary>
+    AlarmActive = 6,
 }
 
 public sealed class ProtocolException(string message) : IOException(message);

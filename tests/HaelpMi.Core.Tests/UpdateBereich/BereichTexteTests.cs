@@ -62,8 +62,18 @@ public sealed class BereichTexteTests
         Assert.Equal("Erneut freigeben", UpdateTexts.Get("Btn.Resign"));
         Assert.Equal("Nichts ändern", UpdateTexts.Get("Btn.Nothing"));
         Assert.Equal("Später entscheiden", UpdateTexts.Get("Btn.Later"));
-        Assert.Equal("In 1 Stunde erinnern", UpdateTexts.Get("Btn.Remind"));
         Assert.Equal("Anhalten für alle PCs bestätigen", UpdateTexts.Get("Btn.ConfirmStop"));
+    }
+
+    [Fact]
+    public void DieMeldungenAmPcSindKurz_UndEsGibtKeinenHinweisDialogMehr()
+    {
+        foreach (var kind in Enum.GetValues<UpdateToastKind>())
+        {
+            Assert.InRange(UpdateToastModel.TextFor(kind).Length, 1, 60);
+        }
+
+        Assert.DoesNotContain(UpdateTexts.Keys(), k => k.StartsWith("Notice.", StringComparison.Ordinal));
     }
 
     [Fact]

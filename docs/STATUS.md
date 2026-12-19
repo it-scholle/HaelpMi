@@ -91,6 +91,8 @@ Stand: 2026-12-10
   sind vom Repo-Owner am 2026-11-18 entschieden (`AGENTS.md` Teil B).
 
 ## Offene Annahmen
+
+- #445 (stilles Update): **Platzhaltertexte, Freigabe durch Hannes vor dem Merge.** Meldungen unten rechts (`UpdateTexts.resx`): „Neue Version wird eingespielt“ (Beginn), „Aktualisiert“ (Ende; Wortlaut nah an Hannes' Vorgabe), „Update nicht möglich. Alarm funktioniert.“ (nur nach gesehener Startmeldung). Symbole vorläufig: Beginn `Icon.Power`, Ende `Icon.Check`, Fehler `Icon.TriangleAlert` (ein Lucide-Symbol „Aktualisieren“ fehlt im Katalog). Offen laut Skizze `docs/wissen/mockups/stilles-update-toast.md`: Fehler-Toast ja/nein, Toast nach Alarm nachholen, Schließen-Knopf. Die Eckenrundung des Toasts (14 px) weicht vom Stil (8 px) ab. Altlast, nicht angefasst: `UpdateOrchestrator.IsMyTurn`/`ApprovedDeviceQuota` ohne Schreiber.
 <!-- Jede mit Fundstelle (Datei oder Ticket). Sonst „keine“. -->
 
 - #321 (PR #341), Admin-PCs in der Spalte „Zulassung“: Als Admin-Gerät gilt nur der eigene PC; ein anderer PC, der sich als Admin meldet, steht als „noch nicht zugelassen“, weil die Rolle in der Geräteliste Selbstauskunft ist. Echte Admin-PCs bleiben so unbestätigt, bis eine Ausweisprüfung für die Rolle Admin gebaut ist (Folge-Ticket). Das Windows-Konto des Admins steht bewusst nicht im Zulassungsprotokoll (Klarnamen, Abstimmung mit dem Personalrat offen).

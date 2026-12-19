@@ -16,6 +16,9 @@ public sealed class UpdateCoordinatorOptions
 
     /// <summary>Obergrenze der Wiederholungen je Freigabe; danach wartet der PC auf die nächste Meldung oder den nächsten Start.</summary>
     public int MaxRechecks { get; init; } = 12;
+
+    /// <summary>Wann es nach einer Ablehnung durch den Dienst wegen eines Alarms erneut versucht wird (Ende des Alarms löst es ohnehin aus).</summary>
+    public TimeSpan AlarmRetryAfter { get; init; } = TimeSpan.FromSeconds(60);
 }
 
 public sealed class UpdateCoordinatorDeps
@@ -53,8 +56,11 @@ public sealed class UpdateCoordinatorDeps
     /// <summary>Nur auf Admin-PCs: bestätigt die Aktualität ohne Netzweg, wenn dieser PC in der Freigabe als Verteiler steht.</summary>
     public FreshnessAnswerer? LocalAnswerer { get; init; }
 
-    /// <summary>Zeigt dem Nutzer den Hinweis mit „Später“; <c>null</c>, wenn niemand angemeldet ist.</summary>
-    public Action<string>? RequestNotice { get; init; }
+    /// <summary>Meldet, dass die Installation gleich beginnt (Meldung am PC); wird vor der Übergabe an den Dienst aufgerufen und darf nie blockieren.</summary>
+    public Action<string>? InstallStarting { get; init; }
+
+    /// <summary>Meldet ein neues Ergebnis des Dienstes (Erfolg, Version, eindeutiger Schlüssel); kann bei erneutem Versuch zu derselben Meldung mehrfach kommen.</summary>
+    public Action<bool, string, string>? ResultAvailable { get; init; }
 
     /// <summary>Stößt einen einmaligen späteren Versuch an. Nie ein fester Takt: Es läuft nur, solange ein Update aussteht.</summary>
     public required Action<TimeSpan> ScheduleRecheck { get; init; }
@@ -83,8 +89,6 @@ public enum RunStep
     WaitingForWave,
     Halted,
     WaitingForAlarmEnd,
-    NoticeShown,
-    Postponed,
 
     /// <summary>Der Dienst hat das Update angenommen und beginnt jetzt; der Agent wird dabei beendet und neu gestartet.</summary>
     HandedToService,
@@ -96,10 +100,10 @@ public sealed record RunResult(RunStep Step, string? Version = null, RejectionKi
 
 /// <summary>
 /// Der Ablauf auf jedem PC vom Hinweis „es gibt eine Freigabe“ bis zur Übergabe an den Update-Dienst: Freigabe holen und prüfen,
-/// Paket wählen (Brückenversion zuerst), Welle abwarten, nie während eines Alarms, Hinweis mit „Später“, Abruf vom Admin-PC,
+/// Paket wählen (Brückenversion zuerst), Welle abwarten, nie während eines Alarms und der Sperrzeit danach, ohne Hinweis am PC, Abruf vom Admin-PC,
 /// Übergabe samt Aktualitätsprüfung. Danach installiert der Dienst; das Ergebnis meldet der Agent nach dem Neustart
 /// (<see cref="PublishPendingResultAsync"/>). Ausgelöst wird er nur von Ereignissen (Start, Boot-Call eines Peers, Ende eines
-/// Alarms, Antwort auf den Hinweis); im Leerlauf ohne ausstehendes Update läuft nichts.
+/// Alarms); im Leerlauf ohne ausstehendes Update läuft nichts.
 /// </summary>
 public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
 {
@@ -142,19 +146,6 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
 
     public Task OnAlarmEnded(CancellationToken ct) => _waiting ? RunAsync(ct) : Task.CompletedTask;
 
-    /// <summary>Antwort des Nutzers auf den Hinweis.</summary>
-    public Task OnNoticeAnsweredAsync(string version, bool later, CancellationToken ct)
-    {
-        if (later)
-        {
-            d.ScheduleRecheck(d.Gate.Postpone(version) - d.Clock.GetUtcNow());
-            return Task.CompletedTask;
-        }
-
-        d.Gate.Accept(version);
-        return RunAsync(ct);
-    }
-
     public async Task<RunResult> RunAsync(CancellationToken ct)
     {
         if (!await _single.WaitAsync(0, ct))
@@ -173,7 +164,7 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
                 d.ScheduleRecheck(ResultRecheckAfter);
             }
 
-            _waiting = result.Step is RunStep.WaitingForWave or RunStep.WaitingForAlarmEnd or RunStep.Postponed or RunStep.NoticeShown
+            _waiting = result.Step is RunStep.WaitingForWave or RunStep.WaitingForAlarmEnd
                 or RunStep.NoSource or RunStep.ServiceRefused;
             return result;
         }
@@ -255,16 +246,11 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
             }
         }
 
-        var gate = d.Gate.Decide(version, d.RequestNotice is not null);
-        switch (gate.Step)
+        if (d.Gate.Decide() is { Step: GateStep.WaitForAlarmEnd } blocked)
         {
-            case GateStep.WaitForAlarmEnd:
-                return new RunResult(RunStep.WaitingForAlarmEnd, version);
-            case GateStep.AskUser:
-                d.RequestNotice!(version);
-                return new RunResult(RunStep.NoticeShown, version);
-            case GateStep.PostponedUntil:
-                return Recheck(version, new RunResult(RunStep.Postponed, version), gate.Until!.Value - d.Clock.GetUtcNow());
+            return blocked.Until is { } until
+                ? Recheck(version, new RunResult(RunStep.WaitingForAlarmEnd, version), until - d.Clock.GetUtcNow() + TimeSpan.FromSeconds(1))
+                : new RunResult(RunStep.WaitingForAlarmEnd, version);
         }
 
         if (approval.Scope == ApprovalScope.AllDevices)
@@ -278,17 +264,33 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         }
 
         // Ein Alarm kann während Jitter und Abruf begonnen haben.
-        if (d.Gate.Decide(version, interactive: false).Step == GateStep.WaitForAlarmEnd)
+        if (d.Gate.Decide() is { Step: GateStep.WaitForAlarmEnd } late)
         {
-            return new RunResult(RunStep.WaitingForAlarmEnd, version);
+            return late.Until is { } until
+                ? Recheck(version, new RunResult(RunStep.WaitingForAlarmEnd, version), until - d.Clock.GetUtcNow() + TimeSpan.FromSeconds(1))
+                : new RunResult(RunStep.WaitingForAlarmEnd, version);
         }
 
         await using var file = d.Packages.OpenPackage(version)!;
-        var reply = await d.Service.InstallAsync(package.ManifestFile, current.Envelope, file, RequestFreshnessAsync, ct);
+        var reply = await d.Service.InstallAsync(package.ManifestFile, current.Envelope, file, RequestFreshnessAsync, () => AlarmBlockedBeforeStop(version), ct);
         d.Audit.Record("update.install.requested", version, reply.Ok ? "OK" : reply.Rejection?.ToString() ?? "Fehler");
         return reply.Ok
             ? new RunResult(RunStep.HandedToService, version)
-            : Recheck(version, new RunResult(RunStep.ServiceRefused, version, reply.Rejection), d.Options.RecheckAfter);
+            : reply.Rejection == RejectionKind.AlarmActive
+                ? Recheck(version, new RunResult(RunStep.WaitingForAlarmEnd, version), d.Options.AlarmRetryAfter)
+                : Recheck(version, new RunResult(RunStep.ServiceRefused, version, reply.Rejection), d.Options.RecheckAfter);
+    }
+
+    // Die Meldung „wird eingespielt“ kommt erst mit der letzten Freigabe des Dienstes, damit sie nie vor einem abgelehnten Versuch erscheint.
+    private bool AlarmBlockedBeforeStop(string version)
+    {
+        var blocked = d.Gate.AlarmBlocked();
+        if (!blocked)
+        {
+            d.InstallStarting?.Invoke(version);
+        }
+
+        return blocked;
     }
 
     private RunResult Recheck(string version, RunResult result, TimeSpan after)
@@ -517,6 +519,8 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
             BetriebsLog.Info("Update", $"Kein neues Ergebnis zu melden (letztes Ergebnis des Dienstes: Version {result.Version}, installiert: {status.InstalledVersion}).");
             return;
         }
+
+        d.ResultAvailable?.Invoke(result.Success, result.Version, key);
 
         var highest = d.Approvals.Highest;
         var report = new UpdateReport(

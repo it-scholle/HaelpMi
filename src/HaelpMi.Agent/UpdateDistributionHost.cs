@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using System.Net;
 using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Diagnostics;
@@ -37,7 +38,7 @@ internal sealed class UpdateDistributionHostDeps
 }
 
 /// <summary>
-/// Setzt die Update-Verteilung (AP 7) im Agent zusammen: Freigabe, Ablage, Meldungen, Abruf von Admin-PCs, Hinweisfenster und den
+/// Setzt die Update-Verteilung (AP 7) im Agent zusammen: Freigabe, Ablage, Meldungen, Abruf von Admin-PCs, Meldungen unten rechts und den
 /// Dienst für den Reiter „Updates“. Läuft nur in Installationen mit Kundenwurzel; ohne sie gibt es keine Freigaben, und alles
 /// bleibt beim manuellen Update. Hängt an Ereignissen (Start, Boot-Call eines Peers, Ende eines Alarms), nie an einem Takt.
 /// </summary>
@@ -55,8 +56,8 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
     private readonly ApprovalReconciler _reconciler;
     private readonly DistributionClient _client;
     private System.Threading.Timer? _recheck;
-    private int _noticeOpen;
-    private UpdateNoticeWindow? _notice;
+    private readonly object _toastLock = new();
+    private (UpdateToastKind Kind, DateTimeOffset At)? _heldToast;
 
     public UpdateCoordinator Coordinator { get; }
 
@@ -90,7 +91,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         Reports = new ReportBook(Path.Combine(_folder, "reports.json"), Trust.CurrentList, Confirmed, () => SignedConfiguration()?.Verzeichnis);
         var reportSigner = new ReportSigner(signer, Device);
         _client = new DistributionClient(() => (deps.Deployment.CustomerGroupId, self));
-        var gate = new UpdateGate(deps.AlarmActive, TimeProvider.System, new UpdateGateOptions(), Path.Combine(_folder, "gate.json"));
+        var gate = new UpdateGate(deps.AlarmActive, TimeProvider.System, new UpdateGateOptions());
         var isAdminPc = deps.Deployment.Role == Role.Admin;
         var answerer = new FreshnessAnswerer(signer, Device, () => Device() is { } passport ? AusweisAuskunft.Fingerabdruck(passport, anchor) : null, Approvals, _sync, halt, audit);
 
@@ -111,7 +112,8 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
             Gate = gate,
             Service = service,
             LocalAnswerer = isAdminPc ? answerer : null,
-            RequestNotice = RequestNotice,
+            InstallStarting = _ => ShowStartToast(),
+            ResultAvailable = OnResult,
             ScheduleRecheck = ScheduleRecheck,
             Delay = Task.Delay,
             StateFile = Path.Combine(_folder, "state.json"),
@@ -228,6 +230,8 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
     {
         try
         {
+            Gate.NoteAlarmEnded();
+            ShowHeldToast();
             await Coordinator.OnAlarmEnded(_cts.Token);
         }
         catch (Exception ex) when (!_cts.IsCancellationRequested)
@@ -235,9 +239,6 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
             BetriebsLog.Fehler("Update", "Update nach dem Ende eines Alarms konnte nicht fortgesetzt werden.", ex);
         }
     }
-
-    /// <summary>Ein Alarm beginnt: ein offener Hinweis wird ohne Antwort geschlossen und kommt nach dem Alarm wieder.</summary>
-    public void OnAlarmBegan() => _d.RunOnUi(() => _notice?.CloseWithoutAnswer());
 
     public void OnPeerVersionObserved(Guid deviceId, string version)
     {
@@ -323,10 +324,97 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
 
     // ------------------------------------------------------------------ Hinweis, Wiederholung, eigenes Update
 
-    private void RequestNotice(string version)
+    // ------------------------------------------------------------------ Meldungen unten rechts
+
+    private string StartMarker => Path.Combine(_folder, "start-toast.json");
+
+    private string ToastKeyFile => Path.Combine(_folder, "result-toast.json");
+
+    private void ShowStartToast()
     {
-        if (Interlocked.Exchange(ref _noticeOpen, 1) == 1)
+        if (_d.AlarmActive())
         {
+            return;
+        }
+
+        try
+        {
+            File.WriteAllText(StartMarker, "{}");
+        }
+        catch (IOException ex)
+        {
+            BetriebsLog.Warnung("Update", "Die Markierung für die Meldung „Aktualisiert“ konnte nicht geschrieben werden.", ex);
+        }
+
+        ShowToast(UpdateToastKind.Starting);
+    }
+
+    // Ein Fehler-Toast kommt nur, wenn der Nutzer auch die Startmeldung gesehen hat; sonst reicht der Eintrag im Log und im Dashboard.
+    private void OnResult(bool success, string version, string key)
+    {
+        if (ReadToastKey() == key)
+        {
+            return;
+        }
+
+        try
+        {
+            File.WriteAllText(ToastKeyFile, JsonSerializer.Serialize(new { key }));
+        }
+        catch (IOException ex)
+        {
+            BetriebsLog.Warnung("Update", "Der Stand der Update-Meldung konnte nicht gespeichert werden.", ex);
+        }
+
+        var seenStart = File.Exists(StartMarker);
+        TryDelete(StartMarker);
+        BetriebsLog.Info("Update", $"Ergebnis des Updates auf {version}: {(success ? "Erfolg" : "Fehlschlag, alter Stand")}.");
+        if (success)
+        {
+            ShowToast(UpdateToastKind.Done);
+        }
+        else if (seenStart)
+        {
+            ShowToast(UpdateToastKind.Failed);
+        }
+    }
+
+    private string? ReadToastKey()
+    {
+        try
+        {
+            return File.Exists(ToastKeyFile) && JsonDocument.Parse(File.ReadAllText(ToastKeyFile)).RootElement.TryGetProperty("key", out var value)
+                ? value.GetString()
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static void TryDelete(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (IOException ex)
+        {
+            BetriebsLog.Warnung("Update", "Eine Hilfsdatei der Update-Meldung konnte nicht gelöscht werden.", ex);
+        }
+    }
+
+    /// <summary>Nie über einem Alarm: Während eines Alarms wird die Meldung zurückgehalten und danach einmal gezeigt, wenn sie noch frisch ist.</summary>
+    private void ShowToast(UpdateToastKind kind)
+    {
+        if (_d.AlarmActive())
+        {
+            lock (_toastLock)
+            {
+                _heldToast = (kind, DateTimeOffset.UtcNow);
+            }
+
             return;
         }
 
@@ -334,44 +422,31 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         {
             try
             {
-                var model = UpdateNoticeModel.Build(NoticePostponementsLeft(version));
-                var window = new UpdateNoticeWindow(model, DateTimeOffset.UtcNow);
-                _notice = window;
-                window.Show();
-                _ = AwaitNoticeAsync(version, window);
+                new UpdateResultToastWindow(kind).Show();
             }
             catch (Exception ex)
             {
-                Interlocked.Exchange(ref _noticeOpen, 0);
-                _notice = null;
-                BetriebsLog.Fehler("Update", "Der Update-Hinweis konnte nicht angezeigt werden. Der Alarm ist nicht betroffen.", ex);
+                BetriebsLog.Fehler("Update", "Die Update-Meldung konnte nicht angezeigt werden. Das Update und der Alarm sind nicht betroffen.", ex);
             }
         });
     }
 
-    private async Task AwaitNoticeAsync(string version, UpdateNoticeWindow window)
+    private void ShowHeldToast()
     {
-        var choice = await window.Completion;
-        Interlocked.Exchange(ref _noticeOpen, 0);
-        if (choice != UpdateNoticeChoice.Closed)
+        (UpdateToastKind Kind, DateTimeOffset At)? held;
+        lock (_toastLock)
         {
-            await AnswerNoticeAsync(version, choice == UpdateNoticeChoice.Remind);
+            held = _heldToast;
+            _heldToast = null;
+        }
+
+        if (held is { } toast && DateTimeOffset.UtcNow - toast.At < HeldToastMaxAge)
+        {
+            ShowToast(toast.Kind);
         }
     }
 
-    private int NoticePostponementsLeft(string version) => Gate.Decide(version).PostponementsLeft is var left and > 0 ? left : 1;
-
-    private async Task AnswerNoticeAsync(string version, bool later)
-    {
-        try
-        {
-            await Coordinator.OnNoticeAnsweredAsync(version, later, _cts.Token);
-        }
-        catch (Exception ex) when (!_cts.IsCancellationRequested)
-        {
-            BetriebsLog.Fehler("Update", "Antwort auf den Update-Hinweis konnte nicht verarbeitet werden.", ex);
-        }
-    }
+    private static readonly TimeSpan HeldToastMaxAge = TimeSpan.FromMinutes(10);
 
     private void ScheduleRecheck(TimeSpan after)
     {
@@ -392,12 +467,8 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         }
     }
 
-    /// <summary>„Nur diesen PC aktualisieren“: Der Admin hat es gerade selbst ausgelöst, deshalb ohne Hinweisfenster.</summary>
-    private Task<RunResult> StartOwnUpdateAsync(string version, CancellationToken ct)
-    {
-        Gate.Accept(version);
-        return Coordinator.RunAsync(ct);
-    }
+    /// <summary>„Aktualisieren“ für diesen PC: Der Admin hat es gerade selbst ausgelöst.</summary>
+    private Task<RunResult> StartOwnUpdateAsync(string version, CancellationToken ct) => Coordinator.RunAsync(ct);
 
     public async ValueTask DisposeAsync()
     {

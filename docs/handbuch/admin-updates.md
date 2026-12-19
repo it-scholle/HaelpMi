@@ -47,9 +47,9 @@ Die Freigabe gilt für genau diese Update-Dateien. Ein Update lässt sich nur vo
 - **Erneut freigeben:** Verlangt der Bereich das (zum Beispiel nach einer neuen Sicherheitsliste), signieren Sie die laufende Freigabe mit „Erneut freigeben“ noch einmal. Eine Frist dafür gibt es nicht.
 - **Sicherheitsliste einlesen:** nur nötig, wenn der Bereich dazu auffordert. Die Liste kommt vom Anbieter und nennt Geräte, denen nicht mehr zu trauen ist. In 1.0 kann der Anbieter noch keine Sicherheitslisten erzeugen, siehe „Schlüsselverlust und Sperren“.
 
-## Hinweis für die Nutzer
+## Auf den PCs der Nutzer
 
-Auf den PCs der Nutzer erscheint vor dem Update ein Hinweis mit „In 1 Stunde erinnern“ (zweimal; beim dritten Hinweis beginnt das Update eine Stunde später ohne weitere Frage). Während eines Alarms erscheint er nie. Siehe „Update-Hinweis am PC“.
+Das Update läuft nach Ihrer Freigabe still im Hintergrund, ohne Dialog. Die Nutzer sehen nur kurz zwei kleine Meldungen unten rechts. Während eines Alarms und 2 Minuten danach beginnt es nie. Geräte mit Version 1.0.0 bis 1.0.2 zeigen beim ersten Schritt noch den alten Hinweis mit „Jetzt aktualisieren“; Details unter „Update am PC“.
 
 ## Wenn Sie das eingebaute Administratorkonto nutzen
 

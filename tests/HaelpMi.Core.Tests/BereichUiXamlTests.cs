@@ -16,7 +16,6 @@ public class BereichUiXamlTests
         "src/HaelpMi.UI/Controls/UpdatesTab.xaml",
         "src/HaelpMi.UI/Windows/UpdateDialogWindow.xaml",
         "src/HaelpMi.UI/Windows/UpdateImportWindow.xaml",
-        "src/HaelpMi.UI/Windows/UpdateNoticeWindow.xaml",
         "src/HaelpMi.UI/Windows/UpdateResultToastWindow.xaml",
     ];
 

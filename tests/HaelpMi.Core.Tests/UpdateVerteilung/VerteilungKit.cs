@@ -37,6 +37,11 @@ internal sealed class FakeServiceLink(UpdateChecker checker, Func<ServiceStatus>
 {
     public List<string> Installed { get; } = [];
 
+    public int AlarmAsked { get; private set; }
+
+    /// <summary>Simuliert einen Alarm, der zwischen Übergabe und Beenden des Agents beginnt.</summary>
+    public Action? AlarmStartsDuringHandover { get; set; }
+
     public List<byte[]> TrustLists { get; } = [];
 
     public bool ReachTrustList { get; set; } = true;
@@ -45,7 +50,7 @@ internal sealed class FakeServiceLink(UpdateChecker checker, Func<ServiceStatus>
 
     public async Task<ServiceReply> InstallAsync(
         ReadOnlyMemory<byte> manifest, ReadOnlyMemory<byte> approval, Stream package,
-        Func<byte[], CancellationToken, Task<byte[]>> requestFreshness, CancellationToken ct)
+        Func<byte[], CancellationToken, Task<byte[]>> requestFreshness, Func<bool> alarmBlocked, CancellationToken ct)
     {
         var pre = checker.PreCheck(manifest, approval);
         if (!pre.Accepted)
@@ -65,6 +70,13 @@ internal sealed class FakeServiceLink(UpdateChecker checker, Func<ServiceStatus>
         if (checker.VerifyFreshness(challenge, answer, pre) is not null)
         {
             return new ServiceReply(false, RejectionKind.Invalid, []);
+        }
+
+        AlarmAsked++;
+        AlarmStartsDuringHandover?.Invoke();
+        if (alarmBlocked())
+        {
+            return new ServiceReply(false, RejectionKind.AlarmActive, []);
         }
 
         Installed.Add(pre.Manifest!.Version);
