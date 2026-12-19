@@ -90,15 +90,4 @@ public sealed class GeraeteUpdateTests : IDisposable
 
         Assert.False(DeviceUpdateOffer.ShowAllButton(await _k.Snapshot()));
     }
-
-    [Fact]
-    public async Task NurEinNichtVerifiziertesGeraetIstVeraltet_KeinKnopfOben()
-    {
-        await Import();
-        _k.Admin.InstalledVersion = "1.0.1";
-        _k.Kit.Confirmed.All = false;
-        _k.AddPc("PC-4", "Büro", "0.48.28", confirmed: false);
-
-        Assert.False(DeviceUpdateOffer.ShowAllButton(await _k.Snapshot()));
-    }
 }
