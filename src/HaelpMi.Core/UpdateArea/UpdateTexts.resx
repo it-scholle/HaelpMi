@@ -46,7 +46,7 @@
   <!-- PLATZHALTER: Wortlaut gibt Hannes frei (docs/STATUS.md). -->
   <data name="Toast.Starting" xml:space="preserve"><value>Neue Version wird eingespielt</value></data>
   <data name="Toast.Done" xml:space="preserve"><value>Aktualisiert</value></data>
-  <data name="Toast.Failed" xml:space="preserve"><value>Update nicht möglich. Alarm funktioniert.</value></data>
+  <data name="Toast.Failed" xml:space="preserve"><value>Update nicht möglich. HälpMi läuft wie bisher.</value></data>
   <data name="Btn.Close" xml:space="preserve"><value>Schließen</value></data>
   <data name="Btn.Choose" xml:space="preserve"><value>Auswählen</value></data>
   <data name="Btn.ViewFailed" xml:space="preserve"><value>Fehlgeschlagene PCs ansehen</value></data>

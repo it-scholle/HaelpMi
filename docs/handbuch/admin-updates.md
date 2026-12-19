@@ -12,7 +12,7 @@ siehe_auch: [admin-pcs-zulassen, admin-schluesselverlust, nutzer-update-hinweis]
 # Updates verteilen
 
 Im Dashboard unter „Updates“ sehen Sie, welche HälpMi-Fassung auf den PCs läuft, und geben neue Fassungen frei. Der Alarm funktioniert
-währenddessen unverändert. Die Texte im Bereich führen Schritt für Schritt; hier steht der Ablauf im Überblick.
+im Normalbetrieb unverändert; nur während des kurzen Neustarts (10 bis 40 Sekunden) kann ein PC nichts senden und empfangen. Die Texte im Bereich führen Schritt für Schritt; hier steht der Ablauf im Überblick.
 Einlesen, Freigeben und Anhalten gehen nur an einem **Admin-PC** und nur im Windows-Konto, das bei der Installation als Zugang zum Dashboard bestätigt wurde. Auf allen anderen PCs ist der Bereich eine reine Anzeige.
 
 ## So läuft ein Update
@@ -40,7 +40,7 @@ Die Freigabe gilt für genau diese Update-Dateien. Ein Update lässt sich nur vo
 ## Wenn etwas nicht klappt
 
 - **Ein PC schafft das Update nicht:** Er stellt den alten Zustand selbst wieder her (automatischer Rückweg) und meldet den Fehler. Der Bereich zeigt den PC als „fehlgeschlagen“ mit Lösungsweg. Dasselbe Update versucht dieser PC nicht noch einmal; es hilft ein nächstes Update des Anbieters mit höherer Version. Nur wenn der Bereich „Rückweg gescheitert“ meldet, ist eine Reparatur-Installation an diesem PC nötig (derselbe Installer, mit dem der PC eingerichtet wurde).
-- **Ein PC bleibt auf dem alten Stand:** Bestätigt ein Nutzer den Update-Hinweis nicht, startet das Update an diesem PC nicht von selbst; erst nach zwei Aufschüben beginnt es automatisch (siehe „Hinweis für die Nutzer“). Ob der Hinweis nach dem Schließen mit dem X wiederkehrt, ist in 1.0 nicht zugesichert (#382). Fragen Sie in diesem Fall am PC nach.
+- **Ein PC bleibt auf dem alten Stand:** Meist läuft dort gerade ein Alarm oder die Sperrzeit von 2 Minuten danach (das Update versucht es nach 60 Sekunden bzw. am Alarmende erneut), der PC ist aus oder niemand ist angemeldet. Auf PCs mit Version 1.0.0 bis 1.0.2 wartet zusätzlich der alte Hinweis auf die Antwort des Nutzers (dreimal Aufschub, danach beginnt das Update von selbst).
 - **Die Verteilung hält von selbst an,** wenn zu viele bestätigte PCs scheitern: bei 3 gescheiterten PCs oder bei 10 % der zugelassenen PCs, je nachdem, was zuerst eintritt (bis 10 PCs also schon beim ersten, ab 21 PCs bei 3). Der Admin-PC liefert dann nichts mehr aus.
   Der Bereich zeigt „Angehalten von selbst am …“. Fortgesetzt wird nur mit einer neuen, bewusst erteilten Freigabe.
 - **Verteilung anhalten:** Sie können die Verteilung jederzeit selbst stoppen. Der Admin-PC liefert sofort nichts mehr aus und bestätigt keine Aktualität mehr; mit „Anhalten für alle PCs bestätigen“ signieren Sie den Stopp für alle PCs. Ein Stopp gilt immer vor einer gleichzeitigen Freigabe gleicher Nummer.
@@ -49,7 +49,7 @@ Die Freigabe gilt für genau diese Update-Dateien. Ein Update lässt sich nur vo
 
 ## Auf den PCs der Nutzer
 
-Das Update läuft nach Ihrer Freigabe still im Hintergrund, ohne Dialog. Die Nutzer sehen nur kurz zwei kleine Meldungen unten rechts. Während eines Alarms und 2 Minuten danach beginnt es nie. Geräte mit Version 1.0.0 bis 1.0.2 zeigen beim ersten Schritt noch den alten Hinweis mit „Jetzt aktualisieren“; Details unter „Update am PC“.
+Das Update läuft nach Ihrer Freigabe still im Hintergrund, ohne Dialog. Die Nutzer sehen nur kurz zwei kleine Meldungen unten rechts. Während eines Alarms und 2 Minuten danach beginnt es nie. Geräte mit Version 1.0.0 bis 1.0.2 zeigen beim ersten Schritt noch den alten Hinweis mit „Jetzt aktualisieren“; Details unter „Update am PC“. Der Zeitpunkt liegt bei Ihnen: Die Nutzer können das Update ab 1.0.3 nicht verschieben. Es werden nur Gerät, Version und Ergebnis gemeldet und im Betriebs-Log festgehalten, keine Namen oder Inhalte; wählen Sie den Zeitpunkt der Freigabe außerhalb kritischer Zeiten und sagen Sie den Kollegen vorher Bescheid.
 
 ## Wenn Sie das eingebaute Administratorkonto nutzen
 

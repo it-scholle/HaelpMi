@@ -1,6 +1,6 @@
 # Skizze: Stilles Update – zwei Toasts (Ticket 445)
 
-Status: Entwurf des UX/UI-Planers. Texte sind Platzhalter, Hannes gibt frei.
+Status: Skizze des UX/UI-Planers, umgesetzt in #445. Gebaut sind die Texte aus `UpdateTexts.resx` (Hannes' Wortlaut „Neue Version wird eingespielt“ / „Aktualisiert“, Platzhalter bis zur Freigabe); die Tabellentexte unten sind die ausführlichere Variante zur Auswahl.
 
 ## Wer, wann, wo
 - Nutzer: Mitarbeitende an Windows-Arbeitsplätzen (User-Geräte), auch Admin-PCs. Kein Handy (WPF-Desktop-App); Desktop-Breite ist die einzige Form.
