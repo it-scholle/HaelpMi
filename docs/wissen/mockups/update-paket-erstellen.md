@@ -1,6 +1,6 @@
 # Skizze: Reiter „Update-Paket“ im Install-Creator
 
-Status: Skizze des UX/UI-Planers, umgesetzt in Ticket #438. Abweichungen: Der Reiter hat ein eigenes Protokollfeld (`UpdateLogBox`, spiegelt `LogBox`), weil ein Element nicht in zwei Reitern stehen kann; Elementnamen deutsch (`VersionBox`, `AusgangsversionBox`, `UpdateTestkanalCheckBox`, `UpdatePaketButton`, `UpdatePaketErgebnisPanel`, `UpdatePaketOrdnerButton`); Dateinamen im Ergebnis sind `HaelpMi-Update-<Version>.exe` und `.manifest`.
+Status: Skizze des UX/UI-Planers, umgesetzt in Ticket #438. Abweichungen: Der Reiter hat ein eigenes Protokollfeld (`UpdateLogBox`, spiegelt `LogBox`), weil ein Element nicht in zwei Reitern stehen kann; Elementnamen deutsch (`VersionBox`, `AusgangsversionBox`, `UpdateTestkanalCheckBox`, `UpdatePaketButton`, `UpdatePaketErgebnisPanel`, `UpdatePaketOrdnerButton`); Nicht umgesetzt (bewusst schlicht): Enter löst nicht aus, Knopftext „Wird erstellt …“ und Beispiel-Hilfetext entfallen; Fehlertexte nutzen `WarningBrush` statt `DangerBrush`. Dateinamen im Ergebnis sind `HaelpMi-Update-<Version>.exe` und `.manifest`.
 
 ## Wer nutzt es wofür
 Nur Hannes (Entwickler), am Windows-PC mit WPF-Creator, Maus oder Tastatur. Zweck: aus dem aktuellen Build ein signiertes Update-Paket plus Manifest erzeugen. Keine Mobilansicht (Desktop-Werkzeug, nicht für Kunden).

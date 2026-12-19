@@ -49,6 +49,11 @@ public partial class MainWindow
                 _letzterPaketOrdner = Path.GetDirectoryName(fertig.InstallerPfad);
                 UpdatePaketDateienText.Text = $"{Path.GetFileName(fertig.InstallerPfad)}{Environment.NewLine}{Path.GetFileName(fertig.ManifestPfad)}";
                 UpdatePaketErgebnisPanel.Visibility = Visibility.Visible;
+                UpdatePaketOrdnerButton.Focus();
+            }
+            else if (!_schliessenNachAbbruch)
+            {
+                ZeigeUpdatePaketFehler("Es wurde kein Update-Paket erstellt. Die Ursache und der nächste Schritt stehen im Protokoll rechts.");
             }
         }
         catch (TresorException ex)
