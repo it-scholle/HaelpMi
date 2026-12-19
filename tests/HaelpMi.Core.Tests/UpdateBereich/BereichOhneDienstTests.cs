@@ -12,7 +12,7 @@ public sealed class BereichOhneDienstTests
     {
         public Task<ServiceStatus?> GetStatusAsync(CancellationToken ct) => new TaskCompletionSource<ServiceStatus?>().Task;
 
-        public Task<ServiceReply> InstallAsync(ReadOnlyMemory<byte> m, ReadOnlyMemory<byte> a, Stream p, Func<byte[], CancellationToken, Task<byte[]>> f, CancellationToken ct) =>
+        public Task<ServiceReply> InstallAsync(ReadOnlyMemory<byte> m, ReadOnlyMemory<byte> a, Stream p, Func<byte[], CancellationToken, Task<byte[]>> f, Func<bool> b, CancellationToken ct) =>
             throw new NotSupportedException();
 
         public Task<bool> SubmitTrustListAsync(ReadOnlyMemory<byte> list, CancellationToken ct) => Task.FromResult(false);
@@ -22,7 +22,7 @@ public sealed class BereichOhneDienstTests
     {
         public Task<ServiceStatus?> GetStatusAsync(CancellationToken ct) => throw new IOException("Pipe fehlt");
 
-        public Task<ServiceReply> InstallAsync(ReadOnlyMemory<byte> m, ReadOnlyMemory<byte> a, Stream p, Func<byte[], CancellationToken, Task<byte[]>> f, CancellationToken ct) =>
+        public Task<ServiceReply> InstallAsync(ReadOnlyMemory<byte> m, ReadOnlyMemory<byte> a, Stream p, Func<byte[], CancellationToken, Task<byte[]>> f, Func<bool> b, CancellationToken ct) =>
             throw new NotSupportedException();
 
         public Task<bool> SubmitTrustListAsync(ReadOnlyMemory<byte> list, CancellationToken ct) => Task.FromResult(false);

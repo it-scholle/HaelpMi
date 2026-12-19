@@ -43,10 +43,11 @@
   <data name="Btn.Update" xml:space="preserve"><value>Aktualisieren</value></data>
   <data name="Btn.Nothing" xml:space="preserve"><value>Nichts ändern</value></data>
   <data name="Btn.Later" xml:space="preserve"><value>Später entscheiden</value></data>
-  <data name="Btn.Remind" xml:space="preserve"><value>In 1 Stunde erinnern</value></data>
-  <data name="Btn.UpdateIn1h" xml:space="preserve"><value>In 1 Stunde aktualisieren</value></data>
-  <data name="Btn.UpdateNow" xml:space="preserve"><value>Jetzt aktualisieren</value></data>
   <data name="Btn.Retry" xml:space="preserve"><value>Erneut versuchen</value></data>
+  <!-- PLATZHALTER: Wortlaut gibt Hannes frei (docs/STATUS.md). -->
+  <data name="Toast.Starting" xml:space="preserve"><value>Neue Version wird eingespielt</value></data>
+  <data name="Toast.Done" xml:space="preserve"><value>Aktualisiert</value></data>
+  <data name="Toast.Failed" xml:space="preserve"><value>Update nicht möglich. HälpMi läuft wie bisher.</value></data>
   <data name="Btn.Close" xml:space="preserve"><value>Schließen</value></data>
   <data name="Btn.Choose" xml:space="preserve"><value>Auswählen</value></data>
   <data name="Btn.ViewFailed" xml:space="preserve"><value>Fehlgeschlagene PCs ansehen</value></data>
@@ -189,15 +190,6 @@
   <data name="Fail.Interrupted.Code" xml:space="preserve"><value>Unterbrochen</value></data>
   <data name="Fail.Unknown" xml:space="preserve"><value>Das Update meldete einen Fehler. Der alte Zustand ist wieder da; der Alarm funktioniert. Wenden Sie sich an Ihre IT.</value></data>
   <data name="Fail.Unknown.Code" xml:space="preserve"><value>Unbekannter Fehler</value></data>
-  <data name="Notice.Title" xml:space="preserve"><value>HälpMi wird aktualisiert</value></data>
-  <data name="Notice.Lead" xml:space="preserve"><value>Der Alarm funktioniert bis dahin. Beim Aktualisieren wird HälpMi kurz beendet und neu gestartet (etwa eine halbe Minute). In dieser Zeit kann dieser PC keinen Alarm auslösen und keinen empfangen. Danach meldet HälpMi unten rechts „HälpMi wurde aktualisiert.“</value></data>
-  <data name="Notice.Left" xml:space="preserve"><value>Sie können noch {0} Mal „In 1 Stunde erinnern“ wählen.</value></data>
-  <data name="Notice.Last" xml:space="preserve"><value>Das ist das letzte Mal. Wenn Sie jetzt wählen, beginnt das Update in 1 Stunde ohne weitere Frage.</value></data>
-  <data name="Notice.RemindAt" xml:space="preserve"><value>Erinnerung um {0}</value></data>
-  <data name="Notice.UpdateAt" xml:space="preserve"><value>Das Update beginnt um {0}.</value></data>
-  <data name="Notice.Done" xml:space="preserve"><value>HälpMi wurde auf Update {0} aktualisiert.</value></data>
-  <data name="Notice.DoneNoVersion" xml:space="preserve"><value>HälpMi wurde aktualisiert.</value></data>
-  <data name="Notice.Failed" xml:space="preserve"><value>Das Update hat nicht geklappt. Der alte Zustand ist wieder da; der Alarm funktioniert. Ihre IT sieht den Fehler im Dashboard.</value></data>
   <data name="Trust.Title" xml:space="preserve"><value>Sicherheitsliste einlesen</value></data>
   <data name="Trust.Lead" xml:space="preserve"><value>Das ist eine Liste des Anbieters, die sagt, welchen Geräten nicht mehr zu trauen ist (zum Beispiel einem verlorenen Admin-PC). Sie müssen sie nie von Hand ändern. Der Alarm funktioniert unverändert.</value></data>
   <data name="Trust.File" xml:space="preserve"><value>Datei vom Anbieter:</value></data>

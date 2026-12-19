@@ -8,25 +8,28 @@ using HaelpMi.Core.UpdateArea;
 namespace HaelpMi.UI.Windows;
 
 /// <summary>
-/// Unaufdringliche Meldung unten rechts nach einem Update (Entwurf Abschnitt 8). Symbol und Text, nie nur Farbe; verschwindet von selbst.
+/// Unaufdringliche Meldung unten rechts nach Beginn und Ende eines Updates. Symbol und Text, nie nur Farbe; verschwindet von selbst.
 /// </summary>
 public partial class UpdateResultToastWindow : Window
 {
     private readonly DispatcherTimer _autoClose = new() { Interval = TimeSpan.FromSeconds(10) };
 
-    /// <param name="success"><c>true</c>: „HälpMi wurde auf Update … aktualisiert.“; <c>false</c>: Hinweis auf den alten Zustand.</param>
-    /// <param name="version">Die neue Version bei Erfolg; bei <c>null</c> steht die Meldung ohne Nummer.</param>
-    public UpdateResultToastWindow(bool success, string? version = null)
+    /// <param name="kind">Beginn, Ende oder Fehler; die Texte stehen in <see cref="UpdateToastModel"/>.</param>
+    public UpdateResultToastWindow(UpdateToastKind kind)
     {
         InitializeComponent();
-        var text = success ? UpdateNoticeModel.DoneText(version) : UpdateNoticeModel.FailedText();
+        var text = UpdateToastModel.TextFor(kind);
         MessageText.Text = text;
         AutomationProperties.SetName(this, text);
         AutomationProperties.SetName(CloseButton, UpdateTexts.Get("Btn.Close"));
-        if (!success)
+        if (kind == UpdateToastKind.Failed)
         {
             Card.Background = (Brush)FindResource("BannerBackgroundBrush");
             Icon.Tag = FindResource("Icon.TriangleAlert");
+        }
+        else if (kind == UpdateToastKind.Starting)
+        {
+            Icon.Tag = FindResource("Icon.Power");
         }
 
         _autoClose.Tick += (_, _) =>

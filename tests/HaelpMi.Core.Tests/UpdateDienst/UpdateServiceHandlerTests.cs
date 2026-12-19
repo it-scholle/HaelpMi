@@ -58,7 +58,7 @@ public sealed class UpdateServiceHandlerTests : IDisposable
     /// <summary>Das ganze Gespräch: Anfrage, Paket, Challenge, Antwort. <paramref name="mutate"/> verändert, was gesendet wird.</summary>
     private async Task<(FrameType Type, byte[] Payload)> Install(
         UpdateServiceHandler handler, byte[]? manifest = null, byte[]? approval = null, byte[]? package = null,
-        Func<byte[], byte[]>? answer = null, bool sendEnd = true, int extraBytes = 0)
+        Func<byte[], byte[]>? answer = null, bool sendEnd = true, int extraBytes = 0, bool alarm = false)
     {
         manifest ??= _kit.ManifestFile();
         approval ??= _kit.Approval(_json);
@@ -101,6 +101,13 @@ public sealed class UpdateServiceHandlerTests : IDisposable
         var response = _kit.Answer(challenge.Payload, _json);
         await Protocol.WriteAsync(client, FrameType.FreshnessResponse, answer?.Invoke(response) ?? response, CancellationToken.None);
         var last = (await Protocol.ReadAsync(client, Protocol.MaxFrame, CancellationToken.None))!.Value;
+        if (last.Type == FrameType.AlarmQuery)
+        {
+            await Protocol.WriteAsync(client, FrameType.AlarmAnswer, new byte[] { alarm ? (byte)1 : (byte)0 }, CancellationToken.None);
+
+            last = (await Protocol.ReadAsync(client, Protocol.MaxFrame, CancellationToken.None))!.Value;
+        }
+
         client.CompleteWriting();
         await serving;
         return last;
@@ -116,6 +123,16 @@ public sealed class UpdateServiceHandlerTests : IDisposable
         Assert.Equal(_kit.Package, File.ReadAllBytes(_kit.Paths.PackageFile(UpdateKit.NewVersion)));
         Assert.Contains("StartHelper", _env.Calls);
         Assert.Equal(UpdateKit.InstalledVersion, _journal.Load()!.FromVersion);
+    }
+
+    [Fact]
+    public async Task Alarm_VorDemBeenden_LehntAbUndStartetNichts()
+    {
+        var reply = await Install(Handler(), alarm: true);
+
+        Assert.Equal(RejectionKind.AlarmActive, Kind(reply));
+        Assert.Null(_journal.Load());
+        Assert.DoesNotContain("StartHelper", _env.Calls);
     }
 
     [Fact]

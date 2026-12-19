@@ -122,7 +122,7 @@ und die eines Admin-PCs dieses Kunden (Freigabe). Den Rest erledigt der Update-D
 3. **Bekanntgabe:** per Boot-Call (Feld `UpdateAnnouncement`), kein Polling.
 4. **Abruf:** Jeder Agent holt Freigabe, Manifest und Paket **von einem Admin-PC** (TCP 51506), nacheinander nach `WavePolicy` (erste Welle ein PC, dann wachsend
    mit der Zahl bestätigter, schon aktualisierter PCs). Die Verteilung hält bei 3 gescheiterten oder 10 % der bestätigten PCs an (`docs/wissen/update-verteilung.md`).
-   User-PCs geben in 1.0 keine Pakete weiter. Ein Hinweis mit „Später“ erscheint nie während eines Alarms.
+   User-PCs geben in 1.0 keine Pakete weiter. Das Update läuft ohne Hinweis am PC und beginnt nie während eines Alarms oder in den 2 Minuten danach.
 5. **Prüfung im Dienst:** Der Agent reicht Paket, Manifest und Freigabe als Daten über die Pipe; der Dienst legt sie unter „Programme“ ab und prüft die eigene Kopie
    (Anbieter-Signatur, Admin-Ausweis nicht gesperrt, Freigabe, Epoche, Nummer, Hash, Version höher, Aktualitätsantwort eines Admin-PCs auf eine Challenge).
 6. **Installation und Rückweg:** Der Dienst sichert den Programmordner und den Registry-Eintrag und startet den Helfer (die Sicherung selbst).

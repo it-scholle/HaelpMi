@@ -17,7 +17,8 @@ public sealed class KoordinatorTests : IDisposable
     private readonly Node _user;
     private readonly (string ManifestFile, string PackageFile, ApprovedPackage Approved) _files;
     private readonly List<TimeSpan> _rechecks = [];
-    private readonly List<string> _notices = [];
+    private readonly List<string> _starts = [];
+    private UpdateGate _gate = null!;
     private bool _alarm;
 
     public KoordinatorTests()
@@ -35,10 +36,10 @@ public sealed class KoordinatorTests : IDisposable
 
     private byte[] ReleaseAll() => _admin.Issuer!.Issue(_admin.AllRequest(_files.Approved)).Envelope!;
 
-    private UpdateCoordinator Coordinator(Node node, bool interactive = false, Node[]? admins = null, Guid[]? active = null, UpdateGateOptions? gateOptions = null)
+    private UpdateCoordinator Coordinator(Node node, Node[]? admins = null, Guid[]? active = null, UpdateGateOptions? gateOptions = null)
     {
         var peers = (admins ?? [_admin]).Select(a => new PeerCandidate(a.Id, a.Endpoint)).ToList();
-        var gate = new UpdateGate(() => _alarm, _kit.Clock, gateOptions ?? new UpdateGateOptions(), Path.Combine(node.Dir, "hinweis.json"));
+        var gate = _gate = new UpdateGate(() => _alarm, _kit.Clock, gateOptions ?? new UpdateGateOptions());
         return new UpdateCoordinator(new UpdateCoordinatorDeps
         {
             Self = node.Id,
@@ -56,7 +57,7 @@ public sealed class KoordinatorTests : IDisposable
             Gate = gate,
             Service = node.Service,
             LocalAnswerer = node.AdminKey is null ? null : node.Answerer,
-            RequestNotice = interactive ? _notices.Add : null,
+            InstallStarting = _starts.Add,
             ScheduleRecheck = _rechecks.Add,
             Delay = (_, _) => Task.CompletedTask,
             StateFile = Path.Combine(node.Dir, "gemeldet.json"),
@@ -155,42 +156,64 @@ public sealed class KoordinatorTests : IDisposable
     }
 
     [Fact]
-    public async Task Hinweis_Spaeter_VerschiebtBegrenztOft_DanachBeginntDasUpdate()
+    public async Task OhneHinweis_BeginntDasUpdateSofort_UndMeldetDenBeginn()
     {
         ReleaseAll();
         _user.Approvals.Offer(_admin.Approvals.Current()!.Envelope);
-        var coordinator = Coordinator(_user, interactive: true);
 
-        Assert.Equal(RunStep.NoticeShown, (await coordinator.RunAsync(Ct)).Step);
-        Assert.Equal(["1.0.1"], _notices);
+        Assert.Equal(RunStep.HandedToService, (await Coordinator(_user).RunAsync(Ct)).Step);
 
-        for (var i = 0; i < 3; i++)
-        {
-            await coordinator.OnNoticeAnsweredAsync("1.0.1", later: true, Ct);
-            Assert.Equal(RunStep.Postponed, (await coordinator.RunAsync(Ct)).Step);
-            _kit.Clock.Advance(TimeSpan.FromHours(2));
-            if (i < 2)
-            {
-                Assert.Equal(RunStep.NoticeShown, (await coordinator.RunAsync(Ct)).Step);
-            }
-        }
-
-        Assert.Empty(_user.Service.Installed);
-        Assert.Equal(RunStep.HandedToService, (await coordinator.RunAsync(Ct)).Step);
-        Assert.True(_rechecks.Count(t => t == TimeSpan.FromHours(1)) >= 3);
+        Assert.Equal(["1.0.1"], _user.Service.Installed);
+        Assert.Equal(["1.0.1"], _starts);
     }
 
     [Fact]
-    public async Task Hinweis_JetztAktualisieren_StartetSofort()
+    public async Task Alarm_VorDemBeendenDesAgents_VerschiebtDasUpdate_OhneBeginnMeldung()
     {
         ReleaseAll();
         _user.Approvals.Offer(_admin.Approvals.Current()!.Envelope);
-        var coordinator = Coordinator(_user, interactive: true);
-        await coordinator.RunAsync(Ct);
+        var coordinator = Coordinator(_user);
+        _user.Service.AlarmStartsDuringHandover = () => _alarm = true;
 
-        await coordinator.OnNoticeAnsweredAsync("1.0.1", later: false, Ct);
+        var result = await coordinator.RunAsync(Ct);
 
-        Assert.Equal(["1.0.1"], _user.Service.Installed);
+        Assert.Equal(RunStep.WaitingForAlarmEnd, result.Step);
+        Assert.Empty(_user.Service.Installed);
+        Assert.Empty(_starts);
+        Assert.Contains(_rechecks, t => t > TimeSpan.Zero);
+    }
+
+    [Fact]
+    public async Task AlarmWartezeit_ZaehltNichtGegenDieObergrenzeDerWiederholungen()
+    {
+        ReleaseAll();
+        _user.Approvals.Offer(_admin.Approvals.Current()!.Envelope);
+        var coordinator = Coordinator(_user, gateOptions: null);
+        _gate.NoteAlarmEnded();
+
+        for (var i = 0; i < 20; i++)
+        {
+            _rechecks.Clear();
+            Assert.Equal(RunStep.WaitingForAlarmEnd, (await coordinator.RunAsync(Ct)).Step);
+            Assert.NotEmpty(_rechecks);
+        }
+    }
+
+    [Fact]
+    public async Task NachAlarmende_GiltDieSperrzeit_DanachBeginntDasUpdate()
+    {
+        ReleaseAll();
+        _user.Approvals.Offer(_admin.Approvals.Current()!.Envelope);
+        var coordinator = Coordinator(_user);
+        _gate.NoteAlarmEnded();
+
+        var blocked = await coordinator.RunAsync(Ct);
+        Assert.Equal(RunStep.WaitingForAlarmEnd, blocked.Step);
+        Assert.Empty(_user.Service.Installed);
+        Assert.Contains(_rechecks, t => t > TimeSpan.FromMinutes(1) && t <= TimeSpan.FromMinutes(3));
+
+        _kit.Clock.Advance(TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(1));
+        Assert.Equal(RunStep.HandedToService, (await coordinator.RunAsync(Ct)).Step);
     }
 
     [Fact]
@@ -528,7 +551,7 @@ public sealed class KoordinatorTests : IDisposable
             AdminPeers = () => peers,
             ActiveConfirmedDevices = () => [],
             Confirmed = _kit.Confirmed,
-            Gate = new UpdateGate(() => false, _kit.Clock, new UpdateGateOptions(), Path.Combine(node.Dir, "hinweis2.json")),
+            Gate = new UpdateGate(() => false, _kit.Clock, new UpdateGateOptions()),
             Service = node.Service,
             ScheduleRecheck = _rechecks.Add,
             Delay = (_, _) => Task.CompletedTask,
