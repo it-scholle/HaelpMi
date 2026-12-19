@@ -314,9 +314,22 @@ public sealed class UpdateAreaService
             return new UpdateAreaReply(UpdateAreaCode.NoImportedUpdate);
         }
 
-        if (_d.Approvals.Current() is { Approval: { Scope: ApprovalScope.AllDevices, Stopped: false } })
+        if (_d.Approvals.Current() is { Approval: { Scope: ApprovalScope.AllDevices, Stopped: false } } or { Approval.Stopped: true })
         {
             return new UpdateAreaReply(UpdateAreaCode.Refused);
+        }
+
+        if (DeviceUpdateOffer.IsOutdated(_d.InstalledVersion(), packages.Newest))
+        {
+            return new UpdateAreaReply(UpdateAreaCode.OwnPcNotUpdated);
+        }
+
+        // Ein zweites Angebot würde das erste ersetzen, solange das erste Gerät erreichbar ist und das Update noch nicht hat.
+        if (_d.Approvals.Current() is { Approval: { Scope: ApprovalScope.ThisDevice, DeviceId: { } other } } && other != _d.Self
+            && _d.Devices().FirstOrDefault(d => d.Id == other) is { Online: true } target
+            && DeviceUpdateOffer.IsOutdated(target.ProgramVersion, packages.Newest))
+        {
+            return new UpdateAreaReply(UpdateAreaCode.OfferPending);
         }
 
         var result = _d.Issuer.Issue(new ApprovalRequest(ApprovalScope.ThisDevice, id, packages.Packages, _d.Distributors()));

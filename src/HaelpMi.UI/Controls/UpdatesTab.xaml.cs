@@ -29,6 +29,9 @@ public partial class UpdatesTab : UserControl
     private UpdatesAnsichtAktualisierung? _aktualisierung;
     private bool _loading;
 
+    // Kam während des Ladens ein weiterer Anstoß (Geräteliste geändert), wird danach noch einmal geladen statt ihn zu verwerfen.
+    private bool _reloadRequested;
+
     // Letzter erfolgreich angezeigter Stand: wird beim erneuten Öffnen sofort gezeigt und im Hintergrund aufgefrischt.
     private static UpdateAreaSnapshot? _lastSnapshot;
 
@@ -107,8 +110,26 @@ public partial class UpdatesTab : UserControl
 
     private async Task<bool> LoadSnapshotAsync()
     {
-        if (_send is null || _loading)
+        var ok = await LoadOnceAsync();
+        while (_reloadRequested && !_loading)
         {
+            _reloadRequested = false;
+            ok = await LoadOnceAsync();
+        }
+
+        return ok;
+    }
+
+    private async Task<bool> LoadOnceAsync()
+    {
+        if (_send is null)
+        {
+            return false;
+        }
+
+        if (_loading)
+        {
+            _reloadRequested = true;
             return false;
         }
 
@@ -297,7 +318,10 @@ public partial class UpdatesTab : UserControl
             return;
         }
 
-        await RunTaskAsync(s, s.Task == UpdateTask.UpdateThisPc ? "this-pc" : "all");
+        if (s.Task is UpdateTask.UpdateThisPc or UpdateTask.ApproveAll)
+        {
+            await RunTaskAsync(s, s.Task == UpdateTask.UpdateThisPc ? "this-pc" : "all");
+        }
     }
 
     private async Task ImportAsync(UpdateImportKind kind)

@@ -24,6 +24,7 @@ public sealed class GeraeteUpdateTests : IDisposable
     public async Task EinzelnesGeraet_BekommtEineFreigabeNurFuerDiesesGeraet_UndStartetNichtDenEigenenPc()
     {
         await Import();
+        _k.Admin.InstalledVersion = "1.0.1";
         var pc = _k.AddPc("PC-2", "Büro", "0.48.28");
 
         var reply = await OfferTo(pc.Id);
@@ -40,6 +41,7 @@ public sealed class GeraeteUpdateTests : IDisposable
     public async Task EinzelnesGeraet_UnbekanntesOderNichtVerifiziertesGeraet_BleibtOhneFreigabe()
     {
         await Import();
+        _k.Admin.InstalledVersion = "1.0.1";
         var unverified = _k.AddPc("PC-3", "Büro", "0.48.28", confirmed: false);
 
         Assert.Equal(UpdateAreaCode.NothingToDo, (await OfferTo(Guid.NewGuid())).Code);
@@ -59,6 +61,32 @@ public sealed class GeraeteUpdateTests : IDisposable
 
         Assert.Equal(UpdateAreaCode.Refused, reply.Code);
         Assert.Equal(ApprovalScope.AllDevices, _k.Admin.Approvals.Current()!.Approval.Scope);
+    }
+
+    [Fact]
+    public async Task EinzelnesGeraet_ErstMussDerEigenePcAktuellSein()
+    {
+        await Import();
+        var pc = _k.AddPc("PC-2", "Büro", "0.48.28");
+
+        Assert.Equal(UpdateAreaCode.OwnPcNotUpdated, (await OfferTo(pc.Id)).Code);
+        Assert.Null(_k.Admin.Approvals.Current());
+    }
+
+    [Fact]
+    public async Task EinzelnesGeraet_ZweitesAngebotErsetztDasErsteNicht_SolangeDasErsteGeraetDasUpdateNichtHat()
+    {
+        await Import();
+        _k.Admin.InstalledVersion = "1.0.1";
+        var a = _k.AddPc("PC-A", "Büro", "0.48.28");
+        var b = _k.AddPc("PC-B", "Büro", "0.48.28");
+        Assert.Equal(UpdateAreaCode.Ok, (await OfferTo(a.Id)).Code);
+
+        Assert.Equal(UpdateAreaCode.OfferPending, (await OfferTo(b.Id)).Code);
+        Assert.Equal(a.Id, _k.Admin.Approvals.Current()!.Approval.DeviceId);
+
+        _k.Devices[0] = a with { ProgramVersion = "1.0.1" };
+        Assert.Equal(UpdateAreaCode.Ok, (await OfferTo(b.Id)).Code);
     }
 
     [Fact]
@@ -96,6 +124,7 @@ public sealed class GeraeteUpdateTests : IDisposable
     public async Task Knoepfe_StehenNurBeiVeralteten_UndVerschwindenWennAlleAktuellSind()
     {
         await Import();
+        _k.Admin.InstalledVersion = "1.0.1";
         var alt = _k.AddPc("PC-2", "Büro", "0.48.28");
         var neu = _k.AddPc("PC-3", "Büro", "1.0.1");
 
@@ -105,7 +134,6 @@ public sealed class GeraeteUpdateTests : IDisposable
         Assert.True(DeviceUpdateOffer.ShowAllButton(s));
 
         _k.Devices.Clear();
-        _k.Admin.InstalledVersion = "1.0.1";
         _k.AddPc("PC-3", "Büro", "1.0.1");
         s = await _k.Snapshot();
         Assert.False(DeviceUpdateOffer.ShowAllButton(s));
@@ -126,9 +154,37 @@ public sealed class GeraeteUpdateTests : IDisposable
     }
 
     [Fact]
+    public async Task Knoepfe_SolangeDerEigenePcAltIst_NurAmEigenenPc()
+    {
+        await Import();
+        var fremd = _k.AddPc("PC-2", "Büro", "0.48.28");
+
+        var s = await _k.Snapshot();
+
+        Assert.True(DeviceUpdateOffer.ShowDeviceButton(s, _k.Admin.Id));
+        Assert.False(DeviceUpdateOffer.ShowDeviceButton(s, fremd.Id));
+        Assert.True(DeviceUpdateOffer.ShowAllButton(s));
+    }
+
+    [Fact]
+    public async Task Knoepfe_LaeuftEineFreigabeFuerAlle_StehenKeine()
+    {
+        await Import();
+        _k.Admin.InstalledVersion = "1.0.1";
+        var pc = _k.AddPc("PC-2", "Büro", "0.48.28");
+        await _k.Send(UpdateAreaAction.ApproveAll);
+
+        var s = await _k.Snapshot();
+
+        Assert.False(DeviceUpdateOffer.ShowDeviceButton(s, pc.Id));
+        Assert.False(DeviceUpdateOffer.ShowAllButton(s));
+    }
+
+    [Fact]
     public async Task Knoepfe_NichtVerifiziertesGeraet_BekommtKeinenKnopf()
     {
         await Import();
+        _k.Admin.InstalledVersion = "1.0.1";
         var pc = _k.AddPc("PC-4", "Büro", "0.48.28", confirmed: false);
 
         Assert.False(DeviceUpdateOffer.ShowDeviceButton(await _k.Snapshot(), pc.Id));

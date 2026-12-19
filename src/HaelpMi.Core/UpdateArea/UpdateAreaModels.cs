@@ -123,6 +123,9 @@ public enum UpdateAreaCode
     NoAdminKey,
     OwnPcNotUpdated,
     NothingToDo,
+
+    /// <summary>Einem anderen Gerät wurde das Update schon angeboten und es ist noch nicht eingespielt.</summary>
+    OfferPending,
     ImportMismatch,
     ImportInvalid,
     ImportDifferent,

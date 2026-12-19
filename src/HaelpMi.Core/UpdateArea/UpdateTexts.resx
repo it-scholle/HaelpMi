@@ -42,9 +42,10 @@
   <data name="Btn.Resign" xml:space="preserve"><value>Erneut freigeben</value></data>
   <data name="Btn.Update" xml:space="preserve"><value>Aktualisieren</value></data>
   <!-- PLATZHALTER (Ticket 437, nicht von Hannes vorgegeben, Wortlaut noch abzustimmen): Device.* -->
-  <data name="Device.Title" xml:space="preserve"><value>Dieses Gerät aktualisieren</value></data>
-  <data name="Device.Lead" xml:space="preserve"><value>Das Update {2} wird jetzt nur dem Gerät {0} ({1}) angeboten und dort eingespielt. Der Alarm bleibt auf allen anderen Geräten unverändert in Betrieb. Während des Einspielens kann dieses Gerät keinen Alarm auslösen.</value></data>
-  <data name="Device.Refused" xml:space="preserve"><value>Das Update wurde diesem Gerät nicht angeboten, weil gerade eine Freigabe für alle PCs läuft. Die PCs holen sich das Update dabei selbst.</value></data>
+  <data name="Device.Title" xml:space="preserve"><value>{0} aktualisieren</value></data>
+  <data name="Device.Lead" xml:space="preserve"><value>Auf {0} ({1}) wird jetzt Version {2} installiert. Das dauert etwa eine halbe Minute; HälpMi startet dort kurz neu und dieses Gerät kann in dieser Zeit keinen Alarm auslösen. Alle anderen Geräte bleiben unverändert in Betrieb. Klappt etwas nicht, stellt das Gerät den alten Zustand selbst wieder her.</value></data>
+  <data name="Device.Refused" xml:space="preserve"><value>Das Update wurde diesem Gerät nicht angeboten, weil gerade eine Freigabe für alle PCs angehalten, abgelaufen oder in Arbeit ist. Prüfen Sie den Reiter Updates.</value></data>
+  <data name="Device.Pending" xml:space="preserve"><value>Einem anderen Gerät wurde das Update schon angeboten und es ist dort noch nicht eingespielt. Warten Sie, bis es fertig ist, und versuchen Sie es dann noch einmal.</value></data>
   <data name="Btn.Nothing" xml:space="preserve"><value>Nichts ändern</value></data>
   <data name="Btn.Later" xml:space="preserve"><value>Später entscheiden</value></data>
   <data name="Btn.Remind" xml:space="preserve"><value>In 1 Stunde erinnern</value></data>
@@ -87,7 +88,7 @@
   <data name="Overview.ColRoom" xml:space="preserve"><value>Raum</value></data>
   <data name="Overview.ColUpdate" xml:space="preserve"><value>Version</value></data>
   <data name="Overview.ColState" xml:space="preserve"><value>Zustand</value></data>
-  <data name="Overview.UpdateColumnHelp" xml:space="preserve"><value>Die Nummer zeigt, wie neu die Software ist.</value></data>
+  <data name="Overview.UpdateColumnHelp" xml:space="preserve"><value>Die Nummer zeigt die Programmversion auf dem PC. Hat ein PC eine niedrigere Nummer als die anderen, fehlt ihm die neueste Ausgabe. „–“ heißt: Version noch nicht bekannt, zum Beispiel weil der PC ausgeschaltet ist.</value></data>
   <data name="Overview.UnknownVersion" xml:space="preserve"><value>–</value></data>
   <data name="Overview.NoDistribution" xml:space="preserve"><value>Keine Verteilung aktiv.</value></data>
   <data name="Overview.NotAdminHint" xml:space="preserve"><value>Einlesen und Freigeben geht nur an einem Admin-PC.</value></data>
