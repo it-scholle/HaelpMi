@@ -454,27 +454,6 @@ public partial class App : System.Windows.Application
         // Konfiguration. Der bisherige Weg (Geräteliste und Gossip) läuft für 0.46.1 zusätzlich weiter.
         void VeroeffentlicheGeraetedaten(Func<SharedConfig, SharedConfig> aendere) => _ = VeroeffentlicheGeraetedatenAsync(aendere);
 
-        // Vor der ersten Signatur sieht der Admin, was er beglaubigt: Die unsignierte Konfiguration stammt aus der 0.46.1-Zeit,
-        // in der jedes Nutzergerät sie verteilen konnte.
-        bool ErsteSignaturFreigegeben()
-        {
-            if (ConfigSyncService.ErsteSignaturKonfiguration() is not { } vorhanden)
-            {
-                return true;
-            }
-
-            var dialog = ErstbestaetigungDialog.Aus(
-                vorhanden, new ConfigHistoryStore().Load(), deviceStore.Load(), DateTimeOffset.UtcNow, LiveIdentityFactory.CurrentProgramVersion);
-            var fenster = new ErstbestaetigungWindow(dialog, supportKontakt: null) { Owner = _dashboardWindow };
-            if (fenster.ShowDialog() != true)
-            {
-                return false;
-            }
-
-            ConfigSyncService.BestaetigeErsteSignatur();
-            return true;
-        }
-
         // Wie jede Zulassungsaktion: Das Löschen steht mit Protokolleintrag in derselben Signatur (GeraeteZulassung).
         async Task VeroeffentlicheLoeschungAsync(Guid geraeteId, string geraetename)
         {
@@ -485,11 +464,6 @@ public partial class App : System.Windows.Application
 
             try
             {
-                if (!await Dispatcher.InvokeAsync(ErsteSignaturFreigegeben))
-                {
-                    return;
-                }
-
                 await _configSync!.PublishDeviceApprovalAsync(new GeraeteZulassungAnfrage(
                     DeviceApprovalAction.Delete, geraeteId, geraetename, default, false, Guid.Empty, string.Empty, string.Empty));
                 NotifyLocalAgentOfConfigChange();
@@ -512,11 +486,6 @@ public partial class App : System.Windows.Application
 
             try
             {
-                if (!await Dispatcher.InvokeAsync(ErsteSignaturFreigegeben))
-                {
-                    return;
-                }
-
                 await _configSync!.PublishDeviceDataAsync(aendere);
                 NotifyLocalAgentOfConfigChange();
             }
@@ -559,11 +528,6 @@ public partial class App : System.Windows.Application
             {
                 try
                 {
-                    if (!ErsteSignaturFreigegeben())
-                    {
-                        return sharedConfigStore.LoadOrCreate();
-                    }
-
                     var updated = await _configSync.PublishAsync(mutate, scopeKind, scopeId, field, oldValue, newValue);
                     _editLock.TouchActivity(scopeKind, scopeId); // Abschnitt 5: Auto-Freigabe erst nach 10 Min. OHNE Edit-Aktivität
                     NotifyLocalAgentOfConfigChange();
@@ -696,12 +660,6 @@ public partial class App : System.Windows.Application
             HoleGeraeteschluessel = geraet => _configSync.HoleGeraeteschluesselAsync(geraet),
             FuehreZulassungAus = async anfrage =>
             {
-                if (!await Dispatcher.InvokeAsync(ErsteSignaturFreigegeben))
-                {
-                    throw new System.Security.Cryptography.CryptographicException(
-                        "Nichts wurde zugelassen: Die vorhandenen Einstellungen sind noch nicht bestätigt. Bitte erneut versuchen und „Diese Einstellungen übernehmen“ wählen.");
-                }
-
                 await _configSync.PublishDeviceApprovalAsync(anfrage);
                 NotifyLocalAgentOfConfigChange();
             },
