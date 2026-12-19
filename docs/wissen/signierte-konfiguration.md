@@ -119,7 +119,7 @@ Es ist Teil der signierten Konfiguration und nicht in der Form für 0.46.1 entha
 
 | Fenster oder Bereich | Code | Hinweis |
 |---|---|---|
-| Erstbestätigung | `ErstbestaetigungWindow` über `ErstbestaetigungDialog`; aufgerufen aus der Config-App vor der ersten Signatur (`ConfigSyncService.ErsteSignaturKonfiguration`) | „Übernehmen“ erst, wenn jede der fünf Listen aufgeklappt war; Fokus auf „Nichts ändern“ |
+| Erstbestätigung | entfallen (19.12.2026); die erste Signatur läuft still mit Protokolleintrag (`ConfigSyncService.ErsteSignaturKonfiguration`) | – |
 | Spalte „Zulassung“, Hinweise, Sammelknopf, Meldungen | `AdminDashboardWindow.Freigabe.cs`, `GeraeteFreigabe`, `FreigabeTexte` | Symbol und Text, Screenreader-Name; Hinweise nennen zuerst die Alarm-Auswirkung |
 | PC zulassen, Gesperrten PC wieder zulassen | `ZulassenWindow` über `ZulassenDialog` und `WiederZulassenDialog` | Zulassen nur bei „Ja, sie stimmt überein.“; Fokus auf dem sicheren Knopf |
 | Sammelzulassung (höchstens 5) | `SammelzulassungWindow` | Knopf erst bedienbar, wenn die Liste bis zum Ende sichtbar war |
@@ -128,7 +128,7 @@ Es ist Teil der signierten Konfiguration und nicht in der Form für 0.46.1 entha
 
 - Das Dashboard holt den Ausweis eines PCs (`HoleGeraeteschluesselAsync`) beim Öffnen eines Dialogs und für bereits zugelassene PCs beim Öffnen des
   Geräte-Tabs. Zugelassen wird genau die Prüfnummer, die der Dialog angezeigt hat. Kein Abfragen im Leerlauf.
-- Zulassen, Sperren und Wieder-Zulassen laufen über `ConfigSyncService.PublishDeviceApprovalAsync`; vorher kommt bei Bedarf die Erstbestätigung.
+- Zulassen, Sperren und Wieder-Zulassen laufen über `ConfigSyncService.PublishDeviceApprovalAsync`.
 
 ## Konfliktregel (#184)
 
@@ -149,9 +149,10 @@ Betrieb weiter nachziehen. Das ist eine Protokolländerung; Altgeräte ignoriere
 - Hat die Installation eine Kundenwurzel, ist aber `deployment.json` unlesbar oder die Vertrauensliste fehlt oder gilt nicht, ist das Gerät
   gesperrt: Es lehnt alle signierten Angaben ab und fällt nie auf den Stand von 0.46.1 zurück (Warnung im Betriebs-Log). Der Zustand wird
   alle 15 s neu geprüft. Fehlt `deployment.json` ganz, gilt das als Umgebung ohne Kundenwurzel.
-- Die erste Signatur einer bisher unsignierten Konfiguration (aus der 0.46.1-Zeit oder lokal geschrieben) verlangt im Dashboard eine
-  Bestätigung mit Zusammenfassung; ohne sie wirft die Veröffentlichung eine Meldung mit Lösungsweg. Das deckt auch den Fall ab, dass jemand
-  `shared-config.signiert` löscht und damit den Rückfall auf die Anzeigekopie erzwingt.
+- Die erste Signatur einer bisher unsignierten Konfiguration (aus der 0.46.1-Zeit oder lokal geschrieben) übernimmt ein PC mit
+  Admin-Schlüssel beim ersten Speichern still (Entscheidung Hannes, 19.12.2026, statt der früheren Erstbestätigung). Der Eintrag
+  „Vorhandene Einstellungen übernommen“ (wer, wann, welcher PC) steht im Änderungsprotokoll. Ohne Admin-Schlüssel signiert nichts.
+  Das gilt auch, wenn jemand `shared-config.signiert` löscht: Der Admin-PC übernimmt dann den Stand der Anzeigekopie, protokolliert.
 - Eine signierte Abmeldung gilt nur, wenn ihr Zeitpunkt höchstens 10 Minuten von der eigenen Uhr abweicht (kein Wiedereinspielen nach einer Neuinstallation).
 
 ## Bekannte Grenzen

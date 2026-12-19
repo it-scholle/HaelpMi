@@ -22,7 +22,7 @@ internal static class Zulassung
 
     private static readonly TimeSpan FensterTimeout = TimeSpan.FromSeconds(90);
 
-    /// <summary>Erstbestätigung und „Alle zulassen“ im Dashboard von A.</summary>
+    /// <summary>„Alle zulassen“ (die vorhandenen Einstellungen werden dabei still übernommen) im Dashboard von A.</summary>
     public static async Task ZulasseUeberDashboardAsync()
     {
         var erwartet = new List<Guid> { await DeviceIdDerGegenseiteAsync("b") };
@@ -31,11 +31,11 @@ internal static class Zulassung
             erwartet.Add(await DeviceIdDerGegenseiteAsync("c"));
         }
 
-        await ZulasseUeberDashboardAsync(erwartet, mitErstbestaetigung: true);
+        await ZulasseUeberDashboardAsync(erwartet);
     }
 
-    /// <summary>Wie oben für ausdrücklich genannte PCs, etwa nach einer Neuinstallation mit neuer Geräte-ID (T49). Die Erstbestätigung gab es schon in T47.</summary>
-    public static async Task ZulasseUeberDashboardAsync(IReadOnlyList<Guid> erwartet, bool mitErstbestaetigung = false)
+    /// <summary>Wie oben für ausdrücklich genannte PCs, etwa nach einer Neuinstallation mit neuer Geräte-ID (T49).</summary>
+    public static async Task ZulasseUeberDashboardAsync(IReadOnlyList<Guid> erwartet)
     {
         foreach (var id in erwartet)
         {
@@ -72,12 +72,6 @@ internal static class Zulassung
         await WarteBisAsync(() => Element(sammel, "SammelzulassungZulassenButton").IsEnabled, TimeSpan.FromSeconds(20),
             "Der Knopf zum Zulassen bleibt gesperrt, obwohl die Liste im Fenster der Sammelzulassung ganz zu sehen ist.");
         Element(sammel, "SammelzulassungZulassenButton").AsButton().Invoke();
-
-        // Das Zulassen verlangt zuerst die Erstbestätigung der vorhandenen Einstellungen.
-        if (mitErstbestaetigung)
-        {
-            await Erstbestaetigung.BestaetigeAsync(app, FensterTimeout);
-        }
 
         await WarteBisAsync(() => app.FindeFensterMitKind(KonfigProzess, "SammelzulassungZulassenButton") is null, TimeSpan.FromSeconds(60),
             "Das Fenster der Sammelzulassung schließt sich nicht.");

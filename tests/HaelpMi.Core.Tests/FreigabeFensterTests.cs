@@ -13,7 +13,7 @@ using Xunit;
 namespace HaelpMi.Core.Tests;
 
 /// <summary>
-/// #321: Die Fenster zu Zulassen, Sperren und Erstbestätigung lassen sich aufbauen (Fehler in XAML zeigen sich erst beim Laden) und
+/// #321: Die Fenster zu Zulassen und Sperren lassen sich aufbauen (Fehler in XAML zeigen sich erst beim Laden) und
 /// halten die Regeln des Mockups ein: sicherer Standardknopf, kein Zulassen ohne Vergleich, Screenreader-Namen.
 /// </summary>
 public sealed class FreigabeFensterTests
@@ -226,53 +226,5 @@ public sealed class FreigabeFensterTests
 
         dialog.ListeVollstaendigGesehen = true;
         Assert.True(dialog.ZulassenErlaubt);
-    });
-
-    // --- Erstbestätigung ---
-
-    [Fact]
-    public void Erstbestaetigung_UebernehmenErstNachJederGeoeffnetenListe_NichtsAendernIstStandard() => StaThread.Run(() =>
-    {
-        var config = new SharedConfig();
-        config.AlarmProfiles.Add(new AlarmProfile { Name = "Feuer" });
-        var dialog = ErstbestaetigungDialog.Aus(config, [], [], DateTimeOffset.UtcNow, "1.0.0");
-        var fenster = new ErstbestaetigungWindow(dialog, supportKontakt: null);
-        var uebernehmen = Finde<Button>(fenster, "UebernehmenKnopf");
-        var listen = Finde<StackPanel>(fenster, "Listen").Children.OfType<Expander>().ToList();
-
-        Assert.Equal(5, listen.Count);
-        Assert.True(Finde<Button>(fenster, "NichtsKnopf").IsDefault);
-        Assert.False(uebernehmen.IsEnabled);
-        Assert.StartsWith("Noch nicht geöffnet:", Finde<TextBlock>(fenster, "NochNichtGeoeffnet").Text);
-
-        foreach (var liste in listen.Take(4))
-        {
-            liste.IsExpanded = true;
-        }
-
-        Assert.False(uebernehmen.IsEnabled);
-
-        listen[4].IsExpanded = true;
-        Assert.True(uebernehmen.IsEnabled);
-        Assert.Equal(Visibility.Collapsed, Finde<TextBlock>(fenster, "NochNichtGeoeffnet").Visibility);
-    });
-
-    [Fact]
-    public void Erstbestaetigung_WarntVorAenderungenVonNichtAktualisiertenPcs() => StaThread.Run(() =>
-    {
-        var altId = Guid.NewGuid();
-        var verlauf = new[]
-        {
-            new ConfigHistoryEntry
-            {
-                ScopeKind = EditScopeKind.Group, ScopeId = Guid.NewGuid(), ChangedAtUtc = DateTimeOffset.UtcNow.AddDays(-1), ChangedByDeviceId = altId, FieldPath = "Gruppe.Name", PreviousConfigSnapshotJson = "{}",
-            },
-        };
-        var pcs = new[] { new DeviceEntry { DeviceId = altId, ComputerName = "PC-ALT", ProgramVersion = "0.46.1" } };
-        var dialog = ErstbestaetigungDialog.Aus(new SharedConfig(), verlauf, pcs, DateTimeOffset.UtcNow, "1.0.0");
-        var fenster = new ErstbestaetigungWindow(dialog, null);
-
-        Assert.Equal(Visibility.Visible, Finde<Border>(fenster, "AltePcsRahmen").Visibility);
-        Assert.Contains("PC-ALT", Finde<TextBlock>(fenster, "AltePcsNamen").Text);
     });
 }
