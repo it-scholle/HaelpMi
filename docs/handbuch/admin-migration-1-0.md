@@ -28,7 +28,7 @@ unverändert, auch zwischen PCs mit alter und neuer Version.
 2. **Dashboard öffnen.** Beim ersten Speichern fragt HälpMi einmalig, ob die vorhandenen Einstellungen in Ordnung sind (Gruppen, Alarmarten, Zuordnungen und Geräte). Der Grund:
    Unter 0.46.1 war nichts davor geschützt, verändert zu werden. Erst nach Ihrer Bestätigung signiert Ihr PC die Einstellungen. Wenn Ihnen etwas nicht bekannt vorkommt, wählen Sie „Nichts ändern“ und fragen Sie Ihre IT.
 3. **Weitere Admin-PCs** mit demselben Admin-Installer, dann alle anderen PCs mit dem **User-Installer**. Den User-Installer exportieren Sie im Dashboard.
-4. **PCs zulassen.** Neue Geräte stehen im Dashboard unter „Geräte / Lizenz“ als „noch nicht zugelassen“ (siehe „PCs zulassen und sperren“). Der Alarm funktioniert auch ohne Zulassung.
+4. **PCs verifizieren.** Neue Geräte stehen im Dashboard unter „Geräte / Lizenz“ als „noch nicht verifiziert“ (siehe „PCs verifizieren und sperren“). Der Alarm funktioniert auch ohne Verifizieren.
 
 Aktualisieren Sie die **Admin-PCs vor den anderen**: Einstellungen, die ein PC mit 0.46.1 sendet, nimmt ein PC mit 1.0 nicht mehr an. PCs mit 0.46.1 bekommen die Einstellungen eines Admin-PCs mit 1.0 weiterhin in der alten Form, sofern sie hineinpassen (Deaktivierungen schickt das Dashboard zusätzlich auf dem alten Weg); ist die Einstellung dafür zu groß, warnt das Dashboard.
 
@@ -39,7 +39,7 @@ Programm-Updates sind davon unabhängig durch den Schlüssel des Anbieters und d
 
 - Bei der Installation kann die Meldung „Der Computer wurde durch Windows geschützt“ erscheinen, die Windows-Abfrage nennt den Herausgeber „Unbekannt“. Weg: **„Weitere Informationen“** → **„Trotzdem ausführen“**, dann die Abfrage mit „Ja“ bestätigen. Das gilt für jeden PC, auch bei der Umstellung von Hand.
 - Nur Installer vom Installationspartner auf dem vereinbarten Weg verwenden, das Passwort getrennt davon. Eine Prüfsumme zum Vergleich gibt es in 1.0 nicht; bei Zweifel zur Herkunft beim Installationspartner nachfragen.
-- Ausführlich: „Admin-Installer mit Passwort“, Abschnitt „Windows-Warnung bei der Installation (SmartScreen)“. Wer per Softwareverteilung installiert, muss unsignierte Installer zulassen.
+- Ausführlich: „Admin-Installer mit Passwort“, Abschnitt „Windows-Warnung bei der Installation (SmartScreen)“. Wer per Softwareverteilung installiert, muss unsignierte Installer verifizieren.
 - Virenscanner: Für `C:\Program Files\HaelpMi` und `C:\Program Files\HaelpMi-Update` empfehlen wir eine Ausnahme.
 - Ein signierter Installer ist für eine spätere Version geplant.
 

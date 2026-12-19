@@ -58,8 +58,17 @@ public partial class AdminDashboardWindow
             knopf, knopf.Length > 0);
     }
 
+    private void SetzeVerifiziertKopf()
+    {
+        VerifiziertSpaltenkopf.Text = FreigabeTexte.SpalteVerifiziert;
+        VerifiziertHilfeText.Text = FreigabeTexte.SpalteVerifiziertErklaerung;
+        System.Windows.Automation.AutomationProperties.SetName(VerifiziertHilfeKnopf, $"Was bedeutet „{FreigabeTexte.SpalteVerifiziert}“?");
+        System.Windows.Automation.AutomationProperties.SetHelpText(VerifiziertHilfeKnopf, FreigabeTexte.SpalteVerifiziertErklaerung);
+    }
+
     private void RefreshFreigabeHinweise(List<DeviceEntry> geraete, DeviceEntry eigenerPc)
     {
+        SetzeVerifiziertKopf();
         var kannZulassen = _context.KannZulassen();
         var zaehlbar = geraete.Where(g => g.DeviceId != eigenerPc.DeviceId && !g.Removed).Select(g => _freigabeZustaende.GetValueOrDefault(g.DeviceId)).ToList();
         var offen = zaehlbar.Count(z => z == FreigabeZustand.NochNichtZugelassen);
@@ -191,7 +200,7 @@ public partial class AdminDashboardWindow
         }
         catch (Exception ex)
         {
-            ActionErrorHandler.Show(this, "Zulassen und Sperren", ex);
+            ActionErrorHandler.Show(this, "Verifizieren und Sperren", ex);
         }
         finally
         {
@@ -297,7 +306,7 @@ public partial class AdminDashboardWindow
         }
         catch (Exception ex)
         {
-            ActionErrorHandler.Show(this, "Alle angezeigten zulassen", ex);
+            ActionErrorHandler.Show(this, "Alle angezeigten verifizieren", ex);
         }
         finally
         {

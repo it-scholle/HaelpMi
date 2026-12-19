@@ -27,8 +27,8 @@
         <ctl:Pruefanzeige x:Name="Umschalter" AnsichtGeaendert="Umschalter_AnsichtGeaendert" Margin="0,0,0,6" />
 
         <ScrollViewer x:Name="ListeScroll" MaxHeight="340" VerticalScrollBarVisibility="Auto" ScrollChanged="ListeScroll_ScrollChanged"
-                      Focusable="True" AutomationProperties.Name="Liste der PCs, die zugelassen werden sollen">
-            <ItemsControl x:Name="Liste" AutomationProperties.Name="PCs, die zugelassen werden sollen">
+                      Focusable="True" AutomationProperties.Name="Liste der PCs, die verifiziert werden sollen">
+            <ItemsControl x:Name="Liste" AutomationProperties.Name="PCs, die verifiziert werden sollen">
                 <ItemsControl.ItemContainerStyle>
                         <Style TargetType="ContentPresenter">
                             <Setter Property="AutomationProperties.Name" Value="{Binding Lesename}" />

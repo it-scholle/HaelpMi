@@ -81,9 +81,9 @@ Schritt 3: Verwaltungs-PC zuerst
 - [ ] Auf A den neuen Admin-Installer 1.0.0 ausführen.
 - Erwartung: Das Dashboard öffnet sich, Gruppen und Profile sind noch da. Ein Alarm von A erreicht B und C.
 
-Schritt 4: Geräte zulassen (B und C sind hier noch auf 0.46.1; erscheinen sie nicht, nach Schritt 5 wiederholen und das notieren)
-- [ ] Im Dashboard auf A, Reiter „Geräte / Lizenz“: „Alle zulassen“ wählen. Zeigen A und B bzw. C dabei Prüfwörter an (kurze Wörter zur Kontrolle), müssen sie auf beiden Geräten gleich sein.
-- Erwartung: B und C stehen als „zugelassen“ da.
+Schritt 4: Geräte verifizieren (B und C sind hier noch auf 0.46.1; erscheinen sie nicht, nach Schritt 5 wiederholen und das notieren)
+- [ ] Im Dashboard auf A, Reiter „Geräte / Lizenz“: „Alle angezeigten verifizieren“ wählen. Zeigen A und B bzw. C dabei Prüfwörter an (kurze Wörter zur Kontrolle), müssen sie auf beiden Geräten gleich sein.
+- Erwartung: B und C stehen als „verifiziert“ da.
 
 Schritt 5: Arbeitsplätze auf 1.0.0
 - [ ] Im Dashboard auf A den User-Installer 1.0.0 exportieren, auf B und C kopieren und dort ausführen.

@@ -109,18 +109,18 @@
   <data name="State.AlarmRunning" xml:space="preserve"><value>🔔 Alarm läuft, später</value></data>
   <data name="State.Failed" xml:space="preserve"><value>! fehlgeschlagen</value></data>
   <data name="State.Halted" xml:space="preserve"><value>■ angehalten</value></data>
-  <data name="State.NotConfirmed" xml:space="preserve"><value>◌ nicht zugelassen</value></data>
+  <data name="State.NotConfirmed" xml:space="preserve"><value>◌ nicht verifiziert</value></data>
   <data name="State.CurrentName" xml:space="preserve"><value>aktuell: Der PC hat das freigegebene Update.</value></data>
   <data name="State.PendingName" xml:space="preserve"><value>noch nicht dran: Der PC kommt später an die Reihe.</value></data>
   <data name="State.OfflineName" xml:space="preserve"><value>ausgeschaltet: Der PC hat sich seit der Freigabe nicht gemeldet.</value></data>
   <data name="State.AlarmRunningName" xml:space="preserve"><value>Alarm läuft, später: Das Update beginnt nach dem Alarm.</value></data>
   <data name="State.FailedName" xml:space="preserve"><value>fehlgeschlagen: Das Update hat auf diesem PC nicht geklappt.</value></data>
   <data name="State.HaltedName" xml:space="preserve"><value>angehalten: Dieser PC bekommt das Update nicht mehr.</value></data>
-  <data name="State.NotConfirmedName" xml:space="preserve"><value>nicht zugelassen: Der PC bekommt das Update zuletzt.</value></data>
+  <data name="State.NotConfirmedName" xml:space="preserve"><value>nicht verifiziert: Der PC bekommt das Update zuletzt.</value></data>
   <data name="State.PendingHelp" xml:space="preserve"><value>Der PC kommt später an die Reihe (alle PCs aktualisieren sich nacheinander). Hier ist nichts zu tun.</value></data>
   <data name="State.OfflineHelp" xml:space="preserve"><value>Der PC hat sich seit der Freigabe nicht gemeldet. Er aktualisiert sich von selbst bei der nächsten Anmeldung; er hält die Verteilung nicht auf und muss nicht eingeschaltet werden.</value></data>
   <data name="State.AlarmHelp" xml:space="preserve"><value>Auf dem PC läuft gerade ein Alarm. Das Update beginnt danach von selbst. Hier ist nichts zu tun.</value></data>
-  <data name="State.NotConfirmedHelp" xml:space="preserve"><value>Der Admin hat diesen PC noch nicht zugelassen. Er bekommt das Update zuletzt. Was Sie tun: den PC im Fenster „Geräte zulassen“ zulassen; danach steht er wie alle anderen PCs in der Liste.</value></data>
+  <data name="State.NotConfirmedHelp" xml:space="preserve"><value>Der Admin hat diesen PC noch nicht verifiziert. Er bekommt das Update zuletzt. Was Sie tun: den PC im Reiter „Geräte / Lizenz“ verifizieren; danach steht er wie alle anderen PCs in der Liste.</value></data>
   <data name="State.HaltedHelp" xml:space="preserve"><value>Die Verteilung ist angehalten, dieser PC bekommt das Update nicht mehr.</value></data>
   <data name="Who.Released" xml:space="preserve"><value>Freigegeben von {0} am {1} um {2}.</value></data>
   <data name="Who.ReleasedThisPc" xml:space="preserve"><value>Nur für diesen PC freigegeben von {0} am {1} um {2}.</value></data>
@@ -181,16 +181,16 @@
   <data name="All.PcsOne" xml:space="preserve"><value>1 PC</value></data>
   <data name="All.PcsMany" xml:space="preserve"><value>{0} PCs</value></data>
   <data name="All.WhenHalts" xml:space="preserve"><value>Wann hält die Verteilung an?</value></data>
-  <data name="All.HaltsTable" xml:space="preserve"><value>Zugelassene PCs → die Verteilung hält an, sobald das Update bei dieser Zahl von PCs nicht geklappt hat:</value></data>
+  <data name="All.HaltsTable" xml:space="preserve"><value>Verifizierte PCs → die Verteilung hält an, sobald das Update bei dieser Zahl von PCs nicht geklappt hat:</value></data>
   <data name="All.HaltsRow1" xml:space="preserve"><value>1 bis 10 → 1 PC</value></data>
   <data name="All.HaltsRow2" xml:space="preserve"><value>11 bis 20 → 2 PCs</value></data>
   <data name="All.HaltsRow3" xml:space="preserve"><value>ab 21 → 3 PCs</value></data>
-  <data name="All.HaltsExample" xml:space="preserve"><value>Beispiel (wie im Dialog): Bei {0} zugelassenen PCs hält die Verteilung an, sobald das Update bei {1} nicht geklappt hat.</value></data>
+  <data name="All.HaltsExample" xml:space="preserve"><value>Beispiel (wie im Dialog): Bei {0} verifizierten PCs hält die Verteilung an, sobald das Update bei {1} nicht geklappt hat.</value></data>
   <data name="All.OwnRun" xml:space="preserve"><value>So lief das Update auf diesem PC ({0}):</value></data>
   <data name="All.OwnRunLine" xml:space="preserve"><value>✔ läuft seit {0}   ✔ {1} Fehler</value></data>
   <data name="All.OwnRunUnknown" xml:space="preserve"><value>Seit wann das Update auf diesem PC läuft, ist nicht bekannt.</value></data>
-  <data name="All.Confirmed" xml:space="preserve"><value>{0} PCs sind zugelassen, {1} noch nicht. Auch die {1} bekommen das Update; sie kommen zuletzt dran (zulassen im Fenster „Geräte zulassen“).</value></data>
-  <data name="All.ConfirmedOne" xml:space="preserve"><value>{0} PCs sind zugelassen, 1 noch nicht. Auch dieser 1 PC bekommt das Update; er kommt zuletzt dran (zulassen im Fenster „Geräte zulassen“).</value></data>
+  <data name="All.Confirmed" xml:space="preserve"><value>{0} PCs sind verifiziert, {1} noch nicht. Auch die {1} bekommen das Update; sie kommen zuletzt dran (verifizieren im Reiter „Geräte / Lizenz“).</value></data>
+  <data name="All.ConfirmedOne" xml:space="preserve"><value>{0} PCs sind verifiziert, 1 noch nicht. Auch dieser 1 PC bekommt das Update; er kommt zuletzt dran (verifizieren im Reiter „Geräte / Lizenz“).</value></data>
   <data name="All.Recommend" xml:space="preserve"><value>⏳ Wir empfehlen, mindestens 30 Minuten fehlerfreien Betrieb abzuwarten, bevor Sie für alle PCs freigeben.</value></data>
   <data name="All.Bridge" xml:space="preserve"><value>Sehr alte PCs bekommen erst {0} und danach {1}.</value></data>
   <data name="All.Failed" xml:space="preserve"><value>✖ Die Freigabe wurde nicht gespeichert. Es wird nichts verteilt. Der Alarm funktioniert unverändert. Versuchen Sie es noch einmal; klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>

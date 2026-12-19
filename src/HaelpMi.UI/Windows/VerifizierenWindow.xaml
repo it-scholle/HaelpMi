@@ -1,0 +1,36 @@
+<Window x:Class="HaelpMi.UI.Windows.VerifizierenWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="clr-namespace:HaelpMi.UI.Controls"
+        Title="Gerät verifizieren"
+        Width="460" SizeToContent="Height"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize" ShowInTaskbar="True"
+        AutomationProperties.Name="Gerät verifizieren">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/HaelpMi.UI;component/Styles/ModernStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <StackPanel Margin="24,22,24,20">
+        <TextBlock Text="Gerät verifizieren" FontSize="18" FontWeight="Bold" />
+        <TextBlock x:Name="PcText" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
+
+        <Border BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,1,0,0" Margin="0,14,0,14" />
+
+        <TextBlock x:Name="ErklaerungText" TextWrapping="Wrap" Margin="0,0,0,10" />
+        <ctl:Pruefanzeige x:Name="Anzeige" AnsichtGeaendert="Anzeige_AnsichtGeaendert" />
+
+        <StackPanel x:Name="PruefsummeBereich" Margin="0,14,0,0">
+            <TextBlock x:Name="PruefsummeUeberschrift" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBox x:Name="PruefnummerBox" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" Margin="0,4,0,6" />
+            <Button x:Name="KopierenKnopf" Content="Kopieren" HorizontalAlignment="Left" Padding="12,5" Click="KopierenKnopf_Click" />
+            <TextBlock x:Name="KopierenRueckmeldung" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Button x:Name="CloseButton" HorizontalAlignment="Right" Padding="16,7" IsDefault="True" IsCancel="True"
+                Style="{StaticResource AccentButtonStyle}" Margin="0,20,0,0" Click="CloseButton_Click" />
+    </StackPanel>
+</Window>

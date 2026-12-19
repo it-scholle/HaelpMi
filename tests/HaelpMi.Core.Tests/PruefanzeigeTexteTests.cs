@@ -33,10 +33,10 @@ public sealed class PruefanzeigeTexteTests
     }
 
     [Fact]
-    public void InfoOhneAusweis_NenntDenAlarmUndEinenWeg()
+    public void VerifizierenOhneAusweis_NenntDenAlarmUndEinenWeg()
     {
-        Assert.StartsWith("Für diesen PC gibt es noch keine Prüfwörter.", PruefanzeigeTexte.InfoOhneAusweis);
-        Assert.Contains("Der Alarm funktioniert unverändert", PruefanzeigeTexte.InfoOhneAusweis);
-        Assert.Contains("Ihre IT", PruefanzeigeTexte.InfoOhneAusweis);
+        Assert.StartsWith("Für diesen PC gibt es noch keine Codes.", FreigabeTexte.VerifizierenOhneAusweis);
+        Assert.Contains("Der Alarm funktioniert unverändert", FreigabeTexte.VerifizierenOhneAusweis);
+        Assert.Contains("Ihre IT", FreigabeTexte.VerifizierenOhneAusweis);
     }
 }
