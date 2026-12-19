@@ -488,7 +488,7 @@ public sealed class UpdateAreaService
         }
 
         var failedVersion = status?.FailedVersions.OrderBy(v => v, VersionComparer.Instance).LastOrDefault();
-        var rows = Timed("PC-Liste", () => BuildRows(current?.Approval, now));
+        var rows = Timed("PC-Liste", () => BuildRows(current?.Approval, now, status?.UpdatePhase is { Length: > 0 }));
         var confirmed = _d.Confirmed.Count > 0 ? _d.Confirmed.Count : rows.Count(r => r.State != PcState.NotConfirmed);
         var admin = _d.IsAdminPc() && _d.CanAdminister();
         var synced = _d.Synced();
@@ -580,7 +580,7 @@ public sealed class UpdateAreaService
         return VersionComparer.Instance.Compare(newest, s.InstalledVersion) > 0 ? UpdateTask.UpdateThisPc : UpdateTask.ApproveAll;
     }
 
-    private List<PcRow> BuildRows(UpdateApproval? approval, DateTimeOffset now)
+    private List<PcRow> BuildRows(UpdateApproval? approval, DateTimeOffset now, bool ownRunning)
     {
         var devices = _d.Devices().ToList();
         var own = new DeviceView(_d.Self, _d.OwnName(), _d.OwnRoom(), _d.InstalledVersion(), Confirmed: true, Online: true);
@@ -600,6 +600,7 @@ public sealed class UpdateAreaService
                 DeviceUpdateState.Current => PcState.Current,
                 DeviceUpdateState.Failed => PcState.Failed,
                 _ when !_d.Confirmed.IsConfirmed(row.Device.Id) && row.Device.Id != _d.Self => PcState.NotConfirmed,
+                _ when row.Device.Id == _d.Self && ownRunning => PcState.Running,
                 _ when halted || stopped => PcState.Halted,
                 _ => row.Device.Online ? PcState.Pending : PcState.Offline,
             };

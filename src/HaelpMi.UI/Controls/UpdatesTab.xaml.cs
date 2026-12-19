@@ -51,7 +51,6 @@ public partial class UpdatesTab : UserControl
         ColRoom.Header = UpdateTexts.Get("Overview.ColRoom");
         ColVersion.Header = UpdateTexts.Get("Overview.ColUpdate");
         ColState.Header = UpdateTexts.Get("Overview.ColState");
-        VersionHelpText.Text = UpdateTexts.Get("Overview.UpdateColumnHelp");
         AutomationProperties.SetName(BusyBar, UpdateTexts.Get("Overview.Loading"));
         TrustListButton.Visibility = Visibility.Collapsed;
     }
@@ -189,18 +188,6 @@ public partial class UpdatesTab : UserControl
         FailedHintButton.Content = UpdateTexts.Get("Btn.ViewFailed");
         AutomationProperties.SetName(FailedHintButton, UpdateTexts.Get("Btn.ViewFailed"));
 
-        StatusLine.Text = view.StatusLine;
-        SetOptional(WhoWhenText, view.WhoWhen);
-        SetOptional(InfoLine, view.InfoLine);
-        SetOptional(AdminPcsLine, view.AdminPcsLine);
-
-        StepTitleText.Text = view.CurrentStepTitle;
-        StepLinesPanel.Children.Clear();
-        foreach (var line in view.CurrentStepLines)
-        {
-            StepLinesPanel.Children.Add(new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
-        }
-
         TrustListButton.Visibility = snapshot.CanAdminister ? Visibility.Visible : Visibility.Collapsed;
         UpdatedAtText.Text = "(" + UpdateTexts.Get("Overview.UpdatedAt", UpdateAreaDialogs.Time(snapshot.CreatedAt)) + ")";
         SetOptional(StaleText, stale ? UpdateTexts.Get("Overview.ShownState", UpdateAreaDialogs.Time(snapshot.CreatedAt)) : null);
@@ -208,14 +195,15 @@ public partial class UpdatesTab : UserControl
         ColState.Width = view.ShowsPcStateColumn ? 320 : 0;
         SetOptional(NoDistributionText, view.ShowsPcStateColumn ? null : view.NoDistributionText);
         PcList.ItemsSource = view.Rows.Select(ToItem).ToList();
-        PcHelpText.Text = "";
+        ShowCompletion(snapshot);
+        UpdateWatch(snapshot);
     }
 
     private static UpdatesPcItem ToItem(PcRowView r)
     {
         var help = UpdateAreaView.StateHelp(r.Row.State);
         return new UpdatesPcItem(
-            r, r.Row.Name, r.Row.Room, r.VersionText, r.Symbol + " " + r.StateText, r.ScreenReader, help, !string.IsNullOrEmpty(help),
+            r, r.Row.Name, r.Row.Room, r.VersionText, r.StateText, r.ScreenReader, help, !string.IsNullOrEmpty(help),
             UpdateTexts.Get("Btn.ViewSolution"));
     }
 
@@ -230,9 +218,6 @@ public partial class UpdatesTab : UserControl
         block.Text = text ?? "";
         border.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
     }
-
-    private void PcList_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
-        PcHelpText.Text = PcList.SelectedItem is UpdatesPcItem item ? item.Help : "";
 
     // ---- Aufgaben und Fenster
     private string? Contact => _contact?.Invoke();
@@ -275,11 +260,18 @@ public partial class UpdatesTab : UserControl
                 await ImportAsync(UpdateImportKind.UpdateFiles);
                 break;
             case "this-pc":
-                await ConfirmAsync(s.OwnFailedVersion is { } failed && failed == s.NewestImported
-                    ? UpdateAreaDialogs.ThisPcFailed(s, null) : UpdateAreaDialogs.ThisPc(s), UpdateAreaAction.ApproveThisPc);
+                if (s.OwnFailedVersion is { } failed && failed == s.NewestImported)
+                {
+                    await ConfirmAsync(UpdateAreaDialogs.ThisPcFailed(s, null), UpdateAreaAction.ApproveThisPc);
+                }
+                else
+                {
+                    await StartDirectAsync(UpdateAreaAction.ApproveThisPc);
+                }
+
                 break;
             case "all":
-                await ConfirmAsync(UpdateAreaDialogs.All(s), UpdateAreaAction.ApproveAll);
+                await StartDirectAsync(UpdateAreaAction.ApproveAll);
                 break;
             case "stop":
                 await ConfirmAsync(UpdateAreaDialogs.Stop(s), UpdateAreaAction.Stop);
@@ -291,6 +283,93 @@ public partial class UpdatesTab : UserControl
                 await ShowResignAsync(s);
                 break;
         }
+    }
+
+    /// <summary>Ein Schritt ohne Rückfrage: Knopf, dann die Meldung „Update gestartet“ oder der Fehler mit Lösungsweg.</summary>
+    private async Task StartDirectAsync(UpdateAreaAction action)
+    {
+        var reply = await _send!(new UpdateAreaRequest(action));
+        if (reply is { Ok: true })
+        {
+            _expectDone = true;
+            ShowFeedback(UpdateTexts.Get("Feedback.Started"));
+        }
+        else
+        {
+            ShowFeedback(reply is null
+                ? UpdateTexts.Get("Import.Fail.Unreachable") + " " + UpdateTexts.NoOwnIt(Contact)
+                : UpdateAreaDialogs.ErrorTextForAction(action, reply.Code, Contact));
+        }
+
+        await RefreshAsync();
+    }
+
+    private void ShowFeedback(string text)
+    {
+        FeedbackText.Text = text;
+        FeedbackText.Visibility = Visibility.Visible;
+    }
+
+    // Nach einem gestarteten Update meldet der Reiter das Ende (alle aktuell oder ein Fehler), sobald der Stand es zeigt.
+    private bool _expectDone;
+
+    private void ShowCompletion(UpdateAreaSnapshot snapshot)
+    {
+        if (!_expectDone)
+        {
+            return;
+        }
+
+        if (snapshot.Rows.Any(r => r.State == PcState.Failed))
+        {
+            _expectDone = false;
+            ShowFeedback(UpdateTexts.Get("Feedback.Failed"));
+        }
+        else if (snapshot.Task == UpdateTask.ApproveAll)
+        {
+            _expectDone = false;
+            ShowFeedback(UpdateTexts.Get("Feedback.DoneThisPc", snapshot.InstalledVersion));
+        }
+        else if (snapshot.Rows.Any(r => r.State == PcState.Current)
+            && snapshot.Rows.All(r => r.State is PcState.Current or PcState.NotConfirmed or PcState.Offline))
+        {
+            _expectDone = false;
+            ShowFeedback(UpdateTexts.Get("Feedback.Done", snapshot.NewestImported ?? snapshot.InstalledVersion));
+        }
+    }
+
+    // Während einer Verteilung wird der Stand alle 10 Sekunden lokal neu gelesen (kein Netzverkehr); sonst ruht der Zeitgeber.
+    private static readonly TimeSpan WatchInterval = TimeSpan.FromSeconds(10);
+    private System.Windows.Threading.DispatcherTimer? _watch;
+
+    private void UpdateWatch(UpdateAreaSnapshot snapshot)
+    {
+        var active = IsVisible && (snapshot.OwnUpdateRunning || snapshot.Task == UpdateTask.Running
+            || (snapshot.Release is { AllDevices: true, Stopped: false } && snapshot.Rows.Any(r => r.State is PcState.Pending or PcState.Running)));
+        if (!active)
+        {
+            _watch?.Stop();
+            return;
+        }
+
+        if (_watch is null)
+        {
+            _watch = new System.Windows.Threading.DispatcherTimer { Interval = WatchInterval };
+            _watch.Tick += async (_, _) =>
+            {
+                try
+                {
+                    await LoadSnapshotAsync();
+                }
+                catch (Exception ex)
+                {
+                    _watch?.Stop();
+                    ActionErrorHandler.Show(_owner, "Updates.Neu laden", ex);
+                }
+            };
+        }
+
+        _watch.Start();
     }
 
     /// <summary>„Aktualisieren“ am eigenen PC im Reiter Geräte / Lizenz: der Schritt „dieser PC“.</summary>
@@ -410,15 +489,13 @@ public partial class UpdatesTab : UserControl
                 await ShowResignAsync(s);
                 break;
             case UpdateTask.Conflict:
-                var contact = Contact;
                 var window = new UpdateDialogWindow(UpdateAreaDialogs.Conflict(s)) { Owner = _owner };
                 window.ShowDialog();
                 if (window.ResultId == "all")
                 {
-                    await ConfirmAsync(UpdateAreaDialogs.All(s), UpdateAreaAction.ApproveAll);
+                    await StartDirectAsync(UpdateAreaAction.ApproveAll);
                 }
 
-                _ = contact;
                 break;
         }
     }
