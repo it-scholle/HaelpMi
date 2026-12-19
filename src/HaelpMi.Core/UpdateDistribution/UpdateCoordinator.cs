@@ -59,6 +59,9 @@ public sealed class UpdateCoordinatorDeps
     /// <summary>Meldet, dass die Installation gleich beginnt (Meldung am PC); wird vor der Übergabe an den Dienst aufgerufen und darf nie blockieren.</summary>
     public Action<string>? InstallStarting { get; init; }
 
+    /// <summary>Der Dienst hat nach der Beginn-Meldung doch abgelehnt (z. B. beschäftigt): Die Markierung für die Fehlermeldung entfällt.</summary>
+    public Action? InstallAborted { get; init; }
+
     /// <summary>Meldet ein neues Ergebnis des Dienstes (Erfolg, Version, eindeutiger Schlüssel); kann bei erneutem Versuch zu derselben Meldung mehrfach kommen.</summary>
     public Action<bool, string, string>? ResultAvailable { get; init; }
 
@@ -107,6 +110,7 @@ public sealed record RunResult(RunStep Step, string? Version = null, RejectionKi
 /// </summary>
 public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
 {
+    private bool _startAnnounced;
     private readonly SemaphoreSlim _single = new(1, 1);
     private int _rechecks;
     private string? _recheckFor;
@@ -249,7 +253,7 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         if (d.Gate.Decide() is { Step: GateStep.WaitForAlarmEnd } blocked)
         {
             return blocked.Until is { } until
-                ? Recheck(version, new RunResult(RunStep.WaitingForAlarmEnd, version), until - d.Clock.GetUtcNow() + TimeSpan.FromSeconds(1))
+                ? Recheck(version, new RunResult(RunStep.WaitingForAlarmEnd, version), until - d.Clock.GetUtcNow() + TimeSpan.FromSeconds(1), countsAgainstLimit: false)
                 : new RunResult(RunStep.WaitingForAlarmEnd, version);
         }
 
@@ -267,17 +271,23 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         if (d.Gate.Decide() is { Step: GateStep.WaitForAlarmEnd } late)
         {
             return late.Until is { } until
-                ? Recheck(version, new RunResult(RunStep.WaitingForAlarmEnd, version), until - d.Clock.GetUtcNow() + TimeSpan.FromSeconds(1))
+                ? Recheck(version, new RunResult(RunStep.WaitingForAlarmEnd, version), until - d.Clock.GetUtcNow() + TimeSpan.FromSeconds(1), countsAgainstLimit: false)
                 : new RunResult(RunStep.WaitingForAlarmEnd, version);
         }
 
         await using var file = d.Packages.OpenPackage(version)!;
         var reply = await d.Service.InstallAsync(package.ManifestFile, current.Envelope, file, RequestFreshnessAsync, () => AlarmBlockedBeforeStop(version), ct);
+        if (!reply.Ok && _startAnnounced)
+        {
+            _startAnnounced = false;
+            d.InstallAborted?.Invoke();
+        }
+
         d.Audit.Record("update.install.requested", version, reply.Ok ? "OK" : reply.Rejection?.ToString() ?? "Fehler");
         return reply.Ok
             ? new RunResult(RunStep.HandedToService, version)
             : reply.Rejection == RejectionKind.AlarmActive
-                ? Recheck(version, new RunResult(RunStep.WaitingForAlarmEnd, version), d.Options.AlarmRetryAfter)
+                ? Recheck(version, new RunResult(RunStep.WaitingForAlarmEnd, version), d.Options.AlarmRetryAfter, countsAgainstLimit: false)
                 : Recheck(version, new RunResult(RunStep.ServiceRefused, version, reply.Rejection), d.Options.RecheckAfter);
     }
 
@@ -287,13 +297,15 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         var blocked = d.Gate.AlarmBlocked();
         if (!blocked)
         {
+            _startAnnounced = true;
             d.InstallStarting?.Invoke(version);
         }
 
         return blocked;
     }
 
-    private RunResult Recheck(string version, RunResult result, TimeSpan after)
+    // Wartezeiten wegen eines Alarms zählen nicht gegen die Obergrenze: Sie enden von selbst und dürfen das Update nicht liegen lassen.
+    private RunResult Recheck(string version, RunResult result, TimeSpan after, bool countsAgainstLimit = true)
     {
         if (_recheckFor != version)
         {
@@ -301,7 +313,7 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
             _rechecks = 0;
         }
 
-        if (_rechecks++ < d.Options.MaxRechecks)
+        if (!countsAgainstLimit || _rechecks++ < d.Options.MaxRechecks)
         {
             d.ScheduleRecheck(after < TimeSpan.Zero ? TimeSpan.Zero : after);
         }

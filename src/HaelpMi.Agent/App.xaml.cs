@@ -907,7 +907,7 @@ public partial class App : System.Windows.Application
         // zusätzlich einen Config-Pull-Trigger, symmetrisch für beide Seiten des Austauschs.
         _discovery.PeerConfigVersionObserved += _configSync.OnPeerConfigVersionObserved;
 
-        // Update-Verteilung (AP 7, #324): Freigabe, Abruf von Admin-PCs und Hinweisfenster. Nur in Installationen mit Kundenwurzel;
+        // Update-Verteilung (AP 7, #324): Freigabe, Abruf von Admin-PCs und Meldungen am PC. Nur in Installationen mit Kundenwurzel;
         // sonst bleibt es beim manuellen Update. Ereignisgesteuert, nie ein Takt.
         _updateHost = UpdateDistributionHost.TryCreate(new UpdateDistributionHostDeps
         {

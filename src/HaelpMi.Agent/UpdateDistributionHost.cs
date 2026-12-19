@@ -113,6 +113,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
             Service = service,
             LocalAnswerer = isAdminPc ? answerer : null,
             InstallStarting = _ => ShowStartToast(),
+            InstallAborted = () => TryDelete(StartMarker),
             ResultAvailable = OnResult,
             ScheduleRecheck = ScheduleRecheck,
             Delay = Task.Delay,
@@ -341,7 +342,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         {
             File.WriteAllText(StartMarker, "{}");
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             BetriebsLog.Warnung("Update", "Die Markierung für die Meldung „Aktualisiert“ konnte nicht geschrieben werden.", ex);
         }
@@ -361,7 +362,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         {
             File.WriteAllText(ToastKeyFile, JsonSerializer.Serialize(new { key }));
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             BetriebsLog.Warnung("Update", "Der Stand der Update-Meldung konnte nicht gespeichert werden.", ex);
         }
@@ -383,11 +384,15 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
     {
         try
         {
-            return File.Exists(ToastKeyFile) && JsonDocument.Parse(File.ReadAllText(ToastKeyFile)).RootElement.TryGetProperty("key", out var value)
-                ? value.GetString()
-                : null;
+            if (!File.Exists(ToastKeyFile))
+            {
+                return null;
+            }
+
+            using var document = JsonDocument.Parse(File.ReadAllText(ToastKeyFile));
+            return document.RootElement.TryGetProperty("key", out var value) ? value.GetString() : null;
         }
-        catch (Exception ex) when (ex is IOException or JsonException)
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
             return null;
         }
@@ -399,7 +404,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         {
             File.Delete(file);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             BetriebsLog.Warnung("Update", "Eine Hilfsdatei der Update-Meldung konnte nicht gelöscht werden.", ex);
         }
@@ -422,6 +427,16 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         {
             try
             {
+                if (_d.AlarmActive())
+                {
+                    lock (_toastLock)
+                    {
+                        _heldToast = (kind, DateTimeOffset.UtcNow);
+                    }
+
+                    return;
+                }
+
                 new UpdateResultToastWindow(kind).Show();
             }
             catch (Exception ex)

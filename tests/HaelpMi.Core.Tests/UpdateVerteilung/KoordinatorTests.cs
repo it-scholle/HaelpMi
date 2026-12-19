@@ -184,6 +184,22 @@ public sealed class KoordinatorTests : IDisposable
     }
 
     [Fact]
+    public async Task AlarmWartezeit_ZaehltNichtGegenDieObergrenzeDerWiederholungen()
+    {
+        ReleaseAll();
+        _user.Approvals.Offer(_admin.Approvals.Current()!.Envelope);
+        var coordinator = Coordinator(_user, gateOptions: null);
+        _gate.NoteAlarmEnded();
+
+        for (var i = 0; i < 20; i++)
+        {
+            _rechecks.Clear();
+            Assert.Equal(RunStep.WaitingForAlarmEnd, (await coordinator.RunAsync(Ct)).Step);
+            Assert.NotEmpty(_rechecks);
+        }
+    }
+
+    [Fact]
     public async Task NachAlarmende_GiltDieSperrzeit_DanachBeginntDasUpdate()
     {
         ReleaseAll();
