@@ -533,16 +533,16 @@ public partial class AdminDashboardWindow : Window
         var current = checkResult.License;
         var packageSegment = FormatPackage(current);
         var freeSegment = $"{FormatFreeSeats(current.UserLimit, activeCount)} verfügbar";
-        var expirySegment = $"Ablauf {current.ExpiryDateUtc.ToLocalTime():d}";
+        var expirySegment = $"Ablauf {LicenseExpiry.ToLastValidDay(current.ExpiryDateUtc):d}";
 
         var pending = _context.GetPendingLicense();
         if (pending is not null)
         {
             packageSegment += $" ({FormatPackage(pending)})";
             freeSegment += $" ({FormatFreeSeats(pending.UserLimit, activeCount)} verfügbar)";
-            expirySegment += $" (Ablauf {pending.ExpiryDateUtc.ToLocalTime():d})";
+            expirySegment += $" (Ablauf {LicenseExpiry.ToLastValidDay(pending.ExpiryDateUtc):d})";
 
-            PendingLicenseInfoText.Text = $"Die neue Lizenz (Werte in Klammer) ist gültig ab {current.ExpiryDateUtc.ToLocalTime():d}.";
+            PendingLicenseInfoText.Text = $"Die neue Lizenz (Werte in Klammer) ist gültig ab {LicenseExpiry.ToLastValidDay(current.ExpiryDateUtc).AddDays(1):d}.";
             PendingLicenseInfoText.Visibility = Visibility.Visible;
         }
         else

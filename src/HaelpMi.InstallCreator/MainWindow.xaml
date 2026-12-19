@@ -150,7 +150,7 @@
                     <!-- Kein Standard-Laufzeit-Vorschlag (Nutzer-Entscheidung 27.08.2026, auch
                          nicht für Trial) - DatePicker startet deshalb bewusst leer. Ersatz durch
                          Toggle Tage/Monatsende + Datepicker-Komfort: eigenes Ticket #47. -->
-                    <TextBlock Text="Ablaufdatum" FontWeight="SemiBold" FontSize="12" />
+                    <TextBlock Text="Ablaufdatum (letzter gültiger Tag)" FontWeight="SemiBold" FontSize="12" />
                     <DatePicker x:Name="LicenseExpiryDatePicker" Margin="0,6,0,16" />
 
                     <TextBlock Text="Signaturschlüssel: automatisch pro Kunde, bei Installer-Erstellung erzeugt."
