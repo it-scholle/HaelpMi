@@ -329,7 +329,7 @@ public partial class UpdatesTab : UserControl
         if (reply is { Ok: true })
         {
             _expectDone = true;
-            FeedbackText.Visibility = Visibility.Collapsed;
+            FeedbackPanel.Visibility = Visibility.Collapsed;
         }
         else
         {
@@ -341,10 +341,12 @@ public partial class UpdatesTab : UserControl
         await RefreshAsync();
     }
 
-    private void ShowFeedback(string text)
+    // Ein Symbol je Meldung aus dem Design-System; die Bedeutung steht im Text, nie nur im Symbol.
+    private void ShowFeedback(string text, bool ok = false)
     {
         FeedbackText.Text = text;
-        FeedbackText.Visibility = Visibility.Visible;
+        FeedbackIcon.Tag = FindResource(ok ? "Icon.CircleCheck" : "Icon.CircleAlert");
+        FeedbackPanel.Visibility = Visibility.Visible;
     }
 
     // Nach einem gestarteten Update meldet der Reiter das Ende (alle aktuell oder ein Fehler), sobald der Stand es zeigt.
@@ -365,13 +367,13 @@ public partial class UpdatesTab : UserControl
         else if (snapshot.Task == UpdateTask.ApproveAll)
         {
             _expectDone = false;
-            ShowFeedback(UpdateTexts.Get("Feedback.DoneThisPc", snapshot.InstalledVersion));
+            ShowFeedback(UpdateTexts.Get("Feedback.DoneThisPc", snapshot.InstalledVersion), ok: true);
         }
         else if (snapshot.Rows.Any(r => r.State == PcState.Current)
             && snapshot.Rows.All(r => r.State is PcState.Current or PcState.NotConfirmed or PcState.Offline))
         {
             _expectDone = false;
-            ShowFeedback(UpdateTexts.Get("Feedback.Done", snapshot.NewestImported ?? snapshot.InstalledVersion));
+            ShowFeedback(UpdateTexts.Get("Feedback.Done", snapshot.NewestImported ?? snapshot.InstalledVersion), ok: true);
         }
     }
 

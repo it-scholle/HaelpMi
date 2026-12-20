@@ -141,7 +141,7 @@
   <data name="Import.Reason.Signature" xml:space="preserve"><value>Unterschrift ungültig</value></data>
   <data name="Import.Reason.Size" xml:space="preserve"><value>Größe weicht ab</value></data>
   <data name="Import.Reason.Other" xml:space="preserve"><value>Datei nicht lesbar oder unbekannt</value></data>
-  <data name="Import.Imported" xml:space="preserve"><value>✔ Update {0} wurde eingelesen. Auf keinem PC hat sich etwas geändert.</value></data>
+  <data name="Import.Imported" xml:space="preserve"><value>Update {0} wurde eingelesen. Auf keinem PC hat sich etwas geändert.</value></data>
   <data name="ThisPc.NotSaved" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Ihre Freigabe wurde nicht gespeichert. Öffnen Sie das Dashboard mit dem Windows-Konto, das bei der Installation als Admin festgelegt wurde (zum Beispiel Verwaltung\admin), oder wenden Sie sich an Ihre IT.</value></data>
   <data name="ThisPc.AlarmNow" xml:space="preserve"><value>Auf diesem PC läuft gerade ein Alarm. Das Update wird danach eingespielt.</value></data>
   <data name="ThisPc.Progress.Download" xml:space="preserve"><value>Update wird heruntergeladen</value></data>
@@ -158,25 +158,25 @@
   <data name="ThisPc.Failed.Next" xml:space="preserve"><value>Sobald Sie neue Update-Dateien haben: Lesen Sie diese neuen Dateien ein und beginnen Sie wieder mit Schritt 2.</value></data>
   <data name="All.PcsOne" xml:space="preserve"><value>1 PC</value></data>
   <data name="All.PcsMany" xml:space="preserve"><value>{0} PCs</value></data>
-  <data name="All.Failed" xml:space="preserve"><value>✖ Die Freigabe wurde nicht gespeichert. Es wird nichts verteilt. Der Alarm funktioniert unverändert. Versuchen Sie es noch einmal; klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>
-  <data name="All.Failed.NotUpdated" xml:space="preserve"><value>✖ Die Freigabe wurde nicht gespeichert, weil dieser PC das Update noch nicht erfolgreich betreibt. Es wird nichts verteilt. Der Alarm funktioniert unverändert.</value></data>
+  <data name="All.Failed" xml:space="preserve"><value>Die Freigabe wurde nicht gespeichert. Es wird nichts verteilt. Der Alarm funktioniert unverändert. Versuchen Sie es noch einmal; klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>
+  <data name="All.Failed.NotUpdated" xml:space="preserve"><value>Die Freigabe wurde nicht gespeichert, weil dieser PC das Update noch nicht erfolgreich betreibt. Es wird nichts verteilt. Der Alarm funktioniert unverändert.</value></data>
   <data name="All.Disabled" xml:space="preserve"><value>Erst möglich, wenn dieser PC das Update erfolgreich betreibt.</value></data>
-  <data name="All.Done" xml:space="preserve"><value>✔ Das Update {0} ist für alle PCs freigegeben. Die PCs aktualisieren sich jetzt nacheinander.</value></data>
+  <data name="All.Done" xml:space="preserve"><value>Das Update {0} ist für alle PCs freigegeben. Die PCs aktualisieren sich jetzt nacheinander.</value></data>
   <data name="Stop.Title" xml:space="preserve"><value>Verteilung anhalten</value></data>
   <data name="Stop.Lead" xml:space="preserve"><value>Der Alarm läuft auf allen PCs weiter. Kein weiterer PC wird aktualisiert; PCs, die das Update schon haben, behalten es.</value></data>
   <data name="Stop.Restart" xml:space="preserve"><value>! Neu starten geht nur mit einer neuen Freigabe und dauert etwa 15 Minuten plus etwa eine halbe Minute je PC (Richtwerte).</value></data>
-  <data name="Stop.Failed" xml:space="preserve"><value>✖ Das Anhalten wurde nicht gespeichert. Der Alarm funktioniert unverändert. Versuchen Sie es noch einmal; klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>
-  <data name="Stop.Done" xml:space="preserve"><value>■ Die Verteilung ist angehalten. Kein weiterer PC wird aktualisiert.</value></data>
+  <data name="Stop.Failed" xml:space="preserve"><value>Das Anhalten wurde nicht gespeichert. Der Alarm funktioniert unverändert. Versuchen Sie es noch einmal; klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>
+  <data name="Stop.Done" xml:space="preserve"><value>Die Verteilung ist angehalten. Kein weiterer PC wird aktualisiert.</value></data>
   <data name="Auto.Title" xml:space="preserve"><value>Verteilung von selbst angehalten</value></data>
-  <data name="Auto.Lead" xml:space="preserve"><value>■ Das Update hat bei {0} nicht geklappt. Der Alarm funktioniert auf allen PCs, und kein weiterer eingeschalteter PC wird aktualisiert.</value></data>
+  <data name="Auto.Lead" xml:space="preserve"><value>Das Update hat bei {0} nicht geklappt. Der Alarm funktioniert auf allen PCs, und kein weiterer eingeschalteter PC wird aktualisiert.</value></data>
   <data name="Auto.Confirm" xml:space="preserve"><value>Bitte bestätigen Sie das Anhalten. Sonst kann ein ausgeschalteter PC das Update beim Anmelden noch holen.</value></data>
   <data name="Auto.Restart" xml:space="preserve"><value>„Neu starten“ geht nur mit einer neuen Freigabe: Der Knopf „Für alle PCs freigeben“ ist erst bedienbar, wenn dieser PC das Update erfolgreich betreibt.</value></data>
   <data name="Auto.Cannot" xml:space="preserve"><value>Das Anhalten gilt erst, wenn Sie den Bereich an einem Admin-PC öffnen.</value></data>
   <data name="Resign.Title" xml:space="preserve"><value>Update erneut freigeben</value></data>
   <data name="Resign.Lead" xml:space="preserve"><value>! Der Anbieter hat die Sicherheitsliste geändert (Liste mit Geräten, denen nicht mehr zu trauen ist). Bitte geben Sie Update {0} noch einmal frei. Der Alarm funktioniert auf allen PCs.</value></data>
   <data name="Resign.What" xml:space="preserve"><value>Was ändert sich? Nichts am Update, nur Ihre Freigabe wird erneuert. Bis dahin warten alle PCs, die das Update noch nicht haben. Es gibt keine Frist. Die Aufgabe erscheint bei jedem Öffnen des Bereichs, bis Sie erneut freigeben.</value></data>
-  <data name="Resign.Failed" xml:space="preserve"><value>✖ Die Freigabe wurde nicht erneuert. Der Alarm funktioniert unverändert. Versuchen Sie es noch einmal; klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>
-  <data name="Resign.Done" xml:space="preserve"><value>✔ Das Update {0} ist erneut freigegeben.</value></data>
+  <data name="Resign.Failed" xml:space="preserve"><value>Die Freigabe wurde nicht erneuert. Der Alarm funktioniert unverändert. Versuchen Sie es noch einmal; klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>
+  <data name="Resign.Done" xml:space="preserve"><value>Das Update {0} ist erneut freigegeben.</value></data>
   <data name="Solution.Title" xml:space="preserve"><value>{0} ({1}): Update hat nicht geklappt</value></data>
   <data name="Solution.Lead" xml:space="preserve"><value>Der Alarm funktioniert auf diesem PC. Der alte Zustand (Update {0}) ist wieder da.</value></data>
   <data name="Solution.LeadUnknown" xml:space="preserve"><value>Der Alarm funktioniert auf diesem PC. Der alte Zustand ist wieder da.</value></data>
@@ -202,7 +202,7 @@
   <data name="Trust.Checking" xml:space="preserve"><value>Die Datei wird geprüft …</value></data>
   <data name="Trust.Ok" xml:space="preserve"><value>Neue Liste (Nummer {0}, vorher {1}; eine höhere Nummer heißt: neuer). Sie geht an alle PCs.</value></data>
   <data name="Trust.OkFirst" xml:space="preserve"><value>Neue Liste (Nummer {0}). Sie geht an alle PCs.</value></data>
-  <data name="Trust.Done" xml:space="preserve"><value>✔ Die Liste (Nummer {0}) ist eingelesen und geht an alle PCs.</value></data>
+  <data name="Trust.Done" xml:space="preserve"><value>Die Liste (Nummer {0}) ist eingelesen und geht an alle PCs.</value></data>
   <data name="Trust.Fail.Old" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Diese Liste ist älter als die, die schon eingelesen ist.</value></data>
   <data name="Trust.Fail.Invalid" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Diese Liste stammt nicht von Ihrem Anbieter oder ist beschädigt. Laden Sie die Datei noch einmal herunter.</value></data>
   <data name="Trust.Fail.Foreign" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Diese Liste gehört zu einer anderen Installation.</value></data>

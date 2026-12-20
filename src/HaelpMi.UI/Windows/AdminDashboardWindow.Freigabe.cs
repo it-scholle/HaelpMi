@@ -12,7 +12,7 @@ namespace HaelpMi.UI.Windows;
 /// <summary>Zulassen, Sperren und die Spalte „Zulassung“ im Geräte-Tab (#321, Mockup Abschnitt 2 bis 5).</summary>
 public partial class AdminDashboardWindow
 {
-    private sealed record FreigabeSpalte(string Symbol, string SymbolName, string Text, FontWeight Gewicht, string AktionText, bool HatAktion, string AktionKurz = "");
+    private sealed record FreigabeSpalte(System.Windows.Media.Geometry? Symbol, string SymbolName, string Text, FontWeight Gewicht, string AktionText, bool HatAktion, string AktionKurz = "");
 
     private sealed record AenderungsAnzeige(string Zeit, string Wer, string Was, string Details, bool HatDetails)
     {
@@ -26,12 +26,14 @@ public partial class AdminDashboardWindow
     private readonly Dictionary<Guid, DateTimeOffset> _erstBemerkt = new();
     private bool _gemeldeteLaeuft;
 
+    private System.Windows.Media.Geometry? Symbolform(string name) => FindResource("Icon." + name) as System.Windows.Media.Geometry;
+
     private FreigabeSpalte FreigabeSpalteFuer(DeviceEntry geraet, bool istEigenerPc)
     {
         if (geraet.Removed)
         {
             _freigabeZustaende.Remove(geraet.DeviceId);
-            return new FreigabeSpalte("–", "deinstalliert", "deinstalliert", FontWeights.Normal, string.Empty, false);
+            return new FreigabeSpalte(Symbolform("Minus"), "deinstalliert", "deinstalliert", FontWeights.Normal, string.Empty, false);
         }
 
         var zustand = GeraeteFreigabe.Ermittle(_freigabeKonfiguration, geraet, _gemeldet.TryGetValue(geraet.DeviceId, out var f) ? f : null, istEigenerPc);
@@ -47,9 +49,9 @@ public partial class AdminDashboardWindow
 
         var symbol = zustand switch
         {
-            FreigabeZustand.Zugelassen or FreigabeZustand.AdminGeraet => "✔",
-            FreigabeZustand.NochNichtZugelassen => "!",
-            _ => "✖",
+            FreigabeZustand.Zugelassen or FreigabeZustand.AdminGeraet => Symbolform("CircleCheck"),
+            FreigabeZustand.NochNichtZugelassen => Symbolform("CircleAlert"),
+            _ => Symbolform("X"),
         };
         var knopf = _context.KannZulassen() ? FreigabeTexte.Aktionsknopf(zustand, geraet.ComputerName) : string.Empty;
         return new FreigabeSpalte(

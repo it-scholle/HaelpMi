@@ -32,8 +32,11 @@
                         <TextBlock x:Name="TaskText" TextWrapping="Wrap" FontSize="14" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                     </DockPanel>
                     <ProgressBar x:Name="BusyBar" IsIndeterminate="True" Height="4" Margin="0,8,0,0" Visibility="Collapsed" />
-                    <TextBlock x:Name="FeedbackText" TextWrapping="Wrap" Margin="0,8,0,0" FontWeight="SemiBold" Visibility="Collapsed"
-                               AutomationProperties.LiveSetting="Assertive" />
+                    <DockPanel x:Name="FeedbackPanel" Margin="0,8,0,0" Visibility="Collapsed">
+                        <ContentControl x:Name="FeedbackIcon" Style="{StaticResource LucideIconStyle}" Width="16" Height="16" Margin="0,2,8,0"
+                                        DockPanel.Dock="Left" VerticalAlignment="Top" Focusable="False" Foreground="{StaticResource TextPrimaryBrush}" />
+                        <TextBlock x:Name="FeedbackText" TextWrapping="Wrap" FontWeight="SemiBold" AutomationProperties.LiveSetting="Assertive" />
+                    </DockPanel>
                     <Button x:Name="FailedHintButton" Visibility="Collapsed" HorizontalAlignment="Left" Padding="12,4" Margin="0,8,0,0" Click="FailedHintButton_Click" />
                 </StackPanel>
             </Border>

@@ -115,7 +115,7 @@ public static class FreigabeTexte
         _ => "Admin-PC",
     };
 
-    /// <summary>Name für den Screenreader; ersetzt das Symbol (✔, !, ✖), das nie allein Information trägt.</summary>
+    /// <summary>Name für den Screenreader; ersetzt das Symbol (Haken, Ausrufezeichen, Kreuz), das nie allein Information trägt.</summary>
     public static string Symbolname(FreigabeZustand zustand) => zustand switch
     {
         FreigabeZustand.Zugelassen or FreigabeZustand.AdminGeraet => "bestätigt",

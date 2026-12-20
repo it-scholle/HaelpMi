@@ -134,7 +134,7 @@ public sealed class BereichTexteTests
 
         Assert.Equal(["Später entscheiden", "Fehlgeschlagene PCs ansehen", "Anhalten für alle PCs bestätigen"], d.Buttons.Select(b => b.Text));
         Assert.Equal("Anhalten für alle PCs bestätigen", d.Buttons.Single(b => b.IsDefault).Text);
-        Assert.StartsWith("■ Das Update hat bei 3 PCs nicht geklappt. Der Alarm funktioniert auf allen PCs", d.Warning);
+        Assert.StartsWith("Das Update hat bei 3 PCs nicht geklappt. Der Alarm funktioniert auf allen PCs", d.Warning);
         Assert.Contains(d.Paragraphs, p => p.StartsWith("Von selbst angehalten am ", StringComparison.Ordinal));
     }
 

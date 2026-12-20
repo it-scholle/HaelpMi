@@ -28,7 +28,7 @@ nächsten Größe. Bei Unschärfe in Taskleiste oder Startmenü aus der SVG erg�
 
 ## Icons (Lucide)
 
-Quelle: `lucide-static` v0.460.0, Lizenz ISC (`icons/lucide/LICENSE`). Die SVGs liegen unverändert
+Quelle: `lucide-static` v0.460.0, Lizenz ISC (`icons/lucide/LICENSE`). Die neun Icons des Reiters Updates (bell, circle, circle-alert, circle-check, circle-dashed, hourglass, info, play, square) wurden am 2026-12-20 gegen die offiziellen Dateien `icons/*.svg` im Tag 0.460.0 des Repos lucide-icons/lucide abgeglichen (Pfad für Pfad). Die SVGs liegen unverändert
 in `icons/lucide/`; die Pfade sind als `Geometry`-Ressourcen `Icon.*` in `xaml/Design.xaml`
 übernommen (24er-Raster, absolute Koordinaten, Kreise und Rechtecke als Pfade). Darstellung immer
 über den Style `LucideIconStyle` (Linienstärke 2 im 24er-Raster, runde Enden, Farbe = Foreground):
@@ -55,11 +55,11 @@ Icons sind Dekoration. Ein Button, der nur ein Icon zeigt, braucht `AutomationPr
 | `icons/lucide/dices.svg` | `Icon.Dices` | zufällig erzeugen | derzeit nicht verwendet | zwei Rahmen mit Punkten | „Passwort generieren“ |
 | `icons/lucide/circle-help.svg` | `Icon.CircleHelp` | kurze Erklärung zu einer Spalte öffnen | Geräteliste, Spalte „Verifiziert“ (Stil `HilfeKnopfStyle`) | eckiger Standard-Knopf mit „?“ | „Was bedeutet „Verifiziert“?“ |
 | `icons/lucide/copy.svg` | `Icon.Copy` | in die Zwischenablage kopieren | Install-Creator, „Passwort kopieren“ | zwei Rahmen | „Passwort kopieren“ |
-| `icons/lucide/circle-check.svg` | `Icon.CircleCheck` | PC ist aktuell | Reiter Updates, Spalte „Zustand“ | Zeichen ✔ | „aktuell“ (Text daneben) |
+| `icons/lucide/circle-check.svg` | `Icon.CircleCheck` | PC ist aktuell; Meldung erfolgreich; Gerät verifiziert | Reiter Updates (Spalte „Zustand“, Meldungszeile), Geräteliste Spalte „Verifiziert“ | Zeichen ✔ | „aktuell“ (Text daneben) |
 | `icons/lucide/hourglass.svg` | `Icon.Hourglass` | PC ist an der Reihe, noch nicht dran | Reiter Updates, Spalte „Zustand“ | Zeichen ⏳ | „ausstehend“ (Text daneben) |
 | `icons/lucide/play.svg` | `Icon.Play` | Update läuft auf dem PC | Reiter Updates, Spalte „Zustand“ | Zeichen ▶ | „wird installiert“ (Text daneben) |
 | `icons/lucide/bell.svg` | `Icon.Bell` | Alarm läuft, Update später | Reiter Updates, Spalte „Zustand“ | Emoji 🔔 | „Alarm läuft“ (Text daneben) |
-| `icons/lucide/circle-alert.svg` | `Icon.CircleAlert` | Fehler | Reiter Updates, Spalte „Zustand“ | Zeichen ! | „Fehler“ (Text daneben) |
+| `icons/lucide/circle-alert.svg` | `Icon.CircleAlert` | Fehler; Gerät noch nicht verifiziert | Reiter Updates (Spalte „Zustand“, Meldungszeile), Geräteliste Spalte „Verifiziert“ | Zeichen ! | „Fehler“ (Text daneben) |
 | `icons/lucide/circle-dashed.svg` | `Icon.CircleDashed` | Bericht des PCs steht noch aus | Reiter Updates, Spalte „Zustand“ | Zeichen ◔ | „wird geprüft“ (Text daneben) |
 | `icons/lucide/square.svg` | `Icon.Square` | Verteilung angehalten | Reiter Updates, Spalte „Zustand“ und Banner | Zeichen ■ | „angehalten“ (Text daneben) |
 | `icons/lucide/circle.svg` | `Icon.Circle` | PC noch nicht verifiziert | Reiter Updates, Spalte „Zustand“ | Zeichen ◌ | „nicht verifiziert“ (Text daneben) |
