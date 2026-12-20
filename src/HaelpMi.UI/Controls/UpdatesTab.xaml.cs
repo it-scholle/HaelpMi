@@ -1,7 +1,9 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using HaelpMi.Core.Diagnostics;
+using HaelpMi.Core.Storage;
 using HaelpMi.Core.UpdateArea;
 using HaelpMi.UI.Helpers;
 using HaelpMi.UI.Windows;
@@ -40,9 +42,6 @@ public partial class UpdatesTab : UserControl
         InitializeComponent();
         TaskTitleText.Text = UpdateTexts.Get("Overview.TaskTitle");
         PcsTitleText.Text = UpdateTexts.Get("Overview.PcsTitle");
-        RefreshButton.Content = "⟳";
-        AutomationProperties.SetName(RefreshButton, UpdateTexts.Get("Overview.Refresh"));
-        RefreshButton.ToolTip = UpdateTexts.Get("Overview.Refresh");
         TrustListButton.Content = UpdateTexts.Get("Btn.ImportTrustList");
         AutomationProperties.SetName(TrustListButton, UpdateTexts.Get("Btn.ImportTrustList"));
         AutomationProperties.SetName(TaskText, UpdateTexts.Get("Overview.TaskTitle"));
@@ -53,6 +52,40 @@ public partial class UpdatesTab : UserControl
         ColState.Header = UpdateTexts.Get("Overview.ColState");
         AutomationProperties.SetName(BusyBar, UpdateTexts.Get("Overview.Loading"));
         TrustListButton.Visibility = Visibility.Collapsed;
+        Unloaded += (_, _) => StopReportsWatcher();
+    }
+
+    // Berichte der Geräte landen im Agent in dieser Datei; der Reiter holt den Stand daraufhin selbst neu (kein Knopf, kein Netz).
+    private FileChangeWatcher? _reportsWatcher;
+
+    /// <summary>Ordner und Datei der signierten Berichte im Agent (siehe UpdateDistributionHost).</summary>
+    internal static string ReportsFilePath => Path.Combine(AppPaths.RootFolder, "update", "reports.json");
+
+    private void StartReportsWatcher()
+    {
+        if (_reportsWatcher is not null || !Directory.Exists(Path.GetDirectoryName(ReportsFilePath)))
+        {
+            return;
+        }
+
+        _reportsWatcher = new FileChangeWatcher(ReportsFilePath);
+        _reportsWatcher.Changed += async (_, _) =>
+        {
+            try
+            {
+                await ReloadAsync();
+            }
+            catch (Exception ex)
+            {
+                ActionErrorHandler.Show(_owner, "Updates.Berichte", ex);
+            }
+        };
+    }
+
+    private void StopReportsWatcher()
+    {
+        _reportsWatcher?.Dispose();
+        _reportsWatcher = null;
     }
 
     /// <summary>Gibt dem Reiter den Weg zum Agent; einmal beim Aufbau des Dashboards.</summary>
@@ -87,6 +120,7 @@ public partial class UpdatesTab : UserControl
             return;
         }
 
+        StartReportsWatcher();
         if (_lastSnapshot is { } last)
         {
             Apply(last, stale: false);
@@ -532,18 +566,6 @@ public partial class UpdatesTab : UserControl
         catch (Exception ex)
         {
             ActionErrorHandler.Show(_owner, "Updates.Sicherheitsliste", ex);
-        }
-    }
-
-    private async void RefreshButton_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            await RefreshWithSearchAsync();
-        }
-        catch (Exception ex)
-        {
-            ActionErrorHandler.Show(_owner, "Updates.Aktualisieren", ex);
         }
     }
 

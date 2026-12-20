@@ -89,6 +89,7 @@ Stand: 2026-12-10
   10.11.2026 beendet), #154.
 - Struktur an die MasterAgents-Vorlage angeglichen (v0.47.4, #151); die Ausnahmen von Teil A
   sind vom Repo-Owner am 2026-11-18 entschieden (`AGENTS.md` Teil B).
+- Reiter „Updates“ (#452): kein Aktualisieren-Knopf mehr; der Reiter holt den Stand selbst neu, wenn `devices.json` (Dashboard-Watcher) oder `update\reports.json` (Watcher im Reiter) sich ändert. Keine neue Netzwerkmeldung. Offen (Entscheidung Hannes): „Update beginnt“ als Meldung des Geräts; die Version aus der unsignierten Announce hat weiter Vorrang vor dem signierten Bericht (`UpdateAreaService`, Zeile ~607), siehe PR.
 
 ## Offene Annahmen
 - **Platzhaltertexte Reiter Updates (#437), Freigabe durch Hannes vor dem Merge:** „Version {0} ausrollen:“ (Aufgabenzeile, von Hannes), Knöpfe „Aktualisieren“ und „Alle aktualisieren“ (von Hannes; „Update starten“ aus dem Ticket entfällt, weil es dem Wunsch „Aktualisieren“ widerspricht), Rückmeldungen „Fertig: alle PCs auf Version {0}.“, „Fertig: dieser PC auf Version {0}.“, „Update fehlgeschlagen. Lösung in der Liste.“, „Liste neu laden“ (Tooltip), Zustände „▶ läuft“ und „⏳ Wartet, bis die PCs davor fertig sind“ (Wartegrund hängt an #445: fällt der Nutzerdialog weg, bleibt es die Staffelung), „Nur am Admin-PC möglich.“, „Update läuft.“, „Stand wird abgeglichen …“, „Update-Dateien einlesen:“.

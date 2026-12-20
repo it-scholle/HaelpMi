@@ -36,7 +36,6 @@
 
             <DockPanel Margin="0,12,0,6" LastChildFill="False">
                 <Button x:Name="TrustListButton" DockPanel.Dock="Right" Padding="10,4" Margin="8,0,0,0" Click="TrustListButton_Click" />
-                <Button x:Name="RefreshButton" DockPanel.Dock="Right" Padding="8,4" Click="RefreshButton_Click" />
                 <TextBlock x:Name="PcsTitleText" DockPanel.Dock="Left" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
                 <TextBlock x:Name="UpdatedAtText" DockPanel.Dock="Left" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
             </DockPanel>

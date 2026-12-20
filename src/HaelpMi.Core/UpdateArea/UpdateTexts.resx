@@ -70,7 +70,6 @@
   <data name="Overview.AutoHaltedBanner" xml:space="preserve"><value>■ Die Verteilung wurde von selbst angehalten.</value></data>
   <data name="Overview.SyncingAdmin" xml:space="preserve"><value>Dieser PC gleicht gerade seinen Stand ab. Der Alarm funktioniert unverändert. Schalten Sie einen weiteren Admin-PC ein.</value></data>
   <data name="Overview.Loading" xml:space="preserve"><value>Wird geladen …</value></data>
-  <data name="Overview.Refresh" xml:space="preserve"><value>Liste neu laden</value></data>
   <data name="Feedback.Done" xml:space="preserve"><value>Fertig: alle PCs auf Version {0}.</value></data>
   <data name="Feedback.DoneThisPc" xml:space="preserve"><value>Fertig: dieser PC auf Version {0}.</value></data>
   <data name="Feedback.Failed" xml:space="preserve"><value>Update fehlgeschlagen. Lösung in der Liste.</value></data>
