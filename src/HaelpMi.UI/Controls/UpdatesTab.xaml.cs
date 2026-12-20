@@ -379,7 +379,7 @@ public partial class UpdatesTab : UserControl
     private void UpdateWatch(UpdateAreaSnapshot snapshot)
     {
         var active = IsVisible && (snapshot.OwnUpdateRunning || snapshot.Task == UpdateTask.Running
-            || (snapshot.Release is { AllDevices: true, Stopped: false } && snapshot.Rows.Any(r => r.State is PcState.Pending or PcState.Running)));
+            || (snapshot.Release is { AllDevices: true, Stopped: false } && snapshot.Rows.Any(r => r.State is PcState.Pending or PcState.Running or PcState.AwaitingReport)));
         if (!active)
         {
             _watch?.Stop();

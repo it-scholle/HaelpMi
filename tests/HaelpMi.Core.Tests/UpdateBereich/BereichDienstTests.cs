@@ -377,12 +377,12 @@ public sealed class BereichDienstTests : IDisposable
 
         PcState StateOf(DeviceView pc) => s.Rows.Single(r => r.DeviceId == pc.Id).State;
         Assert.Equal(PcState.Pending, StateOf(pending));
-        Assert.Equal(PcState.Current, StateOf(current));
+        Assert.Equal(PcState.AwaitingReport, StateOf(current));
         Assert.Equal(PcState.Offline, StateOf(off));
         Assert.Equal(PcState.NotConfirmed, StateOf(unconfirmed));
         Assert.True(s.Rows[0].IsThisPc);
         Assert.Equal(5, s.TotalPcs);
-        Assert.Equal(2, s.UpToDatePcs);
+        Assert.Equal(1, s.UpToDatePcs);
     }
 
     [Fact]

@@ -148,6 +148,36 @@ public sealed class MeldungenTests : IDisposable
     }
 
     [Fact]
+    public void AnnounceMitZielversionOhneBericht_IstNichtAktuell()
+    {
+        var id = Guid.NewGuid();
+        var approval = ApprovalFor("1.0.1");
+
+        var rows = UpdateOverview.Build(approval, [new DeviceView(id, "PC-1", "Büro 1", "1.0.1", true, true)], []);
+
+        Assert.Equal(DeviceUpdateState.AwaitingReport, rows[0].State);
+    }
+
+    [Fact]
+    public void FehlerberichtGewinntGegenAnnounceMitZielversion()
+    {
+        var id = Guid.NewGuid();
+        var reports = new[] { new CountedReport(new UpdateReport(id, "1.0.1", false, "SelbsttestFehlgeschlagen", 1, 1, 1), true) };
+
+        var rows = UpdateOverview.Build(ApprovalFor("1.0.1"), [new DeviceView(id, "PC-1", "Büro 1", "1.0.1", true, true)], reports);
+
+        Assert.Equal(DeviceUpdateState.Failed, rows[0].State);
+    }
+
+    [Fact]
+    public void EigenerPcMitInstallierterZielversion_IstAktuellOhneBericht()
+    {
+        var rows = UpdateOverview.Build(ApprovalFor("1.0.1"), [new DeviceView(Guid.NewGuid(), "PC", "R", "1.0.1", true, true, VersionTrusted: true)], []);
+
+        Assert.Equal(DeviceUpdateState.Current, rows[0].State);
+    }
+
+    [Fact]
     public void UebersichtOhneFreigabeFuerAlle_ZeigtKeinenUpdateStand()
     {
         var rows = UpdateOverview.Build(null, [new DeviceView(Guid.NewGuid(), "PC", "R", "0.48.28", true, true)], []);
