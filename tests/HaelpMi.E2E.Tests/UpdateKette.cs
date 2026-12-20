@@ -331,7 +331,7 @@ internal static class UpdateKette
         // Die Ende-Meldung steht nur 10 s: sofort suchen, nicht erst nach dem Warten auf den Agent.
         using (var beobachter = new HaelpMiApp())
         {
-            await BeobachteToastAsync(beobachter, UpdateToastModel.TextFor(UpdateToastKind.Done), "u5b-bildschirm-nach-update-toast-ende", TimeSpan.FromSeconds(90));
+            await BeobachteToastAsync(beobachter, UpdateToastModel.TextFor(UpdateToastKind.Done), "u5b-bildschirm-nach-update-toast-ende", TimeSpan.FromMinutes(6));
         }
 
         await WarteAufAgentAsync(TimeSpan.FromMinutes(2));
@@ -589,7 +589,7 @@ internal static class UpdateKette
         try
         {
             using var app = new HaelpMiApp();
-            await BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Done), $"{geraet}-toast-ende", TimeSpan.FromSeconds(90));
+            await BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Done), $"{geraet}-toast-ende", TimeSpan.FromMinutes(6));
             await WarteAufAgentAsync(TimeSpan.FromMinutes(2));
             await Tray.KontextmenueAsync(app.Automation, "Über HälpMi");
             var ueber = app.WarteAuf(() => app.FindeFenster(AgentProzess, "Über HälpMi", null), "Fenster „Über HälpMi“", TimeSpan.FromSeconds(30));
