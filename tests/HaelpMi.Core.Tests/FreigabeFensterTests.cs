@@ -77,7 +77,7 @@ public sealed class FreigabeFensterTests
     [Fact]
     public void UeberFenster_ZeigtGeraetenameVersionUndKundennummer_KeineCodes() => StaThread.Run(() =>
     {
-        var fenster = new AboutWindow(new DeploymentInfo { CustomerNumber = 42, LicensePublicKeyHex = "", Role = Role.User });
+        var fenster = new AboutWindow(new DeploymentInfo { CustomerNumber = 42, CustomerGroupId = Guid.NewGuid(), LicensePublicKeyHex = "", Role = Role.User });
 
         Assert.Equal(Environment.MachineName, Finde<TextBlock>(fenster, "DeviceNameText").Text);
         Assert.StartsWith("Version ", Finde<TextBlock>(fenster, "VersionText").Text);
