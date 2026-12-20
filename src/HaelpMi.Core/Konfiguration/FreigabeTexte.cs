@@ -36,7 +36,7 @@ public static class FreigabeTexte
 
     /// <summary>Kleine Erklärung zur Spalte (fokussierbarer Hinweis); ersetzt die frühere Sorgfalt-Erklärung im Fenster. ANNAHME: Wortlaut Platzhalter.</summary>
     public const string SpalteVerifiziertErklaerung =
-        "Verifiziert heißt: Sie haben diesen PC mit den Codes an seinem Bildschirm abgeglichen. Der Alarm funktioniert auch auf PCs, die noch nicht verifiziert sind. " + Sorgfalt;
+        "Verifiziert: PC mit den Codes am Bildschirm abgeglichen. Der Alarm funktioniert auch ohne Verifizierung.";
 
     public const string GeraetVerifizieren = "Gerät verifizieren";
 

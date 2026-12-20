@@ -466,21 +466,24 @@
                         </Border>
                     </StackPanel>
 
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
                         <StackPanel>
                         <!-- Kopfzeile nur für die Spalte „Verifiziert“; die Erklärung ist per Tastatur erreichbar (Knopf mit Popup), nicht nur per Maus. -->
                         <Grid Margin="4,0,0,4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="150" />
+                                <ColumnDefinition Width="*" MinWidth="160" />
+                                <ColumnDefinition Width="130" />
+                                <ColumnDefinition Width="Auto" MinWidth="200" />
                                 <ColumnDefinition Width="Auto" MinWidth="230" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="3" Orientation="Horizontal">
+                            <StackPanel Grid.Column="4" Orientation="Horizontal">
                                 <TextBlock x:Name="VerifiziertSpaltenkopf" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
-                                <ToggleButton x:Name="VerifiziertHilfeKnopf" Content="?" Width="24" Height="24" Padding="0" Margin="6,0,0,0" FontSize="11"
-                                              VerticalAlignment="Center" AutomationProperties.AutomationId="VerifiziertHilfeButton" />
-                                <Popup IsOpen="{Binding IsChecked, ElementName=VerifiziertHilfeKnopf, Mode=TwoWay}" PlacementTarget="{Binding ElementName=VerifiziertHilfeKnopf}"
+                                <Button x:Name="VerifiziertHilfeKnopf" Style="{StaticResource HilfeKnopfStyle}" Margin="6,0,0,0" VerticalAlignment="Center"
+                                        Click="VerifiziertHilfeKnopf_Click" AutomationProperties.AutomationId="VerifiziertHilfeButton">
+                                    <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.CircleHelp}" Width="14" Height="14" Foreground="{StaticResource TextSecondaryBrush}" />
+                                </Button>
+                                <Popup x:Name="VerifiziertHilfePopup" PlacementTarget="{Binding ElementName=VerifiziertHilfeKnopf}"
                                        StaysOpen="False" Placement="Bottom">
                                     <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" MaxWidth="320">
                                         <TextBlock x:Name="VerifiziertHilfeText" TextWrapping="Wrap" />
@@ -503,11 +506,11 @@
                                                  Größenänderung dagegen einfach im ohnehin flexiblen Platz. -->
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="150" />
+                                                <ColumnDefinition Width="*" MinWidth="160" />
+                                                <ColumnDefinition Width="130" />
                                                 <ColumnDefinition Width="Auto" MinWidth="200" />
                                                 <ColumnDefinition Width="Auto" MinWidth="230" />
-                                                <ColumnDefinition Width="140" />
+                                                <ColumnDefinition Width="120" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
 
@@ -517,8 +520,14 @@
                                                           AutomationProperties.AutomationId="{Binding DeviceId, StringFormat='DeviceActiveToggle_{0}'}"
                                                           AutomationProperties.Name="{Binding ComputerName}" />
 
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding ComputerName}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            <Grid Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                                              <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                              </Grid.ColumnDefinitions>
+                                              <TextBlock Text="{Binding ComputerName}" ToolTip="{Binding ComputerName}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                         TextTrimming="CharacterEllipsis" />
+                                              <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                                 <Border Background="{StaticResource AlarmBrush}" CornerRadius="3" Padding="4,1" Margin="6,0,0,0" VerticalAlignment="Center"
                                                         Visibility="{Binding IsNew, Converter={x:Static conv:BoolToVisibilityConverter.Instance}}">
                                                     <TextBlock Text="NEU" Foreground="White" FontSize="9" FontWeight="Bold" />
@@ -540,10 +549,11 @@
                                                     <TextBlock Text="DEINSTALLIERT" Foreground="White" FontSize="9" FontWeight="Bold" />
                                                 </Border>
                                             </StackPanel>
+                                            </Grid>
 
-                                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding RoomDisplay}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
-                                                <TextBlock Text="{Binding User}" FontSize="11" />
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                <TextBlock Text="{Binding RoomDisplay}" ToolTip="{Binding RoomDisplay}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding User}" ToolTip="{Binding User}" FontSize="11" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
 
                                             <!-- Spalte „Verifiziert“ (Mockup Abschnitt 2): Symbol UND Text, Screenreader-Name für das Symbol; nie nur Farbe. -->

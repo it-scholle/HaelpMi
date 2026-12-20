@@ -262,6 +262,14 @@ internal static class UpdateKette
             seite.WaehleTabPerId("DevicesTabItem");
             await Task.Delay(TimeSpan.FromSeconds(2));
             Bildschirmfotos.Fenster(seite.Fenster, "u6-geraete-lizenz-version-aktualisieren");
+            // Geräteliste mit langem Rechnernamen: Name gekürzt, keine Überlappung mit Raum und Benutzer; danach die Erklärung zur Spalte „Verifiziert“.
+            if (seite.Fenster.FindFirstDescendant(c => c.ByAutomationId("VerifiziertHilfeButton")) is { } hilfe)
+            {
+                hilfe.AsButton().Invoke();
+                await Task.Delay(TimeSpan.FromMilliseconds(500));
+                Bildschirmfotos.Fenster(seite.Fenster, "u6c-verifiziert-hilfe-und-geraeteliste");
+                hilfe.AsButton().Invoke();
+            }
             // Das Lizenz-Banner erscheint nur bei einem Lizenzproblem; ohne Banner entsteht kein Foto (u6 zeigt den Reiter).
             if (seite.Fenster.FindFirstDescendant(c => c.ByAutomationId("ImportLicenseButton")) is { IsOffscreen: false })
             {

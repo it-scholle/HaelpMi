@@ -220,4 +220,11 @@ public sealed class FreigabeFensterTests
         dialog.ListeVollstaendigGesehen = true;
         Assert.True(dialog.ZulassenErlaubt);
     });
+
+    [Fact]
+    public void VerifiziertErklaerung_hat_zwei_Saetze()
+    {
+        var saetze = FreigabeTexte.SpalteVerifiziertErklaerung.Split(". ", StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(2, saetze.Length);
+    }
 }

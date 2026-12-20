@@ -90,6 +90,7 @@
          Die Linienfarbe folgt Foreground (in Buttons also deren Schriftfarbe). -->
     <Geometry x:Key="Icon.Check">M 20,6 L 9,17 L 4,12</Geometry>
     <Geometry x:Key="Icon.ChevronDown">M 6,9 L 12,15 L 18,9</Geometry>
+    <Geometry x:Key="Icon.CircleHelp">M 22,12 A 10,10 0 1 1 2,12 A 10,10 0 1 1 22,12 Z M 9.09,9 A 3,3 0 0 1 14.91,10 C 14.91,12 11.91,13 11.91,13 M 12,17 L 12.01,17</Geometry>
     <Geometry x:Key="Icon.Copy">M 10,8 L 20,8 A 2,2 0 0 1 22,10 L 22,20 A 2,2 0 0 1 20,22 L 10,22 A 2,2 0 0 1 8,20 L 8,10 A 2,2 0 0 1 10,8 Z M 4,16 C 2.9,16 2,15.1 2,14 L 2,4 C 2,2.9 2.9,2 4,2 L 14,2 C 15.1,2 16,2.9 16,4</Geometry>
     <Geometry x:Key="Icon.Dices">M 4,10 L 12,10 A 2,2 0 0 1 14,12 L 14,20 A 2,2 0 0 1 12,22 L 4,22 A 2,2 0 0 1 2,20 L 2,12 A 2,2 0 0 1 4,10 Z M 17.92,14 L 21.42,10.5 A 2.24,2.24 0 0 0 21.42,7.5 L 16.42,2.58 A 2.24,2.24 0 0 0 13.42,2.58 L 10,6 M 6,18 L 6.01,18 M 10,14 L 10.01,14 M 15,6 L 15.01,6 M 18,9 L 18.01,9</Geometry>
     <Geometry x:Key="Icon.Eye">M 2.062,12.348 A 1,1 0 0 1 2.062,11.652 A 10.75,10.75 0 0 1 21.938,11.652 A 1,1 0 0 1 21.938,12.348 A 10.75,10.75 0 0 1 2.062,12.348 M 9,12 A 3,3 0 1 0 15,12 A 3,3 0 1 0 9,12 Z</Geometry>

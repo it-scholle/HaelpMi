@@ -58,6 +58,9 @@ public partial class AdminDashboardWindow
             knopf, knopf.Length > 0);
     }
 
+    private void VerifiziertHilfeKnopf_Click(object sender, RoutedEventArgs e) =>
+        VerifiziertHilfePopup.IsOpen = !VerifiziertHilfePopup.IsOpen;
+
     private void SetzeVerifiziertKopf()
     {
         VerifiziertSpaltenkopf.Text = FreigabeTexte.SpalteVerifiziert;
