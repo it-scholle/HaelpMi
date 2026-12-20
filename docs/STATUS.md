@@ -90,7 +90,33 @@ Stand: 2026-12-10
   10.11.2026 beendet), #154.
 - Struktur an die MasterAgents-Vorlage angeglichen (v0.47.4, #151); die Ausnahmen von Teil A
   sind vom Repo-Owner am 2026-11-18 entschieden (`AGENTS.md` Teil B).
-- Reiter „Updates“ (#452): kein Aktualisieren-Knopf mehr; der Reiter holt den Stand selbst neu, wenn `devices.json` (Dashboard-Watcher) oder `update\reports.json` (Watcher im Reiter) sich ändert. Keine neue Netzwerkmeldung. „aktuell“ gilt nur mit signiertem Erfolgsbericht (oder für den eigenen PC mit der lokal installierten Version); die unsignierte Announce-Version zeigt nur die Versionsnummer, der Zustand ist dann „Bestätigung steht aus“ (Platzhaltertext, Wortlaut offen). Der Zustand endet mit dem Bericht (Fehlerbericht → „fehlgeschlagen“); der Bericht wird bis zur Zustellung an einen Admin-PC wiederholt. „Update beginnt“ als Meldung des Geräts: eigenes Ticket.
+- Reiter „Updates“ (#452): kein Aktualisieren-Knopf mehr; der Reiter holt den Stand selbst neu, wenn `devices.json` (Dashboard-Watcher) oder `update\reports.json` (Watcher im Reiter) sich ändert. Keine neue Netzwerkmeldung. „aktuell“ gilt nur mit signiertem Erfolgsbericht (oder für den eigenen PC mit der lokal installierten Version); die unsignierte Announce-Version zeigt nur die Versionsnummer, der Zustand ist dann „wird geprüft“ (Platzhaltertext, siehe „Texte zur Freigabe 1.0.6“). Der Zustand endet mit dem Bericht (Fehlerbericht → „fehlgeschlagen“); der Bericht wird bis zur Zustellung an einen Admin-PC wiederholt. „Update beginnt“ als Meldung des Geräts: eigenes Ticket.
+
+## Texte zur Freigabe 1.0.6
+Alle neuen Platzhaltertexte dieses Stands (Handtest 1.0.6-d) in einer Liste; Wortlaut bis zur Abnahme durch Hannes vorläufig. Zustände, die zusammenpassen: ausstehend, wartet auf Erreichbarkeit, wird installiert, Fehler, aktuell, wird geprüft (plus angehalten, Alarm läuft, nicht verifiziert). „Warte auf Bestätigung“ und „Bestätigung steht aus“ gibt es nicht mehr.
+
+| Text | Ort | Wofür |
+|---|---|---|
+| Version {0} ausrollen: | Reiter Updates, Aufgabenzeile | Aufgabe nennen |
+| Aktualisieren / Alle aktualisieren (blau, Primärknopf) | Reiter Updates | Update für einen PC bzw. alle starten |
+| Fertig: alle PCs auf Version {0}. / Fertig: dieser PC auf Version {0}. | Reiter Updates, Rückmeldung | Abschluss melden |
+| Update läuft. / Stand wird abgeglichen … / Nur am Admin-PC möglich. | Reiter Updates, Rückmeldung | Zwischenzustand, Rolle |
+| Update fehlgeschlagen. Lösung in der Liste. / Liste neu laden | Reiter Updates, Rückmeldung, Tooltip | Fehlerhinweis |
+| ✔ aktuell | Zustandsspalte | PC hat das Update (signierter Bericht) |
+| ⏳ ausstehend: erreichbar, kommt als Nächster an die Reihe | Zustandsspalte | PC wartet auf seine Runde |
+| ⏻ wartet auf Erreichbarkeit: PC aus oder nicht im Netz | Zustandsspalte | PC offline |
+| ▶ wird installiert | Zustandsspalte | Update läuft auf dem PC |
+| ! Fehler: Update fehlgeschlagen | Zustandsspalte | Installation klappte nicht |
+| ◔ wird geprüft | Zustandsspalte | PC nennt neue Version, signierte Meldung fehlt noch (#452) |
+| Erklärsätze zu den Zuständen (State.*Name, State.*Help, u. a. „wird geprüft: Der PC nennt die neue Version, seine signierte Meldung ist noch nicht da.“) | Tooltip/Hilfe der Zustandsspalte | Zustand erklären |
+| v 1.0.3 | Versionsspalte | Version mit „v“ |
+| Update-Datei (Endung .exe oder .manifest): und Erklärsatz „Wählen Sie eine der beiden Dateien aus; die zweite wird im selben Ordner selbst gefunden:“ | Fenster Update einlesen | eine Datei genügt (#458) |
+| Die zweite Datei „{0}“ fehlt im selben Ordner. … | Fenster Update einlesen, Fehler | Schwesterdatei fehlt |
+| Zusätzlich nötig: Zwischen-Update {0}. Wählen Sie eine seiner beiden Dateien: | Fenster Update einlesen | Zwischen-Update |
+| Neue Version wird eingespielt / Aktualisiert / Update nicht möglich. HälpMi läuft wie bisher. | Meldung unten rechts | stilles Update (#445) |
+| GERÄTENAME | Fenster Über HälpMi | Gerätename anzeigen (#451); Tray-Eintrag „Info“ entfällt |
+| Hinweis über der Geräteliste, Fußtext Geräte/Lizenz, Fußtext Config-Sync | Reiter Geräte / Lizenz, Fußzeilen | gekürzte Hinweise (#437) |
+| Erklärtext Hilfeknopf „Verifiziert“ (zwei Sätze) | Reiter Geräte / Lizenz | Verifizierung erklären |
 
 ## Offene Annahmen
 - **Platzhaltertexte Reiter Updates (#437), Freigabe durch Hannes vor dem Merge:** „Version {0} ausrollen:“ (Aufgabenzeile, von Hannes), Knöpfe „Aktualisieren“ und „Alle aktualisieren“ (von Hannes; „Update starten“ aus dem Ticket entfällt, weil es dem Wunsch „Aktualisieren“ widerspricht), Rückmeldungen „Fertig: alle PCs auf Version {0}.“, „Fertig: dieser PC auf Version {0}.“, „Update fehlgeschlagen. Lösung in der Liste.“, „Liste neu laden“ (Tooltip), Zustände nach tatsächlichem Status (Symbol, Wort, kurzer Grund): „✔ aktuell“, „▶ wird installiert“, „⏳ ausstehend: erreichbar, kommt als Nächster an die Reihe“, „⏻ wartet auf Erreichbarkeit: PC aus oder nicht im Netz“, „! Fehler: Update fehlgeschlagen“; Version als „v 1.0.3“; „Wartet auf Bestätigung“ entfällt als eigener Text (nur noch alte Geräte 1.0.0 bis 1.0.2, #445), „Nur am Admin-PC möglich.“, „Update läuft.“, „Stand wird abgeglichen …“, „Update-Dateien einlesen:“.
