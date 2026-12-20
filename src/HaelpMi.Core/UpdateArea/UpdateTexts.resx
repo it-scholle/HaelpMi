@@ -90,8 +90,8 @@
   <data name="State.AlarmRunning" xml:space="preserve"><value>🔔 Alarm läuft, später</value></data>
   <data name="State.Failed" xml:space="preserve"><value>! Fehler: Update fehlgeschlagen</value></data>
   <data name="State.AwaitingReport" xml:space="preserve"><value>◔ wird geprüft</value></data>
-  <data name="State.AwaitingReportName" xml:space="preserve"><value>wird geprüft: Der PC nennt die neue Version, seine signierte Meldung ist noch nicht da.</value></data>
-  <data name="State.AwaitingReportHelp" xml:space="preserve"><value>Der PC nennt die neue Version, aber seine signierte Erfolgsmeldung ist noch nicht angekommen. Sie kommt von selbst, sobald der PC und ein Admin-PC erreichbar sind. Hier ist nichts zu tun.</value></data>
+  <data name="State.AwaitingReportName" xml:space="preserve"><value>wird geprüft: Der PC nennt die neue Version, seine Erfolgsmeldung ist noch nicht da.</value></data>
+  <data name="State.AwaitingReportHelp" xml:space="preserve"><value>Der PC nennt die neue Version, aber seine Erfolgsmeldung ist noch nicht angekommen. Sie kommt von selbst, sobald der PC und ein Admin-PC erreichbar sind. Hier ist nichts zu tun.</value></data>
   <data name="State.Halted" xml:space="preserve"><value>■ angehalten</value></data>
   <data name="State.NotConfirmed" xml:space="preserve"><value>◌ nicht verifiziert</value></data>
   <data name="State.CurrentName" xml:space="preserve"><value>aktuell: Der PC hat das freigegebene Update.</value></data>
