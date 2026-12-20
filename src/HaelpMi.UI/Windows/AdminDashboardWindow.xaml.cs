@@ -1784,6 +1784,11 @@ public partial class AdminDashboardWindow : Window
             return;
         }
 
+        // Der Hinweis zum Speichern gilt für Profile und Gruppen; im Reiter Updates stört er.
+        ConfigSyncFooter.Visibility = ReferenceEquals(MainTabControl.SelectedItem, UpdatesTabItem)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+
         if (ReferenceEquals(MainTabControl.SelectedItem, AenderungenTabItem))
         {
             RefreshAenderungen();

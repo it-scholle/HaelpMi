@@ -285,14 +285,14 @@ public partial class UpdatesTab : UserControl
         }
     }
 
-    /// <summary>Ein Schritt ohne Rückfrage: Knopf, dann die Meldung „Update gestartet“ oder der Fehler mit Lösungsweg.</summary>
+    /// <summary>Ein Schritt ohne Rückfrage: Knopf, dann die Zeile „Update läuft.“ (keine zweite Meldung) oder der Fehler mit Lösungsweg.</summary>
     private async Task StartDirectAsync(UpdateAreaAction action)
     {
         var reply = await _send!(new UpdateAreaRequest(action));
         if (reply is { Ok: true })
         {
             _expectDone = true;
-            ShowFeedback(UpdateTexts.Get("Feedback.Started"));
+            FeedbackText.Visibility = Visibility.Collapsed;
         }
         else
         {

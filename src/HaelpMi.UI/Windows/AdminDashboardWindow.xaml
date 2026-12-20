@@ -633,7 +633,7 @@
 
         <DockPanel Grid.Row="3" Margin="0,8,0,0">
             <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Style="{StaticResource VersionWatermarkStyle}" Margin="8,0,0,0" />
-            <TextBlock Foreground="Gray" FontSize="11" TextWrapping="Wrap"
+            <TextBlock x:Name="ConfigSyncFooter" Foreground="Gray" FontSize="11" TextWrapping="Wrap"
                        Text="Änderungen werden sofort beim Verlassen eines Feldes gespeichert und an alle Geräte verteilt (Config-Sync, kein Speichern-Button). Auswahl einer Gruppe/eines Profils reserviert es exklusiv zur Bearbeitung." />
         </DockPanel>
     </Grid>
