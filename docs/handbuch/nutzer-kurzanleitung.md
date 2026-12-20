@@ -68,8 +68,7 @@ Kommt nichts an, zeigt HälpMi eine Meldung mit dem Grund. Dann wenden Sie sich 
 
 Das Menü des HälpMi-Symbols (Rechtsklick) hat weitere Punkte. Für den Alltag brauchen Sie sie nicht:
 
-- **„Über HälpMi“:** zeigt die Version.
-- **„Info“:** zeigt Rechnername und Version.
+- **„Über HälpMi“:** zeigt Version, Gerätename und Kundennummer.
 - **„Gerät verifizieren“:** zeigt Prüfwörter (oder Emojis bzw. Zeichen) und die vollständige Prüfsumme für Ihren PC. Ihr Admin fragt danach, wenn er Ihren PC verifiziert. Sonst nicht nötig.
 - **„Dashboard öffnen“:** sehen nur Admins.
 
@@ -136,7 +135,7 @@ Diese Angaben dienen der Prüfung der Seite. Sie gehören nicht in die Fassung f
 | Selbsttest (Testalarm an sich selbst), Schwelle 1 | `HaelpMi.Agent/AlarmFlowCoordinator.SendSelfTestAsync`, `HaelpMi.Agent/App.xaml.cs` (`HandleSelfTestRequestAsync`), `ConfigWindow.xaml(.cs)` (`SelfTestButton`); Meldungen `HaelpMi.Core/Ipc/SelfTestFeedback.cs` |
 | Keine Stummschaltung nur für HälpMi | Im Code nicht vorhanden (Suche nach Stumm/Ruhe/Snooze: nur Lizenz-Erinnerung und Windows-Stummschaltung) |
 | Symbol, Rechtsklick-Menü, Doppelklick, „Dashboard öffnen“ nur Admin | `HaelpMi.Agent/App.xaml.cs` (`InitializeTrayIcon`, `DashboardAccessGuard`) |
-| „Über HälpMi“, „Info“, „Gerät verifizieren“ (Prüfwörter) | `HaelpMi.UI/Windows/AboutWindow.xaml`, `InfoWindow.xaml(.cs)`, `VerifizierenWindow.xaml(.cs)`; Zulassen: `docs/handbuch/admin-pcs-zulassen.md` |
+| „Über HälpMi“, „Gerät verifizieren“ (Prüfwörter) | `HaelpMi.UI/Windows/AboutWindow.xaml`, `VerifizierenWindow.xaml(.cs)`; Zulassen: `docs/handbuch/admin-pcs-zulassen.md` |
 | „Kein Empfänger eingestellt!“ + Hinweis | `SenderStatusTexts.NoRecipientsHeadline`, `NoRecipientsHint` |
 | „Wartung erforderlich“, Code H-00 | `SenderStatusTexts.MaintenanceHintTitle`, `MaintenanceHintText` |
 | „Keine gültige Lizenz“, „Lizenz ausgeschöpft“, „Gerät deaktiviert“ | `HaelpMi.Core/Licensing/LicenseBlockTexts.cs` |

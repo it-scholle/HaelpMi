@@ -255,7 +255,7 @@ public enum FreigabeZustand
     AdminGeraet,
 }
 
-/// <summary>Texte der Prüfanzeige (Umschalter „Wörter | Emojis | Zeichen“) und des Info-Fensters im Agent.</summary>
+/// <summary>Texte der Prüfanzeige (Umschalter „Wörter | Emojis | Zeichen“) im Agent.</summary>
 public static class PruefanzeigeTexte
 {
     public const string Umschalter = "Darstellung der Prüfwörter";
@@ -267,8 +267,6 @@ public static class PruefanzeigeTexte
     public const string Zeichen = "Zeichen";
 
     public const string Pruefwoerter = "Prüfwörter";
-
-    public const string InfoTitel = "Info zu diesem PC";
 
     public const string Version = "Version";
 

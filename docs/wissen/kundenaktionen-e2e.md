@@ -49,7 +49,7 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | S3 | Tray-Symbol Doppelklick: öffnet die Konfiguration | beide | T33 (A, B) | Kundenweg |
 | S4 | Tray-Menü „HälpMi konfigurieren“ | beide | T33 (A, B) | Kundenweg |
 | S5 | Tray-Menü „Dashboard öffnen“ (nur Admin; beim User fehlt der Eintrag) | beide | T33 (A, B) | Kundenweg |
-| S6 | Tray-Menü „Über HälpMi“: Info-Fenster mit Version, „Schließen“ | beide | T33 (A, B) | Kundenweg |
+| S6 | Tray-Menü „Über HälpMi“: Fenster mit Version, Gerätename, Kundennummer, „Schließen“ | beide | T33 (A, B) | Kundenweg |
 | S7 | Alarm per Tastenkürzel | beide | T5, T6, T7, T12 u. a. | Kundenweg |
 
 ## Alarmfenster und Sender-Banner

@@ -72,15 +72,16 @@ public sealed class FreigabeFensterTests
         Assert.Equal(Pruefdarstellung.Zeichen(Fp('a')), anzeige.AktuellerText);
     });
 
-    // --- Info-Fenster und Fenster „Gerät verifizieren“ im Agent ---
+    // --- Fenster „Über HälpMi“ und „Gerät verifizieren“ im Agent ---
 
     [Fact]
-    public void InfoFenster_ZeigtNurPcNameUndVersion_KeineCodes() => StaThread.Run(() =>
+    public void UeberFenster_ZeigtGeraetenameVersionUndKundennummer_KeineCodes() => StaThread.Run(() =>
     {
-        var fenster = new InfoWindow("PC-0815", "1.2.3");
+        var fenster = new AboutWindow(new DeploymentInfo { CustomerNumber = 42, LicensePublicKeyHex = "", Role = Role.User });
 
-        Assert.Equal("PC-0815", Finde<TextBlock>(fenster, "PcText").Text);
-        Assert.Equal("Version: 1.2.3", Finde<TextBlock>(fenster, "VersionText").Text);
+        Assert.Equal(Environment.MachineName, Finde<TextBlock>(fenster, "DeviceNameText").Text);
+        Assert.StartsWith("Version ", Finde<TextBlock>(fenster, "VersionText").Text);
+        Assert.Equal("42", Finde<TextBlock>(fenster, "CustomerNumberText").Text);
         Assert.Null(fenster.FindName("Anzeige"));
         Assert.Null(fenster.FindName("PruefnummerBox"));
     });

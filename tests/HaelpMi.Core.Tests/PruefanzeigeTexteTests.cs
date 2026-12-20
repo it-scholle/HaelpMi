@@ -4,7 +4,7 @@ using Xunit;
 
 namespace HaelpMi.Core.Tests;
 
-/// <summary>#321: Texte der Prüfanzeige und des Info-Fensters; der Screenreader liest Wörter und Namen, nie nur Symbole.</summary>
+/// <summary>#321: Texte der Prüfanzeige; der Screenreader liest Wörter und Namen, nie nur Symbole.</summary>
 public sealed class PruefanzeigeTexteTests
 {
     private static Fingerabdruck Fp()

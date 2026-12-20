@@ -15,6 +15,7 @@ public partial class AboutWindow : Window
     {
         InitializeComponent();
         VersionText.Text = $"Version {LiveIdentityFactory.CurrentProgramVersion}";
+        DeviceNameText.Text = Environment.MachineName;
         CustomerNumberText.Text = deployment.CustomerNumber.ToString();
     }
 

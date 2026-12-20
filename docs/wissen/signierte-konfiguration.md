@@ -124,7 +124,7 @@ Es ist Teil der signierten Konfiguration und nicht in der Form für 0.46.1 entha
 | PC zulassen, Gesperrten PC wieder zulassen | `ZulassenWindow` über `ZulassenDialog` und `WiederZulassenDialog` | Zulassen nur bei „Ja, sie stimmt überein.“; Fokus auf dem sicheren Knopf |
 | Sammelzulassung (höchstens 5) | `SammelzulassungWindow` | Knopf erst bedienbar, wenn die Liste bis zum Ende sichtbar war |
 | Gerät hat sich verändert, Neues Gerät zulassen | `GeraetVeraendertWindow`, `NeuesGeraetWindow` | Standardknopf „Gerät sperren“ mit Rückfrage; „Neues Gerät“ nur mit Haken |
-| Info im Agent (HälpMi-Symbol → Info) | `InfoWindow`, `Pruefanzeige` | Umschalter Wörter, Emojis, Zeichen; Wahl in `OwnSettings.PruefAnsicht` |
+| Gerät verifizieren im Agent (HälpMi-Symbol → Gerät verifizieren) | `VerifizierenWindow`, `Pruefanzeige` | Umschalter Wörter, Emojis, Zeichen; Wahl in `OwnSettings.PruefAnsicht` |
 
 - Das Dashboard holt den Ausweis eines PCs (`HoleGeraeteschluesselAsync`) beim Öffnen eines Dialogs und für bereits zugelassene PCs beim Öffnen des
   Geräte-Tabs. Zugelassen wird genau die Prüfnummer, die der Dialog angezeigt hat. Kein Abfragen im Leerlauf.
