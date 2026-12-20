@@ -12,7 +12,7 @@ namespace HaelpMi.UI.Windows;
 /// <summary>Zulassen, Sperren und die Spalte „Zulassung“ im Geräte-Tab (#321, Mockup Abschnitt 2 bis 5).</summary>
 public partial class AdminDashboardWindow
 {
-    private sealed record FreigabeSpalte(string Symbol, string SymbolName, string Text, FontWeight Gewicht, string AktionText, bool HatAktion);
+    private sealed record FreigabeSpalte(string Symbol, string SymbolName, string Text, FontWeight Gewicht, string AktionText, bool HatAktion, string AktionKurz = "");
 
     private sealed record AenderungsAnzeige(string Zeit, string Wer, string Was, string Details, bool HatDetails)
     {
@@ -55,7 +55,7 @@ public partial class AdminDashboardWindow
         return new FreigabeSpalte(
             symbol, FreigabeTexte.Symbolname(zustand), FreigabeTexte.Anzeigename(zustand),
             zustand is FreigabeZustand.GeraetVeraendert or FreigabeZustand.Gesperrt ? FontWeights.Bold : FontWeights.Normal,
-            knopf, knopf.Length > 0);
+            knopf, knopf.Length > 0, knopf.Length > 0 ? FreigabeTexte.AktionsknopfKurz(zustand) : string.Empty);
     }
 
     private void VerifiziertHilfeKnopf_Click(object sender, RoutedEventArgs e) =>
@@ -81,7 +81,7 @@ public partial class AdminDashboardWindow
         {
             FreigabeHinweisRahmen.Visibility = Visibility.Visible;
             FreigabeHinweisRahmen.BorderBrush = (System.Windows.Media.Brush)FindResource(hinweis.Achtung ? "DangerBrush" : "HairlineBrush");
-            FreigabeHinweisSymbol.Text = hinweis.Achtung ? "✖" : "i";
+            FreigabeHinweisSymbol.Tag = FindResource(hinweis.Achtung ? "Icon.CircleAlert" : "Icon.Info");
             System.Windows.Automation.AutomationProperties.SetName(FreigabeHinweisSymbol, hinweis.Achtung ? "Achtung" : "Hinweis");
             FreigabeHinweisText.Text = hinweis.Text;
         }

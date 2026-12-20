@@ -168,7 +168,7 @@ public sealed class BereichTexteTests
 
         var view = UpdateAreaView.Build(snapshot);
 
-        Assert.Equal("Version 1.0.1 ausrollen:", view.TaskText);
+        Assert.Equal("Version 1.0.1 ausrollen", view.TaskText);
         Assert.Equal("Alle aktualisieren", view.ButtonText);
     }
 
@@ -203,12 +203,13 @@ public sealed class BereichTexteTests
 
         var view = UpdateAreaView.Build(Snapshot() with { Rows = rows });
 
-        Assert.Equal(["✔", "⏳", "▶", "⏻", "🔔", "!", "◔", "■", "◌"], view.Rows.Select(r => r.Symbol));
+        Assert.Equal(["CircleCheck", "Hourglass", "Play", "Power", "Bell", "CircleAlert", "CircleDashed", "Square", "Circle"], view.Rows.Select(r => r.Symbol));
+        Assert.Equal(view.Rows.Count, view.Rows.Select(r => r.Symbol).Distinct().Count());
         Assert.All(view.Rows, r =>
         {
-            Assert.StartsWith(r.Symbol, r.StateText, StringComparison.Ordinal);
-            Assert.Equal(1, r.StateText.Split(r.Symbol).Length - 1);
-            Assert.NotEqual(r.Symbol, r.StateText.Trim());
+            // Ein Symbol je Zeile, aus dem Design-System; im Text steht nur das Wort.
+            Assert.DoesNotContain(r.StateText, c => !char.IsLetter(c) && c != ' ');
+            Assert.True(r.StateText.Length <= 20, r.StateText);
             Assert.Contains("PC-1, Raum, Version 1.0.0", r.ScreenReader, StringComparison.Ordinal);
             Assert.True(r.ScreenReader.Length > "PC-1, Raum, Version 1.0.0".Length);
         });
@@ -222,7 +223,7 @@ public sealed class BereichTexteTests
 
         var view = UpdateAreaView.Build(Snapshot() with { Rows = rows });
 
-        Assert.Contains("wartet auf Erreichbarkeit", view.Rows[0].StateText, StringComparison.Ordinal);
+        Assert.Equal("wartet", view.Rows[0].StateText);
         Assert.Contains("ausstehend", view.Rows[1].StateText, StringComparison.Ordinal);
         Assert.Contains("wird installiert", view.Rows[2].StateText, StringComparison.Ordinal);
         Assert.Contains("Fehler", view.Rows[3].StateText, StringComparison.Ordinal);

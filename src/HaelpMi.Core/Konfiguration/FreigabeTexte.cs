@@ -12,9 +12,9 @@ public static class FreigabeTexte
 {
     public const string TechnischeDetails = "Technische Details (für die IT)";
 
-    public const string Protokollzeile = "Wird in der Liste aller Änderungen vermerkt (wer, wann, welcher PC).";
+    public const string Protokollzeile = "Wird in den Änderungen vermerkt.";
 
-    public const string Sorgfalt = "Wenn Sie hier etwas bestätigen, das nicht stimmt, kann ein fremder PC Einstellungen oder Alarme empfangen.";
+    public const string Sorgfalt = "Bestätigen Sie nur, was stimmt: Sonst könnte ein fremder PC Alarme empfangen.";
 
     public const string SpaeterEntscheiden = "Später entscheiden";
 
@@ -30,7 +30,7 @@ public static class FreigabeTexte
     public const string NurMitAdminRechten = "Verifizieren und Sperren geht nur an einem PC mit Admin-Rechten.";
 
     public const string KennenSieDiesePcs =
-        "Kennen Sie diese PCs und diese Personen? Gehen Sie Gerät für Gerät durch und vergleichen Sie die Prüfwörter mit der Anzeige am PC:";
+        "Vergleichen Sie die Prüfwörter mit der Anzeige am PC:";
 
     public const string SpalteVerifiziert = "Verifiziert";
 
@@ -133,6 +133,15 @@ public static class FreigabeTexte
         _ => string.Empty,
     };
 
+    /// <summary>Kurzfassung des Knopftexts für die Liste (der Gerätename steht schon in der Zeile); <see cref="Aktionsknopf"/> bleibt der Name für Screenreader.</summary>
+    public static string AktionsknopfKurz(FreigabeZustand zustand) => zustand switch
+    {
+        FreigabeZustand.NochNichtZugelassen => "Verifizieren …",
+        FreigabeZustand.GeraetVeraendert => WarnungAnsehen,
+        FreigabeZustand.Gesperrt => "Wieder verifizieren …",
+        _ => string.Empty,
+    };
+
     /// <summary>Hinweis über der Geräteliste; der erste Satz nennt immer die Auswirkung auf den Alarm. <c>null</c>, wenn nichts zu sagen ist.</summary>
     public static FreigabeHinweis? Hinweis(int offen, int veraendert)
     {
@@ -157,9 +166,9 @@ public static class FreigabeTexte
 
     public static string SammelKnopf(int anzahl) => $"Alle angezeigten verifizieren ({anzahl})";
 
-    public static string SammelTitel(int anzahl) => $"{anzahl} PCs verifizieren";
+    public static string SammelTitel(int anzahl) => anzahl == 1 ? "1 PC verifizieren" : $"{anzahl} PCs verifizieren";
 
-    public static string SammelBestaetigen(int anzahl) => $"Diese {anzahl} PCs verifizieren";
+    public static string SammelBestaetigen(int anzahl) => anzahl == 1 ? "Diesen PC verifizieren" : $"Diese {anzahl} PCs verifizieren";
 
     public static string ZulassenTitel(string geraetename) => $"{geraetename} verifizieren";
 

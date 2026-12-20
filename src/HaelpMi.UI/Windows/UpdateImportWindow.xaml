@@ -27,15 +27,18 @@
 
                 <StackPanel x:Name="BridgePanel" Visibility="Collapsed" Margin="0,8,0,0">
                     <TextBlock x:Name="BridgeTitle" FontWeight="SemiBold" Margin="0,0,0,4" />
-                    <TextBlock x:Name="BridgeExplain" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <TextBlock x:Name="BridgeExplain" TextWrapping="Wrap" Margin="0,0,0,4" />
                     <StackPanel x:Name="BridgeFilePanel" />
                     <TextBlock x:Name="BridgeMissing" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource TextSecondaryBrush}" />
                 </StackPanel>
 
                 <TextBlock x:Name="HelpText" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{StaticResource TextSecondaryBrush}" />
 
-                <TextBlock x:Name="StatusText" TextWrapping="Wrap" Margin="0,12,0,0" FontWeight="SemiBold"
-                           AutomationProperties.LiveSetting="Assertive" />
+                <DockPanel Margin="0,12,0,0">
+                    <ContentControl x:Name="StatusIcon" Style="{StaticResource LucideIconStyle}" Width="16" Height="16" Margin="0,2,8,0"
+                                    DockPanel.Dock="Left" VerticalAlignment="Top" Visibility="Collapsed" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock x:Name="StatusText" TextWrapping="Wrap" FontWeight="SemiBold" AutomationProperties.LiveSetting="Assertive" />
+                </DockPanel>
                 <ProgressBar x:Name="BusyBar" IsIndeterminate="True" Height="4" Visibility="Collapsed" Margin="0,8,0,0" />
 
                 <Expander x:Name="TechnicalExpander" Visibility="Collapsed" IsExpanded="False" Margin="0,10,0,0">

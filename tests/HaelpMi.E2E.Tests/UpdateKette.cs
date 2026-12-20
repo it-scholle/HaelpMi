@@ -192,6 +192,44 @@ internal static class UpdateKette
         await Task.Delay(TimeSpan.FromMilliseconds(500));
     }
 
+    /// <summary>
+    /// Wartet bis zur Frist auf die Update-Meldung unten rechts (Fenster des Agents) und legt beim ersten Sehen ein Bildschirmfoto ab.
+    /// Das Ergebnis steht in <c>toast-beobachtung.txt</c>: Die Meldung lebt im Agent und verschwindet beim Neustart, ein Foto
+    /// zu früh oder zu spät zeigt sie nicht, ohne dass sie fehlt.
+    /// </summary>
+    private static async Task<bool> BeobachteToastAsync(HaelpMiApp app, string text, string foto, TimeSpan frist)
+    {
+        var ende = DateTime.UtcNow + frist;
+        var gesehen = false;
+        while (DateTime.UtcNow < ende && !gesehen)
+        {
+            try
+            {
+                gesehen = app.FindeToast("UpdateResultToastWindow") is { } fenster && fenster.Name.Contains(text, StringComparison.Ordinal);
+            }
+            catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+            {
+                // Fenster baut sich gerade auf oder zu: erneut versuchen.
+            }
+
+            if (!gesehen)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(150));
+            }
+        }
+
+        if (gesehen)
+        {
+            Bildschirmfotos.Bildschirm(foto);
+        }
+
+        var zeile = $"{DateTime.UtcNow:HH:mm:ss} „{text}“: {(gesehen ? "gesehen" : $"nicht gesehen innerhalb {frist.TotalSeconds:0} s")} ({foto})";
+        Console.WriteLine("Toast " + zeile);
+        Directory.CreateDirectory(Artefakte.Ordner);
+        File.AppendAllText(Path.Combine(Artefakte.Ordner, "toast-beobachtung.txt"), zeile + Environment.NewLine);
+        return gesehen;
+    }
+
     /// <summary>Wählt im Windows-Dateidialog des Einlese-Fensters eine Datei: Pfad eintippen, Eingabe.</summary>
     private static async Task WaehleDateiAsync(HaelpMiApp app, Window fenster, string knopfId, string pfad)
     {
@@ -213,12 +251,50 @@ internal static class UpdateKette
         var fenster = app.WarteAuf(() => app.FindeFensterMitKind(KonfigProzess, "PrimaryButton", "CancelButton"), "Einlese-Fenster für Update-Dateien", Frist);
         Bildschirmfotos.Fenster(fenster, "u2a-update-einlesen-leer");
         await WaehleDateiAsync(app, fenster, "FilePanel_Import.File1", paket.Exe);
+        await WaehleZwischenUpdateFallsGefordertAsync(app, fenster);
         await WarteBisAsync(() => Element(fenster, "PrimaryButton").IsEnabled, TimeSpan.FromSeconds(60),
             () => $"„{UpdateTexts.Get("Btn.Import")}“ bleibt gesperrt, die Prüfung der Dateien meldet: {NameVon(fenster, "StatusText")}");
         Bildschirmfotos.Fenster(fenster, "u2b-update-einlesen-geprueft");
         Element(fenster, "PrimaryButton").AsButton().Invoke();
         await WarteBisAsync(() => app.FindeFensterMitKind(KonfigProzess, "PrimaryButton", "CancelButton") is null, TimeSpan.FromSeconds(60),
             () => $"Das Einlese-Fenster schließt sich nach dem Einlesen nicht, Meldung: {NameVon(fenster, "StatusText")}");
+    }
+
+    /// <summary>
+    /// Verlangt das Fenster ein Zwischen-Update (zweite Dateizeile erscheint), wird dessen Paket gewählt: „Update-Dateien einlesen“
+    /// bleibt gesperrt, bis auch diese Datei gewählt ist.
+    /// </summary>
+    private static async Task WaehleZwischenUpdateFallsGefordertAsync(HaelpMiApp app, Window fenster)
+    {
+        const string zeile = "BridgeFilePanel_Import.File1";
+        await WarteBisAsync(
+            () => Element(fenster, "PrimaryButton").IsEnabled || fenster.FindFirstDescendant(c => c.ByAutomationId(zeile)) is { IsOffscreen: false },
+            TimeSpan.FromSeconds(60), () => $"Weder Zwischen-Update-Zeile noch freigegebener Knopf, Meldung: {NameVon(fenster, "StatusText")}");
+        if (fenster.FindFirstDescendant(c => c.ByAutomationId(zeile)) is not { IsOffscreen: false })
+        {
+            return;
+        }
+
+        Bildschirmfotos.Fenster(fenster, "u2c-einlesen-zwischen-update-fehlt");
+        var hinweis = NameVon(fenster, "BridgeExplain");
+        var treffer = System.Text.RegularExpressions.Regex.Match(hinweis, @"\d+\.\d+\.\d+");
+        Assert.True(treffer.Success, $"Zwischen-Update ohne lesbare Version im Hinweis: '{hinweis}'");
+        await WaehleDateiAsync(app, fenster, zeile, LiesPaketMitVersion(treffer.Value).Exe);
+    }
+
+    private static Paket LiesPaketMitVersion(string version)
+    {
+        var ordner = Environment.GetEnvironmentVariable("HAELPMI_E2E_PAKETE");
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(ordner!, "pakete.json")));
+        foreach (var p in doc.RootElement.GetProperty("pakete").EnumerateArray())
+        {
+            if (p.GetProperty("version").GetString() == version)
+            {
+                return LiesPaket(p.GetProperty("name").GetString()!);
+            }
+        }
+
+        throw new InvalidOperationException($"pakete.json hat kein Paket mit Version {version} (Zwischen-Update).");
     }
 
     /// <summary>Knopf der Aufgabe („Aktualisieren“ und „Alle aktualisieren“, beide mit einem Klick und ohne Rückfrage).</summary>
@@ -243,9 +319,10 @@ internal static class UpdateKette
             await Task.Delay(TimeSpan.FromSeconds(2));
             Bildschirmfotos.Fenster(seite.Fenster, "u3-updates-eingelesen-aktualisieren");
             await GibFreiAsync(app, seite, "Btn.ThisPc");
+            var beginn = BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Starting), "u4b-bildschirm-toast-beginn", TimeSpan.FromMinutes(2));
             await WarteAufLaufMeldungFuerFotoAsync(seite);
             Bildschirmfotos.Fenster(seite.Fenster, "u4-updates-waehrend-update");
-            Bildschirmfotos.Bildschirm("u4b-bildschirm-toast-beginn");
+            await beginn;
         }
 
         await WarteAufVersionAsync(paket.Version, EigenesUpdate, "A");
@@ -253,10 +330,10 @@ internal static class UpdateKette
 
         using (var app = new HaelpMiApp())
         {
+            await BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Done), "u5b-bildschirm-nach-update-toast-ende", TimeSpan.FromSeconds(20));
             await app.SchliesseSenderBannerAsync();
             var seite = OeffneUpdates(app);
             await Task.Delay(TimeSpan.FromSeconds(2));
-            Bildschirmfotos.Bildschirm("u5b-bildschirm-nach-update-toast-ende");
             Bildschirmfotos.Fenster(seite.Fenster, "u5-updates-nach-eigenem-update");
             seite.WaehleTabPerId("DevicesTabItem");
             await Task.Delay(TimeSpan.FromSeconds(2));

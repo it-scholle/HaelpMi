@@ -207,6 +207,16 @@ public sealed class FreigabeModelleTests
 
     // --- Sammelzulassung ---
 
+    [Theory]
+    [InlineData(1, "1 PC verifizieren", "Diesen PC verifizieren")]
+    [InlineData(2, "2 PCs verifizieren", "Diese 2 PCs verifizieren")]
+    [InlineData(5, "5 PCs verifizieren", "Diese 5 PCs verifizieren")]
+    public void Sammelzulassung_TitelUndKnopfStehenImRichtigenZahlwort(int anzahl, string titel, string knopf)
+    {
+        Assert.Equal(titel, FreigabeTexte.SammelTitel(anzahl));
+        Assert.Equal(knopf, FreigabeTexte.SammelBestaetigen(anzahl));
+    }
+
     [Fact]
     public void Sammelzulassung_NurEinsBisFuenf_UndErstNachDemDurchgehenDerListe()
     {

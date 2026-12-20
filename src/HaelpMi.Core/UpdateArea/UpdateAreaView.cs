@@ -2,8 +2,8 @@ using HaelpMi.Core.UpdateDistribution;
 
 namespace HaelpMi.Core.UpdateArea;
 
-/// <param name="Symbol">Das Zeichen vor dem Zustand (✔ ▶ ⏳ ⏻ 🔔 ! ■ ◌); nie wird ein Zustand nur über Farbe gezeigt.</param>
-/// <param name="StateText">Symbol und Text, wie sie in der Spalte „Zustand“ stehen.</param>
+/// <param name="Symbol">Name des Design-System-Icons vor dem Zustand (<c>Icon.</c> plus Name in <c>design/xaml/Design.xaml</c>); nie wird ein Zustand nur über Farbe gezeigt.</param>
+/// <param name="StateText">Das Zustandswort ohne Symbol, wie es in der Spalte „Zustand“ steht.</param>
 /// <param name="ScreenReader">Name für Screenreader: Gerät, Raum, Update und Zustand in ganzen Sätzen.</param>
 public sealed record PcRowView(PcRow Row, string Symbol, string StateText, string VersionText, string ScreenReader, bool HasSolution);
 
@@ -65,15 +65,15 @@ public static class UpdateAreaView
     {
         var (symbol, text, name) = row.State switch
         {
-            PcState.Current => ("✔", T("State.Current"), T("State.CurrentName")),
-            PcState.Running => ("▶", T("State.Running"), T("State.RunningName")),
-            PcState.Pending => ("⏳", T("State.Pending"), T("State.PendingName")),
-            PcState.Offline => ("⏻", T("State.Offline"), T("State.OfflineName")),
-            PcState.AlarmRunning => ("🔔", T("State.AlarmRunning"), T("State.AlarmRunningName")),
-            PcState.Failed => ("!", T("State.Failed"), T("State.FailedName")),
-            PcState.AwaitingReport => ("◔", T("State.AwaitingReport"), T("State.AwaitingReportName")),
-            PcState.Halted => ("■", T("State.Halted"), T("State.HaltedName")),
-            PcState.NotConfirmed => ("◌", T("State.NotConfirmed"), T("State.NotConfirmedName")),
+            PcState.Current => ("CircleCheck", T("State.Current"), T("State.CurrentName")),
+            PcState.Running => ("Play", T("State.Running"), T("State.RunningName")),
+            PcState.Pending => ("Hourglass", T("State.Pending"), T("State.PendingName")),
+            PcState.Offline => ("Power", T("State.Offline"), T("State.OfflineName")),
+            PcState.AlarmRunning => ("Bell", T("State.AlarmRunning"), T("State.AlarmRunningName")),
+            PcState.Failed => ("CircleAlert", T("State.Failed"), T("State.FailedName")),
+            PcState.AwaitingReport => ("CircleDashed", T("State.AwaitingReport"), T("State.AwaitingReportName")),
+            PcState.Halted => ("Square", T("State.Halted"), T("State.HaltedName")),
+            PcState.NotConfirmed => ("Circle", T("State.NotConfirmed"), T("State.NotConfirmedName")),
             _ => ("", "", ""),
         };
         var version = row.Version ?? T("Overview.UnknownVersion");
@@ -92,6 +92,10 @@ public static class UpdateAreaView
         PcState.NotConfirmed => T("State.NotConfirmedHelp"),
         PcState.Halted => T("State.HaltedHelp"),
         PcState.AwaitingReport => T("State.AwaitingReportHelp"),
+        PcState.Current => T("State.CurrentHelp"),
+        PcState.Pending => T("State.PendingHelp"),
+        PcState.Running => T("State.RunningHelp"),
+        PcState.Failed => T("State.FailedHelp"),
         _ => "",
     };
 }

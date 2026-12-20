@@ -14,7 +14,11 @@
         <StackPanel Margin="10">
             <Border x:Name="BannerBorder" Visibility="Collapsed" Margin="0,0,0,10" Padding="12,8" CornerRadius="8"
                     Background="{StaticResource SubtleBackgroundBrush}" BorderBrush="{StaticResource WarningBrush}" BorderThickness="2">
-                <TextBlock x:Name="BannerText" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <DockPanel>
+                    <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.Square}" Width="16" Height="16" Margin="0,0,8,0"
+                                    VerticalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock x:Name="BannerText" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                </DockPanel>
             </Border>
 
             <Border Padding="14,12" CornerRadius="8" Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1">
@@ -75,10 +79,12 @@
                                 </DataTemplate>
                             </GridViewColumn.CellTemplate>
                         </GridViewColumn>
-                        <GridViewColumn x:Name="ColState" Width="320">
+                        <GridViewColumn x:Name="ColState" Width="380">
                             <GridViewColumn.CellTemplate>
                                 <DataTemplate>
                                     <DockPanel LastChildFill="False">
+                                        <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{Binding Icon}" Width="14" Height="14" Margin="0,0,8,0"
+                                                        DockPanel.Dock="Left" VerticalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}" />
                                         <TextBlock Text="{Binding StateText}" DockPanel.Dock="Left" VerticalAlignment="Center" />
                                         <Button Content="{Binding SolutionText}" Visibility="{Binding SolutionVisibility}" DockPanel.Dock="Left" Margin="10,0,0,0"
                                                 Padding="8,2" Click="SolutionButton_Click" AutomationProperties.Name="{Binding SolutionText}" />

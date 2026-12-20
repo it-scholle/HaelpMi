@@ -39,7 +39,7 @@ public partial class ConfigWindow : Window
         InitializeComponent();
         _context = context;
 
-        VersionText.Text = $"v{LiveIdentityFactory.CurrentProgramVersion}";
+        VersionText.Text = $"v {LiveIdentityFactory.CurrentProgramVersion}";
 
         foreach (var option in IncomingSoundCatalog.Options)
         {

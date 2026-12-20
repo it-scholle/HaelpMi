@@ -1,6 +1,7 @@
 <Window x:Class="HaelpMi.UI.Windows.UpdateResultToastWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        AutomationProperties.AutomationId="UpdateResultToastWindow"
         Width="340" SizeToContent="Height"
         WindowStyle="None" ResizeMode="NoResize"
         ShowInTaskbar="False" Topmost="True" ShowActivated="False"

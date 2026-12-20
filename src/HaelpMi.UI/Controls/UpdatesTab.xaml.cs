@@ -12,7 +12,8 @@ namespace HaelpMi.UI.Controls;
 
 /// <summary>Eine Zeile der PC-Liste, fertig für die Anzeige.</summary>
 public sealed record UpdatesPcItem(
-    PcRowView View, string Name, string Room, string VersionText, string StateText, string ScreenReader, string Help, bool HasHelp, string SolutionText)
+    PcRowView View, string Name, string Room, string VersionText, string StateText, string ScreenReader, string Help, bool HasHelp, string SolutionText,
+    System.Windows.Media.Geometry? Icon)
 {
     public Visibility SolutionVisibility => View.HasSolution ? Visibility.Visible : Visibility.Collapsed;
 }
@@ -226,19 +227,21 @@ public partial class UpdatesTab : UserControl
         UpdatedAtText.Text = "(" + UpdateTexts.Get("Overview.UpdatedAt", UpdateAreaDialogs.Time(snapshot.CreatedAt)) + ")";
         SetOptional(StaleText, stale ? UpdateTexts.Get("Overview.ShownState", UpdateAreaDialogs.Time(snapshot.CreatedAt)) : null);
 
-        ColState.Width = view.ShowsPcStateColumn ? 320 : 0;
+        ColState.Width = view.ShowsPcStateColumn ? StateColumnWidth : 0;
         SetOptional(NoDistributionText, view.ShowsPcStateColumn ? null : view.NoDistributionText);
         PcList.ItemsSource = view.Rows.Select(ToItem).ToList();
         ShowCompletion(snapshot);
         UpdateWatch(snapshot);
     }
 
-    private static UpdatesPcItem ToItem(PcRowView r)
+    private const double StateColumnWidth = 380;
+
+    private UpdatesPcItem ToItem(PcRowView r)
     {
         var help = UpdateAreaView.StateHelp(r.Row.State);
         return new UpdatesPcItem(
             r, r.Row.Name, r.Row.Room, r.VersionText, r.StateText, r.ScreenReader, help, !string.IsNullOrEmpty(help),
-            UpdateTexts.Get("Btn.ViewSolution"));
+            UpdateTexts.Get("Btn.ViewSolution"), FindResource("Icon." + r.Symbol) as System.Windows.Media.Geometry);
     }
 
     private static void SetOptional(TextBlock block, string? text)

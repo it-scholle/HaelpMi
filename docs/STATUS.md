@@ -97,22 +97,26 @@ Alle neuen Platzhaltertexte dieses Stands (Handtest 1.0.6-d) in einer Liste; Wor
 
 | Text | Ort | Wofür |
 |---|---|---|
-| Version {0} ausrollen: | Reiter Updates, Aufgabenzeile | Aufgabe nennen |
+| Version {0} ausrollen (ohne Doppelpunkt); Neues Update einlesen | Reiter Updates, Aufgabenzeile | Aufgabe nennen; Knopf steht rechts daneben |
 | Aktualisieren / Alle aktualisieren (blau, Primärknopf) | Reiter Updates | Update für einen PC bzw. alle starten |
 | Fertig: alle PCs auf Version {0}. / Fertig: dieser PC auf Version {0}. | Reiter Updates, Rückmeldung | Abschluss melden |
 | Update läuft. / Stand wird abgeglichen … / Nur am Admin-PC möglich. | Reiter Updates, Rückmeldung | Zwischenzustand, Rolle |
 | Update fehlgeschlagen. Lösung in der Liste. / Liste neu laden | Reiter Updates, Rückmeldung, Tooltip | Fehlerhinweis |
-| ✔ aktuell | Zustandsspalte | PC hat das Update (signierter Bericht) |
-| ⏳ ausstehend: erreichbar, kommt als Nächster an die Reihe | Zustandsspalte | PC wartet auf seine Runde |
-| ⏻ wartet auf Erreichbarkeit: PC aus oder nicht im Netz | Zustandsspalte | PC offline |
-| ▶ wird installiert | Zustandsspalte | Update läuft auf dem PC |
-| ! Fehler: Update fehlgeschlagen | Zustandsspalte | Installation klappte nicht |
-| ◔ wird geprüft | Zustandsspalte | PC nennt neue Version, signierte Meldung fehlt noch (#452) |
+| aktuell (Symbol Haken im Kreis, Design-System) | Zustandsspalte | PC hat das Update (signierter Bericht); ab 1.0.6-f steht in der Spalte nur das Wort, das Symbol ist ein Design-System-Icon |
+| ausstehend (Sanduhr); Tooltip „Der PC ist erreichbar und bekommt das Update als Nächster.“ | Zustandsspalte | PC wartet auf seine Runde |
+| wartet (Power); Tooltip mit „PC aus oder nicht im Netz“ | Zustandsspalte | PC offline |
+| wird installiert (Play); Tooltip „Das Update läuft gerade auf dem PC.“ | Zustandsspalte | Update läuft auf dem PC |
+| Fehler (Kreis mit Ausrufezeichen); Tooltip „Das Update hat auf diesem PC nicht geklappt.“ | Zustandsspalte | Installation klappte nicht |
+| wird geprüft (gestrichelter Kreis); außerdem angehalten (Quadrat), nicht verifiziert (Kreis), Alarm läuft (Glocke) | Zustandsspalte | PC nennt neue Version, signierte Meldung fehlt noch (#452) |
 | Erklärsätze zu den Zuständen (State.*Name, State.*Help, u. a. „wird geprüft: Der PC nennt die neue Version, seine signierte Meldung ist noch nicht da.“) | Tooltip/Hilfe der Zustandsspalte | Zustand erklären |
 | v 1.0.3 | Versionsspalte | Version mit „v“ |
-| Update-Datei (Endung .exe oder .manifest): und Erklärsatz „Wählen Sie eine der beiden Dateien aus; die zweite wird im selben Ordner selbst gefunden:“ | Fenster Update einlesen | eine Datei genügt (#458) |
+| Update-Datei (.exe oder .manifest); Beispielzeile und Erklärsatz entfallen; Pfad einzeilig | Fenster Update einlesen | eine Datei genügt (#458) |
 | Die zweite Datei „{0}“ fehlt im selben Ordner. … | Fenster Update einlesen, Fehler | Schwesterdatei fehlt |
-| Zusätzlich nötig: Zwischen-Update {0}. Wählen Sie eine seiner beiden Dateien: | Fenster Update einlesen | Zwischen-Update |
+| Zusätzlich nötig: Zwischen-Update {0}. / Bitte wählen Sie auch die Datei des Zwischen-Updates {0}. | Fenster Update einlesen | Zwischen-Update; bis es gewählt ist, bleibt der Knopf gesperrt und die „gehören zusammen“-Meldung erscheint nicht |
+| 1 PC verifizieren / Diesen PC verifizieren (bei mehreren: „{0} PCs verifizieren“ / „Diese {0} PCs verifizieren“); Vergleichen Sie die Prüfwörter mit der Anzeige am PC: / Bestätigen Sie nur, was stimmt: Sonst könnte ein fremder PC Alarme empfangen. / Wird in den Änderungen vermerkt. | Fenster Verifizieren (mehrere PCs) und Fenster Neues Gerät | Zahlwort, gekürzte Texte |
+| Verifizieren … / Wieder verifizieren … (Knopf in der Zeile; der Gerätename bleibt Name für Screenreader) | Reiter Geräte / Lizenz, Spalte Verifiziert | Knopftext ohne Gerätenamen, damit die Spalte nicht abschneidet |
+| v 1.0.6 (einheitlich in Geräteliste, Updates-Liste und Fußzeile) | Reiter Geräte / Lizenz | eine Schreibweise für Versionen |
+| Die Verteilung ist angehalten. / … wurde von selbst angehalten. (ohne Textzeichen, Icon Quadrat) | Reiter Updates, Banner | Zustand |
 | Neue Version wird eingespielt / Aktualisiert / Update nicht möglich. HälpMi läuft wie bisher. | Meldung unten rechts | stilles Update (#445) |
 | GERÄTENAME | Fenster Über HälpMi | Gerätename anzeigen (#451); Tray-Eintrag „Info“ entfällt |
 | Hinweis über der Geräteliste, Fußtext Geräte/Lizenz, Fußtext Config-Sync | Reiter Geräte / Lizenz, Fußzeilen | gekürzte Hinweise (#437) |

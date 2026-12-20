@@ -72,6 +72,10 @@ public partial class AdminDashboardWindow : Window
         bool IsUninstalled, string UninstalledSinceDisplay,
         FreigabeSpalte Freigabe, string VersionText, bool ShowUpdateButton);
 
+    /// <summary>Einheitliche Schreibweise der Version in allen Listen („v 1.0.6“; unbekannt als „–“).</summary>
+    private static string VersionAnzeige(string? version) =>
+        string.IsNullOrWhiteSpace(version) ? UpdateTexts.Get("Overview.UnknownVersion") : "v " + version;
+
     private readonly AdminDashboardContext _context;
     private UpdateAreaSnapshot? _updateSnapshot;
     private SharedConfig _config = null!;
@@ -119,7 +123,7 @@ public partial class AdminDashboardWindow : Window
         _context = context;
         _hotkeyCaptureGuard = new HotkeyCaptureGuard(context.SuspendAlarmHotkeys);
 
-        VersionText.Text = $"v{LiveIdentityFactory.CurrentProgramVersion}";
+        VersionText.Text = $"v {LiveIdentityFactory.CurrentProgramVersion}";
 
         UpdatesTabContent.Initialize(_context.SendUpdateArea, _context.GetSupportContact, this, _context.RequestSearchAgain);
         UpdatesTabContent.SnapshotLoaded += (_, snapshot) =>
@@ -520,8 +524,7 @@ public partial class AdminDashboardWindow : Window
                     IsUninstalled: d.Removed,
                     UninstalledSinceDisplay: d.RemovedSetAtUtc is { } removedAt ? $"Deinstalliert seit {removedAt.ToLocalTime():dd.MM.yyyy HH:mm}" : "Deinstalliert",
                     Freigabe: FreigabeSpalteFuer(d, isOwnDevice),
-                    VersionText: "Version " + (isOwnDevice ? LiveIdentityFactory.CurrentProgramVersion
-                        : string.IsNullOrWhiteSpace(d.ProgramVersion) ? UpdateTexts.Get("Overview.UnknownVersion") : d.ProgramVersion),
+                    VersionText: VersionAnzeige(isOwnDevice ? LiveIdentityFactory.CurrentProgramVersion : d.ProgramVersion),
                     ShowUpdateButton: DeviceUpdateOffer.ShowDeviceButton(_updateSnapshot, d.DeviceId));
             })
             .OrderByDescending(r => r.IsNew)

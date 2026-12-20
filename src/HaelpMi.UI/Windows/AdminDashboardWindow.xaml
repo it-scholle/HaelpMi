@@ -441,7 +441,8 @@
                         <Border x:Name="FreigabeHinweisRahmen" Visibility="Collapsed" BorderThickness="2" CornerRadius="8" Padding="10,8" Margin="0,0,0,8"
                                 Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource HairlineBrush}">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock x:Name="FreigabeHinweisSymbol" FontWeight="Bold" Margin="0,0,8,0" />
+                                <ContentControl x:Name="FreigabeHinweisSymbol" Style="{StaticResource LucideIconStyle}" Width="16" Height="16" Margin="0,2,8,0"
+                                                VerticalAlignment="Top" Foreground="{StaticResource TextPrimaryBrush}" />
                                 <TextBlock x:Name="FreigabeHinweisText" TextWrapping="Wrap" MaxWidth="760" />
                             </StackPanel>
                         </Border>
@@ -467,7 +468,7 @@
                         </Border>
                     </StackPanel>
 
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
                         <!-- Kopfzeile nur für die Spalte „Verifiziert“; die Erklärung ist per Tastatur erreichbar (Knopf mit Popup), nicht nur per Maus. -->
                         <Grid Margin="4,0,0,4">
@@ -475,8 +476,8 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" MinWidth="160" />
                                 <ColumnDefinition Width="130" />
-                                <ColumnDefinition Width="Auto" MinWidth="200" />
-                                <ColumnDefinition Width="Auto" MinWidth="230" />
+                                <ColumnDefinition Width="190" />
+                                <ColumnDefinition Width="280" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="4" Orientation="Horizontal">
                                 <TextBlock x:Name="VerifiziertSpaltenkopf" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
@@ -485,7 +486,7 @@
                                     <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.CircleHelp}" Width="14" Height="14" Foreground="{StaticResource TextSecondaryBrush}" />
                                 </Button>
                                 <Popup x:Name="VerifiziertHilfePopup" PlacementTarget="{Binding ElementName=VerifiziertHilfeKnopf}"
-                                       StaysOpen="False" Placement="Bottom">
+                                       StaysOpen="False" Placement="Top">
                                     <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" MaxWidth="320">
                                         <TextBlock x:Name="VerifiziertHilfeText" TextWrapping="Wrap" />
                                     </Border>
@@ -509,8 +510,8 @@
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" MinWidth="160" />
                                                 <ColumnDefinition Width="130" />
-                                                <ColumnDefinition Width="Auto" MinWidth="200" />
-                                                <ColumnDefinition Width="Auto" MinWidth="230" />
+                                                <ColumnDefinition Width="190" />
+                                                <ColumnDefinition Width="280" />
                                                 <ColumnDefinition Width="120" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
@@ -576,7 +577,7 @@
                                                         Click="FreigabeAktion_Click"
                                                         AutomationProperties.AutomationId="{Binding DeviceId, StringFormat='FreigabeAktion_{0}'}"
                                                         AutomationProperties.Name="{Binding Freigabe.AktionText}">
-                                                    <TextBlock Text="{Binding Freigabe.AktionText}" />
+                                                    <TextBlock Text="{Binding Freigabe.AktionKurz}" />
                                                 </Button>
                                             </StackPanel>
 
