@@ -76,8 +76,9 @@ public static class UpdateAreaView
             _ => ("", "", ""),
         };
         var version = row.Version ?? T("Overview.UnknownVersion");
+        var shownVersion = row.Version is null ? version : "v " + version;
         return new PcRowView(
-            row, symbol, text, version,
+            row, symbol, text, shownVersion,
             $"{row.Name}, {row.Room}, {T("Overview.ColUpdate")} {version}" + (name.Length > 0 ? $", {name}" : ""),
             row.State == PcState.Failed);
     }

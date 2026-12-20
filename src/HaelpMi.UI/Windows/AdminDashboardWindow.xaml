@@ -459,6 +459,7 @@
                                         Padding="12,6" Background="White" BorderThickness="1" Margin="16,0,0,0"
                                         Click="ImportLicenseFromDevicesTabButton_Click" />
                                 <Button DockPanel.Dock="Right" x:Name="UpdateAllButton" Content="Alle aktualisieren" Padding="12,6" Margin="16,0,0,0"
+                                        Style="{StaticResource AccentButtonStyle}"
                                         Visibility="Collapsed" Click="UpdateAllButton_Click" AutomationProperties.AutomationId="UpdateAllButton"
                                         AutomationProperties.Name="Alle aktualisieren" />
                                 <TextBlock x:Name="LicenseInfoRowText" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap" />

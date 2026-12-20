@@ -85,19 +85,19 @@
   <data name="Task.Syncing.Text" xml:space="preserve"><value>Stand wird abgeglichen …</value></data>
   <data name="Task.ThisPcRunning.Text" xml:space="preserve"><value>Das Update wird gerade auf diesem PC eingespielt. Das dauert etwa eine halbe Minute.</value></data>
   <data name="State.Current" xml:space="preserve"><value>✔ aktuell</value></data>
-  <data name="State.Pending" xml:space="preserve"><value>⏳ Wartet, bis die PCs davor fertig sind</value></data>
-  <data name="State.Running" xml:space="preserve"><value>▶ läuft</value></data>
-  <data name="State.Offline" xml:space="preserve"><value>⏻ ausgeschaltet</value></data>
+  <data name="State.Pending" xml:space="preserve"><value>⏳ ausstehend: erreichbar, kommt als Nächster an die Reihe</value></data>
+  <data name="State.Running" xml:space="preserve"><value>▶ wird installiert</value></data>
+  <data name="State.Offline" xml:space="preserve"><value>⏻ wartet auf Erreichbarkeit: PC aus oder nicht im Netz</value></data>
   <data name="State.AlarmRunning" xml:space="preserve"><value>🔔 Alarm läuft, später</value></data>
-  <data name="State.Failed" xml:space="preserve"><value>! fehlgeschlagen</value></data>
+  <data name="State.Failed" xml:space="preserve"><value>! Fehler: Update fehlgeschlagen</value></data>
   <data name="State.Halted" xml:space="preserve"><value>■ angehalten</value></data>
   <data name="State.NotConfirmed" xml:space="preserve"><value>◌ nicht verifiziert</value></data>
   <data name="State.CurrentName" xml:space="preserve"><value>aktuell: Der PC hat das freigegebene Update.</value></data>
-  <data name="State.PendingName" xml:space="preserve"><value>wartet: Der PC kommt nach den PCs davor an die Reihe.</value></data>
-  <data name="State.RunningName" xml:space="preserve"><value>läuft: Das Update wird gerade auf dem PC eingespielt.</value></data>
-  <data name="State.OfflineName" xml:space="preserve"><value>ausgeschaltet: Der PC hat sich seit der Freigabe nicht gemeldet.</value></data>
+  <data name="State.PendingName" xml:space="preserve"><value>ausstehend: Der PC ist erreichbar und bekommt das Update als Nächster.</value></data>
+  <data name="State.RunningName" xml:space="preserve"><value>wird installiert: Das Update läuft gerade auf dem PC.</value></data>
+  <data name="State.OfflineName" xml:space="preserve"><value>wartet auf Erreichbarkeit: Der PC ist ausgeschaltet oder nicht im Netz und aktualisiert sich bei der nächsten Anmeldung.</value></data>
   <data name="State.AlarmRunningName" xml:space="preserve"><value>Alarm läuft, später: Das Update beginnt nach dem Alarm.</value></data>
-  <data name="State.FailedName" xml:space="preserve"><value>fehlgeschlagen: Das Update hat auf diesem PC nicht geklappt.</value></data>
+  <data name="State.FailedName" xml:space="preserve"><value>Fehler: Das Update hat auf diesem PC nicht geklappt.</value></data>
   <data name="State.HaltedName" xml:space="preserve"><value>angehalten: Dieser PC bekommt das Update nicht mehr.</value></data>
   <data name="State.NotConfirmedName" xml:space="preserve"><value>nicht verifiziert: Der PC bekommt das Update zuletzt.</value></data>
   <data name="State.OfflineHelp" xml:space="preserve"><value>Der PC hat sich seit der Freigabe nicht gemeldet. Er aktualisiert sich von selbst bei der nächsten Anmeldung; er hält die Verteilung nicht auf und muss nicht eingeschaltet werden.</value></data>

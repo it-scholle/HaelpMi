@@ -214,6 +214,22 @@ public sealed class BereichTexteTests
         });
     }
 
+    [Fact]
+    public void ZustaendeNennenDenTatsaechlichenStatusUndDieVersionMitV()
+    {
+        var rows = new[] { PcState.Offline, PcState.Pending, PcState.Running, PcState.Failed }
+            .Select(s => new PcRow(Guid.NewGuid(), "PC-1", "Raum", "1.0.3", s, null, null, false)).ToList();
+
+        var view = UpdateAreaView.Build(Snapshot() with { Rows = rows });
+
+        Assert.Contains("wartet auf Erreichbarkeit", view.Rows[0].StateText, StringComparison.Ordinal);
+        Assert.Contains("ausstehend", view.Rows[1].StateText, StringComparison.Ordinal);
+        Assert.Contains("wird installiert", view.Rows[2].StateText, StringComparison.Ordinal);
+        Assert.Contains("Fehler", view.Rows[3].StateText, StringComparison.Ordinal);
+        Assert.DoesNotContain(view.Rows, r => r.StateText.Contains("davor", StringComparison.Ordinal));
+        Assert.All(view.Rows, r => Assert.Equal("v 1.0.3", r.VersionText));
+    }
+
     [Theory]
     [InlineData(59 * 60, "59 Min.")]
     [InlineData(83 * 60, "1 Std. 23 Min.")]
