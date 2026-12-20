@@ -583,7 +583,7 @@ public sealed class UpdateAreaService
     private List<PcRow> BuildRows(UpdateApproval? approval, DateTimeOffset now, bool ownRunning)
     {
         var devices = _d.Devices().ToList();
-        var own = new DeviceView(_d.Self, _d.OwnName(), _d.OwnRoom(), _d.InstalledVersion(), Confirmed: true, Online: true);
+        var own = new DeviceView(_d.Self, _d.OwnName(), _d.OwnRoom(), _d.InstalledVersion(), Confirmed: true, Online: true, VersionTrusted: true);
         var all = new List<DeviceView> { own };
         all.AddRange(devices.Where(d => d.Id != _d.Self));
         var reports = _d.Reports.Reports();
@@ -599,6 +599,7 @@ public sealed class UpdateAreaService
                 DeviceUpdateState.NoRelease => PcState.NoRelease,
                 DeviceUpdateState.Current => PcState.Current,
                 DeviceUpdateState.Failed => PcState.Failed,
+                DeviceUpdateState.AwaitingReport when _d.Confirmed.IsConfirmed(row.Device.Id) || row.Device.Id == _d.Self => PcState.AwaitingReport,
                 _ when !_d.Confirmed.IsConfirmed(row.Device.Id) && row.Device.Id != _d.Self => PcState.NotConfirmed,
                 _ when row.Device.Id == _d.Self && ownRunning => PcState.Running,
                 _ when halted || stopped => PcState.Halted,
