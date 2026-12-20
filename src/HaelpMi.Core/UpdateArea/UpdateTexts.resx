@@ -116,16 +116,16 @@
   <data name="Tech.None" xml:space="preserve"><value>keine</value></data>
   <data name="Import.Title" xml:space="preserve"><value>Update einlesen</value></data>
   <data name="Import.Lead" xml:space="preserve"><value>Dabei ändert sich auf keinem PC etwas. Der Alarm funktioniert unverändert.</value></data>
-  <data name="Import.Explain" xml:space="preserve"><value>Die Update-Dateien bekommen Sie von Ihrem Installationspartner. Wählen Sie beide Dateien aus:</value></data>
-  <data name="Import.File1" xml:space="preserve"><value>Datei 1, Programmdatei des Updates:</value></data>
+  <data name="Import.Explain" xml:space="preserve"><value>Die Update-Dateien bekommen Sie von Ihrem Installationspartner. Wählen Sie eine der beiden Dateien aus; die zweite wird im selben Ordner selbst gefunden:</value></data>
+  <data name="Import.File1" xml:space="preserve"><value>Update-Datei (Endung .exe oder .manifest):</value></data>
   <data name="Import.File1Example" xml:space="preserve"><value>(Beispiel: HaelpMi-Update-1.0.1.exe)</value></data>
-  <data name="Import.File2" xml:space="preserve"><value>Datei 2, Echtheitsdatei des Anbieters:</value></data>
-  <data name="Import.File2Example" xml:space="preserve"><value>(Beispiel: HaelpMi-Update-1.0.1.manifest)</value></data>
   <data name="Import.NoFiles" xml:space="preserve"><value>Keine Update-Dateien? Fragen Sie Ihre IT.</value></data>
+  <data name="Import.SiblingMissing" xml:space="preserve"><value>Die zweite Datei „{0}“ fehlt im selben Ordner. Bitte legen Sie beide Dateien (.exe und .manifest) in denselben Ordner und wählen Sie die Datei erneut aus.</value></data>
+  <data name="Import.FileFilter" xml:space="preserve"><value>Update-Dateien|*.exe;*.manifest</value></data>
   <data name="Import.Checking" xml:space="preserve"><value>Die Dateien werden geprüft …</value></data>
   <data name="Import.Ok" xml:space="preserve"><value>✔ Die Dateien stammen vom Anbieter und gehören zusammen (Update {0}).</value></data>
   <data name="Import.Bridge.Title" xml:space="preserve"><value>Zwischen-Update</value></data>
-  <data name="Import.Bridge.Explain" xml:space="preserve"><value>Zusätzlich nötig: Zwischen-Update {0}. Wählen Sie dessen zwei Dateien:</value></data>
+  <data name="Import.Bridge.Explain" xml:space="preserve"><value>Zusätzlich nötig: Zwischen-Update {0}. Wählen Sie eine seiner beiden Dateien:</value></data>
   <data name="Import.Bridge.Missing" xml:space="preserve"><value>Sehr alte PCs bleiben auf ihrem Update, bis Sie das Zwischen-Update einlesen. Der Alarm funktioniert dort weiter.</value></data>
   <data name="Import.Fail.Mismatch" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Die beiden Dateien gehören nicht zum selben Update. Laden Sie beide noch einmal herunter oder fragen Sie Ihren Installationspartner.</value></data>
   <data name="Import.Fail.Invalid" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Diese Datei wurde nicht angenommen, weil sie nicht vom Anbieter stammt oder beschädigt ist. Laden Sie sie noch einmal herunter. Klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>
