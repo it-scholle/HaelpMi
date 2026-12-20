@@ -220,6 +220,8 @@ internal static class UpdateKette
 
         if (gesehen)
         {
+            // Das Fenster ist schon da, blendet aber 280 ms ein (Opacity 0 bis 1): ein sofortiges Foto zeigt es leer (Lauf 50631049668).
+            await Task.Delay(TimeSpan.FromMilliseconds(1200));
             Bildschirmfotos.Bildschirm(foto);
         }
 
