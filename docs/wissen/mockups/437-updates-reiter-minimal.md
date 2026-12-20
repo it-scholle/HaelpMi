@@ -34,7 +34,7 @@ Je Zustand ändert sich nur die Zeile „ausrollen“ und die Rückmeldezeile; T
 Wartegründe (ehrlich, nur zutreffende): „Wartet: PC ist im Alarm“*, „Wartet: ist nach einem anderen PC dran“*.
 
 ## Elemente (Namen)
-`UpdatesTab`: `RolloutRow` (Text `RolloutLabel` + Knopf `RolloutButton`), `FeedbackText` (live, assertive), `PcList` (Spalten PC, Raum, Version, Status), `RefreshButton`, `ReadFilesButton`.
+`UpdatesTab`: `RolloutRow` (Text `RolloutLabel` + Knopf `RolloutButton`), `FeedbackText` (live, assertive), `PcList` (Spalten PC, Raum, Version, Status), `ReadFilesButton`.
 Entfallen: `BannerBorder`, `StatusLine`, `WhoWhenText`, `InfoLine`, `AdminPcsLine`, `StepTitleText`, `StepLinesPanel`, `StaleText`, `NoDistributionText`, `VersionHelpText`, `PcHelpText`, `FailedHintButton`, `SecondaryTaskButton`, `BusyBar` (Fortschritt steht in der Tabelle). `TrustListButton` siehe Lücken.
 
 ## Texte (Schlüssel: Text)
