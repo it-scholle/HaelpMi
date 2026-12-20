@@ -466,10 +466,10 @@ internal static class Installation
         var liste = string.Join(",", programme.Select(p => $"'{p}'"));
         return Prozess.PowerShell(
             $"$p = @({liste}); " +
-            "Get-NetFirewallRule -PolicyStore ActiveStore | Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' } | ForEach-Object { " +
-            "$a = $_ | Get-NetFirewallApplicationFilter; " +
-            "if ($p -contains [Environment]::ExpandEnvironmentVariables([string]$a.Program)) { '{0}|{1}|{2}' -f $_.DisplayName, $_.Profile, $a.Program } }",
-            TimeSpan.FromMinutes(4)); // Die Abfrage aller Firewall-Regeln brauchte auf den Test-VMs unter Last mehr als 60 s.
+            "Get-NetFirewallApplicationFilter -PolicyStore ActiveStore | Where-Object { $p -contains [Environment]::ExpandEnvironmentVariables([string]$_.Program) } | ForEach-Object { " +
+            "$prog = $_.Program; $_ | Get-NetFirewallRule -PolicyStore ActiveStore | Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' } | ForEach-Object { " +
+            "'{0}|{1}|{2}' -f $_.DisplayName, $_.Profile, $prog } }",
+            TimeSpan.FromMinutes(4)); // Erst die Programmfilter, dann nur deren Regeln: je Regel eine CIM-Abfrage brauchte auf VM B (Defender-Last) über 4 min.
     }
 
     /// <summary>
