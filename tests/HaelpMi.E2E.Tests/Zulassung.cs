@@ -71,6 +71,7 @@ internal static class Zulassung
         }, "Fenster zum Sammel-Verifizieren", FensterTimeout);
         await WarteBisAsync(() => Element(sammel, "SammelzulassungZulassenButton").IsEnabled, TimeSpan.FromSeconds(20),
             "Der Knopf zum Verifizieren bleibt gesperrt, obwohl die Liste im Fenster zum Sammel-Verifizieren ganz zu sehen ist.");
+        Bildschirmfotos.Fenster(sammel, "v1-verifizieren-fenster");
         Element(sammel, "SammelzulassungZulassenButton").AsButton().Invoke();
 
         await WarteBisAsync(() => app.FindeFensterMitKind(KonfigProzess, "SammelzulassungZulassenButton") is null, TimeSpan.FromSeconds(60),

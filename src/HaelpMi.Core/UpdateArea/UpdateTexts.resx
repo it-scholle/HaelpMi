@@ -123,7 +123,7 @@
   <data name="Import.Checking" xml:space="preserve"><value>Die Dateien werden geprüft …</value></data>
   <data name="Import.Ok" xml:space="preserve"><value>✔ Die Dateien stammen vom Anbieter und gehören zusammen (Update {0}).</value></data>
   <data name="Import.Bridge.Title" xml:space="preserve"><value>Zwischen-Update</value></data>
-  <data name="Import.Bridge.Explain" xml:space="preserve"><value>Dieses Update braucht ein älteres Update als Zwischenschritt (das Zwischen-Update, zum Beispiel {0}). Wählen Sie dafür zwei weitere Dateien aus:</value></data>
+  <data name="Import.Bridge.Explain" xml:space="preserve"><value>Zusätzlich nötig: Zwischen-Update {0}. Wählen Sie dessen zwei Dateien:</value></data>
   <data name="Import.Bridge.Missing" xml:space="preserve"><value>Sehr alte PCs bleiben auf ihrem Update, bis Sie das Zwischen-Update einlesen. Der Alarm funktioniert dort weiter.</value></data>
   <data name="Import.Fail.Mismatch" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Die beiden Dateien gehören nicht zum selben Update. Laden Sie beide noch einmal herunter oder fragen Sie Ihren Installationspartner.</value></data>
   <data name="Import.Fail.Invalid" xml:space="preserve"><value>Der Alarm funktioniert unverändert. Diese Datei wurde nicht angenommen, weil sie nicht vom Anbieter stammt oder beschädigt ist. Laden Sie sie noch einmal herunter. Klappt es wieder nicht, wenden Sie sich an Ihre IT.</value></data>

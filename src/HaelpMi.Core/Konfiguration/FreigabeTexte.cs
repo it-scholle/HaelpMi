@@ -149,7 +149,7 @@ public static class FreigabeTexte
             var geraete = offen == 1 ? "1 Gerät ist" : $"{offen} Geräte sind";
             return new FreigabeHinweis(
                 false,
-                $"Der Alarm funktioniert auf allen Geräten. {geraete} noch nicht verifiziert; das betrifft nur Updates und die automatische Abmeldung bei der Deinstallation.");
+                $"Der Alarm funktioniert auf allen Geräten. {geraete} noch nicht verifiziert.");
         }
 
         return null;

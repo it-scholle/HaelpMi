@@ -596,7 +596,7 @@
                     </ScrollViewer>
 
                     <TextBlock Grid.Row="2" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,10,0,0" TextWrapping="Wrap"
-                               Text="Deaktivierte Geräte zählen nicht mehr zum Lizenzkontingent und erhalten keine Alarme mehr. Eine Deinstallation meldet sich automatisch (kein Alarmversand/-empfang, keine Config-Updates mehr) - das Gerät bleibt sichtbar, eine spätere Neuinstallation hebt die Markierung von selbst wieder auf. 'Endgültig löschen' entfernt ein Gerät dagegen dauerhaft aus jeder Geräteliste im Kreis, das obliegt allein dir als Admin." />
+                               Text="Deaktivierte Geräte zählen nicht zur Lizenz und erhalten keine Alarme. „Endgültig löschen“ entfernt ein Gerät dauerhaft." />
                 </Grid>
             </TabItem>
             <!-- Liste aller Änderungen (#321): Änderungen an Gruppen und Alarmarten sowie Zulassen und Sperren, neueste zuerst. -->
@@ -634,7 +634,7 @@
         <DockPanel Grid.Row="3" Margin="0,8,0,0">
             <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Style="{StaticResource VersionWatermarkStyle}" Margin="8,0,0,0" />
             <TextBlock x:Name="ConfigSyncFooter" Foreground="Gray" FontSize="11" TextWrapping="Wrap"
-                       Text="Änderungen werden sofort beim Verlassen eines Feldes gespeichert und an alle Geräte verteilt (Config-Sync, kein Speichern-Button). Auswahl einer Gruppe/eines Profils reserviert es exklusiv zur Bearbeitung." />
+                       Text="Änderungen werden beim Verlassen eines Feldes gespeichert und an alle Geräte verteilt." />
         </DockPanel>
     </Grid>
 </Window>

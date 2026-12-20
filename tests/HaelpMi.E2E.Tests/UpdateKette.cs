@@ -164,6 +164,34 @@ internal static class UpdateKette
         return knopf!;
     }
 
+    /// <summary>
+    /// Wartet für das Foto bis zu 20 s, bis der Reiter „Updates“ „Update läuft.“ zeigt (statt fester Pause, die den Zustand vor dem Klick
+    /// erwischt). Läuft die Meldung nicht ein, entsteht das Foto trotzdem; ein Foto ist kein Testergebnis.
+    /// </summary>
+    private static async Task WarteAufLaufMeldungFuerFotoAsync(DashboardSeite seite)
+    {
+        var laeuft = UpdateTexts.Get("Task.Running.Text");
+        var ende = DateTime.UtcNow.AddSeconds(20);
+        while (DateTime.UtcNow < ende)
+        {
+            try
+            {
+                if (seite.Element("TaskText").Name.Contains(laeuft, StringComparison.Ordinal))
+                {
+                    break;
+                }
+            }
+            catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+            {
+                // Element kurz nicht lesbar (Fenster baut sich um): weiter versuchen.
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+        }
+
+        await Task.Delay(TimeSpan.FromMilliseconds(500));
+    }
+
     /// <summary>Wählt im Windows-Dateidialog des Einlese-Fensters eine Datei: Pfad eintippen, Eingabe.</summary>
     private static async Task WaehleDateiAsync(HaelpMiApp app, Window fenster, string knopfId, string pfad)
     {
@@ -216,7 +244,7 @@ internal static class UpdateKette
             await Task.Delay(TimeSpan.FromSeconds(2));
             Bildschirmfotos.Fenster(seite.Fenster, "u3-updates-eingelesen-aktualisieren");
             await GibFreiAsync(app, seite, "Btn.ThisPc");
-            await Task.Delay(TimeSpan.FromSeconds(1.5));
+            await WarteAufLaufMeldungFuerFotoAsync(seite);
             Bildschirmfotos.Fenster(seite.Fenster, "u4-updates-waehrend-update");
             Bildschirmfotos.Bildschirm("u4b-bildschirm-toast-beginn");
         }
@@ -234,6 +262,12 @@ internal static class UpdateKette
             seite.WaehleTabPerId("DevicesTabItem");
             await Task.Delay(TimeSpan.FromSeconds(2));
             Bildschirmfotos.Fenster(seite.Fenster, "u6-geraete-lizenz-version-aktualisieren");
+            // Das Lizenz-Banner erscheint nur bei einem Lizenzproblem; ohne Banner entsteht kein Foto (u6 zeigt den Reiter).
+            if (seite.Fenster.FindFirstDescendant(c => c.ByAutomationId("ImportLicenseButton")) is { IsOffscreen: false })
+            {
+                Bildschirmfotos.Fenster(seite.Fenster, "u6b-lizenz-banner");
+            }
+
             seite.WaehleTab("Updates");
             await GibFreiAsync(app, seite, "Btn.All");
             await Task.Delay(TimeSpan.FromSeconds(3));

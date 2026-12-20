@@ -58,11 +58,12 @@ public partial class UpdateImportWindow : Window
         Title = UpdateTexts.Get(update ? "Import.Title" : "Trust.Title");
         TitleText.Text = Title;
         AutomationProperties.SetName(this, Title);
-        LeadText.Text = UpdateTexts.Get(update ? "Import.Lead" : "Trust.Lead");
-        ExplainText.Text = update ? UpdateTexts.Get("Import.Explain") : "";
-        ExplainText.Visibility = update ? Visibility.Visible : Visibility.Collapsed;
-        HelpText.Text = update ? UpdateTexts.Get("Import.NoFiles") + " " + UpdateTexts.NoOwnIt(supportContact) : "";
-        HelpText.Visibility = update ? Visibility.Visible : Visibility.Collapsed;
+        LeadText.Text = update ? "" : UpdateTexts.Get("Trust.Lead");
+        LeadText.Visibility = update ? Visibility.Collapsed : Visibility.Visible;
+        ExplainText.Text = "";
+        ExplainText.Visibility = Visibility.Collapsed;
+        HelpText.Text = "";
+        HelpText.Visibility = Visibility.Collapsed;
         AuditText.Text = update ? "" : UpdateTexts.Get("Audit.TrustList");
         AuditText.Visibility = update ? Visibility.Collapsed : Visibility.Visible;
         UpdateLabels.SetHeader(TechnicalExpander, UpdateTexts.Get("Technical.Title"));
@@ -76,8 +77,8 @@ public partial class UpdateImportWindow : Window
 
         if (update)
         {
-            _main1 = AddRow(FilePanel, "Import.File1", "Import.File1Example", "*.exe|*.exe");
-            _main2 = AddRow(FilePanel, "Import.File2", "Import.File2Example", "*.manifest|*.manifest");
+            _main1 = AddRow(FilePanel, "Import.File1", null, "*.exe|*.exe");
+            _main2 = AddRow(FilePanel, "Import.File2", null, "*.manifest|*.manifest");
         }
         else
         {
@@ -230,9 +231,9 @@ public partial class UpdateImportWindow : Window
         {
             BridgeTitle.Text = UpdateTexts.Get("Import.Bridge.Title");
             BridgeExplain.Text = UpdateTexts.Get("Import.Bridge.Explain", version);
-            BridgeMissing.Text = UpdateTexts.Get("Import.Bridge.Missing");
-            _bridge1 = AddRow(BridgeFilePanel, "Import.File1", "Import.File1Example", "*.exe|*.exe");
-            _bridge2 = AddRow(BridgeFilePanel, "Import.File2", "Import.File2Example", "*.manifest|*.manifest");
+            BridgeMissing.Visibility = Visibility.Collapsed;
+            _bridge1 = AddRow(BridgeFilePanel, "Import.File1", null, "*.exe|*.exe");
+            _bridge2 = AddRow(BridgeFilePanel, "Import.File2", null, "*.manifest|*.manifest");
         }
 
         BridgePanel.Visibility = Visibility.Visible;
