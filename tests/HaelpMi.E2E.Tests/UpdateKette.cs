@@ -146,7 +146,7 @@ internal static class UpdateKette
         await Zulassung.ZulasseUeberDashboardAsync(ids);
     }
 
-    private static DashboardSeite OeffneUpdates(HaelpMiApp app)
+    internal static DashboardSeite OeffneUpdates(HaelpMiApp app)
     {
         var seite = DashboardSeite.Oeffne(app);
         seite.WaehleTab("Updates");
@@ -197,11 +197,11 @@ internal static class UpdateKette
     /// Das Ergebnis steht in <c>toast-beobachtung.txt</c>: Die Meldung lebt im Agent und verschwindet beim Neustart, ein Foto
     /// zu früh oder zu spät zeigt sie nicht, ohne dass sie fehlt.
     /// </summary>
-    private static async Task<bool> BeobachteToastAsync(HaelpMiApp app, string text, string foto, TimeSpan frist)
+    private static async Task<bool> BeobachteToastAsync(HaelpMiApp app, string text, string foto, TimeSpan frist, Func<bool>? abbruch = null)
     {
         var ende = DateTime.UtcNow + frist;
         var gesehen = false;
-        while (DateTime.UtcNow < ende && !gesehen)
+        while (DateTime.UtcNow < ende && !gesehen && abbruch?.Invoke() != true)
         {
             try
             {
@@ -353,6 +353,8 @@ internal static class UpdateKette
             }
 
             seite.WaehleTab("Updates");
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            Bildschirmfotos.Fenster(seite.Fenster, "u6d-updates-alle-aktualisieren-knopf");
             await GibFreiAsync(app, seite, "Btn.All");
             await Task.Delay(TimeSpan.FromSeconds(3));
             Bildschirmfotos.Fenster(seite.Fenster, "u7-updates-alle-aktualisiert-verteilung");
@@ -574,6 +576,41 @@ internal static class UpdateKette
 
     // ------------------------------------------------------------------ B und C
 
+    /// <summary>Fotos auf B und C nach dem automatischen Update: Ende-Meldung, „Über HälpMi“ mit Gerätename. Kein Testergebnis.</summary>
+    private static async Task FotosNachUpdateAsync(string geraet)
+    {
+        try
+        {
+            await WarteAufAgentAsync(TimeSpan.FromMinutes(2));
+            using var app = new HaelpMiApp();
+            await BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Done), $"{geraet}-toast-ende", TimeSpan.FromSeconds(20));
+            await Tray.KontextmenueAsync(app.Automation, "Über HälpMi");
+            var ueber = app.WarteAuf(() => app.FindeFenster(AgentProzess, "Über HälpMi", null), "Fenster „Über HälpMi“", TimeSpan.FromSeconds(30));
+            Bildschirmfotos.Fenster(ueber, $"{geraet}-ueber-haelpmi");
+            Element(ueber, "CloseButton").AsButton().Invoke();
+        }
+        catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException or IOException or TimeoutException or Xunit.Sdk.XunitException)
+        {
+            Console.WriteLine($"Fotos nach Update {geraet}: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Foto des Reiters „Updates“ auf dem Admin-Gerät in seinem aktuellen Zustand (z. B. „wird installiert“, „Fehler“). Kein Testergebnis.</summary>
+    internal static async Task FotoUpdatesReiterAsync(string name)
+    {
+        try
+        {
+            using var app = new HaelpMiApp();
+            var seite = OeffneUpdates(app);
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            Bildschirmfotos.Fenster(seite.Fenster, name);
+        }
+        catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException or IOException or TimeoutException or Xunit.Sdk.XunitException)
+        {
+            Console.WriteLine($"Foto {name}: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
     /// <summary>B und C: Kein Handgriff, nur Warten, bis die neue Version da ist; dann stimmen Dienst, Agent und Signal.</summary>
     public static async Task WarteAufAutomatischesUpdateAsync(string geraet, string zielVersionMarke)
     {
@@ -586,7 +623,23 @@ internal static class UpdateKette
 
         Rendezvous.Signal($"{Praefix}-{geraet}-id", EigeneDeviceId().ToString());
         var ziel = (await Rendezvous.WaitForAsync(zielVersionMarke, TimeSpan.FromMinutes(25))).Trim();
-        await WarteAufVersionAsync(ziel, Verteilung, geraet.ToUpperInvariant());
+        // Fotos und Toast-Beobachtung (nur Handtest): kein Testergebnis, ein Fehler hier bricht den Lauf nicht ab.
+        try
+        {
+            using var app = new HaelpMiApp();
+            var fertig = false;
+            var beginn = BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Starting), $"{geraet}-toast-beginn", Verteilung, () => fertig);
+            await WarteAufVersionAsync(ziel, Verteilung, geraet.ToUpperInvariant());
+            fertig = true;
+            await beginn;
+        }
+        catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException or IOException)
+        {
+            Console.WriteLine($"Foto/Toast {geraet}: {ex.GetType().Name}: {ex.Message}");
+            await WarteAufVersionAsync(ziel, Verteilung, geraet.ToUpperInvariant());
+        }
+
+        await FotosNachUpdateAsync(geraet);
         Rendezvous.Signal($"{Praefix}-{geraet}-aktuell", ziel);
     }
 }
