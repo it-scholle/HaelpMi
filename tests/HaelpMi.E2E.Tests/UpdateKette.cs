@@ -206,14 +206,13 @@ internal static class UpdateKette
         await WarteBisAsync(() => app.FindeDialogUeberall(KonfigProzess) is null, Frist, $"Die Dateiauswahl schließt sich nach Eingabe von {pfad} nicht.");
     }
 
-    /// <summary>„Update-Dateien einlesen“ im Reiter „Updates“ mit Programm- und Echtheitsdatei.</summary>
+    /// <summary>„Update-Dateien einlesen“ im Reiter „Updates“ mit einer Datei (die Schwesterdatei findet das Fenster im selben Ordner).</summary>
     public static async Task LiesPaketEinAsync(HaelpMiApp app, DashboardSeite seite, Paket paket, string erwartung = "")
     {
         (await WarteAufAufgabeAsync(seite, UpdateTexts.Get("Btn.Import"), TimeSpan.FromSeconds(90))).AsButton().Invoke();
         var fenster = app.WarteAuf(() => app.FindeFensterMitKind(KonfigProzess, "PrimaryButton", "CancelButton"), "Einlese-Fenster für Update-Dateien", Frist);
         Bildschirmfotos.Fenster(fenster, "u2a-update-einlesen-leer");
         await WaehleDateiAsync(app, fenster, "FilePanel_Import.File1", paket.Exe);
-        await WaehleDateiAsync(app, fenster, "FilePanel_Import.File2", paket.Manifest);
         await WarteBisAsync(() => Element(fenster, "PrimaryButton").IsEnabled, TimeSpan.FromSeconds(60),
             () => $"„{UpdateTexts.Get("Btn.Import")}“ bleibt gesperrt, die Prüfung der Dateien meldet: {NameVon(fenster, "StatusText")}");
         Bildschirmfotos.Fenster(fenster, "u2b-update-einlesen-geprueft");
