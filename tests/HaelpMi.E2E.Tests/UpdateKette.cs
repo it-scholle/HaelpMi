@@ -192,17 +192,10 @@ internal static class UpdateKette
             () => $"Das Einlese-Fenster schließt sich nach dem Einlesen nicht, Meldung: {NameVon(fenster, "StatusText")}");
     }
 
-    /// <summary>Knopf der Aufgabe („Aktualisieren“ ohne Rückfrage, „Alle aktualisieren“ mit kurzer Bestätigung im Dialog).</summary>
+    /// <summary>Knopf der Aufgabe („Aktualisieren“ und „Alle aktualisieren“, beide mit einem Klick und ohne Rückfrage).</summary>
     public static async Task GibFreiAsync(HaelpMiApp app, DashboardSeite seite, string knopfTextKey)
     {
         (await WarteAufAufgabeAsync(seite, UpdateTexts.Get(knopfTextKey), TimeSpan.FromSeconds(90))).AsButton().Invoke();
-        if (knopfTextKey != "Btn.All")
-        {
-            return;
-        }
-
-        var dialog = app.WarteAuf(() => app.FindeFensterMitKind(KonfigProzess, "UpdateDialogButton_ok"), $"Bestätigung „{UpdateTexts.Get(knopfTextKey)}“", Frist);
-        Element(dialog, "UpdateDialogButton_ok").AsButton().Invoke();
     }
 
     /// <summary>
