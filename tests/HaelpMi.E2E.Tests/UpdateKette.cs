@@ -183,10 +183,12 @@ internal static class UpdateKette
     {
         (await WarteAufAufgabeAsync(seite, UpdateTexts.Get("Btn.Import"), TimeSpan.FromSeconds(90))).AsButton().Invoke();
         var fenster = app.WarteAuf(() => app.FindeFensterMitKind(KonfigProzess, "PrimaryButton", "CancelButton"), "Einlese-Fenster für Update-Dateien", Frist);
+        Bildschirmfotos.Fenster(fenster, "u2a-update-einlesen-leer");
         await WaehleDateiAsync(app, fenster, "FilePanel_Import.File1", paket.Exe);
         await WaehleDateiAsync(app, fenster, "FilePanel_Import.File2", paket.Manifest);
         await WarteBisAsync(() => Element(fenster, "PrimaryButton").IsEnabled, TimeSpan.FromSeconds(60),
             () => $"„{UpdateTexts.Get("Btn.Import")}“ bleibt gesperrt, die Prüfung der Dateien meldet: {NameVon(fenster, "StatusText")}");
+        Bildschirmfotos.Fenster(fenster, "u2b-update-einlesen-geprueft");
         Element(fenster, "PrimaryButton").AsButton().Invoke();
         await WarteBisAsync(() => app.FindeFensterMitKind(KonfigProzess, "PrimaryButton", "CancelButton") is null, TimeSpan.FromSeconds(60),
             () => $"Das Einlese-Fenster schließt sich nach dem Einlesen nicht, Meldung: {NameVon(fenster, "StatusText")}");
@@ -208,8 +210,15 @@ internal static class UpdateKette
         {
             await app.SchliesseSenderBannerAsync();
             var seite = OeffneUpdates(app);
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            Bildschirmfotos.Fenster(seite.Fenster, "u1-updates-vor-dem-einlesen");
             await LiesPaketEinAsync(app, seite, paket);
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            Bildschirmfotos.Fenster(seite.Fenster, "u3-updates-eingelesen-aktualisieren");
             await GibFreiAsync(app, seite, "Btn.ThisPc");
+            await Task.Delay(TimeSpan.FromSeconds(1.5));
+            Bildschirmfotos.Fenster(seite.Fenster, "u4-updates-waehrend-update");
+            Bildschirmfotos.Bildschirm("u4b-bildschirm-toast-beginn");
         }
 
         await WarteAufVersionAsync(paket.Version, EigenesUpdate, "A");
@@ -219,8 +228,16 @@ internal static class UpdateKette
         {
             await app.SchliesseSenderBannerAsync();
             var seite = OeffneUpdates(app);
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            Bildschirmfotos.Bildschirm("u5b-bildschirm-nach-update-toast-ende");
+            Bildschirmfotos.Fenster(seite.Fenster, "u5-updates-nach-eigenem-update");
+            seite.WaehleTabPerId("DevicesTabItem");
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            Bildschirmfotos.Fenster(seite.Fenster, "u6-geraete-lizenz-version-aktualisieren");
+            seite.WaehleTab("Updates");
             await GibFreiAsync(app, seite, "Btn.All");
             await Task.Delay(TimeSpan.FromSeconds(3));
+            Bildschirmfotos.Fenster(seite.Fenster, "u7-updates-alle-aktualisiert-verteilung");
         }
 
         BeendeKonfiguration();
