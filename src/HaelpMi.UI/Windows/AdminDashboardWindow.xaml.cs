@@ -10,6 +10,7 @@ using HaelpMi.Core.Models;
 using HaelpMi.Core.Networking;
 using HaelpMi.Core.Runtime;
 using HaelpMi.Core.Storage;
+using HaelpMi.Core.UpdateArea;
 using HaelpMi.UI.Helpers;
 using HaelpMi.UI.ViewModels;
 
@@ -69,9 +70,14 @@ public partial class AdminDashboardWindow : Window
         Guid DeviceId, string ComputerName, string RoomDisplay, string User, string Note,
         bool IsNew, bool IsAdmin, bool IsActive, bool IsLicenseExceeded, bool CanToggle, bool CanDelete, string ToggleTooltip,
         bool IsUninstalled, string UninstalledSinceDisplay,
-        FreigabeSpalte Freigabe);
+        FreigabeSpalte Freigabe, string VersionText, bool ShowUpdateButton);
+
+    /// <summary>Einheitliche Schreibweise der Version in allen Listen („v 1.0.6“; unbekannt als „–“).</summary>
+    private static string VersionAnzeige(string? version) =>
+        string.IsNullOrWhiteSpace(version) ? UpdateTexts.Get("Overview.UnknownVersion") : "v " + version;
 
     private readonly AdminDashboardContext _context;
+    private UpdateAreaSnapshot? _updateSnapshot;
     private SharedConfig _config = null!;
     private List<DeviceChoice> _deviceChoices = new();
 
@@ -117,9 +123,14 @@ public partial class AdminDashboardWindow : Window
         _context = context;
         _hotkeyCaptureGuard = new HotkeyCaptureGuard(context.SuspendAlarmHotkeys);
 
-        VersionText.Text = $"v{LiveIdentityFactory.CurrentProgramVersion}";
+        VersionText.Text = $"v {LiveIdentityFactory.CurrentProgramVersion}";
 
-        UpdatesTabContent.Initialize(_context.SendUpdateArea, _context.GetSupportContact, this);
+        UpdatesTabContent.Initialize(_context.SendUpdateArea, _context.GetSupportContact, this, _context.RequestSearchAgain);
+        UpdatesTabContent.SnapshotLoaded += (_, snapshot) =>
+        {
+            _updateSnapshot = snapshot;
+            RefreshDevicesTab();
+        };
         UpdateUserLabelModeButtons();
         ReloadAll();
         RefreshLicenseBanner();
@@ -128,7 +139,18 @@ public partial class AdminDashboardWindow : Window
         // nur den zuletzt lokal gespeicherten Stand zu zeigen - siehe RefreshDevicesTabWithSearchAsync.
         _ = RefreshDevicesTabWithSearchAsync();
 
-        _deviceFileWatcher.Changed += (_, _) => RefreshDeviceDerivedViews();
+        _deviceFileWatcher.Changed += async (_, _) =>
+        {
+            RefreshDeviceDerivedViews();
+            try
+            {
+                await UpdatesTabContent.ReloadAsync();
+            }
+            catch (Exception ex)
+            {
+                ActionErrorHandler.Show(this, "Updates.Geräteliste", ex);
+            }
+        };
         Closed += (_, _) =>
         {
             _hotkeyCaptureGuard.Stop();
@@ -501,13 +523,16 @@ public partial class AdminDashboardWindow : Window
                     CanToggle: canToggle, CanDelete: !isOwnDevice, ToggleTooltip: toggleTooltip,
                     IsUninstalled: d.Removed,
                     UninstalledSinceDisplay: d.RemovedSetAtUtc is { } removedAt ? $"Deinstalliert seit {removedAt.ToLocalTime():dd.MM.yyyy HH:mm}" : "Deinstalliert",
-                    Freigabe: FreigabeSpalteFuer(d, isOwnDevice));
+                    Freigabe: FreigabeSpalteFuer(d, isOwnDevice),
+                    VersionText: VersionAnzeige(isOwnDevice ? LiveIdentityFactory.CurrentProgramVersion : d.ProgramVersion),
+                    ShowUpdateButton: DeviceUpdateOffer.ShowDeviceButton(_updateSnapshot, d.DeviceId));
             })
             .OrderByDescending(r => r.IsNew)
             .ThenBy(r => r.ComputerName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
         DevicesList.ItemsSource = rows;
+        UpdateAllButton.Visibility = DeviceUpdateOffer.ShowAllButton(_updateSnapshot) ? Visibility.Visible : Visibility.Collapsed;
 
         RefreshFreigabeHinweise(devices, ownDevice);
         RefreshLicenseInfoRow(activeCount);
@@ -533,16 +558,16 @@ public partial class AdminDashboardWindow : Window
         var current = checkResult.License;
         var packageSegment = FormatPackage(current);
         var freeSegment = $"{FormatFreeSeats(current.UserLimit, activeCount)} verfügbar";
-        var expirySegment = $"Ablauf {current.ExpiryDateUtc.ToLocalTime():d}";
+        var expirySegment = $"Ablauf {LicenseExpiry.ToLastValidDay(current.ExpiryDateUtc):d}";
 
         var pending = _context.GetPendingLicense();
         if (pending is not null)
         {
             packageSegment += $" ({FormatPackage(pending)})";
             freeSegment += $" ({FormatFreeSeats(pending.UserLimit, activeCount)} verfügbar)";
-            expirySegment += $" (Ablauf {pending.ExpiryDateUtc.ToLocalTime():d})";
+            expirySegment += $" (Ablauf {LicenseExpiry.ToLastValidDay(pending.ExpiryDateUtc):d})";
 
-            PendingLicenseInfoText.Text = $"Die neue Lizenz (Werte in Klammer) ist gültig ab {current.ExpiryDateUtc.ToLocalTime():d}.";
+            PendingLicenseInfoText.Text = $"Die neue Lizenz (Werte in Klammer) ist gültig ab {LicenseExpiry.ToLastValidDay(current.ExpiryDateUtc).AddDays(1):d}.";
             PendingLicenseInfoText.Visibility = Visibility.Visible;
         }
         else
@@ -583,6 +608,30 @@ public partial class AdminDashboardWindow : Window
 
         // Das eigene Gerät steht nicht in devices.json, der Datei-Wächter meldet seine Änderung nicht.
         RefreshDeviceDerivedViews();
+    }
+
+    private async void DeviceUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await UpdatesTabContent.OfferToThisPcAsync();
+        }
+        catch (Exception ex)
+        {
+            ActionErrorHandler.Show(this, "Gerät aktualisieren", ex);
+        }
+    }
+
+    private async void UpdateAllButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await UpdatesTabContent.OfferToAllAsync();
+        }
+        catch (Exception ex)
+        {
+            ActionErrorHandler.Show(this, "Alle aktualisieren", ex);
+        }
     }
 
     private void DeleteDeviceButton_Click(object sender, RoutedEventArgs e)
@@ -638,6 +687,7 @@ public partial class AdminDashboardWindow : Window
             await Task.Delay(500);
             RefreshDevicesTab();
             await AktualisiereGemeldeteAsync();
+            await UpdatesTabContent.ReloadAsync();
         }
         catch (Exception ex)
         {
@@ -1736,6 +1786,11 @@ public partial class AdminDashboardWindow : Window
         {
             return;
         }
+
+        // Der Hinweis zum Speichern gilt für Profile und Gruppen; im Reiter Updates stört er.
+        ConfigSyncFooter.Visibility = ReferenceEquals(MainTabControl.SelectedItem, UpdatesTabItem)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
 
         if (ReferenceEquals(MainTabControl.SelectedItem, AenderungenTabItem))
         {

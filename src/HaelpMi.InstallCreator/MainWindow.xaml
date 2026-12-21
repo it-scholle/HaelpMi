@@ -118,6 +118,59 @@
     </Grid>
     </TabItem>
 
+    <TabItem Header="Update-Paket">
+    <Grid Margin="24">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="420" MinWidth="320" />
+            <ColumnDefinition Width="24" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,12,0">
+            <TextBlock Text="Update-Paket" FontSize="16" FontWeight="Bold" Margin="0,0,0,12" />
+            <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource HairlineBrush}"
+                    BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,16">
+                <StackPanel>
+                    <CheckBox x:Name="UpdateTestkanalCheckBox" IsChecked="True" Content="Testkanal" Margin="0,0,0,16" />
+                    <TextBlock Text="Version" FontWeight="SemiBold" FontSize="12" />
+                    <TextBox x:Name="VersionBox" Margin="0,6,0,0" AutomationProperties.Name="Version" />
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0" Visibility="{Binding Visibility, ElementName=VersionFehlerText}">
+                            <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.TriangleAlert}" Foreground="{StaticResource WarningBrush}" Width="14" Height="14" Margin="0,1,6,0" VerticalAlignment="Top" />
+                            <TextBlock x:Name="VersionFehlerText" TextWrapping="Wrap" MaxWidth="340" FontSize="11" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
+                        </StackPanel>
+                    <TextBlock Text="Kleinste Ausgangsversion" FontWeight="SemiBold" FontSize="12" Margin="0,16,0,0" />
+                    <TextBox x:Name="AusgangsversionBox" Margin="0,6,0,0" AutomationProperties.Name="Kleinste Ausgangsversion, Pflichtfeld" />
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0" Visibility="{Binding Visibility, ElementName=AusgangsversionFehlerText}">
+                            <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.TriangleAlert}" Foreground="{StaticResource WarningBrush}" Width="14" Height="14" Margin="0,1,6,0" VerticalAlignment="Top" />
+                            <TextBlock x:Name="AusgangsversionFehlerText" TextWrapping="Wrap" MaxWidth="340" FontSize="11" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
+                        </StackPanel>
+                </StackPanel>
+            </Border>
+            <Button x:Name="UpdatePaketButton" Content="Update-Paket erstellen" HorizontalAlignment="Left" IsDefault="False"
+                    Style="{StaticResource AccentButtonStyle}" Padding="18,9" Margin="0,0,0,16" Click="UpdatePaketButton_Click" />
+            <StackPanel x:Name="UpdatePaketFehlerPanel" Orientation="Horizontal" Visibility="{Binding Visibility, ElementName=UpdatePaketFehlerText}" Margin="0,0,0,16">
+                <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.TriangleAlert}" Foreground="{StaticResource WarningBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
+                <TextBlock x:Name="UpdatePaketFehlerText" TextWrapping="Wrap" MaxWidth="360" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
+            </StackPanel>
+            <Border x:Name="UpdatePaketErgebnisPanel" Visibility="Collapsed" Background="{StaticResource SuccessLightBrush}"
+                    BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1" CornerRadius="12" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="Update-Paket erstellt" FontWeight="SemiBold" FontSize="13" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock x:Name="UpdatePaketDateienText" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,12" />
+                    <Button x:Name="UpdatePaketOrdnerButton" Content="Ordner anzeigen" HorizontalAlignment="Left" Padding="14,6" Click="UpdatePaketOrdnerButton_Click" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+        </ScrollViewer>
+        <DockPanel Grid.Column="2">
+            <TextBlock DockPanel.Dock="Top" Text="Protokoll" FontWeight="SemiBold" Margin="0,0,0,6" />
+            <TextBox x:Name="UpdateLogBox" IsReadOnly="True" TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                     FontFamily="Consolas" FontSize="11" Background="{StaticResource SubtleBackgroundBrush}" AutomationProperties.Name="Protokoll" />
+        </DockPanel>
+    </Grid>
+    </TabItem>
+
     <TabItem Header="Lizenzen">
     <Grid Margin="24">
         <Grid.ColumnDefinitions>
@@ -150,7 +203,7 @@
                     <!-- Kein Standard-Laufzeit-Vorschlag (Nutzer-Entscheidung 27.08.2026, auch
                          nicht für Trial) - DatePicker startet deshalb bewusst leer. Ersatz durch
                          Toggle Tage/Monatsende + Datepicker-Komfort: eigenes Ticket #47. -->
-                    <TextBlock Text="Ablaufdatum" FontWeight="SemiBold" FontSize="12" />
+                    <TextBlock Text="Ablaufdatum (letzter gültiger Tag)" FontWeight="SemiBold" FontSize="12" />
                     <DatePicker x:Name="LicenseExpiryDatePicker" Margin="0,6,0,16" />
 
                     <TextBlock Text="Signaturschlüssel: automatisch pro Kunde, bei Installer-Erstellung erzeugt."

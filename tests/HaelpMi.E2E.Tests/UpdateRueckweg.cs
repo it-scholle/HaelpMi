@@ -90,7 +90,6 @@ internal static class UpdateRueckweg
         HaelpMi.Core.UpdateService.ServiceStatus? status = null;
         await HaelpMiApp.WarteBisAsync(() =>
         {
-            UpdateKette.BestaetigeUpdateHinweis();
             status = UpdateKette.TryStatus();
             return status is not null && (status.UpdatePhase is not null || status.LastResult?.Version == version || status.InstalledVersion == version);
         }, StartFrist, () => $"{wer}: Der Dienst nimmt das Update {version} nach {StartFrist} nicht an (Phase: {status?.UpdatePhase}, Ergebnis: {status?.LastResult}, Audit: {UpdateKette.DienstAudit(8)}).");
@@ -124,7 +123,9 @@ internal static class UpdateRueckweg
         // Die Freigabe dieses Laufs für spätere Wiederholungsangriffe (T60).
         File.WriteAllBytes(freigabeDatei, UpdateKette.LiesGeltendeFreigabe());
         await WarteAufUpdateStartAsync(paket.Version, "A");
+        await UpdateKette.FotoUpdatesReiterAsync($"{praefix}-u8a-updates-wird-installiert");
         var status = await UpdateKette.WarteAufRueckwegAsync(paket.Version, alt, "A");
+        await UpdateKette.FotoUpdatesReiterAsync($"{praefix}-u8b-updates-fehler-rueckweg");
         Assert.False(string.IsNullOrWhiteSpace(status.LastResult!.Code), "Der Dienst meldet keinen Fehlercode zum gescheiterten Update.");
         Assert.True(UpdateKette.DienstAudit(120).Contains(paket.Version, StringComparison.Ordinal), "Das Audit-Protokoll des Dienstes nennt das gescheiterte Update nicht.");
         falle?.PruefeUnberuehrt();

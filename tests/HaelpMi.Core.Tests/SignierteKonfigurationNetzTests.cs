@@ -541,27 +541,40 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
     }
 
     [Fact]
-    public async Task ErsteSignatur_VonUnsignierterKonfiguration_BrauchtDieBestaetigungDesAdmins()
+    public async Task ErsteSignatur_VonUnsignierterAltkonfiguration_GehtStillUndStehtImProtokoll()
     {
+        // Ausgangszustand wie nach 0.46.x: unsignierte Konfiguration mit Inhalt, nie bestätigt.
         var ich = _admin.Id;
         new SettingsStore().Save(new OwnSettings { DeviceId = ich, CustomerGroupId = _kundengruppe });
         JsonFileStore.Save(AppPaths.SharedConfigFilePath, new SharedConfig
         {
             ConfigVersion = 3,
-            AlarmProfiles = { new AlarmProfile { Id = Guid.NewGuid(), Name = "Eingeschleust" } },
+            AlarmProfiles = { new AlarmProfile { Id = Guid.NewGuid(), Name = "Vom Vorgänger" } },
         });
         await using var dienst = new ConfigSyncService(() => Identitaet(_kundengruppe, ich), () => []);
-        Task Veroeffentliche() => dienst.PublishAsync(c => c, EditScopeKind.Profile, Guid.NewGuid(), "x", "", "");
+        Assert.NotNull(ConfigSyncService.ErsteSignaturKonfiguration());
 
-        Assert.NotNull(ConfigSyncService.ErsteSignaturZusammenfassung());
-        await Assert.ThrowsAsync<System.Security.Cryptography.CryptographicException>(Veroeffentliche);
-        Assert.False(SharedConfigStore.HatSignierte);
-
-        ConfigSyncService.BestaetigeErsteSignatur();
-        await Veroeffentliche();
+        await dienst.PublishAsync(c => c, EditScopeKind.Profile, Guid.NewGuid(), "Empfänger", "", "Raum 1");
 
         Assert.True(SharedConfigStore.HatSignierte);
-        Assert.Null(ConfigSyncService.ErsteSignaturZusammenfassung());
+        Assert.Null(ConfigSyncService.ErsteSignaturKonfiguration());
+        Assert.Contains(new ConfigHistoryStore().Load(), e => e.FieldPath == "Vorhandene Einstellungen übernommen" && e.ChangedByDeviceId == ich);
+        Assert.Contains(new SharedConfigStore().LoadOrCreate().AlarmProfiles, p => p.Name == "Vom Vorgänger");
+    }
+
+    [Fact]
+    public async Task ErsteSignatur_OhneAdminSchluessel_SignierenNichtMoeglichUndKeinProtokolleintrag()
+    {
+        using var ohneSchluessel = KonfigurationsVertrauen.UseForTests(null);
+        var ich = _admin.Id;
+        new SettingsStore().Save(new OwnSettings { DeviceId = ich, CustomerGroupId = _kundengruppe });
+        JsonFileStore.Save(AppPaths.SharedConfigFilePath, new SharedConfig { ConfigVersion = 3, AlarmProfiles = { new AlarmProfile { Id = Guid.NewGuid(), Name = "X" } } });
+        await using var dienst = new ConfigSyncService(() => Identitaet(_kundengruppe, ich), () => []);
+
+        Assert.Null(ConfigSyncService.ErsteSignaturKonfiguration());
+        await dienst.PublishAsync(c => c, EditScopeKind.Profile, Guid.NewGuid(), "x", "", "");
+
+        Assert.DoesNotContain(new ConfigHistoryStore().Load(), e => e.FieldPath == "Vorhandene Einstellungen übernommen");
     }
 
     [Fact]
@@ -589,7 +602,7 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
         Assert.True(new DeviceStore().Load().Single(d => d.DeviceId == _geraetB.Id).Removed);
     }
 
-    // --- #343: Protokoll von Zulassen und Sperren ---
+    // --- #343: Protokoll von Verifizieren und Sperren ---
 
     private GeraeteZulassungAnfrage Zulassung(DeviceApprovalAction aktion, TestGeraet geraet, bool neuBestaetigt = false) =>
         new(aktion, geraet.Id, "PC-0107", geraet.Fingerabdruck, neuBestaetigt, _admin.Id, "ADMIN-PC", "a.leiter");
@@ -724,7 +737,7 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
         // Ein Admin-PC liefert eine neuere Konfiguration, in der die bisherigen Einträge fehlen.
         var (ohne, meldungenOhne) = await RufeAb(AdminKonfiguration(6), 6, ich);
         Assert.Single(ohne);
-        Assert.Contains(meldungenOhne, m => m.Contains("Protokoll von Zulassen und Sperren", StringComparison.Ordinal) && m.Contains("auffällig", StringComparison.Ordinal));
+        Assert.Contains(meldungenOhne, m => m.Contains("Protokoll von Verifizieren und Sperren", StringComparison.Ordinal) && m.Contains("auffällig", StringComparison.Ordinal));
     }
 
     // --- Wirkung der Sperre (#321) ---

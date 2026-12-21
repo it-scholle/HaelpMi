@@ -4,6 +4,7 @@ Stand: 2026-12-10
 
 ## Aktueller Stand
 
+- Zwischenschritt (#458, vor dem Update-Container aus #443): „Update einlesen“ verlangt nur eine Datei (`.exe` oder `.manifest`) und findet die Schwesterdatei im selben Ordner selbst; der Agent prüft unverändert beide Dateien. Fehlt die Schwesterdatei, nennt die Meldung ihren Namen. Entfällt mit #443.
 - Release-Kandidat **0.48.21** (Owner-Entscheidung 32 in #204: zuerst 0.48.0, nach Handtest und
   Freigabe des Repo-Owners Umstellung auf 1.0.0, seit dem Beschluss vom 2026-12-07 erst nach #331; seit 0.48.0 kamen die Änderungen #254, #263, #267,
   #270, #275, die Kundenweg-Tests #259 und das 1.0-Paket mit #210, #269, #283, #285, #290, #295, #296,
@@ -60,7 +61,7 @@ Stand: 2026-12-10
   Signatur eines Admin-Geräts; geprüft beim Empfang und beim Laden von der Platte, Replay- und Konfliktregel (#184),
   signierte Abmeldung bei der Deinstallation, gemischter Betrieb mit 0.46.1. `docs/wissen/signierte-konfiguration.md`.
   Protokoll von Zulassen und Sperren mit Hash-Kette (#343). Oberfläche nach dem von Hannes freigegebenen Mockup
-  (`docs/wissen/mockup-signierte-konfiguration.md`): Erstbestätigung, Spalte „Zulassung“ im Geräte-Tab, Zulassen, Sammelzulassung, „Gerät hat sich
+  (`docs/wissen/mockup-signierte-konfiguration.md`): Erstbestätigung, Spalte „Verifiziert“ im Geräte-Tab, Zulassen, Sammelzulassung, „Gerät hat sich
   verändert“, Wieder-Zulassen, Liste aller Änderungen und Info-Fenster im Agent mit Prüfwörtern. Wirkung der Sperre auf Alarme und Einstellungen
   ist umgesetzt. Offen: Sammel-E2E (T43, T44 sind seit #325 gebaut und noch nie gelaufen; die Fensterfälle T45, T46 fehlen); Wortliste der Prüfwörter ist Entwurf und wartet auf
   die Durchsicht durch Hannes (`docs/wissen/pruefwoerter-liste.md`); Kontakt des Installationspartners im Install-Creator; Zählung bestätigter Geräte
@@ -89,12 +90,49 @@ Stand: 2026-12-10
   10.11.2026 beendet), #154.
 - Struktur an die MasterAgents-Vorlage angeglichen (v0.47.4, #151); die Ausnahmen von Teil A
   sind vom Repo-Owner am 2026-11-18 entschieden (`AGENTS.md` Teil B).
+- Reiter „Updates“ (#452): kein Aktualisieren-Knopf mehr; der Reiter holt den Stand selbst neu, wenn `devices.json` (Dashboard-Watcher) oder `update\reports.json` (Watcher im Reiter) sich ändert. Keine neue Netzwerkmeldung. „aktuell“ gilt nur mit signiertem Erfolgsbericht (oder für den eigenen PC mit der lokal installierten Version); die unsignierte Announce-Version zeigt nur die Versionsnummer, der Zustand ist dann „wird geprüft“ (Platzhaltertext, siehe „Texte zur Freigabe 1.0.6“). Der Zustand endet mit dem Bericht (Fehlerbericht → „fehlgeschlagen“); der Bericht wird bis zur Zustellung an einen Admin-PC wiederholt. „Update beginnt“ als Meldung des Geräts: eigenes Ticket.
+
+## Texte zur Freigabe 1.0.6
+Alle neuen Platzhaltertexte dieses Stands (Handtest 1.0.6-d) in einer Liste; Wortlaut bis zur Abnahme durch Hannes vorläufig. Zustände, die zusammenpassen: ausstehend, wartet auf Erreichbarkeit, wird installiert, Fehler, aktuell, wird geprüft (plus angehalten, Alarm läuft, nicht verifiziert). „Warte auf Bestätigung“ und „Bestätigung steht aus“ gibt es nicht mehr.
+
+| Text | Ort | Wofür |
+|---|---|---|
+| Version {0} ausrollen (ohne Doppelpunkt); Neues Update einlesen | Reiter Updates, Aufgabenzeile | Aufgabe nennen; Knopf steht rechts daneben |
+| Aktualisieren / Alle aktualisieren (blau, Primärknopf) | Reiter Updates | Update für einen PC bzw. alle starten |
+| Fertig: alle PCs auf Version {0}. / Fertig: dieser PC auf Version {0}. | Reiter Updates, Rückmeldung | Abschluss melden |
+| Update läuft. / Stand wird abgeglichen … / Nur am Admin-PC möglich. | Reiter Updates, Rückmeldung | Zwischenzustand, Rolle |
+| Update fehlgeschlagen. Lösung in der Liste. / Liste neu laden | Reiter Updates, Rückmeldung, Tooltip | Fehlerhinweis |
+| aktuell (Symbol Haken im Kreis, Design-System) | Zustandsspalte | PC hat das Update (signierter Bericht); ab 1.0.6-f steht in der Spalte nur das Wort, das Symbol ist ein Design-System-Icon |
+| ausstehend (Sanduhr); Tooltip „Der PC ist erreichbar und bekommt das Update als Nächster.“ | Zustandsspalte | PC wartet auf seine Runde |
+| wartet (Power); Tooltip mit „PC aus oder nicht im Netz“ | Zustandsspalte | PC offline |
+| wird installiert (Play); Tooltip „Das Update läuft gerade auf dem PC.“ | Zustandsspalte | Update läuft auf dem PC |
+| Fehler (Kreis mit Ausrufezeichen); Tooltip „Das Update hat auf diesem PC nicht geklappt.“ | Zustandsspalte | Installation klappte nicht |
+| wird geprüft (gestrichelter Kreis); außerdem angehalten (Quadrat), nicht verifiziert (Kreis), Alarm läuft (Glocke) | Zustandsspalte | PC nennt neue Version, signierte Meldung fehlt noch (#452) |
+| Erklärsätze zu den Zuständen (State.*Name, State.*Help, u. a. „wird geprüft: Der PC nennt die neue Version, seine signierte Meldung ist noch nicht da.“) | Tooltip/Hilfe der Zustandsspalte | Zustand erklären |
+| v 1.0.3 | Versionsspalte | Version mit „v“ |
+| Update-Datei (.exe oder .manifest); Beispielzeile und Erklärsatz entfallen; Pfad einzeilig | Fenster Update einlesen | eine Datei genügt (#458) |
+| Die zweite Datei „{0}“ fehlt im selben Ordner. … | Fenster Update einlesen, Fehler | Schwesterdatei fehlt |
+| Zusätzlich nötig: Zwischen-Update {0}. / Bitte wählen Sie auch die Datei des Zwischen-Updates {0}. | Fenster Update einlesen | Zwischen-Update; bis es gewählt ist, bleibt der Knopf gesperrt und die „gehören zusammen“-Meldung erscheint nicht |
+| 1 PC verifizieren / Diesen PC verifizieren (bei mehreren: „{0} PCs verifizieren“ / „Diese {0} PCs verifizieren“); Vergleichen Sie die Prüfwörter mit der Anzeige am PC: / Bestätigen Sie nur, was stimmt: Sonst könnte ein fremder PC Alarme empfangen. / Wird in den Änderungen vermerkt. | Fenster Verifizieren (mehrere PCs) und Fenster Neues Gerät | Zahlwort, gekürzte Texte |
+| Verifizieren … / Wieder verifizieren … (Knopf in der Zeile; der Gerätename bleibt Name für Screenreader) | Reiter Geräte / Lizenz, Spalte Verifiziert | Knopftext ohne Gerätenamen, damit die Spalte nicht abschneidet |
+| v 1.0.6 (einheitlich in Geräteliste, Updates-Liste und Fußzeile) | Reiter Geräte / Lizenz | eine Schreibweise für Versionen |
+| Die Verteilung ist angehalten. / … wurde von selbst angehalten. (ohne Textzeichen, Icon Quadrat) | Reiter Updates, Banner | Zustand |
+| Neue Version wird eingespielt / Aktualisiert / Update nicht möglich. HälpMi läuft wie bisher. | Meldung unten rechts | stilles Update (#445) |
+| GERÄTENAME | Fenster Über HälpMi | Gerätename anzeigen (#451); Tray-Eintrag „Info“ entfällt |
+| Hinweis über der Geräteliste, Fußtext Geräte/Lizenz, Fußtext Config-Sync | Reiter Geräte / Lizenz, Fußzeilen | gekürzte Hinweise (#437) |
+| Erklärtext Hilfeknopf „Verifiziert“ (zwei Sätze) | Reiter Geräte / Lizenz | Verifizierung erklären |
 
 ## Offene Annahmen
-<!-- Jede mit Fundstelle (Datei oder Ticket). Sonst „keine“. -->
+- **Platzhaltertexte Reiter Updates (#437), Freigabe durch Hannes vor dem Merge:** „Version {0} ausrollen:“ (Aufgabenzeile, von Hannes), Knöpfe „Aktualisieren“ und „Alle aktualisieren“ (von Hannes; „Update starten“ aus dem Ticket entfällt, weil es dem Wunsch „Aktualisieren“ widerspricht), Rückmeldungen „Fertig: alle PCs auf Version {0}.“, „Fertig: dieser PC auf Version {0}.“, „Update fehlgeschlagen. Lösung in der Liste.“, „Liste neu laden“ (Tooltip), Zustände nach tatsächlichem Status (Symbol, Wort, kurzer Grund): „✔ aktuell“, „▶ wird installiert“, „⏳ ausstehend: erreichbar, kommt als Nächster an die Reihe“, „⏻ wartet auf Erreichbarkeit: PC aus oder nicht im Netz“, „! Fehler: Update fehlgeschlagen“; Version als „v 1.0.3“; „Wartet auf Bestätigung“ entfällt als eigener Text (nur noch alte Geräte 1.0.0 bis 1.0.2, #445), „Nur am Admin-PC möglich.“, „Update läuft.“, „Stand wird abgeglichen …“, „Update-Dateien einlesen:“.
 
-- #321 (PR #341), Admin-PCs in der Spalte „Zulassung“: Als Admin-Gerät gilt nur der eigene PC; ein anderer PC, der sich als Admin meldet, steht als „noch nicht zugelassen“, weil die Rolle in der Geräteliste Selbstauskunft ist. Echte Admin-PCs bleiben so unbestätigt, bis eine Ausweisprüfung für die Rolle Admin gebaut ist (Folge-Ticket). Das Windows-Konto des Admins steht bewusst nicht im Zulassungsprotokoll (Klarnamen, Abstimmung mit dem Personalrat offen).
-- #321 (PR #341), E2E: T45/T46 (Fenster per FlaUI) sind nicht gebaut (Dialoge ohne AutomationIds, nur manuell im Testplan, `docs/handbuch/entwickler-alpha-testplan.md`); Folge-Ticket. Die bestehenden Dashboard-Tests bestätigen die Erstbestätigung selbst (`tests/HaelpMi.E2E.Tests/Erstbestaetigung.cs`).
+- #437 (Handtest 1.0.6-b): Pro Zustand eine Aussage: Nach „Aktualisieren“ steht nur „Update läuft.“ (die zweite Meldung „Update gestartet.“ entfällt). Der Fußtext zum Config-Sync (kein Speichern-Knopf, exklusive Bearbeitung) ist nur im Reiter Updates ausgeblendet, in den anderen Reitern unverändert; sein Wortlaut ist Platzhalter.
+- #437/#445 (Handtest 1.0.6-c, Version 1.0.6): Texte weiter gekürzt, alle Wortlaute sind Platzhalter bis zur Abnahme durch Hannes: Hinweis über der Geräteliste („… noch nicht verifiziert.“ ohne Erklärung zu Updates und Deinstallation), Fußtext Geräte/Lizenz (nur Lizenzkontingent und „Endgültig löschen“; der Hinweis zur automatischen Abmeldung bei Deinstallation entfällt, Verhalten unverändert), Fußtext Config-Sync („Änderungen werden beim Verlassen eines Feldes gespeichert und an alle Geräte verteilt.“; Hinweis zur exklusiven Bearbeitung entfällt). Fenster „Update einlesen“: Einleitung, Erklärtext, Beispieldateinamen und „Keine Update-Dateien?“ ausgeblendet, es bleiben Dateiauswahl, Meldung und Knopf; Zwischen-Update erscheint weiter nur, wenn das Update es braucht, mit einem Satz („Zusätzlich nötig: Zwischen-Update {0}. Wählen Sie dessen zwei Dateien:“). Offen: doppelte Geräte-Zeilen je PC (alte Geräte-ID) werden nicht ausgeblendet, weil das die Sicherheitslogik zur Verifizierung berührt; Vorschlag liegt bei der Projektleitung.
+- #445 (stilles Update): **Platzhaltertexte, Freigabe durch Hannes vor dem Merge.** Meldungen unten rechts (`UpdateTexts.resx`): „Neue Version wird eingespielt“ (Beginn), „Aktualisiert“ (Ende; Wortlaut nah an Hannes' Vorgabe), „Update nicht möglich. HälpMi läuft wie bisher.“ (nur nach gesehener Startmeldung). Symbole vorläufig: Beginn `Icon.Power`, Ende `Icon.Check`, Fehler `Icon.TriangleAlert` (ein Lucide-Symbol „Aktualisieren“ fehlt im Katalog). Offen laut Skizze `docs/wissen/mockups/stilles-update-toast.md`: Fehler-Toast ja/nein, Toast nach Alarm nachholen, Schließen-Knopf. Die Eckenrundung des Toasts (14 px) weicht vom Stil (8 px) ab. Altlast, nicht angefasst: `UpdateOrchestrator.IsMyTurn`/`ApprovedDeviceQuota` ohne Schreiber.
+<!-- Jede mit Fundstelle (Datei oder Ticket). Sonst „keine“. -->
+- #437 (Teil 2), Platzhaltertexte (Wortlaut klären): `SpalteVerifiziertErklaerung`, `AmPcStehenDiePruefwoerter`, `CodesNochNichtSichtbar`, `VerifizierenOhneAusweis`, `VerifizierenHinweisAmPc`, Wort „verifizieren“ überall sichtbar (Zeilenknopf, Fenstertitel, Sammel-Verifizieren, „Neues Gerät verifizieren“, Fehlermeldungen, Protokollzeilen „PC verifiziert“, Handbuch, Update-Texte); Wortlaut der neu angepassten Sätze ist Platzhalter, insbesondere `EinleitungBestaetigen`, `SperrRueckfrage`, `SammelFehlgeschlagen`, `Aktionstext` und die Update-Texte `State.NotConfirmed*`, `All.Confirmed*` (Verweis jetzt auf den Reiter „Geräte / Lizenz“). Im Code bleiben die technischen Namen (Zulassung, Zugelassen, ZulassenKnopf, AutomationIds). Der Tray-Eintrag „Info“ entfällt (#451, Entscheidung Hannes 20.12.2026); „Über HälpMi“ zeigt zusätzlich den Gerätenamen. Beschriftung „GERÄTENAME“ im Fenster ist Platzhalter (Wortlaut klären). Hilfeknopf „Verifiziert“ jetzt runder Icon-Knopf (`HilfeKnopfStyle`, `Icon.CircleHelp`); Erklärungstext auf zwei Sätze gekürzt (Platzhalter, Wortlaut klären). Geräteliste: Name mit Ellipse und Tooltip, Kopfzeile fluchtet mit den Spalten, waagerechtes Scrollen bei sehr schmalem Fenster. Noch ohne Design-System-Stil: ToolTip, Expander, RadioButton, ProgressBar, GroupBox, ListView (offen).
+
+- #321 (PR #341), Admin-PCs in der Spalte „Verifiziert“: Als Admin-Gerät gilt nur der eigene PC; ein anderer PC, der sich als Admin meldet, steht als „noch nicht verifiziert“, weil die Rolle in der Geräteliste Selbstauskunft ist. Echte Admin-PCs bleiben so unbestätigt, bis eine Ausweisprüfung für die Rolle Admin gebaut ist (Folge-Ticket). Das Windows-Konto des Admins steht bewusst nicht im Zulassungsprotokoll (Klarnamen, Abstimmung mit dem Personalrat offen).
+- #321 (PR #341), E2E: T45/T46 (Fenster per FlaUI) sind nicht gebaut (Dialoge ohne AutomationIds, nur manuell im Testplan, `docs/handbuch/entwickler-alpha-testplan.md`); Folge-Ticket. Die Erstbestätigung ist entfallen (19.12.2026): Der Admin-PC übernimmt die vorhandene Konfiguration still und protokolliert das.
 - #321 (PR #341), Fenster: (a) „Erstmals bemerkt am …“ in „Gerät hat sich verändert“ gilt nur für die Zeit, in der das Dashboard geöffnet ist
   (`AdminDashboardWindow.Freigabe.cs`, `_erstBemerkt`); ein dauerhafter Zeitpunkt bräuchte ein neues signiertes Feld. (b) Ob ein zugelassener PC
   sich verändert hat, prüft das Dashboard nur beim Öffnen des Geräte-Tabs (ein Abruf je zugelassenem PC, `AktualisiereGemeldeteAsync`), nicht im

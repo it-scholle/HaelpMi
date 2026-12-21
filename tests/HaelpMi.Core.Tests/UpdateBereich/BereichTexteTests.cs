@@ -7,9 +7,10 @@ namespace HaelpMi.Core.Tests.UpdateBereich;
 /// <summary>Wortlaut und Knopfregeln aus <c>docs/wissen/mockup-updates.md</c>.</summary>
 public sealed class BereichTexteTests
 {
+    // „Version“ ist seit Nr. 437 (Hannes, 19.12.2026) ausdrücklich erlaubt und steht in der Spalte „Version“.
     private static readonly string[] Forbidden =
     [
-        @"\bVersion\b", @"\bFassung\b", @"\bStand\b", @"\bZwischenstand\b", @"Brückenversion", @"Update-Paket", @"Manifest\b", @"Installer",
+        @"\bFassung\b", @"\bStand\b", @"\bZwischenstand\b", @"Brückenversion", @"Update-Paket", @"Manifest\b", @"Installer",
         @"signiert", @"bestätigt", @"Epoche", @"Prüfnummer", @"Admin-Schlüssel", @"Selbsttest", @"Rollback", @"Rückweg", @"\bWelle\b", @"Rollout",
         @"PC mit Admin-Rechten", @"Verteiler",
     ];
@@ -21,8 +22,9 @@ public sealed class BereichTexteTests
     [Fact]
     public void KeinTextBenutztEinVerbotenesWort()
     {
-        // „gleicht gerade seinen Stand ab“ steht so im freigegebenen Entwurf (Abschnitt 10).
-        foreach (var key in UpdateTexts.Keys().Where(k => !IsTechnical(k) && k != "Overview.SyncingAdmin" && k != "Overview.ShownState" && k != "Task.Syncing.Text"))
+        // „gleicht gerade seinen Stand ab“ steht so im freigegebenen Entwurf (Abschnitt 10). Die Meldungen unten rechts („Neue Version wird eingespielt“)
+        // stehen im Wortlaut von Hannes (Ticket 445); sie unterliegen der Wortliste nicht.
+        foreach (var key in UpdateTexts.Keys().Where(k => !IsTechnical(k) && !k.StartsWith("Toast.", StringComparison.Ordinal) && k != "Overview.SyncingAdmin" && k != "Overview.ShownState" && k != "Task.Syncing.Text"))
         {
             var text = UpdateTexts.Get(key);
             foreach (var pattern in Forbidden)
@@ -56,14 +58,24 @@ public sealed class BereichTexteTests
     public void DieFestenKnopfnamenStehenWieImEntwurf()
     {
         Assert.Equal("Update-Dateien einlesen", UpdateTexts.Get("Btn.Import"));
-        Assert.Equal("Nur diesen PC aktualisieren", UpdateTexts.Get("Btn.ThisPc"));
-        Assert.Equal("Für alle PCs freigeben", UpdateTexts.Get("Btn.All"));
+        Assert.Equal("Aktualisieren", UpdateTexts.Get("Btn.ThisPc"));
+        Assert.Equal("Alle aktualisieren", UpdateTexts.Get("Btn.All"));
         Assert.Equal("Verteilung anhalten", UpdateTexts.Get("Btn.Stop"));
         Assert.Equal("Erneut freigeben", UpdateTexts.Get("Btn.Resign"));
         Assert.Equal("Nichts ändern", UpdateTexts.Get("Btn.Nothing"));
         Assert.Equal("Später entscheiden", UpdateTexts.Get("Btn.Later"));
-        Assert.Equal("In 1 Stunde erinnern", UpdateTexts.Get("Btn.Remind"));
         Assert.Equal("Anhalten für alle PCs bestätigen", UpdateTexts.Get("Btn.ConfirmStop"));
+    }
+
+    [Fact]
+    public void DieMeldungenAmPcSindKurz_UndEsGibtKeinenHinweisDialogMehr()
+    {
+        foreach (var kind in Enum.GetValues<UpdateToastKind>())
+        {
+            Assert.InRange(UpdateToastModel.TextFor(kind).Length, 1, 60);
+        }
+
+        Assert.DoesNotContain(UpdateTexts.Keys(), k => k.StartsWith("Notice.", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -103,60 +115,6 @@ public sealed class BereichTexteTests
     };
 
     [Fact]
-    public void FreigabeDialog_FolgtDemEntwurf()
-    {
-        var d = UpdateAreaDialogs.All(Snapshot());
-
-        Assert.Equal("Für alle PCs freigeben", d.Title);
-        Assert.Equal("! Nicht umkehrbar: PCs, die das Update schon haben, behalten es. Anhalten stoppt nur PCs, die es noch nicht haben.", d.Warning);
-        Assert.Contains(d.Paragraphs, p => p.StartsWith("Der Alarm bleibt auf allen PCs in Betrieb. Alle 23 PCs holen sich Update 1.0.1 selbst, nacheinander und nie mitten in einem Alarm.", StringComparison.Ordinal)
-            && p.EndsWith("sobald das Update bei 3 PCs nicht geklappt hat.", StringComparison.Ordinal));
-        Assert.Contains(d.Paragraphs, p => p.Contains("21 PCs sind zugelassen, 2 noch nicht. Auch die 2 bekommen das Update", StringComparison.Ordinal));
-        Assert.Contains(d.Paragraphs, p => p.Contains("läuft seit 1 Std. 23 Min.", StringComparison.Ordinal) && p.Contains("0 Fehler", StringComparison.Ordinal));
-        Assert.Contains(d.Paragraphs, p => p == UpdateTexts.Get("Overview.ButtonRule"));
-        Assert.DoesNotContain(d.Paragraphs, p => p.StartsWith("⏳ Wir empfehlen", StringComparison.Ordinal));
-        Assert.Equal("Wann hält die Verteilung an?", d.Sections![0].Title);
-        Assert.Contains("Beispiel (wie im Dialog): Bei 21 zugelassenen PCs hält die Verteilung an, sobald das Update bei 3 PCs nicht geklappt hat.", d.Sections[0].Lines);
-        Assert.Equal("Wird in der Liste aller Änderungen vermerkt (wer, wann, welches Update).", d.AuditLine);
-    }
-
-    [Fact]
-    public void FreigabeDialog_FokusLiegtAufNichtsAendern_UndDerKnopfMitFolgeStehtRechts()
-    {
-        var d = UpdateAreaDialogs.All(Snapshot());
-
-        Assert.Equal(["Nichts ändern", "Für alle PCs freigeben"], d.Buttons.Select(b => b.Text));
-        Assert.False(d.Buttons[0].IsAction);
-        Assert.True(d.Buttons[0].IsDefault);
-        Assert.True(d.Buttons[1].IsAction);
-        Assert.False(d.Buttons[1].IsDefault);
-    }
-
-    [Theory]
-    [InlineData(true, 0, true)]
-    [InlineData(true, 2, false)]
-    public void FreigabeDialog_EmpfiehltDieMindestlaufzeitNurBeiKurzerOderFehlerhafterLaufzeit(bool known, int errors, bool minimum)
-    {
-        var run = new OwnRunInfo("1.0.1", known, 10 * 60, errors, minimum && errors == 0 && false, ShouldWarn: true);
-
-        var d = UpdateAreaDialogs.All(Snapshot(run: run));
-
-        Assert.Contains(d.Paragraphs, p => p == "⏳ Wir empfehlen, mindestens 30 Minuten fehlerfreien Betrieb abzuwarten, bevor Sie für alle PCs freigeben.");
-        Assert.True(d.Buttons[1].IsAction, "Der Knopf bleibt bedienbar: nur Hinweis, kein Zwang.");
-    }
-
-    [Theory]
-    [InlineData(5, 1, "1 PC")]
-    [InlineData(15, 2, "2 PCs")]
-    [InlineData(30, 3, "3 PCs")]
-    public void FreigabeDialog_NenntDieZahlNachDerRegelZumAutomatischenAnhalten(int confirmed, int threshold, string expected)
-    {
-        var d = UpdateAreaDialogs.All(Snapshot(total: confirmed, confirmed: confirmed, threshold: threshold));
-
-        Assert.Contains(d.Paragraphs, p => p.Contains($"sobald das Update bei {expected} nicht geklappt hat.", StringComparison.Ordinal));
-    }
-
-    [Fact]
     public void AnhaltenDialog_FokusLiegtAufDemAnhaltenKnopfRechts()
     {
         var d = UpdateAreaDialogs.Stop(Snapshot(UpdateTask.Running));
@@ -176,20 +134,8 @@ public sealed class BereichTexteTests
 
         Assert.Equal(["Später entscheiden", "Fehlgeschlagene PCs ansehen", "Anhalten für alle PCs bestätigen"], d.Buttons.Select(b => b.Text));
         Assert.Equal("Anhalten für alle PCs bestätigen", d.Buttons.Single(b => b.IsDefault).Text);
-        Assert.StartsWith("■ Das Update hat bei 3 PCs nicht geklappt. Der Alarm funktioniert auf allen PCs", d.Warning);
+        Assert.StartsWith("Das Update hat bei 3 PCs nicht geklappt. Der Alarm funktioniert auf allen PCs", d.Warning);
         Assert.Contains(d.Paragraphs, p => p.StartsWith("Von selbst angehalten am ", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void DieserPcDialog_NenntNameUndRaumUndDassKeineFreigabeFuerAndereEntsteht()
-    {
-        var d = UpdateAreaDialogs.ThisPc(Snapshot(UpdateTask.UpdateThisPc));
-
-        Assert.Equal("Zuerst nur diesen PC aktualisieren", d.Title);
-        Assert.Contains("(PC-0815, Empfang)", d.Paragraphs[0], StringComparison.Ordinal);
-        Assert.Equal("Danach gibt es noch keine Freigabe für andere PCs.", d.Paragraphs[1]);
-        Assert.Equal(["Nichts ändern", "Nur diesen PC aktualisieren"], d.Buttons.Select(b => b.Text));
-        Assert.True(d.Buttons[0].IsDefault);
     }
 
     [Fact]
@@ -222,17 +168,14 @@ public sealed class BereichTexteTests
 
         var view = UpdateAreaView.Build(snapshot);
 
-        Assert.Equal("Das Update läuft auf diesem PC einwandfrei. Geben Sie es für alle PCs frei.", view.TaskText);
-        Assert.Equal("Für alle PCs freigeben", view.ButtonText);
-        Assert.Equal("Der Alarm funktioniert auf allen PCs. 14 von 23 PCs haben das Update.", view.StatusLine);
-        Assert.Equal("Schritt 3 von 3: Für alle PCs freigeben", view.CurrentStepTitle);
-        Assert.Contains("Dieser PC (PC-0815, Empfang) läuft seit 1 Std. 23 Min. mit dem Update 1.0.1, ohne Fehler.", view.CurrentStepLines);
+        Assert.Equal("Version 1.0.1 ausrollen", view.TaskText);
+        Assert.Equal("Alle aktualisieren", view.ButtonText);
     }
 
     [Theory]
     [InlineData(UpdateTask.ReadFiles, "Update-Dateien einlesen")]
-    [InlineData(UpdateTask.UpdateThisPc, "Nur diesen PC aktualisieren")]
-    [InlineData(UpdateTask.ApproveAll, "Für alle PCs freigeben")]
+    [InlineData(UpdateTask.UpdateThisPc, "Aktualisieren")]
+    [InlineData(UpdateTask.ApproveAll, "Alle aktualisieren")]
     [InlineData(UpdateTask.Running, "Verteilung anhalten")]
     [InlineData(UpdateTask.AutoHalted, "Anhalten für alle PCs bestätigen")]
     [InlineData(UpdateTask.Resign, "Erneut freigeben")]
@@ -249,8 +192,7 @@ public sealed class BereichTexteTests
         var view = UpdateAreaView.Build(Snapshot(UpdateTask.NoAdmin) with { CanAdminister = false });
 
         Assert.Null(view.ButtonText);
-        Assert.Equal("Nichts zu tun. Einlesen und Freigeben geht nur an einem Admin-PC.", view.TaskText);
-        Assert.Equal("Einlesen und Freigeben geht nur an einem Admin-PC.", view.InfoLine);
+        Assert.Equal("Nur am Admin-PC möglich.", view.TaskText);
     }
 
     [Fact]
@@ -261,26 +203,32 @@ public sealed class BereichTexteTests
 
         var view = UpdateAreaView.Build(Snapshot() with { Rows = rows });
 
-        Assert.Equal(["✔", "⏳", "⏻", "🔔", "!", "■", "◌"], view.Rows.Select(r => r.Symbol));
+        Assert.Equal(["CircleCheck", "Hourglass", "Play", "Power", "Bell", "CircleAlert", "CircleDashed", "Square", "Circle"], view.Rows.Select(r => r.Symbol));
+        Assert.Equal(view.Rows.Count, view.Rows.Select(r => r.Symbol).Distinct().Count());
         Assert.All(view.Rows, r =>
         {
-            Assert.StartsWith(r.Symbol, r.StateText, StringComparison.Ordinal);
-            Assert.Contains("PC-1, Raum, Update 1.0.0", r.ScreenReader, StringComparison.Ordinal);
-            Assert.True(r.ScreenReader.Length > "PC-1, Raum, Update 1.0.0".Length);
+            // Ein Symbol je Zeile, aus dem Design-System; im Text steht nur das Wort.
+            Assert.DoesNotContain(r.StateText, c => !char.IsLetter(c) && c != ' ');
+            Assert.True(r.StateText.Length <= 20, r.StateText);
+            Assert.Contains("PC-1, Raum, Version 1.0.0", r.ScreenReader, StringComparison.Ordinal);
+            Assert.True(r.ScreenReader.Length > "PC-1, Raum, Version 1.0.0".Length);
         });
     }
 
     [Fact]
-    public void WerUndWann_StehtInDerUebersicht()
+    public void ZustaendeNennenDenTatsaechlichenStatusUndDieVersionMitV()
     {
-        var released = Snapshot() with
-        {
-            Release = new ReleaseInfo("1.0.1", true, false, "PC-0815 (Empfang)", new DateTimeOffset(2026, 12, 8, 10, 50, 0, TimeSpan.Zero), 1, 2, "x"),
-        };
+        var rows = new[] { PcState.Offline, PcState.Pending, PcState.Running, PcState.Failed }
+            .Select(s => new PcRow(Guid.NewGuid(), "PC-1", "Raum", "1.0.3", s, null, null, false)).ToList();
 
-        var view = UpdateAreaView.Build(released);
+        var view = UpdateAreaView.Build(Snapshot() with { Rows = rows });
 
-        Assert.StartsWith("Freigegeben von PC-0815 (Empfang) am 08.12.2026 um ", view.WhoWhen, StringComparison.Ordinal);
+        Assert.Equal("wartet", view.Rows[0].StateText);
+        Assert.Contains("ausstehend", view.Rows[1].StateText, StringComparison.Ordinal);
+        Assert.Contains("wird installiert", view.Rows[2].StateText, StringComparison.Ordinal);
+        Assert.Contains("Fehler", view.Rows[3].StateText, StringComparison.Ordinal);
+        Assert.DoesNotContain(view.Rows, r => r.StateText.Contains("davor", StringComparison.Ordinal));
+        Assert.All(view.Rows, r => Assert.Equal("v 1.0.3", r.VersionText));
     }
 
     [Theory]

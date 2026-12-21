@@ -19,7 +19,7 @@ public sealed record SendBlockNotice(string Title, string Message)
             return new SendBlockNotice(
                 "PC gesperrt",
                 "Dieser PC wurde von einem PC mit Admin-Rechten gesperrt und sendet und empfängt keine Alarme. " +
-                "Bitte wenden Sie sich an die Person, die HälpMi bei Ihnen verwaltet; sie kann den PC wieder zulassen.");
+                "Bitte wenden Sie sich an die Person, die HälpMi bei Ihnen verwaltet; sie kann den PC wieder verifizieren.");
         }
 
         return reason == LicenseBlockReason.None

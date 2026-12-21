@@ -125,42 +125,12 @@ internal static class UpdateKette
     {
         await WarteBisAsync(() =>
             {
-                BestaetigeUpdateHinweis();
                 return InstallierteVersion() == version && AgentDateiVersion() == version;
             }, timeout,
             () => $"{wer}: Nach {timeout} ist nicht Version {version} installiert (Registry: {InstallierteVersion()}, Agent-Datei: {AgentDateiVersion()}, Dienst: {DienstZustand()}).");
         await WarteBisAsync(() => Prozess.LaeuftInEigenerSitzung(AgentProzess), TimeSpan.FromMinutes(3),
             $"{wer}: Nach dem Update läuft kein Agent in der Sitzung des Tests.");
         Assert.Equal("Running", DienstZustand());
-    }
-
-    private static DateTime _naechsterHinweis = DateTime.MinValue;
-
-    /// <summary>
-    /// Wie der Nutzer am PC: Auf B und C zeigt der Agent vor dem Update den Hinweis „HälpMi wird aktualisiert“ und wartet auf „Jetzt aktualisieren“
-    /// (<c>UpdateGate</c>). Ohne diesen Klick beginnt die Verteilung nie.
-    /// </summary>
-    public static void BestaetigeUpdateHinweis()
-    {
-        if (DateTime.UtcNow < _naechsterHinweis)
-        {
-            return;
-        }
-
-        _naechsterHinweis = DateTime.UtcNow.AddSeconds(3);
-        try
-        {
-            using var automation = new FlaUI.UIA3.UIA3Automation();
-            var knopf = automation.GetDesktop().FindFirstDescendant(cf => cf.ByAutomationId("UpdateNowButton"));
-            if (knopf is not null && !knopf.IsOffscreen)
-            {
-                knopf.AsButton().Invoke();
-            }
-        }
-        catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or TimeoutException)
-        {
-            // Das Fenster kann zwischen Suchen und Klicken verschwinden; der nächste Durchlauf versucht es erneut.
-        }
     }
 
     // ------------------------------------------------------------------ Admin-PC
@@ -176,7 +146,7 @@ internal static class UpdateKette
         await Zulassung.ZulasseUeberDashboardAsync(ids);
     }
 
-    private static DashboardSeite OeffneUpdates(HaelpMiApp app)
+    internal static DashboardSeite OeffneUpdates(HaelpMiApp app)
     {
         var seite = DashboardSeite.Oeffne(app);
         seite.WaehleTab("Updates");
@@ -194,6 +164,74 @@ internal static class UpdateKette
         return knopf!;
     }
 
+    /// <summary>
+    /// Wartet für das Foto bis zu 20 s, bis der Reiter „Updates“ „Update läuft.“ zeigt (statt fester Pause, die den Zustand vor dem Klick
+    /// erwischt). Läuft die Meldung nicht ein, entsteht das Foto trotzdem; ein Foto ist kein Testergebnis.
+    /// </summary>
+    private static async Task WarteAufLaufMeldungFuerFotoAsync(DashboardSeite seite)
+    {
+        var laeuft = UpdateTexts.Get("Task.Running.Text");
+        var ende = DateTime.UtcNow.AddSeconds(20);
+        while (DateTime.UtcNow < ende)
+        {
+            try
+            {
+                if (seite.Element("TaskText").Name.Contains(laeuft, StringComparison.Ordinal))
+                {
+                    break;
+                }
+            }
+            catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+            {
+                // Element kurz nicht lesbar (Fenster baut sich um): weiter versuchen.
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+        }
+
+        await Task.Delay(TimeSpan.FromMilliseconds(500));
+    }
+
+    /// <summary>
+    /// Wartet bis zur Frist auf die Update-Meldung unten rechts (Fenster des Agents) und legt beim ersten Sehen ein Bildschirmfoto ab.
+    /// Das Ergebnis steht in <c>toast-beobachtung.txt</c>: Die Meldung lebt im Agent und verschwindet beim Neustart, ein Foto
+    /// zu früh oder zu spät zeigt sie nicht, ohne dass sie fehlt.
+    /// </summary>
+    private static async Task<bool> BeobachteToastAsync(HaelpMiApp app, string text, string foto, TimeSpan frist, Func<bool>? abbruch = null)
+    {
+        var ende = DateTime.UtcNow + frist;
+        var gesehen = false;
+        while (DateTime.UtcNow < ende && !gesehen && abbruch?.Invoke() != true)
+        {
+            try
+            {
+                gesehen = app.FindeToast("UpdateResultToastWindow") is { } fenster && fenster.Name.Contains(text, StringComparison.Ordinal);
+            }
+            catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+            {
+                // Fenster baut sich gerade auf oder zu: erneut versuchen.
+            }
+
+            if (!gesehen)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(150));
+            }
+        }
+
+        if (gesehen)
+        {
+            // Das Fenster ist schon da, blendet aber 280 ms ein (Opacity 0 bis 1): ein sofortiges Foto zeigt es leer (Lauf 50631049668).
+            await Task.Delay(TimeSpan.FromMilliseconds(1200));
+            Bildschirmfotos.Bildschirm(foto);
+        }
+
+        var zeile = $"{DateTime.UtcNow:HH:mm:ss} „{text}“: {(gesehen ? "gesehen" : $"nicht gesehen innerhalb {frist.TotalSeconds:0} s")} ({foto})";
+        Console.WriteLine("Toast " + zeile);
+        Directory.CreateDirectory(Artefakte.Ordner);
+        File.AppendAllText(Path.Combine(Artefakte.Ordner, "toast-beobachtung.txt"), zeile + Environment.NewLine);
+        return gesehen;
+    }
+
     /// <summary>Wählt im Windows-Dateidialog des Einlese-Fensters eine Datei: Pfad eintippen, Eingabe.</summary>
     private static async Task WaehleDateiAsync(HaelpMiApp app, Window fenster, string knopfId, string pfad)
     {
@@ -208,26 +246,63 @@ internal static class UpdateKette
         await WarteBisAsync(() => app.FindeDialogUeberall(KonfigProzess) is null, Frist, $"Die Dateiauswahl schließt sich nach Eingabe von {pfad} nicht.");
     }
 
-    /// <summary>„Update-Dateien einlesen“ im Reiter „Updates“ mit Programm- und Echtheitsdatei.</summary>
+    /// <summary>„Update-Dateien einlesen“ im Reiter „Updates“ mit einer Datei (die Schwesterdatei findet das Fenster im selben Ordner).</summary>
     public static async Task LiesPaketEinAsync(HaelpMiApp app, DashboardSeite seite, Paket paket, string erwartung = "")
     {
         (await WarteAufAufgabeAsync(seite, UpdateTexts.Get("Btn.Import"), TimeSpan.FromSeconds(90))).AsButton().Invoke();
         var fenster = app.WarteAuf(() => app.FindeFensterMitKind(KonfigProzess, "PrimaryButton", "CancelButton"), "Einlese-Fenster für Update-Dateien", Frist);
+        Bildschirmfotos.Fenster(fenster, "u2a-update-einlesen-leer");
         await WaehleDateiAsync(app, fenster, "FilePanel_Import.File1", paket.Exe);
-        await WaehleDateiAsync(app, fenster, "FilePanel_Import.File2", paket.Manifest);
+        await WaehleZwischenUpdateFallsGefordertAsync(app, fenster);
         await WarteBisAsync(() => Element(fenster, "PrimaryButton").IsEnabled, TimeSpan.FromSeconds(60),
             () => $"„{UpdateTexts.Get("Btn.Import")}“ bleibt gesperrt, die Prüfung der Dateien meldet: {NameVon(fenster, "StatusText")}");
+        Bildschirmfotos.Fenster(fenster, "u2b-update-einlesen-geprueft");
         Element(fenster, "PrimaryButton").AsButton().Invoke();
         await WarteBisAsync(() => app.FindeFensterMitKind(KonfigProzess, "PrimaryButton", "CancelButton") is null, TimeSpan.FromSeconds(60),
             () => $"Das Einlese-Fenster schließt sich nach dem Einlesen nicht, Meldung: {NameVon(fenster, "StatusText")}");
     }
 
-    /// <summary>Knopf der Aufgabe („Nur diesen PC aktualisieren“, „Für alle PCs freigeben“) und die Bestätigung im Dialog.</summary>
+    /// <summary>
+    /// Verlangt das Fenster ein Zwischen-Update (zweite Dateizeile erscheint), wird dessen Paket gewählt: „Update-Dateien einlesen“
+    /// bleibt gesperrt, bis auch diese Datei gewählt ist.
+    /// </summary>
+    private static async Task WaehleZwischenUpdateFallsGefordertAsync(HaelpMiApp app, Window fenster)
+    {
+        const string zeile = "BridgeFilePanel_Import.File1";
+        await WarteBisAsync(
+            () => Element(fenster, "PrimaryButton").IsEnabled || fenster.FindFirstDescendant(c => c.ByAutomationId(zeile)) is { IsOffscreen: false },
+            TimeSpan.FromSeconds(60), () => $"Weder Zwischen-Update-Zeile noch freigegebener Knopf, Meldung: {NameVon(fenster, "StatusText")}");
+        if (fenster.FindFirstDescendant(c => c.ByAutomationId(zeile)) is not { IsOffscreen: false })
+        {
+            return;
+        }
+
+        Bildschirmfotos.Fenster(fenster, "u2c-einlesen-zwischen-update-fehlt");
+        var hinweis = NameVon(fenster, "BridgeExplain");
+        var treffer = System.Text.RegularExpressions.Regex.Match(hinweis, @"\d+\.\d+\.\d+");
+        Assert.True(treffer.Success, $"Zwischen-Update ohne lesbare Version im Hinweis: '{hinweis}'");
+        await WaehleDateiAsync(app, fenster, zeile, LiesPaketMitVersion(treffer.Value).Exe);
+    }
+
+    private static Paket LiesPaketMitVersion(string version)
+    {
+        var ordner = Environment.GetEnvironmentVariable("HAELPMI_E2E_PAKETE");
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(ordner!, "pakete.json")));
+        foreach (var p in doc.RootElement.GetProperty("pakete").EnumerateArray())
+        {
+            if (p.GetProperty("version").GetString() == version)
+            {
+                return LiesPaket(p.GetProperty("name").GetString()!);
+            }
+        }
+
+        throw new InvalidOperationException($"pakete.json hat kein Paket mit Version {version} (Zwischen-Update).");
+    }
+
+    /// <summary>Knopf der Aufgabe („Aktualisieren“ und „Alle aktualisieren“, beide mit einem Klick und ohne Rückfrage).</summary>
     public static async Task GibFreiAsync(HaelpMiApp app, DashboardSeite seite, string knopfTextKey)
     {
         (await WarteAufAufgabeAsync(seite, UpdateTexts.Get(knopfTextKey), TimeSpan.FromSeconds(90))).AsButton().Invoke();
-        var dialog = app.WarteAuf(() => app.FindeFensterMitKind(KonfigProzess, "UpdateDialogButton_ok"), $"Bestätigung „{UpdateTexts.Get(knopfTextKey)}“", Frist);
-        Element(dialog, "UpdateDialogButton_ok").AsButton().Invoke();
     }
 
     /// <summary>
@@ -240,19 +315,56 @@ internal static class UpdateKette
         {
             await app.SchliesseSenderBannerAsync();
             var seite = OeffneUpdates(app);
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            Bildschirmfotos.Fenster(seite.Fenster, "u1-updates-vor-dem-einlesen");
             await LiesPaketEinAsync(app, seite, paket);
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            Bildschirmfotos.Fenster(seite.Fenster, "u3-updates-eingelesen-aktualisieren");
             await GibFreiAsync(app, seite, "Btn.ThisPc");
+            var beginn = BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Starting), "u4b-bildschirm-toast-beginn", TimeSpan.FromMinutes(2));
+            await WarteAufLaufMeldungFuerFotoAsync(seite);
+            Bildschirmfotos.Fenster(seite.Fenster, "u4-updates-waehrend-update");
+            await beginn;
         }
 
         await WarteAufVersionAsync(paket.Version, EigenesUpdate, "A");
+        // Die Ende-Meldung steht nur 10 s: sofort suchen, nicht erst nach dem Warten auf den Agent.
+        using (var beobachter = new HaelpMiApp())
+        {
+            await BeobachteToastAsync(beobachter, UpdateToastModel.TextFor(UpdateToastKind.Done), "u5b-bildschirm-nach-update-toast-ende", TimeSpan.FromMinutes(6));
+        }
+
         await WarteAufAgentAsync(TimeSpan.FromMinutes(2));
 
         using (var app = new HaelpMiApp())
         {
             await app.SchliesseSenderBannerAsync();
             var seite = OeffneUpdates(app);
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            Bildschirmfotos.Fenster(seite.Fenster, "u5-updates-nach-eigenem-update");
+            seite.WaehleTabPerId("DevicesTabItem");
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            Bildschirmfotos.Fenster(seite.Fenster, "u6-geraete-lizenz-version-aktualisieren");
+            // Geräteliste mit langem Rechnernamen: Name gekürzt, keine Überlappung mit Raum und Benutzer; danach die Erklärung zur Spalte „Verifiziert“.
+            if (seite.Fenster.FindFirstDescendant(c => c.ByAutomationId("VerifiziertHilfeButton")) is { } hilfe)
+            {
+                hilfe.AsButton().Invoke();
+                await Task.Delay(TimeSpan.FromMilliseconds(500));
+                Bildschirmfotos.Fenster(seite.Fenster, "u6c-verifiziert-hilfe-und-geraeteliste");
+                hilfe.AsButton().Invoke();
+            }
+            // Das Lizenz-Banner erscheint nur bei einem Lizenzproblem; ohne Banner entsteht kein Foto (u6 zeigt den Reiter).
+            if (seite.Fenster.FindFirstDescendant(c => c.ByAutomationId("ImportLicenseButton")) is { IsOffscreen: false })
+            {
+                Bildschirmfotos.Fenster(seite.Fenster, "u6b-lizenz-banner");
+            }
+
+            seite.WaehleTab("Updates");
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            Bildschirmfotos.Fenster(seite.Fenster, "u6d-updates-alle-aktualisieren-knopf");
             await GibFreiAsync(app, seite, "Btn.All");
             await Task.Delay(TimeSpan.FromSeconds(3));
+            Bildschirmfotos.Fenster(seite.Fenster, "u7-updates-alle-aktualisiert-verteilung");
         }
 
         BeendeKonfiguration();
@@ -294,8 +406,7 @@ internal static class UpdateKette
     {
         // Der Agent endet für die Installation; ob seine Antwort noch ankommt, ist offen. Entscheidend ist, dass der Dienst das Update annimmt.
         var antwort = await Bereich.SendAsync(new UpdateAreaRequest(UpdateAreaAction.ApproveThisPc));
-        // „NoticeShown“: Der Agent zeigt den Hinweis „Jetzt aktualisieren“; die Wartefunktionen unten klicken ihn wie der Nutzer.
-        if (antwort is not null && antwort.Detail != "NoticeShown")
+        if (antwort is not null)
         {
             Assert.True(antwort.Ok, $"{wer}: „Nur diesen PC aktualisieren“ wird abgelehnt: {antwort.Code} ({antwort.Detail}).");
         }
@@ -472,6 +583,41 @@ internal static class UpdateKette
 
     // ------------------------------------------------------------------ B und C
 
+    /// <summary>Fotos auf B und C nach dem automatischen Update: Ende-Meldung, „Über HälpMi“ mit Gerätename. Kein Testergebnis.</summary>
+    private static async Task FotosNachUpdateAsync(string geraet)
+    {
+        try
+        {
+            using var app = new HaelpMiApp();
+            await BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Done), $"{geraet}-toast-ende", TimeSpan.FromMinutes(6));
+            await WarteAufAgentAsync(TimeSpan.FromMinutes(2));
+            await Tray.KontextmenueAsync(app.Automation, "Über HälpMi");
+            var ueber = app.WarteAuf(() => app.FindeFenster(AgentProzess, "Über HälpMi", null), "Fenster „Über HälpMi“", TimeSpan.FromSeconds(30));
+            Bildschirmfotos.Fenster(ueber, $"{geraet}-ueber-haelpmi");
+            Element(ueber, "CloseButton").AsButton().Invoke();
+        }
+        catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException or IOException or TimeoutException or Xunit.Sdk.XunitException)
+        {
+            Console.WriteLine($"Fotos nach Update {geraet}: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Foto des Reiters „Updates“ auf dem Admin-Gerät in seinem aktuellen Zustand (z. B. „wird installiert“, „Fehler“). Kein Testergebnis.</summary>
+    internal static async Task FotoUpdatesReiterAsync(string name)
+    {
+        try
+        {
+            using var app = new HaelpMiApp();
+            var seite = OeffneUpdates(app);
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            Bildschirmfotos.Fenster(seite.Fenster, name);
+        }
+        catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException or IOException or TimeoutException or Xunit.Sdk.XunitException)
+        {
+            Console.WriteLine($"Foto {name}: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
     /// <summary>B und C: Kein Handgriff, nur Warten, bis die neue Version da ist; dann stimmen Dienst, Agent und Signal.</summary>
     public static async Task WarteAufAutomatischesUpdateAsync(string geraet, string zielVersionMarke)
     {
@@ -484,7 +630,23 @@ internal static class UpdateKette
 
         Rendezvous.Signal($"{Praefix}-{geraet}-id", EigeneDeviceId().ToString());
         var ziel = (await Rendezvous.WaitForAsync(zielVersionMarke, TimeSpan.FromMinutes(25))).Trim();
-        await WarteAufVersionAsync(ziel, Verteilung, geraet.ToUpperInvariant());
+        // Fotos und Toast-Beobachtung (nur Handtest): kein Testergebnis, ein Fehler hier bricht den Lauf nicht ab.
+        try
+        {
+            using var app = new HaelpMiApp();
+            var fertig = false;
+            var beginn = BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Starting), $"{geraet}-toast-beginn", Verteilung, () => fertig);
+            await WarteAufVersionAsync(ziel, Verteilung, geraet.ToUpperInvariant());
+            fertig = true;
+            await beginn;
+        }
+        catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException or IOException)
+        {
+            Console.WriteLine($"Foto/Toast {geraet}: {ex.GetType().Name}: {ex.Message}");
+            await WarteAufVersionAsync(ziel, Verteilung, geraet.ToUpperInvariant());
+        }
+
+        await FotosNachUpdateAsync(geraet);
         Rendezvous.Signal($"{Praefix}-{geraet}-aktuell", ziel);
     }
 }

@@ -56,6 +56,7 @@ internal static class Bedienwege
 
         await Tray.KontextmenueAsync(app.Automation, EintragUeber);
         var ueber = app.WarteAuf(() => app.FindeFenster(AgentProzess, TitelUeber, null), $"Fenster „{TitelUeber}“", FensterTimeout);
+        Bildschirmfotos.Fenster(ueber, $"t33-ueber-haelpmi-{rolle.ToString().ToLowerInvariant()}");
         var version = Altstand.AgentVersion();
         var text = Element(ueber, "VersionText").Name;
         Assert.True(version is null || text.Contains($"{version.Major}.{version.Minor}.{version.Build}", StringComparison.Ordinal),

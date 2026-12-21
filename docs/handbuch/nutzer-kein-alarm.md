@@ -68,7 +68,7 @@ HälpMi braucht **kein Internet**, aber das Netzwerk Ihres Hauses. „Kein Inter
 
 ## Update läuft gerade
 
-Haben Sie im Update-Hinweis „Jetzt aktualisieren“ gewählt (oder ist die Stunde um, nachdem Sie beim dritten Hinweis „In 1 Stunde aktualisieren“ gesehen haben; dann startet das Update von selbst), ist Ihr PC für etwa 10 bis 40 Sekunden nicht alarmbereit. Ein Alarm in dieser Zeit wird wiederholt und erreicht Sie danach. Sie müssen nichts tun. Starten Sie ein Update nicht, wenn Sie gerade Hilfe brauchen könnten: Wählen Sie beim Hinweis „In 1 Stunde erinnern“ (das geht zweimal). Mehr: [Update-Hinweis am PC](nutzer-update-hinweis.md). Startet HälpMi nach einem Update nicht wieder, rufen Sie Ihren Admin an.
+Beim Update (läuft still im Hintergrund) ist Ihr PC für etwa 10 bis 40 Sekunden nicht alarmbereit. Ein Alarm in dieser Zeit wird wiederholt und erreicht Sie danach. Während eines Alarms und 2 Minuten danach beginnt kein Update. Sie müssen nichts tun. Mehr: [Update am PC](nutzer-update-hinweis.md). Startet HälpMi nach einem Update nicht wieder, rufen Sie Ihren Admin an.
 
 ## Fernzugriff auf den Büro-PC
 
@@ -102,7 +102,7 @@ Diese Angaben dienen der Prüfung der Seite. Sie gehören nicht in die Fassung f
 | Gesperrter PC: Fenster nicht erzwungen; Bildschirmschoner wird beendet | `docs/wissen/anforderungen/pflichtenheft-HälpMi.md` FR-29, FR-30; `HaelpMi.Core/Interop/ScreensaverGuard.cs`; keine Sperr-Erkennung im Code, nicht per Test belegt |
 | Wiederholung alle 5 s, höchstens 5 min | `HaelpMi.Core/Models/AppConstants.cs` (`AlarmRepeatInterval`, `AlarmMaxDuration`); `docs/handbuch/nutzer-kurzanleitung.md` |
 | Autostart bei jeder Anmeldung (und Benutzerwechsel), für jeden Benutzer | `HaelpMi.Core/Autostart/AutostartRegistrar.cs` (`LogonTrigger`, `SessionStateChangeTrigger`); `docs/architektur.md` |
-| Kein „Beenden“ im Symbol-Menü | `HaelpMi.Agent/App.xaml.cs` (`InitializeTrayIcon`: „HälpMi konfigurieren“, „Dashboard öffnen“, „Über HälpMi“, „Info“) |
+| Kein „Beenden“ im Symbol-Menü | `HaelpMi.Agent/App.xaml.cs` (`InitializeTrayIcon`: „HälpMi konfigurieren“, „Dashboard öffnen“, „Über HälpMi“, „Gerät verifizieren“) |
 | Weggeschaltete Sitzung: kein Fenster; aktive Remote-Sitzung zählt als aktiv | `HaelpMi.Core/Interop/ActiveSessionDetector.cs`; `AlarmFlowCoordinator.HandleIncomingAlarmRequest` (`SuppressInactiveSession`); Test 9e in `docs/handbuch/entwickler-alpha-testplan.md` |
 | „(Remote)“ hinter dem Absender | `HaelpMi.UI/Windows/AlarmPopupWindow.xaml.cs` (`senderIsRemoteSession`); Pflichtenheft FR-41 |
 | Update 10 bis 40 s, Wiederholung erreicht danach | `docs/handbuch/nutzer-update-hinweis.md` |

@@ -28,7 +28,7 @@ nächsten Größe. Bei Unschärfe in Taskleiste oder Startmenü aus der SVG erg�
 
 ## Icons (Lucide)
 
-Quelle: `lucide-static` v0.460.0, Lizenz ISC (`icons/lucide/LICENSE`). Die SVGs liegen unverändert
+Quelle: `lucide-static` v0.460.0, Lizenz ISC (`icons/lucide/LICENSE`). Die neun Icons des Reiters Updates (bell, circle, circle-alert, circle-check, circle-dashed, hourglass, info, play, square) wurden am 2026-12-20 gegen die offiziellen Dateien `icons/*.svg` im Tag 0.460.0 des Repos lucide-icons/lucide abgeglichen (Pfad für Pfad). Die SVGs liegen unverändert
 in `icons/lucide/`; die Pfade sind als `Geometry`-Ressourcen `Icon.*` in `xaml/Design.xaml`
 übernommen (24er-Raster, absolute Koordinaten, Kreise und Rechtecke als Pfade). Darstellung immer
 über den Style `LucideIconStyle` (Linienstärke 2 im 24er-Raster, runde Enden, Farbe = Foreground):
@@ -49,11 +49,21 @@ Icons sind Dekoration. Ein Button, der nur ein Icon zeigt, braucht `AutomationPr
 | `icons/lucide/volume-2.svg` | `Icon.Volume2` | Ton wird abgespielt | Alarm-Popup, Hinweis zum Signalton | Emoji 🔊 | – (dekorativ, Text daneben) |
 | `icons/lucide/plus.svg` | `Icon.Plus` | neu anlegen | „Neues Alarm-Profil“ | zwei Rechtecke | „Neues Alarm-Profil“ |
 | `icons/lucide/minus.svg` | `Icon.Minus` | löschen (mit Rückgängig) | „Alarm-Profil löschen“ | Rechteck | „Alarm-Profil löschen“ |
-| `icons/lucide/power.svg` | `Icon.Power` | als deinstalliert markieren | Geräteliste im Admin-Dashboard | Ellipse + Linie | „Als deinstalliert markieren“ |
+| `icons/lucide/power.svg` | `Icon.Power` | als deinstalliert markieren | Geräteliste im Admin-Dashboard; Reiter Updates, Zustand „wartet“ (PC aus oder nicht im Netz) | Ellipse + Linie | „Als deinstalliert markieren“ |
 | `icons/lucide/eye.svg` | `Icon.Eye` | Passwort anzeigen | Install-Creator | zwei Ellipsen | „Passwort anzeigen“ |
 | `icons/lucide/eye-off.svg` | `Icon.EyeOff` | Passwort verbergen | Install-Creator | Ellipsen + Linie | „Passwort verbergen“ (Umschalter) |
 | `icons/lucide/dices.svg` | `Icon.Dices` | zufällig erzeugen | derzeit nicht verwendet | zwei Rahmen mit Punkten | „Passwort generieren“ |
+| `icons/lucide/circle-help.svg` | `Icon.CircleHelp` | kurze Erklärung zu einer Spalte öffnen | Geräteliste, Spalte „Verifiziert“ (Stil `HilfeKnopfStyle`) | eckiger Standard-Knopf mit „?“ | „Was bedeutet „Verifiziert“?“ |
 | `icons/lucide/copy.svg` | `Icon.Copy` | in die Zwischenablage kopieren | Install-Creator, „Passwort kopieren“ | zwei Rahmen | „Passwort kopieren“ |
+| `icons/lucide/circle-check.svg` | `Icon.CircleCheck` | PC ist aktuell; Meldung erfolgreich; Gerät verifiziert | Reiter Updates (Spalte „Zustand“, Meldungszeile), Geräteliste Spalte „Verifiziert“ | Zeichen ✔ | „aktuell“ (Text daneben) |
+| `icons/lucide/hourglass.svg` | `Icon.Hourglass` | PC ist an der Reihe, noch nicht dran | Reiter Updates, Spalte „Zustand“ | Zeichen ⏳ | „ausstehend“ (Text daneben) |
+| `icons/lucide/play.svg` | `Icon.Play` | Update läuft auf dem PC | Reiter Updates, Spalte „Zustand“ | Zeichen ▶ | „wird installiert“ (Text daneben) |
+| `icons/lucide/bell.svg` | `Icon.Bell` | Alarm läuft, Update später | Reiter Updates, Spalte „Zustand“ | Emoji 🔔 | „Alarm läuft“ (Text daneben) |
+| `icons/lucide/circle-alert.svg` | `Icon.CircleAlert` | Fehler; Gerät noch nicht verifiziert | Reiter Updates (Spalte „Zustand“, Meldungszeile), Geräteliste Spalte „Verifiziert“ | Zeichen ! | „Fehler“ (Text daneben) |
+| `icons/lucide/circle-dashed.svg` | `Icon.CircleDashed` | Bericht des PCs steht noch aus | Reiter Updates, Spalte „Zustand“ | Zeichen ◔ | „wird geprüft“ (Text daneben) |
+| `icons/lucide/square.svg` | `Icon.Square` | Verteilung angehalten | Reiter Updates, Spalte „Zustand“ und Banner | Zeichen ■ | „angehalten“ (Text daneben) |
+| `icons/lucide/circle.svg` | `Icon.Circle` | PC noch nicht verifiziert | Reiter Updates, Spalte „Zustand“ | Zeichen ◌ | „nicht verifiziert“ (Text daneben) |
+| `icons/lucide/info.svg` | `Icon.Info` | Hinweis | Banner im Reiter Geräte / Lizenz | Textzeichen „i“ | – (Text daneben) |
 
 ## Farben (`xaml/Design.xaml`)
 

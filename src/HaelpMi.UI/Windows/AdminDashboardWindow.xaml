@@ -441,7 +441,8 @@
                         <Border x:Name="FreigabeHinweisRahmen" Visibility="Collapsed" BorderThickness="2" CornerRadius="8" Padding="10,8" Margin="0,0,0,8"
                                 Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource HairlineBrush}">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock x:Name="FreigabeHinweisSymbol" FontWeight="Bold" Margin="0,0,8,0" />
+                                <ContentControl x:Name="FreigabeHinweisSymbol" Style="{StaticResource LucideIconStyle}" Width="16" Height="16" Margin="0,2,8,0"
+                                                VerticalAlignment="Top" Foreground="{StaticResource TextPrimaryBrush}" />
                                 <TextBlock x:Name="FreigabeHinweisText" TextWrapping="Wrap" MaxWidth="760" />
                             </StackPanel>
                         </Border>
@@ -458,12 +459,40 @@
                                 <Button DockPanel.Dock="Right" x:Name="ImportLicenseFromDevicesTabButton" Content="Lizenz einspielen"
                                         Padding="12,6" Background="White" BorderThickness="1" Margin="16,0,0,0"
                                         Click="ImportLicenseFromDevicesTabButton_Click" />
+                                <Button DockPanel.Dock="Right" x:Name="UpdateAllButton" Content="Alle aktualisieren" Padding="12,6" Margin="16,0,0,0"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        Visibility="Collapsed" Click="UpdateAllButton_Click" AutomationProperties.AutomationId="UpdateAllButton"
+                                        AutomationProperties.Name="Alle aktualisieren" />
                                 <TextBlock x:Name="LicenseInfoRowText" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap" />
                             </DockPanel>
                         </Border>
                     </StackPanel>
 
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                        <!-- Kopfzeile nur für die Spalte „Verifiziert“; die Erklärung ist per Tastatur erreichbar (Knopf mit Popup), nicht nur per Maus. -->
+                        <Grid Margin="4,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" MinWidth="160" />
+                                <ColumnDefinition Width="130" />
+                                <ColumnDefinition Width="190" />
+                                <ColumnDefinition Width="280" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="4" Orientation="Horizontal">
+                                <TextBlock x:Name="VerifiziertSpaltenkopf" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                <Button x:Name="VerifiziertHilfeKnopf" Style="{StaticResource HilfeKnopfStyle}" Margin="6,0,0,0" VerticalAlignment="Center"
+                                        Click="VerifiziertHilfeKnopf_Click" AutomationProperties.AutomationId="VerifiziertHilfeButton">
+                                    <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.CircleHelp}" Width="14" Height="14" Foreground="{StaticResource TextSecondaryBrush}" />
+                                </Button>
+                                <Popup x:Name="VerifiziertHilfePopup" PlacementTarget="{Binding ElementName=VerifiziertHilfeKnopf}"
+                                       StaysOpen="False" Placement="Top">
+                                    <Border Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" MaxWidth="320">
+                                        <TextBlock x:Name="VerifiziertHilfeText" TextWrapping="Wrap" />
+                                    </Border>
+                                </Popup>
+                            </StackPanel>
+                        </Grid>
                         <ItemsControl x:Name="DevicesList" AutomationProperties.Name="Geräte" ItemContainerStyle="{StaticResource DeviceRowContainerStyle}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -479,10 +508,11 @@
                                                  Größenänderung dagegen einfach im ohnehin flexiblen Platz. -->
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="150" />
-                                                <ColumnDefinition Width="Auto" MinWidth="230" />
-                                                <ColumnDefinition Width="140" />
+                                                <ColumnDefinition Width="*" MinWidth="160" />
+                                                <ColumnDefinition Width="130" />
+                                                <ColumnDefinition Width="190" />
+                                                <ColumnDefinition Width="280" />
+                                                <ColumnDefinition Width="120" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
 
@@ -492,8 +522,14 @@
                                                           AutomationProperties.AutomationId="{Binding DeviceId, StringFormat='DeviceActiveToggle_{0}'}"
                                                           AutomationProperties.Name="{Binding ComputerName}" />
 
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding ComputerName}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            <Grid Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                                              <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                              </Grid.ColumnDefinitions>
+                                              <TextBlock Text="{Binding ComputerName}" ToolTip="{Binding ComputerName}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                         TextTrimming="CharacterEllipsis" />
+                                              <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                                 <Border Background="{StaticResource AlarmBrush}" CornerRadius="3" Padding="4,1" Margin="6,0,0,0" VerticalAlignment="Center"
                                                         Visibility="{Binding IsNew, Converter={x:Static conv:BoolToVisibilityConverter.Instance}}">
                                                     <TextBlock Text="NEU" Foreground="White" FontSize="9" FontWeight="Bold" />
@@ -515,30 +551,40 @@
                                                     <TextBlock Text="DEINSTALLIERT" Foreground="White" FontSize="9" FontWeight="Bold" />
                                                 </Border>
                                             </StackPanel>
+                                            </Grid>
 
-                                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding RoomDisplay}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
-                                                <TextBlock Text="{Binding User}" FontSize="11" />
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                <TextBlock Text="{Binding RoomDisplay}" ToolTip="{Binding RoomDisplay}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding User}" ToolTip="{Binding User}" FontSize="11" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
 
-                                            <!-- Spalte „Zulassung“ (Mockup Abschnitt 2): Symbol UND Text, Screenreader-Name für das Symbol; nie nur Farbe. -->
+                                            <!-- Spalte „Verifiziert“ (Mockup Abschnitt 2): Symbol UND Text, Screenreader-Name für das Symbol; nie nur Farbe. -->
                                             <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                                                <TextBlock Text="{Binding Freigabe.Symbol}" FontWeight="Bold" Margin="0,0,6,0" VerticalAlignment="Center"
-                                                           AutomationProperties.Name="{Binding Freigabe.SymbolName}" />
+                                                <TextBlock Text="{Binding VersionText}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <Button Tag="{Binding DeviceId}" Padding="8,3" FontSize="12" VerticalAlignment="Center" Content="Aktualisieren"
+                                                        Visibility="{Binding ShowUpdateButton, Converter={x:Static conv:BoolToVisibilityConverter.Instance}}"
+                                                        Click="DeviceUpdateButton_Click"
+                                                        AutomationProperties.AutomationId="{Binding DeviceId, StringFormat='DeviceUpdateButton_{0}'}"
+                                                        AutomationProperties.Name="{Binding ComputerName, StringFormat='Aktualisieren {0}'}" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{Binding Freigabe.Symbol}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" Focusable="False"
+                                                            AutomationProperties.Name="{Binding Freigabe.SymbolName}" />
                                                 <TextBlock Text="{Binding Freigabe.Text}" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="{Binding Freigabe.Gewicht}" />
                                                 <Button Tag="{Binding DeviceId}" Padding="8,3" FontSize="11" VerticalAlignment="Center"
                                                         Visibility="{Binding Freigabe.HatAktion, Converter={x:Static conv:BoolToVisibilityConverter.Instance}}"
                                                         Click="FreigabeAktion_Click"
                                                         AutomationProperties.AutomationId="{Binding DeviceId, StringFormat='FreigabeAktion_{0}'}"
                                                         AutomationProperties.Name="{Binding Freigabe.AktionText}">
-                                                    <TextBlock Text="{Binding Freigabe.AktionText}" />
+                                                    <TextBlock Text="{Binding Freigabe.AktionKurz}" />
                                                 </Button>
                                             </StackPanel>
 
-                                            <TextBox Grid.Column="4" Text="{Binding Note, Mode=TwoWay}" Tag="{Binding DeviceId}" Padding="4" FontSize="11"
+                                            <TextBox Grid.Column="5" Text="{Binding Note, Mode=TwoWay}" Tag="{Binding DeviceId}" Padding="4" FontSize="11"
                                                      Margin="0,0,10,0" VerticalAlignment="Center" LostFocus="DeviceNoteBox_LostFocus" ToolTip="Notiz (nur lokal auf diesem Admin-Gerät)" />
 
-                                            <StackPanel Grid.Column="5" Orientation="Horizontal">
+                                            <StackPanel Grid.Column="6" Orientation="Horizontal">
                                                 <!-- "Als deinstalliert markieren"/"Markierung aufheben" (Issue #61-Nachtrag) -
                                                      manuelle Rückfallebene, Normalfall ist die automatische Meldung durch
                                                      den Uninstaller selbst. Gezeichnetes Power-Symbol statt Unicode-Glyph
@@ -558,10 +604,11 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        </StackPanel>
                     </ScrollViewer>
 
                     <TextBlock Grid.Row="2" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,10,0,0" TextWrapping="Wrap"
-                               Text="Deaktivierte Geräte zählen nicht mehr zum Lizenzkontingent und erhalten keine Alarme mehr. Eine Deinstallation meldet sich automatisch (kein Alarmversand/-empfang, keine Config-Updates mehr) - das Gerät bleibt sichtbar, eine spätere Neuinstallation hebt die Markierung von selbst wieder auf. 'Endgültig löschen' entfernt ein Gerät dagegen dauerhaft aus jeder Geräteliste im Kreis, das obliegt allein dir als Admin." />
+                               Text="Deaktivierte Geräte zählen nicht zur Lizenz und erhalten keine Alarme. „Endgültig löschen“ entfernt ein Gerät dauerhaft." />
                 </Grid>
             </TabItem>
             <!-- Liste aller Änderungen (#321): Änderungen an Gruppen und Alarmarten sowie Zulassen und Sperren, neueste zuerst. -->
@@ -571,7 +618,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Text="Liste aller Änderungen (wer, wann, was). Zulassen und Sperren eines PCs stehen hier mit Prüfwörtern und Prüfnummer."
+                    <TextBlock Grid.Row="0" Text="Liste aller Änderungen (wer, wann, was). Verifizieren und Sperren eines PCs stehen hier mit Prüfwörtern und Prüfnummer."
                                TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{StaticResource TextSecondaryBrush}" />
                     <ListView Grid.Row="1" x:Name="AenderungenListe" AutomationProperties.Name="Liste aller Änderungen">
                         <ListView.ItemContainerStyle>
@@ -598,8 +645,8 @@
 
         <DockPanel Grid.Row="3" Margin="0,8,0,0">
             <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Style="{StaticResource VersionWatermarkStyle}" Margin="8,0,0,0" />
-            <TextBlock Foreground="Gray" FontSize="11" TextWrapping="Wrap"
-                       Text="Änderungen werden sofort beim Verlassen eines Feldes gespeichert und an alle Geräte verteilt (Config-Sync, kein Speichern-Button). Auswahl einer Gruppe/eines Profils reserviert es exklusiv zur Bearbeitung." />
+            <TextBlock x:Name="ConfigSyncFooter" Foreground="Gray" FontSize="11" TextWrapping="Wrap"
+                       Text="Änderungen werden beim Verlassen eines Feldes gespeichert und an alle Geräte verteilt." />
         </DockPanel>
     </Grid>
 </Window>

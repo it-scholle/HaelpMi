@@ -50,13 +50,6 @@ public static class UpdateAreaDialogs
 
     // ------------------------------------------------------------------ Dieser PC
 
-    public static UpdateDialog ThisPc(UpdateAreaSnapshot s) => new(
-        "this-pc",
-        T("ThisPc.Title"),
-        [T("ThisPc.Lead", s.OwnName, s.OwnRoom), T("ThisPc.NoRelease")],
-        [Safe("Btn.Nothing"), Act("Btn.ThisPc", "ok")],
-        AuditLine: T("Audit.Update"));
-
     public static UpdateDialog ThisPcFailed(UpdateAreaSnapshot s, string? failureCode)
     {
         var technical = new List<string>();
@@ -73,59 +66,6 @@ public static class UpdateAreaDialogs
             Warning: T("ThisPc.Failed.Lead"),
             Technical: technical);
     }
-
-    // ------------------------------------------------------------------ Für alle PCs
-
-    public static UpdateDialog All(UpdateAreaSnapshot s)
-    {
-        var version = s.NewestImported ?? s.InstalledVersion;
-        var paragraphs = new List<string> { T("All.Lead", s.TotalPcs, version, Pcs(s.HaltThreshold)) };
-        if (s.OwnRun is { RuntimeKnown: true } run)
-        {
-            paragraphs.Add(T("All.OwnRun", s.OwnName) + " " + T("All.OwnRunLine", Duration(run.RuntimeSeconds), run.ErrorCount));
-        }
-        else
-        {
-            paragraphs.Add(T("All.OwnRun", s.OwnName) + " " + T("All.OwnRunUnknown"));
-        }
-
-        paragraphs.Add(T("Overview.ButtonRule"));
-        if (s.OwnRun is { ShouldWarn: true } || s.OwnRun is null)
-        {
-            paragraphs.Add(T("All.Recommend"));
-        }
-
-        var open = Math.Max(0, s.TotalPcs - s.ConfirmedPcs);
-        paragraphs.Add(open == 1
-            ? T("All.ConfirmedOne", s.ConfirmedPcs)
-            : open == 0 ? T("All.OfflineNote") : T("All.Confirmed", s.ConfirmedPcs, open));
-        if (s.Imported.FirstOrDefault(i => i.Version == version) is { } newest && s.Imported.Any(i => i.Version == newest.MinimumStartVersion && i.Version != version))
-        {
-            paragraphs.Add(T("All.Bridge", newest.MinimumStartVersion, version));
-        }
-
-        return new UpdateDialog(
-            "all",
-            T("All.Title"),
-            paragraphs,
-            [Safe("Btn.Nothing"), Act("Btn.All", "ok")],
-            Warning: T("All.Irreversible"),
-            Sections: [HaltRules(s)],
-            Technical: [.. s.TechnicalLines],
-            AuditLine: T("Audit.Update"));
-    }
-
-    private static DialogSection HaltRules(UpdateAreaSnapshot s) => new(
-        T("All.WhenHalts"),
-        [
-            T("All.HaltsTable"),
-            T("All.HaltsRow1"),
-            T("All.HaltsRow2"),
-            T("All.HaltsRow3"),
-            T("All.HaltsExample", s.ConfirmedPcs, Pcs(s.HaltThreshold)),
-            T("All.WhatStopDoes"),
-            T("All.NoReentry"),
-        ]);
 
     // ------------------------------------------------------------------ Anhalten
 

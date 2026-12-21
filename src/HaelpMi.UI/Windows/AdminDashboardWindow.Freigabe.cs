@@ -12,7 +12,7 @@ namespace HaelpMi.UI.Windows;
 /// <summary>Zulassen, Sperren und die Spalte „Zulassung“ im Geräte-Tab (#321, Mockup Abschnitt 2 bis 5).</summary>
 public partial class AdminDashboardWindow
 {
-    private sealed record FreigabeSpalte(string Symbol, string SymbolName, string Text, FontWeight Gewicht, string AktionText, bool HatAktion);
+    private sealed record FreigabeSpalte(System.Windows.Media.Geometry? Symbol, string SymbolName, string Text, FontWeight Gewicht, string AktionText, bool HatAktion, string AktionKurz = "");
 
     private sealed record AenderungsAnzeige(string Zeit, string Wer, string Was, string Details, bool HatDetails)
     {
@@ -26,12 +26,14 @@ public partial class AdminDashboardWindow
     private readonly Dictionary<Guid, DateTimeOffset> _erstBemerkt = new();
     private bool _gemeldeteLaeuft;
 
+    private System.Windows.Media.Geometry? Symbolform(string name) => FindResource("Icon." + name) as System.Windows.Media.Geometry;
+
     private FreigabeSpalte FreigabeSpalteFuer(DeviceEntry geraet, bool istEigenerPc)
     {
         if (geraet.Removed)
         {
             _freigabeZustaende.Remove(geraet.DeviceId);
-            return new FreigabeSpalte("–", "deinstalliert", "deinstalliert", FontWeights.Normal, string.Empty, false);
+            return new FreigabeSpalte(Symbolform("Minus"), "deinstalliert", "deinstalliert", FontWeights.Normal, string.Empty, false);
         }
 
         var zustand = GeraeteFreigabe.Ermittle(_freigabeKonfiguration, geraet, _gemeldet.TryGetValue(geraet.DeviceId, out var f) ? f : null, istEigenerPc);
@@ -47,19 +49,31 @@ public partial class AdminDashboardWindow
 
         var symbol = zustand switch
         {
-            FreigabeZustand.Zugelassen or FreigabeZustand.AdminGeraet => "✔",
-            FreigabeZustand.NochNichtZugelassen => "!",
-            _ => "✖",
+            FreigabeZustand.Zugelassen or FreigabeZustand.AdminGeraet => Symbolform("CircleCheck"),
+            FreigabeZustand.NochNichtZugelassen => Symbolform("CircleAlert"),
+            _ => Symbolform("X"),
         };
         var knopf = _context.KannZulassen() ? FreigabeTexte.Aktionsknopf(zustand, geraet.ComputerName) : string.Empty;
         return new FreigabeSpalte(
             symbol, FreigabeTexte.Symbolname(zustand), FreigabeTexte.Anzeigename(zustand),
             zustand is FreigabeZustand.GeraetVeraendert or FreigabeZustand.Gesperrt ? FontWeights.Bold : FontWeights.Normal,
-            knopf, knopf.Length > 0);
+            knopf, knopf.Length > 0, knopf.Length > 0 ? FreigabeTexte.AktionsknopfKurz(zustand) : string.Empty);
+    }
+
+    private void VerifiziertHilfeKnopf_Click(object sender, RoutedEventArgs e) =>
+        VerifiziertHilfePopup.IsOpen = !VerifiziertHilfePopup.IsOpen;
+
+    private void SetzeVerifiziertKopf()
+    {
+        VerifiziertSpaltenkopf.Text = FreigabeTexte.SpalteVerifiziert;
+        VerifiziertHilfeText.Text = FreigabeTexte.SpalteVerifiziertErklaerung;
+        System.Windows.Automation.AutomationProperties.SetName(VerifiziertHilfeKnopf, $"Was bedeutet „{FreigabeTexte.SpalteVerifiziert}“?");
+        System.Windows.Automation.AutomationProperties.SetHelpText(VerifiziertHilfeKnopf, FreigabeTexte.SpalteVerifiziertErklaerung);
     }
 
     private void RefreshFreigabeHinweise(List<DeviceEntry> geraete, DeviceEntry eigenerPc)
     {
+        SetzeVerifiziertKopf();
         var kannZulassen = _context.KannZulassen();
         var zaehlbar = geraete.Where(g => g.DeviceId != eigenerPc.DeviceId && !g.Removed).Select(g => _freigabeZustaende.GetValueOrDefault(g.DeviceId)).ToList();
         var offen = zaehlbar.Count(z => z == FreigabeZustand.NochNichtZugelassen);
@@ -69,7 +83,7 @@ public partial class AdminDashboardWindow
         {
             FreigabeHinweisRahmen.Visibility = Visibility.Visible;
             FreigabeHinweisRahmen.BorderBrush = (System.Windows.Media.Brush)FindResource(hinweis.Achtung ? "DangerBrush" : "HairlineBrush");
-            FreigabeHinweisSymbol.Text = hinweis.Achtung ? "✖" : "i";
+            FreigabeHinweisSymbol.Tag = FindResource(hinweis.Achtung ? "Icon.CircleAlert" : "Icon.Info");
             System.Windows.Automation.AutomationProperties.SetName(FreigabeHinweisSymbol, hinweis.Achtung ? "Achtung" : "Hinweis");
             FreigabeHinweisText.Text = hinweis.Text;
         }
@@ -191,7 +205,7 @@ public partial class AdminDashboardWindow
         }
         catch (Exception ex)
         {
-            ActionErrorHandler.Show(this, "Zulassen und Sperren", ex);
+            ActionErrorHandler.Show(this, "Verifizieren und Sperren", ex);
         }
         finally
         {
@@ -297,7 +311,7 @@ public partial class AdminDashboardWindow
         }
         catch (Exception ex)
         {
-            ActionErrorHandler.Show(this, "Alle angezeigten zulassen", ex);
+            ActionErrorHandler.Show(this, "Alle angezeigten verifizieren", ex);
         }
         finally
         {

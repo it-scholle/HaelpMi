@@ -62,7 +62,7 @@ public partial class LicenseKeyImportWindow : Window
         // Rückmeldung statt der generischen Aktivierungs-Meldung unten.
         if (diagnosis.Outcome == LicenseImportOutcome.PendingDowngrade)
         {
-            var effectiveDate = diagnosis.CurrentLicense!.ExpiryDateUtc.ToLocalTime();
+            var effectiveDate = LicenseExpiry.ToLastValidDay(diagnosis.CurrentLicense!.ExpiryDateUtc);
             MessageBox.Show(this,
                 $"Die Neue Lizenz verfügt über weniger Gerätelizenzen. Die vorhandene Lizenz wird regulär bis {effectiveDate:d} genutzt und wechselt im Anschluss automatisch.",
                 "HälpMi - Lizenzwechsel vorgemerkt", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -81,7 +81,7 @@ public partial class LicenseKeyImportWindow : Window
         var license = diagnosis.License!;
         var packageLabel = license.UserLimit is { } limit ? $"{license.Tier} - {limit} Nutzer" : $"{license.Tier} - unbegrenzt";
         MessageBox.Show(this,
-            $"Lizenzschlüssel aktiviert.{Environment.NewLine}Paketgröße: {packageLabel}{Environment.NewLine}Gültig bis: {license.ExpiryDateUtc.ToLocalTime():d}",
+            $"Lizenzschlüssel aktiviert.{Environment.NewLine}Paketgröße: {packageLabel}{Environment.NewLine}Gültig bis: {LicenseExpiry.ToLastValidDay(license.ExpiryDateUtc):d}",
             "HälpMi - Lizenzschlüssel aktiviert", MessageBoxButton.OK, MessageBoxImage.Information);
 
         DialogResult = true;
@@ -92,7 +92,7 @@ public partial class LicenseKeyImportWindow : Window
     {
         LicenseImportOutcome.NotRecognized => "Der eingefügte Text wurde nicht als Lizenzschlüssel erkannt (falsch kopiert, unvollständig, oder Signatur ungültig).",
         LicenseImportOutcome.WrongCustomer => "Dieser Lizenzschlüssel ist für eine andere Installation ausgestellt und passt nicht zu dieser Kundengruppe.",
-        LicenseImportOutcome.Expired => $"Dieser Lizenzschlüssel ist bereits seit {diagnosis.License!.ExpiryDateUtc:d} abgelaufen. Bitte einen aktuellen Schlüssel anfordern.",
+        LicenseImportOutcome.Expired => $"Dieser Lizenzschlüssel ist bereits seit {LicenseExpiry.ToLastValidDay(diagnosis.License!.ExpiryDateUtc).AddDays(1):d} abgelaufen. Bitte einen aktuellen Schlüssel anfordern.",
         LicenseImportOutcome.CurrentLicenseUnreadable => "Die vorhandene Lizenzdatei ist gerade gesperrt, z. B. durch den Virenscanner. Es wurde nichts geändert. Bitte in einer Minute noch einmal versuchen. Bleibt die Meldung, die Zugriffsrechte des Ordners %ProgramData%\\HaelpMi prüfen lassen.",
         _ => "Unbekannter Fehler beim Einspielen.",
     };

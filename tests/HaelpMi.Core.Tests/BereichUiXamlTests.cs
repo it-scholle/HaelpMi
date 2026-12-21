@@ -16,7 +16,6 @@ public class BereichUiXamlTests
         "src/HaelpMi.UI/Controls/UpdatesTab.xaml",
         "src/HaelpMi.UI/Windows/UpdateDialogWindow.xaml",
         "src/HaelpMi.UI/Windows/UpdateImportWindow.xaml",
-        "src/HaelpMi.UI/Windows/UpdateNoticeWindow.xaml",
         "src/HaelpMi.UI/Windows/UpdateResultToastWindow.xaml",
     ];
 
@@ -84,6 +83,34 @@ public class BereichUiXamlTests
             .Where(x => !definiert.Contains(x.Typ))
             .ToList();
         Assert.True(fehlend.Count == 0, $"BasedOn auf Typ ohne impliziten Stil (WPF wirft beim Laden): {string.Join(", ", fehlend.Select(x => $"{x.Datei}:{x.Typ}"))}");
+    }
+
+    [Fact]
+    public void ReiterUpdates_HatKeineAusklappfelder()
+    {
+        var doc = XDocument.Load(Path.Combine(Root, "src/HaelpMi.UI/Controls/UpdatesTab.xaml"));
+        Assert.Empty(doc.Descendants(Presentation + "Expander"));
+    }
+
+    [Fact]
+    public void ReiterUpdates_HatKeinenAktualisierenKnopf_UndBeobachtetDieBerichte()
+    {
+        var xaml = File.ReadAllText(Path.Combine(Root, "src/HaelpMi.UI/Controls/UpdatesTab.xaml"));
+        var code = File.ReadAllText(Path.Combine(Root, "src/HaelpMi.UI/Controls/UpdatesTab.xaml.cs"));
+        Assert.DoesNotContain("RefreshButton", xaml);
+        Assert.DoesNotContain("RefreshButton", code);
+        Assert.Contains("new FileChangeWatcher(ReportsFilePath)", code);
+        Assert.Contains("\"reports.json\"", code);
+        // Änderung während des Ladens wird vorgemerkt statt verworfen.
+        Assert.Contains("_reloadRequested = true;", code);
+        Assert.Contains("_reportsWatcher?.Dispose();", code);
+    }
+
+    [Fact]
+    public void VersionsSpalte_HeisstVersion()
+    {
+        Assert.Equal("Version", UpdateTexts.Get("Overview.ColUpdate"));
+        Assert.Equal("Aktualisieren", UpdateTexts.Get("Btn.Update"));
     }
 
     [Fact]

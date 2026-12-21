@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Vertrauen;
 using HaelpMi.UI.Helpers;
@@ -6,19 +7,19 @@ using HaelpMi.UI.Helpers;
 namespace HaelpMi.UI.Windows;
 
 /// <summary>
-/// „Info“ im Menü des HälpMi-Symbols: zeigt die Prüfwörter dieses PCs, die ein Admin beim Zulassen vorliest. Der Agent übergibt den
+/// „Gerät verifizieren“ im Menü des HälpMi-Symbols (Ticket 437): zeigt die Codes dieses PCs, die der Admin beim Verifizieren am PC abliest. Der Agent übergibt den
 /// Fingerabdruck des Geräteausweises; ohne Ausweis (Installation ohne Kundenwurzel) steht ein Hinweis mit Lösungsweg im Fenster.
 /// </summary>
-public partial class InfoWindow : Window
+public partial class VerifizierenWindow : Window
 {
     private readonly Action<PruefAnsicht> _speichereAnsicht;
     private readonly Fingerabdruck? _fingerabdruck;
 
     /// <param name="pcName">Rechnername zur Orientierung.</param>
-    /// <param name="fingerabdruck">Prüfnummer des Geräteausweises; <c>null</c>, wenn der PC keinen hat.</param>
+    /// <param name="fingerabdruck">Fingerabdruck des Geräteausweises; <c>null</c>, wenn der PC keinen hat.</param>
     /// <param name="ansicht">Zuletzt gewählte Darstellung dieses PCs.</param>
     /// <param name="speichereAnsicht">Merkt die Wahl auf diesem PC (gilt für alle Fenster).</param>
-    public InfoWindow(string pcName, Fingerabdruck? fingerabdruck, PruefAnsicht ansicht, Action<PruefAnsicht> speichereAnsicht)
+    public VerifizierenWindow(string pcName, Fingerabdruck? fingerabdruck, PruefAnsicht ansicht, Action<PruefAnsicht> speichereAnsicht)
     {
         InitializeComponent();
         _speichereAnsicht = speichereAnsicht;
@@ -29,16 +30,20 @@ public partial class InfoWindow : Window
 
         if (fingerabdruck is { } f)
         {
-            ErklaerungText.Text = PruefanzeigeTexte.InfoErklaerung;
+            ErklaerungText.Text = FreigabeTexte.VerifizierenHinweisAmPc;
+            PruefsummeUeberschrift.Text = FreigabeTexte.VollstaendigePruefsumme + ":";
+            AutomationProperties.SetName(PruefnummerBox, FreigabeTexte.VollstaendigePruefsumme);
+            AutomationProperties.SetName(KopierenKnopf, FreigabeTexte.VollstaendigePruefsumme + " kopieren");
             PruefnummerBox.Text = Pruefdarstellung.VollGruppiert(f);
         }
         else
         {
-            ErklaerungText.Text = PruefanzeigeTexte.InfoOhneAusweis;
+            ErklaerungText.Text = FreigabeTexte.VerifizierenOhneAusweis;
             Anzeige.Visibility = Visibility.Collapsed;
-            TechnikBereich.Visibility = Visibility.Collapsed;
+            PruefsummeBereich.Visibility = Visibility.Collapsed;
         }
 
+        Knopftext.Setze(CloseButton, FreigabeTexte.Schliessen);
         Loaded += (_, _) => CloseButton.Focus();
     }
 
@@ -54,7 +59,7 @@ public partial class InfoWindow : Window
         var geschafft = await ClipboardCopier.TryCopyAsync(Pruefdarstellung.VollGruppiert(f));
         KopierenRueckmeldung.Text = geschafft
             ? "Kopiert."
-            : "Kopieren hat nicht geklappt. Markieren Sie die Prüfnummer und kopieren Sie sie mit Strg+C.";
+            : "Kopieren hat nicht geklappt. Markieren Sie die Prüfsumme und kopieren Sie sie mit Strg+C.";
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();

@@ -58,7 +58,7 @@ von Alarm-Fenstern und dem Bestätigen des Update-Hinweises („Später“ darf 
 |---|---|---|---|
 | 1 | 0.46.1 installieren (Admin-Installer auf A, User-Installer auf B und C), Profile anlegen, Alarm A → B, C | A, B, C | Alarme gehen, Schließen nach Schwelle |
 | 2 | Admin zuerst: Admin-Installer 1.0.0 über 0.46.1 auf A (Konto des Dashboards bestätigen, Installer-Passwort) | A | Dashboard öffnet, Gruppen und Profile vollständig, Alarm A → B, C geht (B, C noch 0.46.1) |
-| 3 | A: Erstbestätigung der Einstellungen, „Alle zulassen“ nur für B und C (die Prüfwörter am Gerät und im Dashboard müssen übereinstimmen, wenn das Dashboard sie zur Bestätigung anzeigt) | A | B und C stehen als zugelassen im Reiter „Geräte / Lizenz“ |
+| 3 | A: „Alle angezeigten verifizieren“ nur für B und C (die Prüfwörter am Gerät und im Dashboard müssen übereinstimmen, wenn das Dashboard sie zur Bestätigung anzeigt) | A | B und C stehen als verifiziert im Reiter „Geräte / Lizenz“ |
 | 4 | User-Installer 1.0.0 auf B und C ausführen (das ist die letzte Handlung an B und C) | B, C | keine Raum-Abfrage, keine Firewall-Abfrage; Agent und Dienst `HaelpMiUpdateService` vorhanden |
 | 5 | Alarm A → B, C in jedem Zwischenstand (nach Schritt 2, nach B, nach C) | A, B, C | geht |
 | 6 | **Ab hier keine Bedienung mehr an B und C, außer dem Hinweis „HälpMi wird aktualisiert“ (Schritt 8).** A: Update 1.0.1 einlesen, „Nur diesen PC aktualisieren“ | A | A aktualisiert, Selbsttest ok, Dashboard öffnet |

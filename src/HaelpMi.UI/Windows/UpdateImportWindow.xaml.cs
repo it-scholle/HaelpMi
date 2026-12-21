@@ -27,10 +27,12 @@ public partial class UpdateImportWindow : Window
     private sealed class FileRow
     {
         public required string Label { get; init; }
-        public string? Example { get; init; }
         public required string Filter { get; init; }
         public string? Path { get; set; }
         public required TextBlock PathText { get; init; }
+
+        /// <summary>Zweite, nicht sichtbare Zeile: Ihr Pfad ergibt sich aus der gewählten Datei dieser Zeile.</summary>
+        public FileRow? Sibling { get; init; }
     }
 
     private readonly UpdateImportKind _kind;
@@ -58,11 +60,12 @@ public partial class UpdateImportWindow : Window
         Title = UpdateTexts.Get(update ? "Import.Title" : "Trust.Title");
         TitleText.Text = Title;
         AutomationProperties.SetName(this, Title);
-        LeadText.Text = UpdateTexts.Get(update ? "Import.Lead" : "Trust.Lead");
-        ExplainText.Text = update ? UpdateTexts.Get("Import.Explain") : "";
-        ExplainText.Visibility = update ? Visibility.Visible : Visibility.Collapsed;
-        HelpText.Text = update ? UpdateTexts.Get("Import.NoFiles") + " " + UpdateTexts.NoOwnIt(supportContact) : "";
-        HelpText.Visibility = update ? Visibility.Visible : Visibility.Collapsed;
+        LeadText.Text = update ? "" : UpdateTexts.Get("Trust.Lead");
+        LeadText.Visibility = update ? Visibility.Collapsed : Visibility.Visible;
+        ExplainText.Text = "";
+        ExplainText.Visibility = Visibility.Collapsed;
+        HelpText.Text = "";
+        HelpText.Visibility = Visibility.Collapsed;
         AuditText.Text = update ? "" : UpdateTexts.Get("Audit.TrustList");
         AuditText.Visibility = update ? Visibility.Collapsed : Visibility.Visible;
         UpdateLabels.SetHeader(TechnicalExpander, UpdateTexts.Get("Technical.Title"));
@@ -76,20 +79,27 @@ public partial class UpdateImportWindow : Window
 
         if (update)
         {
-            _main1 = AddRow(FilePanel, "Import.File1", "Import.File1Example", "*.exe|*.exe");
-            _main2 = AddRow(FilePanel, "Import.File2", "Import.File2Example", "*.manifest|*.manifest");
+            (_main1, _main2) = AddPairRow(FilePanel);
         }
         else
         {
-            _main1 = AddRow(FilePanel, "Trust.File", null, "*.bin|*.bin");
+            _main1 = AddRow(FilePanel, "Trust.File", "*.bin|*.bin");
         }
     }
 
-    private FileRow AddRow(Panel parent, string labelKey, string? exampleKey, string filter)
+    /// <summary>Eine sichtbare Zeile für Programm- oder Echtheitsdatei; die Schwesterdatei wird beim Wählen selbst gefunden.</summary>
+    private (FileRow Exe, FileRow Manifest) AddPairRow(Panel parent)
+    {
+        var manifest = new FileRow { Label = "", Filter = "", PathText = new TextBlock() };
+        var exe = AddRow(parent, "Import.File1", UpdateTexts.Get("Import.FileFilter"), manifest);
+        return (exe, manifest);
+    }
+
+    private FileRow AddRow(Panel parent, string labelKey, string filter, FileRow? sibling = null)
     {
         var label = UpdateTexts.Get(labelKey);
         var pathText = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
-        var row = new FileRow { Label = label, Example = exampleKey is null ? null : UpdateTexts.Get(exampleKey), Filter = filter, PathText = pathText };
+        var row = new FileRow { Label = label, Filter = filter, PathText = pathText, Sibling = sibling };
         var button = new Button { Content = new TextBlock { Text = UpdateTexts.Get("Btn.Choose") }, Padding = new Thickness(12, 4, 12, 4) };
         AutomationProperties.SetName(button, UpdateTexts.Get("Btn.Choose") + ": " + label);
         AutomationProperties.SetAutomationId(button, $"{(parent as FrameworkElement)?.Name}_{labelKey}");
@@ -100,11 +110,6 @@ public partial class UpdateImportWindow : Window
         head.Children.Add(button);
         head.Children.Add(new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
         parent.Children.Add(head);
-        if (row.Example is not null)
-        {
-            parent.Children.Add(new TextBlock { Text = row.Example, Foreground = (System.Windows.Media.Brush)FindResource("TextSecondaryBrush"), FontSize = 12 });
-        }
-
         pathText.Margin = new Thickness(0, 2, 0, 0);
         AutomationProperties.SetName(pathText, label);
         parent.Children.Add(pathText);
@@ -119,8 +124,36 @@ public partial class UpdateImportWindow : Window
             return;
         }
 
-        row.Path = dialog.FileName;
-        row.PathText.Text = dialog.FileName;
+        var chosen = dialog.FileName;
+        if (row.Sibling is not null)
+        {
+            if (UpdateSiblingFile.Pair(chosen) is not { } pair)
+            {
+                ShowFailure(UpdateTexts.Get("Import.SiblingMissing", System.IO.Path.GetFileName(chosen)), null);
+                return;
+            }
+
+            var other = pair.Exe.Equals(chosen, StringComparison.OrdinalIgnoreCase) ? pair.Manifest : pair.Exe;
+            if (!System.IO.File.Exists(other))
+            {
+                _checkRun++;
+                _checked = false;
+                PrimaryButton.IsEnabled = false;
+                ShowFailure(UpdateTexts.Get("Import.SiblingMissing", System.IO.Path.GetFileName(other)), null);
+                return;
+            }
+
+            row.Path = pair.Exe;
+            row.Sibling.Path = pair.Manifest;
+            row.PathText.Text = pair.Exe;
+            row.PathText.ToolTip = pair.Exe + Environment.NewLine + pair.Manifest;
+            await CheckAsync();
+            return;
+        }
+
+        row.Path = chosen;
+        row.PathText.Text = chosen;
+        row.PathText.ToolTip = chosen;
         await CheckAsync();
     }
 
@@ -159,12 +192,22 @@ public partial class UpdateImportWindow : Window
 
             if (_kind == UpdateImportKind.UpdateFiles)
             {
-                ShowOk(UpdateTexts.Get("Import.Ok", reply.Version));
                 ShowBridge(reply.BridgeVersion);
-                if (_bridge1?.Path is not null && _bridge2?.Path is not null && !await CheckBridgeAsync(run))
+                if (reply.BridgeVersion is not null)
                 {
-                    return;
+                    if (_bridge1?.Path is null || _bridge2?.Path is null)
+                    {
+                        ShowHint(UpdateTexts.Get("Import.Bridge.Pending", reply.BridgeVersion));
+                        return;
+                    }
+
+                    if (!await CheckBridgeAsync(run))
+                    {
+                        return;
+                    }
                 }
+
+                ShowOk(UpdateTexts.Get("Import.Ok", reply.Version));
             }
             else
             {
@@ -230,25 +273,26 @@ public partial class UpdateImportWindow : Window
         {
             BridgeTitle.Text = UpdateTexts.Get("Import.Bridge.Title");
             BridgeExplain.Text = UpdateTexts.Get("Import.Bridge.Explain", version);
-            BridgeMissing.Text = UpdateTexts.Get("Import.Bridge.Missing");
-            _bridge1 = AddRow(BridgeFilePanel, "Import.File1", "Import.File1Example", "*.exe|*.exe");
-            _bridge2 = AddRow(BridgeFilePanel, "Import.File2", "Import.File2Example", "*.manifest|*.manifest");
+            BridgeMissing.Visibility = Visibility.Collapsed;
+            (_bridge1, _bridge2) = AddPairRow(BridgeFilePanel);
         }
 
         BridgePanel.Visibility = Visibility.Visible;
     }
 
-    private void ShowOk(string text)
+    private void ShowOk(string text) => ShowStatus(text, "CircleCheck", detail: null);
+
+    private void ShowHint(string text) => ShowStatus(text, "Info", detail: null);
+
+    private void ShowFailure(string text, string? detail) => ShowStatus(text, "CircleAlert", detail);
+
+    // Ein Symbol je Meldung aus dem Design-System; die Bedeutung steht im Text, nie nur im Symbol.
+    private void ShowStatus(string text, string icon, string? detail)
     {
         StatusText.Text = text;
         StatusText.Foreground = (System.Windows.Media.Brush)FindResource("TextPrimaryBrush");
-        TechnicalExpander.Visibility = Visibility.Collapsed;
-    }
-
-    private void ShowFailure(string text, string? detail)
-    {
-        StatusText.Text = "✖ " + text;
-        StatusText.Foreground = (System.Windows.Media.Brush)FindResource("TextPrimaryBrush");
+        StatusIcon.Tag = FindResource("Icon." + icon);
+        StatusIcon.Visibility = Visibility.Visible;
         TechnicalBox.Text = detail ?? "";
         TechnicalExpander.Visibility = string.IsNullOrEmpty(detail) ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -259,6 +303,7 @@ public partial class UpdateImportWindow : Window
         BusyBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         if (text is not null)
         {
+            StatusIcon.Visibility = Visibility.Collapsed;
             StatusText.Text = text;
             StatusText.Foreground = (System.Windows.Media.Brush)FindResource("TextSecondaryBrush");
         }

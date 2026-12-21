@@ -16,7 +16,7 @@ public static class SelfTestFeedback
         "Dieses Gerät wurde im Admin-Dashboard gelöscht und kann keine Alarme mehr senden. Um es wieder einzubinden, HälpMi auf diesem Gerät neu installieren.";
 
     public const string DeviceBlocked =
-        "Dieser PC wurde von einem PC mit Admin-Rechten gesperrt und sendet und empfängt keine Alarme. Bitte wenden Sie sich an die Person, die HälpMi bei Ihnen verwaltet; sie kann den PC wieder zulassen.";
+        "Dieser PC wurde von einem PC mit Admin-Rechten gesperrt und sendet und empfängt keine Alarme. Bitte wenden Sie sich an die Person, die HälpMi bei Ihnen verwaltet; sie kann den PC wieder verifizieren.";
 
     public const string NotReceived =
         "Der Testalarm ist auf diesem Gerät nicht angekommen. Bitte prüfen, ob die Windows-Firewall HälpMi blockiert, " +

@@ -62,24 +62,13 @@ public static class GeraeteFreigabe
     public static string? SammelHinweis(int offen) => offen > FreigabeTexte.MaxSammelzulassung ? FreigabeTexte.SammelNurBisFuenf : null;
 }
 
-/// <summary>Antwort auf „Stimmt die Prüfanzeige mit der Anzeige am PC überein?“. Es gibt keine Vorauswahl.</summary>
-public enum PruefVergleich
-{
-    Offen,
-    Ja,
-    Nein,
-    NichtSehen,
-}
-
 /// <summary>
-/// Gemeinsame Logik der Dialoge „PC zulassen“ und „Gesperrten PC wieder zulassen“: Zugelassen wird nur nach „Ja, sie stimmt überein.“;
-/// „Nein“ und „Ich kann den PC gerade nicht ansehen“ führen nur zu „Später entscheiden“ bzw. „PC gesperrt lassen“. Es gibt keinen
-/// Weg am Vergleich vorbei.
+/// Gemeinsame Logik der Dialoge „Gerät verifizieren“ und „Gesperrten PC wieder verifizieren“ (Ticket 437): Es gibt nur „Bestätigen“ und
+/// „Schließen“. Bestätigen ist erst bedienbar, wenn die Codes im Fenster sichtbar sind; es gibt keine Vorbelegung, und Schließen
+/// ändert nichts am Gerät. Es gibt keinen Weg am Anzeigen der Codes vorbei.
 /// </summary>
 public abstract class VergleichsDialog
 {
-    private PruefVergleich _vergleich;
-
     protected VergleichsDialog(GeraeteAnzeige geraet, Fingerabdruck gemeldet)
     {
         Geraet = geraet;
@@ -96,24 +85,22 @@ public abstract class VergleichsDialog
     /// <summary>Meldung nach einem Fehlschlag, im Dialog über den Knöpfen; <c>null</c> ohne Fehler.</summary>
     public string? Fehler { get; set; }
 
-    public PruefVergleich Vergleich
+    /// <summary>Das Fenster setzt es, sobald die Codes angezeigt werden; vorher bleibt „Bestätigen“ gesperrt.</summary>
+    public bool CodesSichtbar
     {
-        get => _vergleich;
+        get => _codesSichtbar;
         set
         {
-            _vergleich = value;
+            _codesSichtbar = value;
             Fehler = null;
         }
     }
 
-    protected abstract string FolgeHinweisText { get; }
+    private bool _codesSichtbar;
 
-    /// <summary>Erklärt, warum der Knopf zum Zulassen ausgegraut ist; <c>null</c>, solange nichts gewählt ist oder „Ja“ gewählt wurde.</summary>
-    public string? VergleichHinweis => Vergleich is PruefVergleich.Nein or PruefVergleich.NichtSehen ? FolgeHinweisText : null;
+    public virtual bool ZulassenErlaubt => CodesSichtbar && !Laeuft;
 
-    public virtual bool ZulassenErlaubt => Vergleich == PruefVergleich.Ja && !Laeuft;
-
-    /// <summary>Der Begründungstext für ausgegraute Knöpfe, den der Screenreader mitliest.</summary>
+    /// <summary>Der Begründungstext für den ausgegrauten Knopf, den der Screenreader mitliest.</summary>
     public string? ZulassenGrund
     {
         get
@@ -123,17 +110,12 @@ public abstract class VergleichsDialog
                 return "Bitte warten, der Vorgang läuft.";
             }
 
-            return Vergleich switch
-            {
-                PruefVergleich.Offen => "Wählen Sie zuerst, ob die Prüfwörter mit der Anzeige am PC übereinstimmen.",
-                PruefVergleich.Nein or PruefVergleich.NichtSehen => FolgeHinweisText,
-                _ => null,
-            };
+            return CodesSichtbar ? null : FreigabeTexte.CodesNochNichtSichtbar;
         }
     }
 }
 
-/// <summary>Dialog „PC zulassen“ (Mockup Abschnitt 3).</summary>
+/// <summary>Dialog „Gerät verifizieren“ (Ticket 437).</summary>
 public sealed class ZulassenDialog : VergleichsDialog
 {
     public ZulassenDialog(GeraeteAnzeige geraet, Fingerabdruck gemeldet) : base(geraet, gemeldet)
@@ -143,8 +125,6 @@ public sealed class ZulassenDialog : VergleichsDialog
     public string Titel => FreigabeTexte.ZulassenTitel(Geraet.Name);
 
     public string ZulassenKnopf => Titel;
-
-    protected override string FolgeHinweisText => FreigabeTexte.VergleichFolgeHinweis;
 
     public GeraeteZulassungAnfrage Anfrage() =>
         new(DeviceApprovalAction.Approve, Geraet.GeraeteId, Geraet.Name, Gemeldet, false, Guid.Empty, string.Empty, string.Empty);
@@ -176,8 +156,6 @@ public sealed class WiederZulassenDialog : VergleichsDialog
 
     public string ZulassenKnopf => FreigabeTexte.WiederZulassenKnopf(Geraet.Name);
 
-    protected override string FolgeHinweisText => FreigabeTexte.WiederZulassenFolgeHinweis;
-
     public override bool ZulassenErlaubt => base.ZulassenErlaubt && (!AusweisGeaendert || NeuAufgesetztBestaetigt);
 
     public GeraeteZulassungAnfrage Anfrage() =>
@@ -207,7 +185,7 @@ public sealed class GeraetVeraendertDialog
 
     public string? Fehler { get; set; }
 
-    public string Kopfzeile => $"{Geraet.Name} ({Geraet.Raum}) meldet sich anders als bei der Zulassung.";
+    public string Kopfzeile => $"{Geraet.Name} ({Geraet.Raum}) meldet sich anders als beim Verifizieren.";
 
     public string SeitWann => ErstmalsBemerkt is { } z ? $"Seit wann: erstmals bemerkt am {z.ToLocalTime():dd.MM.yyyy} um {z.ToLocalTime():HH:mm}." : "Seit wann: gerade eben bemerkt.";
 
@@ -218,7 +196,7 @@ public sealed class GeraetVeraendertDialog
         "kann ein fremder PC Einstellungen oder Alarme empfangen.";
 
     public const string WennSieSperren =
-        "Dieser PC bekommt keine Alarme und keine Einstellungen mehr. Sie können ihn später wieder zulassen.";
+        "Dieser PC bekommt keine Alarme und keine Einstellungen mehr. Sie können ihn später wieder verifizieren.";
 
     public string Rueckfrage => FreigabeTexte.SperrRueckfrage;
 
@@ -265,7 +243,7 @@ public sealed class SammelzulassungDialog
     {
         if (geraete.Count is 0 or > FreigabeTexte.MaxSammelzulassung)
         {
-            throw new ArgumentException($"Die Sammelzulassung gilt für 1 bis {FreigabeTexte.MaxSammelzulassung} PCs. Bitte die PCs einzeln zulassen.", nameof(geraete));
+            throw new ArgumentException($"Das Sammel-Verifizieren gilt für 1 bis {FreigabeTexte.MaxSammelzulassung} PCs. Bitte die PCs einzeln verifizieren.", nameof(geraete));
         }
 
         Geraete = geraete;

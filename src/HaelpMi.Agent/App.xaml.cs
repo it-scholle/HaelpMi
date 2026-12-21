@@ -907,7 +907,7 @@ public partial class App : System.Windows.Application
         // zusätzlich einen Config-Pull-Trigger, symmetrisch für beide Seiten des Austauschs.
         _discovery.PeerConfigVersionObserved += _configSync.OnPeerConfigVersionObserved;
 
-        // Update-Verteilung (AP 7, #324): Freigabe, Abruf von Admin-PCs und Hinweisfenster. Nur in Installationen mit Kundenwurzel;
+        // Update-Verteilung (AP 7, #324): Freigabe, Abruf von Admin-PCs und Meldungen am PC. Nur in Installationen mit Kundenwurzel;
         // sonst bleibt es beim manuellen Update. Ereignisgesteuert, nie ein Takt.
         _updateHost = UpdateDistributionHost.TryCreate(new UpdateDistributionHostDeps
         {
@@ -924,7 +924,6 @@ public partial class App : System.Windows.Application
         {
             _discovery.PeerUpdateAnnouncementObserved += (_, info) => _ = _updateHost.OnAnnouncementAsync(info);
             _discovery.PeerVersionObserved += (_, info) => _updateHost.OnPeerVersionObserved(info.DeviceId, info.ProgramVersion);
-            _coordinator.AlarmBegan += (_, _) => _updateHost.OnAlarmBegan();
             _coordinator.AlarmEnded += (_, _) => _ = _updateHost.OnAlarmEndedAsync();
         }
 
@@ -1088,7 +1087,7 @@ public partial class App : System.Windows.Application
         // als Konfiguration/Dashboard braucht "Über mich" keinen eigenen Prozess
         // (HaelpMi.Config.exe), da der Agent HaelpMi.UI ohnehin schon referenziert.
         menu.Items.Add("Über HälpMi", null, (_, _) => new AboutWindow(_deployment).Show());
-        menu.Items.Add("Info", null, (_, _) => ZeigeInfo());
+        menu.Items.Add(FreigabeTexte.GeraetVerifizieren, null, (_, _) => ZeigeVerifizieren());
 
         _trayIcon = new System.Windows.Forms.NotifyIcon
         {
@@ -1100,18 +1099,18 @@ public partial class App : System.Windows.Application
         _trayIcon.DoubleClick += (_, _) => OpenConfigOrDashboard();
     }
 
-    private InfoWindow? _infoWindow;
+    private VerifizierenWindow? _verifizierenWindow;
 
-    private void ZeigeInfo()
+    private void ZeigeVerifizieren()
     {
-        if (_infoWindow is not null)
+        if (_verifizierenWindow is not null)
         {
-            _infoWindow.Activate();
+            _verifizierenWindow.Activate();
             return;
         }
 
         var fingerabdruck = KonfigurationsVertrauen.Aktuell?.EigenerFingerabdruck(Schluesselzweck.Geraet);
-        _infoWindow = new InfoWindow(
+        _verifizierenWindow = new VerifizierenWindow(
             Environment.MachineName, fingerabdruck, _settingsStore.Load().PruefAnsicht,
             ansicht =>
             {
@@ -1119,8 +1118,8 @@ public partial class App : System.Windows.Application
                 settings.PruefAnsicht = ansicht;
                 _settingsStore.Save(settings);
             });
-        _infoWindow.Closed += (_, _) => _infoWindow = null;
-        _infoWindow.Show();
+        _verifizierenWindow.Closed += (_, _) => _verifizierenWindow = null;
+        _verifizierenWindow.Show();
     }
 
     // Startet HaelpMi.Config.exe genau wie der Start-Menü-Eintrag - öffnet je nach Rolle

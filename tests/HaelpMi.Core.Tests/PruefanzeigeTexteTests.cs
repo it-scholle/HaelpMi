@@ -4,7 +4,7 @@ using Xunit;
 
 namespace HaelpMi.Core.Tests;
 
-/// <summary>#321: Texte der Prüfanzeige und des Info-Fensters; der Screenreader liest Wörter und Namen, nie nur Symbole.</summary>
+/// <summary>#321: Texte der Prüfanzeige; der Screenreader liest Wörter und Namen, nie nur Symbole.</summary>
 public sealed class PruefanzeigeTexteTests
 {
     private static Fingerabdruck Fp()
@@ -33,10 +33,10 @@ public sealed class PruefanzeigeTexteTests
     }
 
     [Fact]
-    public void InfoOhneAusweis_NenntDenAlarmUndEinenWeg()
+    public void VerifizierenOhneAusweis_NenntDenAlarmUndEinenWeg()
     {
-        Assert.StartsWith("Für diesen PC gibt es noch keine Prüfwörter.", PruefanzeigeTexte.InfoOhneAusweis);
-        Assert.Contains("Der Alarm funktioniert unverändert", PruefanzeigeTexte.InfoOhneAusweis);
-        Assert.Contains("Ihre IT", PruefanzeigeTexte.InfoOhneAusweis);
+        Assert.StartsWith("Für diesen PC gibt es noch keine Codes.", FreigabeTexte.VerifizierenOhneAusweis);
+        Assert.Contains("Der Alarm funktioniert unverändert", FreigabeTexte.VerifizierenOhneAusweis);
+        Assert.Contains("Ihre IT", FreigabeTexte.VerifizierenOhneAusweis);
     }
 }
