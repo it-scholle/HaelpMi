@@ -7,6 +7,7 @@ Details stehen in der Git-Historie. Ab 0.48.0 nennt jeder Abschnitt nur Änderun
 ## [Unreleased] – Weg zu 1.0
 Noch nicht freigegeben; der Umfang ist in `docs/release-notes/1.0.0.md` beschrieben. Aufgeführt ist, was sich gegenüber 0.48.21 für Anwender und Administratoren ändert.
 ### Neu
+- Handbuch: neue „Kurzanleitung für Administratoren“ (Dashboard-Reiter, Gruppen, Räume, Alarm-Profile, Lizenz, neuer PC) (#473)
 - Updates über das Dashboard: Der Admin liest ein Update ein, aktualisiert zuerst seinen PC und gibt es dann für alle frei; die PCs holen es sich selbst, nacheinander und nie mitten im Alarm. Ein neuer Update-Dienst installiert mit Selbsttest und stellt bei einem Fehler den alten Zustand wieder her (#322, #323, #324, #346)
 - Einstellungen, Gerätestatus und das Geräteverzeichnis gelten nur noch mit der Signatur eines Admin-PCs dieses Kunden; PCs lassen sich anhand von Prüfwörtern zulassen oder sperren (#321)
 - Der Admin-Installer ist mit einem Passwort verschlüsselt und legt das Windows-Konto fest, das das Dashboard öffnen darf; jeder PC bekommt einen eigenen Schlüssel und Ausweis (#319, #320)
