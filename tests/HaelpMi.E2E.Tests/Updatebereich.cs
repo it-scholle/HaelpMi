@@ -3,6 +3,7 @@ using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
 using Xunit;
 using static HaelpMi.E2E.Tests.HaelpMiApp;
+using static HaelpMi.E2E.Tests.ZweiGeraete;
 
 namespace HaelpMi.E2E.Tests;
 
@@ -12,7 +13,8 @@ internal static class Updatebereich
     private static readonly TimeSpan Frist = TimeSpan.FromSeconds(15);
 
     /// <summary>
-    /// T48: Der Reiter „Updates“ öffnet sich, zeigt Aufgabe und PC-Liste; „Sicherheitsliste einlesen“ öffnet das Einlese-Fenster, Esc schließt es.
+    /// T48: Der Reiter „Geräte / Updates“ zeigt Updatekarte und Geräteliste in einem, einen Reiter „Updates“ gibt es nicht mehr;
+    /// „Sicherheitsliste einlesen“ öffnet das Einlese-Fenster, Esc schließt es.
     /// </summary>
     public static async Task ReiterUndEinleseFensterAsync()
     {
@@ -20,14 +22,18 @@ internal static class Updatebereich
         await app.SchliesseSenderBannerAsync();
         var seite = DashboardSeite.Oeffne(app);
 
-        seite.WaehleTab("Updates");
-        await WarteBisAsync(() => !string.IsNullOrWhiteSpace(seite.Element("TaskTitleText").Name), Frist, "Der Reiter „Updates“ zeigt keine Aufgabe.");
-        await WarteBisAsync(() => !string.IsNullOrWhiteSpace(seite.Element("PcsTitleText").Name), Frist, "Der Reiter „Updates“ zeigt keine PC-Liste.");
+        seite.WaehleTabPerId("DevicesTabItem");
+        await WarteBisAsync(() => !string.IsNullOrWhiteSpace(seite.Element("TaskText").Name), Frist, "Der Reiter „Geräte / Updates“ zeigt keine Aufgabe.");
+        var eigeneId = EigeneDeviceId();
+        await WarteBisAsync(() => seite.Fenster.FindFirstDescendant(c => c.ByAutomationId($"DeviceActiveToggle_{eigeneId}")) is not null, Frist,
+            "Der Reiter „Geräte / Updates“ zeigt keine Geräteliste.");
+        Assert.Null(seite.Fenster.FindFirstDescendant(c => c.ByAutomationId("UpdatesTabItem")));
+        Bildschirmfotos.Fenster(seite.Fenster, "u0-geraete-updates-ein-reiter");
 
         // Der Knopf ist bis zur ersten Antwort des Agents ausgeblendet (Platzhalter „Wird geladen …“ trägt schon einen Titel).
         FlaUI.Core.AutomationElements.AutomationElement? knopf = null;
         await WarteBisAsync(() => (knopf = seite.Fenster.FindFirstDescendant(c => c.ByAutomationId("TrustListButton"))) is not null, TimeSpan.FromSeconds(45),
-            "Der Reiter „Updates“ zeigt „Sicherheitsliste einlesen“ nicht, der Zustand wurde nicht geladen.");
+            "Der Reiter „Geräte / Updates“ zeigt „Sicherheitsliste einlesen“ nicht, der Zustand wurde nicht geladen.");
         knopf!.AsButton().Invoke();
         await WarteBisAsync(() => app.FindeElement(KonfigProzess, "TitleText") is not null, Frist, "„Sicherheitsliste einlesen“ öffnet kein Fenster.");
         Keyboard.Press(VirtualKeyShort.ESCAPE);

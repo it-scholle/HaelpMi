@@ -1,4 +1,5 @@
 using HaelpMi.Core.Models;
+using HaelpMi.Core.Storage;
 using HaelpMi.Core.UpdateDistribution;
 using HaelpMi.Core.Vertrauen;
 using Xunit;
@@ -19,6 +20,21 @@ public sealed class MeldungenTests : IDisposable
     }
 
     public void Dispose() => _kit.Dispose();
+
+    [Theory]
+    [InlineData("1.0.5", "1.0.6", "1.0.6")]
+    [InlineData("1.0.5", null, "1.0.5")]
+    [InlineData(null, null, null)]
+    public void Geraeteansicht_ZeigtDieZuletztGespeicherteVersion(string? zuerst, string? dann, string? erwartet)
+    {
+        var devices = new List<DeviceEntry>();
+        var id = Guid.NewGuid();
+        var info = new DeviceUpsertInfo("PC-1", "u", "Büro", "1", Role.User, false, "192.0.2.1", 1, null, ProgramVersion: zuerst);
+        DeviceStore.Upsert(devices, id, info, DateTimeOffset.UtcNow);
+        DeviceStore.Upsert(devices, id, info with { ProgramVersion = dann }, DateTimeOffset.UtcNow);
+
+        Assert.Equal(erwartet, DeviceView.Aus(devices[0], confirmed: true, online: true).ProgramVersion);
+    }
 
     private UpdateReport Report(Node node, long sequence = 1, bool success = true, string version = "1.0.1") =>
         new(node.Id, version, success, success ? "OK" : "SelbsttestFehlgeschlagen", sequence, 1, 1);

@@ -42,8 +42,9 @@ Icons sind Dekoration. Ein Button, der nur ein Icon zeigt, braucht `AutomationPr
 
 | Name | Ressource | Bedeutung | Verwendet in | Ersetzt | Textalternative |
 |---|---|---|---|---|---|
+| `icons/lucide/refresh-cw.svg` | `Icon.RefreshCw` | Update läuft (dreht sich, wenn Windows-Animationen aktiv sind) | Zustandssymbol hinter der Version im Reiter „Geräte / Updates“ | – | Gerät, Raum, Version und „wird installiert“ |
 | `icons/lucide/x.svg` | `Icon.X` | schließen, entfernen | Schließen-Buttons aller Toasts und des Sender-Banners, „Gerät löschen“ | Zeichen ✕, gedrehte Rechtecke, eigener Pfad | „Schließen“ bzw. „Gerät löschen“ |
-| `icons/lucide/check.svg` | `Icon.Check` | erfolgreich erledigt | Download-Toast, Build-Erfolgs-Toast | Zeichen ✓ | – (dekorativ, Titeltext daneben) |
+| `icons/lucide/check.svg` | `Icon.Check` | erfolgreich erledigt; PC ist aktuell (Standard für „aktuell“) | Download-Toast, Build-Erfolgs-Toast, Reiter Updates (Spalte „Zustand“) | Zeichen ✓ | – (dekorativ, Titeltext daneben); „aktuell“ (Text daneben) |
 | `icons/lucide/chevron-down.svg` | `Icon.ChevronDown` | Auswahlliste aufklappen | ComboBox-Template | gefülltes Dreieck | – (Teil der ComboBox) |
 | `icons/lucide/triangle-alert.svg` | `Icon.TriangleAlert` | Alarm/Warnung | Kopf des Alarm-Popups | Zeichen ⚠ | – (dekorativ, „HälpMi - Alarm“ daneben) |
 | `icons/lucide/volume-2.svg` | `Icon.Volume2` | Ton wird abgespielt | Alarm-Popup, Hinweis zum Signalton | Emoji 🔊 | – (dekorativ, Text daneben) |
@@ -55,7 +56,7 @@ Icons sind Dekoration. Ein Button, der nur ein Icon zeigt, braucht `AutomationPr
 | `icons/lucide/dices.svg` | `Icon.Dices` | zufällig erzeugen | derzeit nicht verwendet | zwei Rahmen mit Punkten | „Passwort generieren“ |
 | `icons/lucide/circle-help.svg` | `Icon.CircleHelp` | kurze Erklärung zu einer Spalte öffnen | Geräteliste, Spalte „Verifiziert“ (Stil `HilfeKnopfStyle`) | eckiger Standard-Knopf mit „?“ | „Was bedeutet „Verifiziert“?“ |
 | `icons/lucide/copy.svg` | `Icon.Copy` | in die Zwischenablage kopieren | Install-Creator, „Passwort kopieren“ | zwei Rahmen | „Passwort kopieren“ |
-| `icons/lucide/circle-check.svg` | `Icon.CircleCheck` | PC ist aktuell; Meldung erfolgreich; Gerät verifiziert | Reiter Updates (Spalte „Zustand“, Meldungszeile), Geräteliste Spalte „Verifiziert“ | Zeichen ✔ | „aktuell“ (Text daneben) |
+| `icons/lucide/circle-check.svg` | `Icon.CircleCheck` | Meldung erfolgreich; Gerät verifiziert | Reiter Updates (Meldungszeile), Geräteliste Spalte „Verifiziert“ | Zeichen ✔ | – (dekorativ, Text daneben) |
 | `icons/lucide/hourglass.svg` | `Icon.Hourglass` | PC ist an der Reihe, noch nicht dran | Reiter Updates, Spalte „Zustand“ | Zeichen ⏳ | „ausstehend“ (Text daneben) |
 | `icons/lucide/play.svg` | `Icon.Play` | Update läuft auf dem PC | Reiter Updates, Spalte „Zustand“ | Zeichen ▶ | „wird installiert“ (Text daneben) |
 | `icons/lucide/bell.svg` | `Icon.Bell` | Alarm läuft, Update später | Reiter Updates, Spalte „Zustand“ | Emoji 🔔 | „Alarm läuft“ (Text daneben) |

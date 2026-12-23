@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -70,7 +71,14 @@ public partial class AdminDashboardWindow : Window
         Guid DeviceId, string ComputerName, string RoomDisplay, string User, string Note,
         bool IsNew, bool IsAdmin, bool IsActive, bool IsLicenseExceeded, bool CanToggle, bool CanDelete, string ToggleTooltip,
         bool IsUninstalled, string UninstalledSinceDisplay,
-        FreigabeSpalte Freigabe, string VersionText, bool ShowUpdateButton);
+        FreigabeSpalte Freigabe, string VersionText, bool ShowUpdateButton, UpdateSymbol Update);
+
+    /// <param name="Name">Vollständige Ansage für Screenreader (Gerät, Raum, Version, Zustand).</param>
+    /// <param name="Grund">Kurzhilfe: worauf gewartet wird oder was fehlschlug.</param>
+    private sealed record UpdateSymbol(Geometry? Form, string Name, string Grund, bool Sichtbar, bool Dreht, bool Loesbar = false)
+    {
+        public static readonly UpdateSymbol Keins = new(null, string.Empty, string.Empty, Sichtbar: false, Dreht: false);
+    }
 
     /// <summary>Einheitliche Schreibweise der Version in allen Listen („v 1.0.6“; unbekannt als „–“).</summary>
     private static string VersionAnzeige(string? version) =>
@@ -78,6 +86,7 @@ public partial class AdminDashboardWindow : Window
 
     private readonly AdminDashboardContext _context;
     private UpdateAreaSnapshot? _updateSnapshot;
+    private readonly ObservableCollection<DeviceRow> _deviceRows = new();
     private SharedConfig _config = null!;
     private List<DeviceChoice> _deviceChoices = new();
 
@@ -126,11 +135,13 @@ public partial class AdminDashboardWindow : Window
         VersionText.Text = $"v {LiveIdentityFactory.CurrentProgramVersion}";
 
         UpdatesTabContent.Initialize(_context.SendUpdateArea, _context.GetSupportContact, this, _context.RequestSearchAgain);
+        DevicesList.ItemsSource = _deviceRows;
         UpdatesTabContent.SnapshotLoaded += (_, snapshot) =>
         {
             _updateSnapshot = snapshot;
             RefreshDevicesTab();
         };
+        UpdatesTabContent.FailedPcRequested += (_, deviceId) => ShowDeviceState(deviceId);
         UpdateUserLabelModeButtons();
         ReloadAll();
         RefreshLicenseBanner();
@@ -486,6 +497,9 @@ public partial class AdminDashboardWindow : Window
         var activeCount = devices.Count(d => !disabledDeviceIds.Contains(d.DeviceId));
         var seatLimit = _context.GetLicenseSeatLimit();
 
+        var updateRows = _updateSnapshot is null
+            ? []
+            : UpdateAreaView.Build(_updateSnapshot).Rows.ToDictionary(r => r.Row.DeviceId);
         var rows = devices
             .Select(d =>
             {
@@ -525,14 +539,14 @@ public partial class AdminDashboardWindow : Window
                     UninstalledSinceDisplay: d.RemovedSetAtUtc is { } removedAt ? $"Deinstalliert seit {removedAt.ToLocalTime():dd.MM.yyyy HH:mm}" : "Deinstalliert",
                     Freigabe: FreigabeSpalteFuer(d, isOwnDevice),
                     VersionText: VersionAnzeige(isOwnDevice ? LiveIdentityFactory.CurrentProgramVersion : d.ProgramVersion),
-                    ShowUpdateButton: DeviceUpdateOffer.ShowDeviceButton(_updateSnapshot, d.DeviceId));
+                    ShowUpdateButton: DeviceUpdateOffer.ShowDeviceButton(_updateSnapshot, d.DeviceId),
+                    Update: d.Removed ? UpdateSymbol.Keins : UpdateSymbolFuer(updateRows.GetValueOrDefault(d.DeviceId)));
             })
             .OrderByDescending(r => r.IsNew)
             .ThenBy(r => r.ComputerName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        DevicesList.ItemsSource = rows;
-        UpdateAllButton.Visibility = DeviceUpdateOffer.ShowAllButton(_updateSnapshot) ? Visibility.Visible : Visibility.Collapsed;
+        ShowDeviceRows(rows);
 
         RefreshFreigabeHinweise(devices, ownDevice);
         RefreshLicenseInfoRow(activeCount);
@@ -608,6 +622,8 @@ public partial class AdminDashboardWindow : Window
 
         // Das eigene Gerät steht nicht in devices.json, der Datei-Wächter meldet seine Änderung nicht.
         RefreshDeviceDerivedViews();
+        // Bleibt die Zeile gleich (nichts geändert), zeigt der Schalter sonst den angeklickten statt den gespeicherten Stand.
+        toggle.GetBindingExpression(ToggleButton.IsCheckedProperty)?.UpdateTarget();
     }
 
     private async void DeviceUpdateButton_Click(object sender, RoutedEventArgs e)
@@ -622,16 +638,135 @@ public partial class AdminDashboardWindow : Window
         }
     }
 
-    private async void UpdateAllButton_Click(object sender, RoutedEventArgs e)
+    private UpdateSymbol UpdateSymbolFuer(PcRowView? row) =>
+        row is null || row.Symbol.Length == 0
+            ? UpdateSymbol.Keins
+            : new UpdateSymbol(
+                Symbolform(row.Symbol), row.ScreenReader, row.Help, Sichtbar: true,
+                Dreht: row.Row.State == PcState.Running && SystemParameters.ClientAreaAnimation, Loesbar: row.HasSolution);
+
+    // Nur geänderte Zeilen ersetzen: Während einer Verteilung wird alle paar Sekunden neu geladen; ein Neuaufbau der ganzen
+    // Liste würde Fokus und Eingabe (Notiz) verlieren.
+    private void ShowDeviceRows(List<DeviceRow> rows)
+    {
+        if (!rows.Select(r => r.DeviceId).SequenceEqual(_deviceRows.Select(r => r.DeviceId)))
+        {
+            _deviceRows.Clear();
+            rows.ForEach(_deviceRows.Add);
+            return;
+        }
+
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (_deviceRows[i] != rows[i])
+            {
+                ReplaceDeviceRow(i, rows[i]);
+            }
+        }
+    }
+
+    // Eine neue Zeile ersetzt ihre Bedienelemente: Eine laufende Eingabe bleibt stehen (nach dem Speichern wird neu geladen),
+    // ein fokussierter Knopf bekommt den Fokus zurück.
+    private void ReplaceDeviceRow(int index, DeviceRow row)
+    {
+        var alt = DevicesList.ItemContainerGenerator.ContainerFromItem(_deviceRows[index]) as FrameworkElement;
+        var fokus = alt is { IsKeyboardFocusWithin: true } ? Keyboard.FocusedElement as FrameworkElement : null;
+        if (fokus is TextBox)
+        {
+            return;
+        }
+
+        var id = fokus is null ? null : System.Windows.Automation.AutomationProperties.GetAutomationId(fokus);
+        _deviceRows[index] = row;
+        if (string.IsNullOrEmpty(id))
+        {
+            return;
+        }
+
+        DevicesList.UpdateLayout();
+        if (DevicesList.ItemContainerGenerator.ContainerFromItem(row) is FrameworkElement neu)
+        {
+            FindeKind(neu, id)?.Focus();
+        }
+    }
+
+    private static void ZeigeGrund(Button knopf, string grund)
+    {
+        var tip = new ToolTip { Content = grund, PlacementTarget = knopf, IsOpen = true };
+        void Schliessen()
+        {
+            tip.IsOpen = false;
+            knopf.LostKeyboardFocus -= BeiFokusverlust;
+            knopf.PreviewKeyDown -= BeiTaste;
+        }
+
+        void BeiFokusverlust(object sender, KeyboardFocusChangedEventArgs e) => Schliessen();
+
+        void BeiTaste(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape)
+            {
+                Schliessen();
+                e.Handled = true;
+            }
+        }
+
+        knopf.LostKeyboardFocus += BeiFokusverlust;
+        knopf.PreviewKeyDown += BeiTaste;
+        knopf.Focus();
+    }
+
+    private async void UpdateStateButton_Click(object sender, RoutedEventArgs e)
     {
         try
         {
-            await UpdatesTabContent.OfferToAllAsync();
+            if (sender is not Button { Tag: Guid deviceId } knopf)
+            {
+                return;
+            }
+
+            if (_deviceRows.FirstOrDefault(r => r.DeviceId == deviceId)?.Update.Loesbar == true)
+            {
+                await UpdatesTabContent.ShowSolutionAsync(deviceId);
+            }
+            else if (knopf.ToolTip is string grund)
+            {
+                ZeigeGrund(knopf, grund);
+            }
         }
         catch (Exception ex)
         {
-            ActionErrorHandler.Show(this, "Alle aktualisieren", ex);
+            ActionErrorHandler.Show(this, "Lösung anzeigen", ex);
         }
+    }
+
+    private void ShowDeviceState(Guid deviceId)
+    {
+        if (_deviceRows.FirstOrDefault(r => r.DeviceId == deviceId) is { } row
+            && DevicesList.ItemContainerGenerator.ContainerFromItem(row) is FrameworkElement container)
+        {
+            container.BringIntoView();
+            FindeKind(container, $"UpdateStateButton_{deviceId}")?.Focus();
+        }
+    }
+
+    private static FrameworkElement? FindeKind(DependencyObject wurzel, string automationId)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(wurzel); i++)
+        {
+            var kind = System.Windows.Media.VisualTreeHelper.GetChild(wurzel, i);
+            if (kind is FrameworkElement f && System.Windows.Automation.AutomationProperties.GetAutomationId(f) == automationId)
+            {
+                return f;
+            }
+
+            if (FindeKind(kind, automationId) is { } treffer)
+            {
+                return treffer;
+            }
+        }
+
+        return null;
     }
 
     private void DeleteDeviceButton_Click(object sender, RoutedEventArgs e)
@@ -1773,8 +1908,25 @@ public partial class AdminDashboardWindow : Window
     private Task<SharedConfig> PublishAsync(Func<SharedConfig, SharedConfig> mutate, EditScopeKind scopeKind, Guid scopeId, string fieldPath, string? oldValue, string? newValue) =>
         _context.Publish(mutate, scopeKind, scopeId, fieldPath, oldValue, newValue);
 
+    // Erst der bekannte Stand, dann einmal nachfragen: Die Updatekarte sucht die Geräte selbst und meldet den neuen Stand an die Liste.
+    private async Task ShowDevicesTabAsync()
+    {
+        RefreshDevicesTab();
+        try
+        {
+            var gemeldete = AktualisiereGemeldeteAsync();
+            await UpdatesTabContent.ShowAsync();
+            RefreshDevicesTab();
+            await gemeldete;
+        }
+        catch (Exception ex)
+        {
+            ActionErrorHandler.Show(this, "Geräteliste aktualisieren", ex);
+        }
+    }
+
     // --------------------------------------------------------------------- Updates ---
-    // Der Reiter „Updates“ (AP 7) steht in Controls/UpdatesTab; er braucht keinen Edit-Lock, weil er nichts in der gemeinsamen
+    // Die Updatekarte steht in Controls/UpdatesTab; sie braucht keinen Edit-Lock, weil er nichts in der gemeinsamen
     // Konfiguration ändert: Freigaben signiert der Agent und gleicht sie unter den Admin-PCs selbst ab.
     //
     // TabControl.SelectionChanged ist ein bubbelndes RoutedEvent - GroupsList/ProfileCombo lösen ihr eigenes SelectionChanged aus,
@@ -1787,11 +1939,6 @@ public partial class AdminDashboardWindow : Window
             return;
         }
 
-        // Der Hinweis zum Speichern gilt für Profile und Gruppen; im Reiter Updates stört er.
-        ConfigSyncFooter.Visibility = ReferenceEquals(MainTabControl.SelectedItem, UpdatesTabItem)
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-
         if (ReferenceEquals(MainTabControl.SelectedItem, AenderungenTabItem))
         {
             RefreshAenderungen();
@@ -1800,13 +1947,7 @@ public partial class AdminDashboardWindow : Window
 
         if (ReferenceEquals(MainTabControl.SelectedItem, DevicesTabItem))
         {
-            await RefreshDevicesTabWithSearchAsync();
-            return;
-        }
-
-        if (ReferenceEquals(MainTabControl.SelectedItem, UpdatesTabItem))
-        {
-            await UpdatesTabContent.ShowAsync();
+            await ShowDevicesTabAsync();
         }
     }
 }

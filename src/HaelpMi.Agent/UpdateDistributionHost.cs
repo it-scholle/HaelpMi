@@ -49,8 +49,6 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
     private readonly Vertrauensanker _anchor;
     private readonly string _folder;
     private readonly CancellationTokenSource _cts = new();
-    private readonly Dictionary<Guid, string> _peerVersions = [];
-    private readonly object _versionsLock = new();
     private readonly ReconcileState _sync = new();
     private readonly UpdateDistributionServer _server;
     private readonly ApprovalReconciler _reconciler;
@@ -241,14 +239,6 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         }
     }
 
-    public void OnPeerVersionObserved(Guid deviceId, string version)
-    {
-        lock (_versionsLock)
-        {
-            _peerVersions[deviceId] = version;
-        }
-    }
-
     /// <summary>Der Stand für den Boot-Call; <c>null</c>, solange es weder Freigabe noch Sicherheitsliste gibt.</summary>
     public UpdateAnnouncement? Announcement()
     {
@@ -296,25 +286,10 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
     {
         var self = _d.Settings().DeviceId;
         var since = Approvals.Current()?.Approval.IssuedAt ?? DateTimeOffset.UtcNow.AddDays(-1);
-        // ANNAHME: Ein Peer, der schon einen Boot-Call geschickt hat, aber nie als „andere Version“ gemeldet wurde
-        // (DiscoveryService meldet nur Abweichungen), hat dieselbe Version wie dieser PC (docs/STATUS.md, Offene Annahmen).
-        string? VersionOf(Guid id, DateTimeOffset lastSeen)
-        {
-            lock (_versionsLock)
-            {
-                return _peerVersions.TryGetValue(id, out var known) ? known : lastSeen == default ? null : _d.InstalledVersion();
-            }
-        }
-
         return
         [
-            .. _d.Devices().Where(d => !d.Removed && d.DeviceId != self).Select(d => new DeviceView(
-                d.DeviceId,
-                string.IsNullOrWhiteSpace(d.ComputerName) ? d.DeviceId.ToString("D")[..8] : d.ComputerName,
-                string.IsNullOrWhiteSpace(d.RoomName) ? d.RoomNumber : d.RoomName,
-                VersionOf(d.DeviceId, d.LastSeenUtc),
-                Confirmed.IsConfirmed(d.DeviceId),
-                d.LastSeenUtc >= since)),
+            .. _d.Devices().Where(d => !d.Removed && d.DeviceId != self)
+                .Select(d => DeviceView.Aus(d, Confirmed.IsConfirmed(d.DeviceId), d.LastSeenUtc >= since)),
         ];
     }
 

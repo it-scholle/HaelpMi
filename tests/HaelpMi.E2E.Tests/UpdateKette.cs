@@ -149,7 +149,7 @@ internal static class UpdateKette
     internal static DashboardSeite OeffneUpdates(HaelpMiApp app)
     {
         var seite = DashboardSeite.Oeffne(app);
-        seite.WaehleTab("Updates");
+        seite.WaehleTabPerId("DevicesTabItem");
         return seite;
     }
 
@@ -160,7 +160,7 @@ internal static class UpdateKette
         {
             knopf = seite.Fenster.FindFirstDescendant(c => c.ByAutomationId("TaskButton"));
             return knopf is not null && !knopf.IsOffscreen && knopf.Name == knopfText;
-        }, timeout, () => $"Der Reiter „Updates“ zeigt den Knopf „{knopfText}“ nicht (jetzt: „{knopf?.Name}“, Aufgabe: „{seite.Element("TaskText").Name}“).");
+        }, timeout, () => $"Die Updatekarte zeigt den Knopf „{knopfText}“ nicht (jetzt: „{knopf?.Name}“, Aufgabe: „{seite.Element("TaskText").Name}“).");
         return knopf!;
     }
 
@@ -299,7 +299,17 @@ internal static class UpdateKette
         throw new InvalidOperationException($"pakete.json hat kein Paket mit Version {version} (Zwischen-Update).");
     }
 
-    /// <summary>Knopf der Aufgabe („Aktualisieren“ und „Alle aktualisieren“, beide mit einem Klick und ohne Rückfrage).</summary>
+    /// <summary>„Aktualisieren“ in der Zeile des eigenen PCs: ein Klick, ohne Rückfrage.</summary>
+    public static async Task AktualisiereDiesenPcAsync(DashboardSeite seite)
+    {
+        var id = $"DeviceUpdateButton_{EigeneDeviceId()}";
+        AutomationElement? knopf = null;
+        await WarteBisAsync(() => (knopf = seite.Fenster.FindFirstDescendant(c => c.ByAutomationId(id))) is not null,
+            TimeSpan.FromSeconds(90), () => $"In der Zeile dieses PCs steht kein Knopf „Aktualisieren“ (Aufgabe: „{seite.Element("TaskText").Name}“).");
+        knopf!.AsButton().Invoke();
+    }
+
+    /// <summary>Knopf der Updatekarte, mit einem Klick und ohne Rückfrage.</summary>
     public static async Task GibFreiAsync(HaelpMiApp app, DashboardSeite seite, string knopfTextKey)
     {
         (await WarteAufAufgabeAsync(seite, UpdateTexts.Get(knopfTextKey), TimeSpan.FromSeconds(90))).AsButton().Invoke();
@@ -320,7 +330,7 @@ internal static class UpdateKette
             await LiesPaketEinAsync(app, seite, paket);
             await Task.Delay(TimeSpan.FromSeconds(2));
             Bildschirmfotos.Fenster(seite.Fenster, "u3-updates-eingelesen-aktualisieren");
-            await GibFreiAsync(app, seite, "Btn.ThisPc");
+            await AktualisiereDiesenPcAsync(seite);
             var beginn = BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Starting), "u4b-bildschirm-toast-beginn", TimeSpan.FromMinutes(2));
             await WarteAufLaufMeldungFuerFotoAsync(seite);
             Bildschirmfotos.Fenster(seite.Fenster, "u4-updates-waehrend-update");
@@ -342,9 +352,7 @@ internal static class UpdateKette
             var seite = OeffneUpdates(app);
             await Task.Delay(TimeSpan.FromSeconds(2));
             Bildschirmfotos.Fenster(seite.Fenster, "u5-updates-nach-eigenem-update");
-            seite.WaehleTabPerId("DevicesTabItem");
-            await Task.Delay(TimeSpan.FromSeconds(2));
-            Bildschirmfotos.Fenster(seite.Fenster, "u6-geraete-lizenz-version-aktualisieren");
+            Bildschirmfotos.Fenster(seite.Fenster, "u6-geraete-updates-version-und-zustand");
             // Geräteliste mit langem Rechnernamen: Name gekürzt, keine Überlappung mit Raum und Benutzer; danach die Erklärung zur Spalte „Verifiziert“.
             if (seite.Fenster.FindFirstDescendant(c => c.ByAutomationId("VerifiziertHilfeButton")) is { } hilfe)
             {
@@ -359,12 +367,16 @@ internal static class UpdateKette
                 Bildschirmfotos.Fenster(seite.Fenster, "u6b-lizenz-banner");
             }
 
-            seite.WaehleTab("Updates");
-            await Task.Delay(TimeSpan.FromSeconds(2));
             Bildschirmfotos.Fenster(seite.Fenster, "u6d-updates-alle-aktualisieren-knopf");
             await GibFreiAsync(app, seite, "Btn.All");
+            // Die anderen PCs haben die Version noch nicht: hinter ihrer Version steht ein Symbol, beim eigenen (aktuellen) PC keines.
+            await WarteBisAsync(() => seite.Fenster.FindAllDescendants().Any(e => e.Properties.AutomationId.ValueOrDefault?.StartsWith("UpdateStateButton_", StringComparison.Ordinal) == true),
+                Frist, "Nach „Alle aktualisieren“ steht hinter keiner Version ein Zustandssymbol.");
+            Assert.Null(seite.Fenster.FindFirstDescendant(c => c.ByAutomationId($"UpdateStateButton_{EigeneDeviceId()}")));
             await Task.Delay(TimeSpan.FromSeconds(3));
             Bildschirmfotos.Fenster(seite.Fenster, "u7-updates-alle-aktualisiert-verteilung");
+            FotoZustandsTooltip(seite, "u7b-bildschirm-tooltip-zustand");
+            FotoSchmalesFenster(seite, "u7c-updates-schmales-fenster");
         }
 
         BeendeKonfiguration();
@@ -602,6 +614,50 @@ internal static class UpdateKette
         }
     }
 
+    /// <summary>Kurzhilfe des ersten Zustandssymbols: nur überfahren, nicht klicken (ein Klick kann ein Lösungsfenster öffnen). Kein Testergebnis.</summary>
+    private static void FotoZustandsTooltip(DashboardSeite seite, string name)
+    {
+        try
+        {
+            var symbol = seite.Fenster.FindAllDescendants()
+                .FirstOrDefault(e => e.Properties.AutomationId.ValueOrDefault?.StartsWith("UpdateStateButton_", StringComparison.Ordinal) == true);
+            if (symbol is null)
+            {
+                Console.WriteLine($"Foto {name}: kein Zustandssymbol sichtbar.");
+                return;
+            }
+
+            seite.Fenster.SetForeground();
+            var r = symbol.BoundingRectangle;
+            Mouse.MoveTo(new System.Drawing.Point(r.Left + (r.Width / 2), r.Top + (r.Height / 2)));
+            Thread.Sleep(TimeSpan.FromSeconds(2));
+            Bildschirmfotos.Bildschirm(name);
+            Mouse.MoveTo(new System.Drawing.Point(0, 0));
+        }
+        catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            Console.WriteLine($"Foto {name}: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Reiter in der Mindestbreite des Dashboards (860), danach wieder maximiert. Kein Testergebnis.</summary>
+    private static void FotoSchmalesFenster(DashboardSeite seite, string name)
+    {
+        try
+        {
+            var fenster = seite.Fenster.Patterns.Window.PatternOrDefault;
+            fenster?.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Normal);
+            Thread.Sleep(500);
+            seite.Fenster.Patterns.Transform.PatternOrDefault?.Resize(860, 720);
+            Bildschirmfotos.Fenster(seite.Fenster, name);
+            fenster?.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
+        }
+        catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            Console.WriteLine($"Foto {name}: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
     /// <summary>Foto des Reiters „Updates“ auf dem Admin-Gerät in seinem aktuellen Zustand (z. B. „wird installiert“, „Fehler“). Kein Testergebnis.</summary>
     internal static async Task FotoUpdatesReiterAsync(string name)
     {
@@ -611,6 +667,7 @@ internal static class UpdateKette
             var seite = OeffneUpdates(app);
             await Task.Delay(TimeSpan.FromSeconds(2));
             Bildschirmfotos.Fenster(seite.Fenster, name);
+            FotoZustandsTooltip(seite, name + "-bildschirm-tooltip");
         }
         catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException or IOException or TimeoutException or Xunit.Sdk.XunitException)
         {
