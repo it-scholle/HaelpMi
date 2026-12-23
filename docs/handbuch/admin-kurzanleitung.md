@@ -154,7 +154,7 @@ Das Ablaufdatum ist der **letzte Tag, an dem die Lizenz noch gilt**. Abgelaufen 
 
 Oben im Dashboard steht dann ein roter Hinweis, dass die Lizenz abgelaufen ist. Darunter steht unter „Kontakt“, an wen Sie sich wenden können. Auch die User-PCs zeigen einen Hinweis und bitten, einen Admin zu informieren.
 
-**Das tun Sie:** Fordern Sie bei Ihrem Installationspartner eine neue Lizenz an. Spielen Sie den Lizenzschlüssel dann wie oben beschrieben ein. Danach sind die beiden Reiter wieder frei.
+**Das tun Sie:** Fordern Sie bei Ihrem Installationspartner eine neue Lizenz an. Er erstellt sie mit dem Install-Creator (seinem Programm für Installer und Lizenzen). Spielen Sie den Lizenzschlüssel dann wie oben beschrieben ein. Danach sind die beiden Reiter wieder frei.
 
 <!-- Entwickler-Notiz: Die Reiter „Geräte / Lizenz“ und „Updates“ werden in einer späteren Version zu einem Reiter zusammengeführt (Ticket 479); diese Anleitung wird dann dort angepasst. -->
 
