@@ -375,6 +375,8 @@ internal static class UpdateKette
             Assert.Null(seite.Fenster.FindFirstDescendant(c => c.ByAutomationId($"UpdateStateButton_{EigeneDeviceId()}")));
             await Task.Delay(TimeSpan.FromSeconds(3));
             Bildschirmfotos.Fenster(seite.Fenster, "u7-updates-alle-aktualisiert-verteilung");
+            FotoZustandsTooltip(seite, "u7b-bildschirm-tooltip-zustand");
+            FotoSchmalesFenster(seite, "u7c-updates-schmales-fenster");
         }
 
         BeendeKonfiguration();
@@ -612,6 +614,50 @@ internal static class UpdateKette
         }
     }
 
+    /// <summary>Kurzhilfe des ersten Zustandssymbols: nur überfahren, nicht klicken (ein Klick kann ein Lösungsfenster öffnen). Kein Testergebnis.</summary>
+    private static void FotoZustandsTooltip(DashboardSeite seite, string name)
+    {
+        try
+        {
+            var symbol = seite.Fenster.FindAllDescendants()
+                .FirstOrDefault(e => e.Properties.AutomationId.ValueOrDefault?.StartsWith("UpdateStateButton_", StringComparison.Ordinal) == true);
+            if (symbol is null)
+            {
+                Console.WriteLine($"Foto {name}: kein Zustandssymbol sichtbar.");
+                return;
+            }
+
+            seite.Fenster.SetForeground();
+            var r = symbol.BoundingRectangle;
+            Mouse.MoveTo(new System.Drawing.Point(r.Left + (r.Width / 2), r.Top + (r.Height / 2)));
+            Thread.Sleep(TimeSpan.FromSeconds(2));
+            Bildschirmfotos.Bildschirm(name);
+            Mouse.MoveTo(new System.Drawing.Point(0, 0));
+        }
+        catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            Console.WriteLine($"Foto {name}: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Reiter in der Mindestbreite des Dashboards (860), danach wieder maximiert. Kein Testergebnis.</summary>
+    private static void FotoSchmalesFenster(DashboardSeite seite, string name)
+    {
+        try
+        {
+            var fenster = seite.Fenster.Patterns.Window.PatternOrDefault;
+            fenster?.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Normal);
+            Thread.Sleep(500);
+            seite.Fenster.Patterns.Transform.PatternOrDefault?.Resize(860, 720);
+            Bildschirmfotos.Fenster(seite.Fenster, name);
+            fenster?.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
+        }
+        catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            Console.WriteLine($"Foto {name}: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
     /// <summary>Foto des Reiters „Updates“ auf dem Admin-Gerät in seinem aktuellen Zustand (z. B. „wird installiert“, „Fehler“). Kein Testergebnis.</summary>
     internal static async Task FotoUpdatesReiterAsync(string name)
     {
@@ -621,6 +667,7 @@ internal static class UpdateKette
             var seite = OeffneUpdates(app);
             await Task.Delay(TimeSpan.FromSeconds(2));
             Bildschirmfotos.Fenster(seite.Fenster, name);
+            FotoZustandsTooltip(seite, name + "-bildschirm-tooltip");
         }
         catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException or IOException or TimeoutException or Xunit.Sdk.XunitException)
         {
