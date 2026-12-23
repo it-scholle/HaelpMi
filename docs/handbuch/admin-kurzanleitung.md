@@ -92,7 +92,7 @@ Ein **Alarm-Profil** ist ein Alarm mit eigenem Namen, Tastenkürzel und Text. Ih
 
 1. Öffnen Sie den Reiter **„Alarm-Profile“**.
 2. Klicken Sie oben auf das **Plus-Symbol**. Das neue Profil heißt „Neues Profil“ und hat den Text „Bitte sofort kommen!“.
-3. Füllen Sie die Felder aus. Jede Änderung wird beim Verlassen des Feldes gespeichert:
+3. Füllen Sie die Felder aus. Jede Änderung wird beim Verlassen des Feldes gespeichert (das Tastenkürzel schon beim Drücken):
    - **Name:** nur im Dashboard sichtbar, nicht im Alarmtext.
    - **Tastenkürzel:** Klicken Sie ins Feld und drücken Sie die Tasten. „Entf“ oder die Rücktaste löscht es wieder. Solange das Feld aktiv ist, löst auf diesem PC kein Tastenkürzel einen Alarm aus. Es gibt kein Standard-Tastenkürzel.
    - **Schwellwert:** Wie viele Kollegen „Bin unterwegs“ melden müssen, bevor sich das rote Fenster bei den Empfängern schließen lässt. Das Fenster schließt sich sonst nach einer Minute von selbst. Setzen Sie die Zahl nicht höher als die Zahl der Empfänger.
@@ -126,7 +126,7 @@ Im Reiter **„Geräte / Updates“** steht oben eine Zeile mit der Lizenz: Pake
 2. Fügen Sie den Lizenzschlüssel ein, zum Beispiel aus einer E-Mail kopiert.
 3. Klicken Sie auf **„Einspielen“**.
 
-Gilt schon eine Lizenz, steht die neue in Klammern daneben, mit dem Datum, ab dem sie gilt.
+Die neue Lizenz gilt in der Regel sofort. Ist sie kleiner als die laufende, merkt HälpMi sie vor: Ihre Werte stehen dann in Klammern daneben, mit dem Datum, ab dem sie gilt.
 
 **Geräte verifizieren:** Bei jedem PC steht in der Spalte **„Verifiziert“**, ob Sie ihn schon geprüft haben. Der Alarm funktioniert auch auf PCs, die noch nicht verifiziert sind. Bei einem offenen PC klicken Sie auf **„Verifizieren …“** und vergleichen die Prüfwörter mit der Anzeige am PC (dort: HälpMi-Symbol, **„Gerät verifizieren“**). Stimmen sie genau überein, wählen Sie **„Bestätigen“**. Bis zu 5 PCs gehen mit **„Alle angezeigten verifizieren“** auf einmal. Alle Einzelheiten, auch zu „Gerät hat sich verändert“ und „Sperren“, stehen unter [PCs verifizieren und sperren](admin-pcs-zulassen.md).
 
@@ -136,6 +136,26 @@ Gilt schon eine Lizenz, steht die neue in Klammern daneben, mit dem Datum, ab de
 - **X-Symbol („Gerät löschen“):** entfernt einen PC dauerhaft („Endgültig löschen“). Er ist dann deaktiviert und braucht eine Neuinstallation. Für den eigenen PC gibt es diesen Knopf nicht.
 - **Power-Symbol:** markiert einen PC als deinstalliert (oder hebt die Markierung auf). Nötig nur, wenn sich ein deinstallierter PC nicht selbst abgemeldet hat.
 - **Kleine Schilder** neben dem Namen: „NEU“, „ADMIN“, „LIZENZ ÜBERSCHRITTEN“, „DEINSTALLIERT“.
+
+### Wenn die Lizenz abläuft
+
+Das Ablaufdatum ist der **letzte Tag, an dem die Lizenz noch gilt**. Abgelaufen ist sie ab dem Tag danach.
+
+**Vorwarnung:** Ab 30 Tagen vor dem Ablauf steht oben im Dashboard ein orangefarbener Hinweis. Am Admin-PC erscheint außerdem unten rechts ein Fenster (mit „Später erinnern“). Bis zum Ablauf können Sie alles wie gewohnt ändern.
+
+**Nach dem Ablauf läuft HälpMi weiter. Alarme werden wie bisher gesendet und empfangen.** Nur Gruppen und Alarm-Profile lassen sich nicht mehr ändern:
+
+| Im Dashboard | Nach dem Ablauf |
+|---|---|
+| Reiter „Gruppen“ und „Alarm-Profile“ | Gesperrt. Sie sehen den Inhalt ausgegraut, können aber nichts anklicken oder ändern. |
+| Reiter „Geräte / Lizenz“ und „Updates“ | Weiter bedienbar. |
+| Knopf „Lizenz einspielen“ | Weiter bedienbar. |
+
+Oben im Dashboard steht dann ein roter Hinweis, dass die Lizenz abgelaufen ist. Darunter steht unter „Kontakt“, an wen Sie sich wenden können. Auch die User-PCs zeigen einen Hinweis und bitten, einen Admin zu informieren.
+
+**Das tun Sie:** Fordern Sie bei Ihrem Installationspartner eine neue Lizenz an. Er erstellt sie mit dem Install-Creator (seinem Programm für Installer und Lizenzen). Spielen Sie den Lizenzschlüssel dann wie oben beschrieben ein. Danach sind die beiden Reiter wieder frei.
+
+<!-- Entwickler-Notiz: Die Reiter „Geräte / Lizenz“ und „Updates“ werden in einer späteren Version zu einem Reiter zusammengeführt (Ticket 479); diese Anleitung wird dann dort angepasst. -->
 
 ## Updates ausrollen
 
@@ -176,6 +196,7 @@ Im Reiter **„Änderungen“** steht, wer wann was geändert hat. Dort stehen a
 | „Wird gerade von … bearbeitet – nur Ansicht.“ | Ein anderer Admin bearbeitet dieses Profil oder diese Gruppe. Warten Sie kurz. |
 | Ein Kollege meldet „Kein Empfänger eingestellt!“ | Das Alarm-Profil des Kollegen hat keine Empfänger. Siehe „Sender und Empfänger ändern“. |
 | Ein PC steht als „noch nicht verifiziert“ | Der Alarm geht trotzdem. Verifizieren Sie ihn, wenn Sie ihn geprüft haben. |
+| Roter Hinweis „Lizenz … abgelaufen“, „Gruppen“ und „Alarm-Profile“ sind ausgegraut | Alarme gehen weiter. Neue Lizenz einspielen, siehe „Wenn die Lizenz abläuft“. |
 | Ein PC zeigt „Keine gültige Lizenz“ oder „Lizenz ausgeschöpft“ | Siehe „Lizenz einspielen“. |
 | Sie haben Fragen, die hier nicht stehen | Wenden Sie sich an Ihren Installationspartner. |
 
@@ -184,6 +205,6 @@ Im Reiter **„Änderungen“** steht, wer wann was geändert hat. Dort stehen a
 Das Wort „Kreis“ steht noch in älteren Unterlagen. Im Dashboard gibt es dafür **keinen Reiter und keinen Knopf**. Heute gilt:
 
 - **Ihr Haus, Ihre Installation.** Jede Installation von HälpMi trägt eine feste Kundennummer. Sie wird beim Erstellen der Installer eingebaut und lässt sich nicht ändern. In „Über HälpMi“ im Menü des HälpMi-Symbols steht sie. PCs mit einer anderen Kundennummer reagieren nie auf Ihre Alarme. Zwei Installationen im selben Netz stören sich also nicht. Das lässt sich im Dashboard weder einrichten noch ändern. Eine neue, getrennte Installation bekommen Sie von Ihrem Installationspartner (er erstellt dafür neue Installer).
-- **Gruppen.** Das ist die einzige Ordnung, die Sie im Dashboard selbst anlegen: zum Beispiel eine Etage oder eine Abteilung. Wie das geht, steht im nächsten Abschnitt.
+- **Gruppen.** Das ist die einzige Ordnung, die Sie im Dashboard selbst anlegen: zum Beispiel eine Etage oder eine Abteilung. Wie das geht, steht oben unter „Gruppen einrichten und verwenden“.
 
 Wenn Sie also „einen neuen Kreis“ meinen, brauchen Sie meistens eine **neue Gruppe**.
