@@ -74,7 +74,7 @@
   <data name="Task.Conflict.Text" xml:space="preserve"><value>Zwei Admins haben fast gleichzeitig freigegeben. Bitte geben Sie das Update noch einmal frei.</value></data>
   <data name="Task.Rollout.Text" xml:space="preserve"><value>Version {0} ausrollen</value></data>
   <!-- PLATZHALTER: Wortlaut gibt Hannes frei (docs/STATUS.md). -->
-  <data name="Task.AllCurrent.Text" xml:space="preserve"><value>Version {0} ist auf allen verifizierten PCs.</value></data>
+  <data name="Task.AllCurrent.Text" xml:space="preserve"><value>Version {0} ist auf allen PCs.</value></data>
   <data name="Task.Syncing.Text" xml:space="preserve"><value>Stand wird abgeglichen …</value></data>
   <data name="Task.ThisPcRunning.Text" xml:space="preserve"><value>Das Update wird gerade auf diesem PC eingespielt. Das dauert etwa eine halbe Minute.</value></data>
   <data name="State.AwaitingReportName" xml:space="preserve"><value>wird geprüft: Der PC nennt die neue Version, seine Erfolgsmeldung ist noch nicht da.</value></data>
@@ -94,7 +94,7 @@
   <data name="State.OfflineHelp" xml:space="preserve"><value>Der PC hat sich seit der Freigabe nicht gemeldet. Er aktualisiert sich von selbst bei der nächsten Anmeldung; er hält die Verteilung nicht auf und muss nicht eingeschaltet werden.</value></data>
   <data name="State.AlarmHelp" xml:space="preserve"><value>Auf dem PC läuft gerade ein Alarm. Das Update beginnt danach von selbst. Hier ist nichts zu tun.</value></data>
   <data name="State.NotConfirmedHelp" xml:space="preserve"><value>Der Admin hat diesen PC noch nicht verifiziert. Er bekommt das Update zuletzt. Was Sie tun: den PC in der Spalte „Verifiziert“ verifizieren.</value></data>
-  <data name="State.HaltedHelp" xml:space="preserve"><value>Die Verteilung ist angehalten, dieser PC bekommt das Update nicht mehr.</value></data>
+  <data name="State.HaltedHelp" xml:space="preserve"><value>Die Verteilung ist angehalten, dieser PC bekommt das Update nicht mehr. Weiter geht es erst mit einer neuen Freigabe.</value></data>
   <data name="Who.AutoHaltedDialog" xml:space="preserve"><value>Von selbst angehalten am {0} um {1}.</value></data>
   <data name="Tech.Approval" xml:space="preserve"><value>Freigabe: Nummer {0}, Sicherheitsliste {1}, {2}</value></data>
   <data name="Tech.TrustList" xml:space="preserve"><value>Sicherheitsliste: Nummer {0}</value></data>
@@ -155,7 +155,7 @@
   <data name="Auto.Title" xml:space="preserve"><value>Verteilung von selbst angehalten</value></data>
   <data name="Auto.Lead" xml:space="preserve"><value>Das Update hat bei {0} nicht geklappt. Der Alarm funktioniert auf allen PCs, und kein weiterer eingeschalteter PC wird aktualisiert.</value></data>
   <data name="Auto.Confirm" xml:space="preserve"><value>Bitte bestätigen Sie das Anhalten. Sonst kann ein ausgeschalteter PC das Update beim Anmelden noch holen.</value></data>
-  <data name="Auto.Restart" xml:space="preserve"><value>„Neu starten“ geht nur mit einer neuen Freigabe: Der Knopf „Für alle PCs freigeben“ ist erst bedienbar, wenn dieser PC das Update erfolgreich betreibt.</value></data>
+  <data name="Auto.Restart" xml:space="preserve"><value>„Neu starten“ geht nur mit einer neuen Freigabe: „Alle aktualisieren“ gibt erst für alle frei, wenn dieser PC das Update erfolgreich betreibt.</value></data>
   <data name="Auto.Cannot" xml:space="preserve"><value>Das Anhalten gilt erst, wenn Sie den Bereich an einem Admin-PC öffnen.</value></data>
   <data name="Resign.Title" xml:space="preserve"><value>Update erneut freigeben</value></data>
   <data name="Resign.Lead" xml:space="preserve"><value>! Der Anbieter hat die Sicherheitsliste geändert (Liste mit Geräten, denen nicht mehr zu trauen ist). Bitte geben Sie Update {0} noch einmal frei. Der Alarm funktioniert auf allen PCs.</value></data>

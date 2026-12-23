@@ -75,7 +75,7 @@ public partial class AdminDashboardWindow : Window
 
     /// <param name="Name">Vollständige Ansage für Screenreader (Gerät, Raum, Version, Zustand).</param>
     /// <param name="Grund">Kurzhilfe: worauf gewartet wird oder was fehlschlug.</param>
-    private sealed record UpdateSymbol(Geometry? Form, string Name, string Grund, bool Sichtbar, bool Dreht)
+    private sealed record UpdateSymbol(Geometry? Form, string Name, string Grund, bool Sichtbar, bool Dreht, bool Loesbar = false)
     {
         public static readonly UpdateSymbol Keins = new(null, string.Empty, string.Empty, Sichtbar: false, Dreht: false);
     }
@@ -622,6 +622,8 @@ public partial class AdminDashboardWindow : Window
 
         // Das eigene Gerät steht nicht in devices.json, der Datei-Wächter meldet seine Änderung nicht.
         RefreshDeviceDerivedViews();
+        // Bleibt die Zeile gleich (nichts geändert), zeigt der Schalter sonst den angeklickten statt den gespeicherten Stand.
+        toggle.GetBindingExpression(ToggleButton.IsCheckedProperty)?.UpdateTarget();
     }
 
     private async void DeviceUpdateButton_Click(object sender, RoutedEventArgs e)
@@ -641,7 +643,7 @@ public partial class AdminDashboardWindow : Window
             ? UpdateSymbol.Keins
             : new UpdateSymbol(
                 Symbolform(row.Symbol), row.ScreenReader, row.Help, Sichtbar: true,
-                Dreht: row.Row.State == PcState.Running && SystemParameters.ClientAreaAnimation);
+                Dreht: row.Row.State == PcState.Running && SystemParameters.ClientAreaAnimation, Loesbar: row.HasSolution);
 
     // Nur geänderte Zeilen ersetzen: Während einer Verteilung wird alle paar Sekunden neu geladen; ein Neuaufbau der ganzen
     // Liste würde Fokus und Eingabe (Notiz) verlieren.
@@ -658,18 +660,78 @@ public partial class AdminDashboardWindow : Window
         {
             if (_deviceRows[i] != rows[i])
             {
-                _deviceRows[i] = rows[i];
+                ReplaceDeviceRow(i, rows[i]);
             }
         }
+    }
+
+    // Eine neue Zeile ersetzt ihre Bedienelemente: Eine laufende Eingabe bleibt stehen (nach dem Speichern wird neu geladen),
+    // ein fokussierter Knopf bekommt den Fokus zurück.
+    private void ReplaceDeviceRow(int index, DeviceRow row)
+    {
+        var alt = DevicesList.ItemContainerGenerator.ContainerFromItem(_deviceRows[index]) as FrameworkElement;
+        var fokus = alt is { IsKeyboardFocusWithin: true } ? Keyboard.FocusedElement as FrameworkElement : null;
+        if (fokus is TextBox)
+        {
+            return;
+        }
+
+        var id = fokus is null ? null : System.Windows.Automation.AutomationProperties.GetAutomationId(fokus);
+        _deviceRows[index] = row;
+        if (string.IsNullOrEmpty(id))
+        {
+            return;
+        }
+
+        DevicesList.UpdateLayout();
+        if (DevicesList.ItemContainerGenerator.ContainerFromItem(row) is FrameworkElement neu)
+        {
+            FindeKind(neu, id)?.Focus();
+        }
+    }
+
+    private static void ZeigeGrund(Button knopf, string grund)
+    {
+        var tip = new ToolTip { Content = grund, PlacementTarget = knopf, IsOpen = true };
+        void Schliessen()
+        {
+            tip.IsOpen = false;
+            knopf.LostKeyboardFocus -= BeiFokusverlust;
+            knopf.PreviewKeyDown -= BeiTaste;
+        }
+
+        void BeiFokusverlust(object sender, KeyboardFocusChangedEventArgs e) => Schliessen();
+
+        void BeiTaste(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape)
+            {
+                Schliessen();
+                e.Handled = true;
+            }
+        }
+
+        knopf.LostKeyboardFocus += BeiFokusverlust;
+        knopf.PreviewKeyDown += BeiTaste;
+        knopf.Focus();
     }
 
     private async void UpdateStateButton_Click(object sender, RoutedEventArgs e)
     {
         try
         {
-            if (sender is Button { Tag: Guid deviceId })
+            if (sender is not Button { Tag: Guid deviceId } knopf)
+            {
+                return;
+            }
+
+            if (_deviceRows.FirstOrDefault(r => r.DeviceId == deviceId)?.Update.Loesbar == true)
             {
                 await UpdatesTabContent.ShowSolutionAsync(deviceId);
+            }
+            else if (knopf.ToolTip is string grund)
+            {
+                ZeigeGrund(knopf, grund);
             }
         }
         catch (Exception ex)

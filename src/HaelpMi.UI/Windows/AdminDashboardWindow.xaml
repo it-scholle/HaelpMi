@@ -487,11 +487,11 @@
                         <Grid Margin="4,0,4,4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="52" />
-                                <ColumnDefinition Width="*" MinWidth="170" />
-                                <ColumnDefinition Width="120" />
+                                <ColumnDefinition Width="*" MinWidth="160" />
+                                <ColumnDefinition Width="110" />
                                 <ColumnDefinition Width="130" />
                                 <ColumnDefinition Width="150" />
-                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="90" />
                                 <ColumnDefinition Width="60" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="Aktiv" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level3" />
@@ -522,11 +522,11 @@
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="52" />
-                                                <ColumnDefinition Width="*" MinWidth="170" />
-                                                <ColumnDefinition Width="120" />
+                                                <ColumnDefinition Width="*" MinWidth="160" />
+                                                <ColumnDefinition Width="110" />
                                                 <ColumnDefinition Width="130" />
                                                 <ColumnDefinition Width="150" />
-                                                <ColumnDefinition Width="100" />
+                                                <ColumnDefinition Width="90" />
                                                 <ColumnDefinition Width="60" />
                                             </Grid.ColumnDefinitions>
 

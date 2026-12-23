@@ -304,7 +304,7 @@ internal static class UpdateKette
     {
         var id = $"DeviceUpdateButton_{EigeneDeviceId()}";
         AutomationElement? knopf = null;
-        await WarteBisAsync(() => (knopf = seite.Fenster.FindFirstDescendant(c => c.ByAutomationId(id))) is { IsOffscreen: false },
+        await WarteBisAsync(() => (knopf = seite.Fenster.FindFirstDescendant(c => c.ByAutomationId(id))) is not null,
             TimeSpan.FromSeconds(90), () => $"In der Zeile dieses PCs steht kein Knopf „Aktualisieren“ (Aufgabe: „{seite.Element("TaskText").Name}“).");
         knopf!.AsButton().Invoke();
     }

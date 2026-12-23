@@ -246,7 +246,7 @@ public sealed class BereichTexteTests
         var view = UpdateAreaView.Build(Snapshot() with { Rows = rows });
 
         Assert.Null(view.ButtonText);
-        Assert.Equal("Version 1.0.1 ist auf allen verifizierten PCs.", view.TaskText);
+        Assert.Equal("Version 1.0.1 ist auf allen PCs.", view.TaskText);
         Assert.Equal("Update-Dateien einlesen", view.SecondaryButtonText);
     }
 
