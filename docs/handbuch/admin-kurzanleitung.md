@@ -27,12 +27,12 @@ Diese Seite ist für Sie, wenn Sie HälpMi in Ihrem Haus verwalten. Alles Techni
 
 ## Ersteinrichtung in der richtigen Reihenfolge
 
-1. Lizenz einspielen (siehe „Geräte und Updates“).
+1. Lizenz einspielen (siehe „Geräte und Updates“). Ohne gültige Lizenz senden und empfangen User-PCs keine Alarme.
 2. Auf jedem PC den Raum eintragen (siehe „Räume“).
 3. Gruppen anlegen, falls Sie welche brauchen.
 4. Alarm-Profile anlegen und Sender und Empfänger wählen.
 5. Jeden PC verifizieren (nicht zwingend, der Alarm geht auch ohne).
-6. Probealarm: Prüfen Sie mit dem Selbsttest am eigenen PC (siehe [Kurzanleitung für Mitarbeiter](nutzer-kurzanleitung.md)) und mit einem echten Alarm an einen Kollegen, der vorher Bescheid weiß.
+6. Probealarm: Lösen Sie jeden Alarm einmal mit seinem Tastenkürzel an einem Sender-PC aus und fragen Sie bei den Empfängern nach, ob er angekommen ist. Sagen Sie ihnen vorher Bescheid. Der Selbsttest (siehe [Kurzanleitung für Mitarbeiter](nutzer-kurzanleitung.md)) reicht dafür nicht: Er geht nur an den eigenen PC, nimmt das erste Alarm-Profil und prüft weder Sender noch Empfänger.
 
 ## Das Dashboard öffnen
 
@@ -64,7 +64,9 @@ Eine **Gruppe** ist eine Sammlung von PCs. Sie sparen sich damit Arbeit: Statt j
 4. Unter **„Enthaltene Geräte“** klicken Sie auf jeden PC, der dazugehören soll. Ein grüner PC ist Mitglied. Noch einmal klicken nimmt ihn wieder heraus.
 5. Darunter zeigt HälpMi als Hilfe, welche **Räume** und welche **Nutzer** in der Gruppe stecken. Dort ändern Sie nichts.
 
-**Löschen und Rückgängig:** Mit **„Löschen“** entfernen Sie die ausgewählte Gruppe. HälpMi fragt vorher nicht nach. Prüfen Sie danach die Alarm-Profile, in denen die Gruppe Sender oder Empfänger war. Mit **„Rückgängig“** machen Sie die letzte Änderung an der Gruppe rückgängig.
+**Löschen:** Mit **„Löschen“** entfernen Sie die ausgewählte Gruppe. HälpMi fragt vorher nicht nach, und **„Rückgängig“** holt eine gelöschte Gruppe nicht gezielt zurück. Prüfen Sie danach die Alarm-Profile, in denen die Gruppe Sender oder Empfänger war.
+
+**Rückgängig:** Lesen Sie vor dem Klicken die Warnung unter „Alarm-Profile“ (Abschnitt „Rückgängig“). Sie gilt auch für Gruppen.
 
 **Die Gruppe „Alle“:** Sie ist immer da. Sie enthält automatisch alle bekannten PCs. Sie lässt sich nicht umbenennen, ändern oder löschen.
 
@@ -93,13 +95,17 @@ Ein **Alarm-Profil** ist ein Alarm mit eigenem Namen, Tastenkürzel und Text. Ih
 1. Öffnen Sie den Reiter **„Alarm-Profile“**.
 2. Klicken Sie oben auf das **Plus-Symbol**. Das neue Profil heißt „Neues Profil“ und hat den Text „Bitte sofort kommen!“.
 3. Füllen Sie die Felder aus. Jede Änderung wird beim Verlassen des Feldes gespeichert (das Tastenkürzel schon beim Drücken):
-   - **Name:** nur im Dashboard sichtbar, nicht im Alarmtext.
+   - **Name:** Ihn sieht auch der Sender: in „Meine Alarme“ und im Fenster, das beim Auslösen erscheint. Im Alarmtext steht er nicht.
    - **Tastenkürzel:** Klicken Sie ins Feld und drücken Sie die Tasten. „Entf“ oder die Rücktaste löscht es wieder. Solange das Feld aktiv ist, löst auf diesem PC kein Tastenkürzel einen Alarm aus. Es gibt kein Standard-Tastenkürzel.
    - **Schwellwert:** Wie viele Kollegen „Bin unterwegs“ melden müssen, bevor sich das rote Fenster bei den Empfängern schließen lässt. Das Fenster schließt sich sonst nach einer Minute von selbst. Setzen Sie die Zahl nicht höher als die Zahl der Empfänger.
    - **Anzeigetext:** Der Text, den die Empfänger beim Alarm sehen.
 4. Legen Sie fest, **wer** den Alarm bekommt (nächster Abschnitt).
 
-Mit dem **Minus-Symbol** löschen Sie das ausgewählte Profil. Mit **„Rückgängig“** machen Sie die letzte Änderung am Profil rückgängig.
+Mit dem **Minus-Symbol** löschen Sie das ausgewählte Profil. HälpMi fragt vorher nicht nach, und **„Rückgängig“** holt ein gelöschtes Profil nicht gezielt zurück.
+
+### Rückgängig
+
+**Achtung: „Rückgängig“ nimmt mehr zurück, als der Knopf vermuten lässt.** HälpMi stellt **alle** Gruppen und Alarm-Profile so wieder her, wie sie vor Ihrer letzten Änderung an der ausgewählten Gruppe oder dem ausgewählten Profil waren. Alles, was danach an **anderen** Gruppen und Profilen geändert, angelegt oder gelöscht wurde, geht dabei verloren, auch Änderungen anderer Admins. „Rückgängig“ kennt nur Änderungen, die an diesem Admin-PC gemacht wurden. Nutzen Sie den Knopf deshalb nur unmittelbar nach dem Versehen und prüfen Sie danach Gruppen und Profile.
 
 ### Sender und Empfänger ändern
 
@@ -114,7 +120,7 @@ Die Zuordnung hat zwei Teile: oben der **Sender** (wer löst aus), darunter die 
 
 **Beispiel „nur eine Etage“:** Legen Sie vorher eine Gruppe für die Etage an und wählen Sie diese als Empfänger.
 
-**Wichtig:** Hat ein Sender keinen Empfänger, geht sein Alarm an niemanden. Der Auslöser sieht dann „Kein Empfänger eingestellt!“. Prüfen Sie neue Profile deshalb mit dem Selbsttest (siehe [Kurzanleitung für Mitarbeiter](nutzer-kurzanleitung.md)) und mit einem Probealarm an einen Kollegen.
+**Wichtig:** Hat ein PC in einem Profil keinen Empfänger zugeordnet, ist er dort kein Sender: Das Tastenkürzel tut nichts, und es erscheint **keine Meldung**. Sind Empfänger gewählt, aber gerade keiner davon erreichbar (zum Beispiel alle deaktiviert, gesperrt oder deinstalliert, eine leere Gruppe oder nur der Sender selbst), zeigt HälpMi beim Auslösen „Kein Empfänger eingestellt!“. Beides findet der Selbsttest nicht. Prüfen Sie neue Profile deshalb mit einem Probealarm per Tastenkürzel.
 
 ## Geräte und Updates
 
@@ -126,6 +132,8 @@ Im Reiter **„Geräte / Updates“** steht oben eine Zeile mit der Lizenz: Pake
 2. Fügen Sie den Lizenzschlüssel ein, zum Beispiel aus einer E-Mail kopiert.
 3. Klicken Sie auf **„Einspielen“**.
 
+**Ohne gültige Lizenz:** Liegt gar keine Lizenz vor oder passt sie nicht zu Ihrer Installation, senden und empfangen User-PCs **keine Alarme**. Admin-PCs bleiben alarmbereit. Eine abgelaufene Lizenz ist etwas anderes: Damit laufen Alarme weiter (siehe „Wenn die Lizenz abläuft“).
+
 Die neue Lizenz gilt in der Regel sofort. Ist sie kleiner als die laufende, merkt HälpMi sie vor: Ihre Werte stehen dann in Klammern daneben, mit dem Datum, ab dem sie gilt.
 
 **Geräte verifizieren:** Bei jedem PC steht in der Spalte **„Verifiziert“**, ob Sie ihn schon geprüft haben. Der Alarm funktioniert auch auf PCs, die noch nicht verifiziert sind. Bei einem offenen PC klicken Sie auf **„Verifizieren …“** und vergleichen die Prüfwörter mit der Anzeige am PC (dort: HälpMi-Symbol, **„Gerät verifizieren“**). Stimmen sie genau überein, wählen Sie **„Bestätigen“**. Bis zu 5 PCs gehen mit **„Alle angezeigten verifizieren“** auf einmal. Alle Einzelheiten, auch zu „Gerät hat sich verändert“ und „Sperren“, stehen unter [PCs verifizieren und sperren](admin-pcs-zulassen.md).
@@ -133,7 +141,7 @@ Die neue Lizenz gilt in der Regel sofort. Ist sie kleiner als die laufende, merk
 **Weitere Knöpfe in der Liste:**
 
 - **Ein/Aus-Schalter** (Spalte „Aktiv“): Deaktivierte PCs zählen nicht zur Lizenz und bekommen keine Alarme.
-- **X-Symbol („Gerät löschen“):** entfernt einen PC dauerhaft („Endgültig löschen“). Er ist dann deaktiviert und braucht eine Neuinstallation. Beim eigenen PC ist der Knopf ausgegraut.
+- **X-Symbol („Gerät löschen“):** entfernt einen PC dauerhaft („Endgültig löschen“). **Ein Klick genügt: HälpMi fragt nicht nach, und Sie können das nicht zurücknehmen.** Der PC ist dann deaktiviert und braucht eine Neuinstallation. Beim eigenen PC ist der Knopf ausgegraut.
 - **Power-Symbol:** markiert einen PC als deinstalliert (oder hebt die Markierung auf); beim eigenen PC ist es ebenfalls ausgegraut. Nötig nur, wenn sich ein deinstallierter PC nicht selbst abgemeldet hat.
 - **Kleine Schilder** unter dem Namen: „NEU“, „ADMIN“, „LIZENZ ÜBERSCHRITTEN“, „DEINSTALLIERT“.
 
@@ -159,7 +167,7 @@ Oben im Dashboard steht dann ein roter Hinweis, dass die Lizenz abgelaufen ist. 
 
 Alles dazu steht im Reiter **„Geräte / Updates“**. Neue HälpMi-Fassungen lesen Sie im Kasten über der Liste mit **„Update-Dateien einlesen“** ein (die Dateien bekommen Sie von Ihrem Installationspartner). Danach gibt es zwei Knöpfe; die genauen Schritte stehen unter [Updates verteilen](admin-updates.md).
 
-- **„Aktualisieren“** (in der Spalte „Version“, nur in der Zeile Ihres eigenen PCs): aktualisiert zuerst nur Ihren Admin-PC. Der PC ist danach etwa 10 bis 40 Sekunden nicht alarmbereit. Sagen Sie den Kollegen vorher Bescheid.
+- **„Aktualisieren“** (in der Spalte „Version“, nur in der Zeile Ihres eigenen PCs): aktualisiert zuerst nur Ihren Admin-PC. Das Einspielen dauert etwa eine halbe Minute; in dieser Zeit ist der PC nicht alarmbereit. Sagen Sie den Kollegen vorher Bescheid.
 - **„Alle aktualisieren“** (blau, im Kasten): gibt das Update für alle PCs frei, sobald Ihr eigener PC es erfolgreich hinter sich hat. Ist Ihr PC noch nicht aktuell, aktualisiert derselbe Knopf zuerst nur ihn; **drücken Sie ihn danach noch einmal.** Die anderen PCs holen sich das Update dann selbst und nacheinander.
 
 Hinter der Version jedes PCs zeigt ein Symbol den Stand: **Sanduhr** (wartet), **drehende Pfeile** (Ihr PC wird gerade aktualisiert), **Warnzeichen** (hat nicht geklappt; anklicken zeigt die Lösung). Ein PC ohne Symbol braucht gerade nichts; ob ein neues Update auf Ihren Klick wartet, steht im Kasten über der Liste. Warum ein PC wartet, sehen Sie, wenn Sie mit der Maus auf das Symbol zeigen oder es mit der Tabulator-Taste erreichen. Ist ein PC noch nicht verifiziert, verifizieren Sie ihn; sonst bekommt er das Update erst zuletzt. Sind alle PCs aktuell, fehlen beide Knöpfe.
@@ -184,7 +192,12 @@ Reicht die Lizenz nicht für einen weiteren PC, meldet das Dashboard „Lizenzko
 
 ## Änderungen nachsehen
 
-Im Reiter **„Änderungen“** steht, wer wann was geändert hat. Dort stehen auch das Verifizieren und das Sperren von PCs. Die Liste enthält Klarnamen: Zeigen Sie sie nur Personen, die sie wirklich brauchen.
+Im Reiter **„Änderungen“** stehen zwei Arten von Einträgen, jeweils mit Person und Zeitpunkt:
+
+- **Änderungen an Gruppen und Alarm-Profilen:** nur die, die **an diesem Admin-PC** gemacht wurden. Was andere Admins an ihren PCs geändert haben, sehen Sie hier nicht. Nehmen Sie eine Änderung mit „Rückgängig“ zurück, verschwindet ihr Eintrag aus der Liste; das Rückgängig selbst wird nicht aufgeführt.
+- **Verifizieren und Sperren von PCs:** von allen Admin-PCs.
+
+Löschen oder Deaktivieren eines PCs und das Einspielen einer Lizenz stehen dort nicht. Die Liste enthält Klarnamen: Zeigen Sie sie nur Personen, die sie wirklich brauchen.
 
 ## Wenn etwas nicht klappt
 
@@ -192,7 +205,8 @@ Im Reiter **„Änderungen“** steht, wer wann was geändert hat. Dort stehen a
 |---|---|
 | „Dashboard öffnen“ fehlt im Menü | Sie sind nicht an einem Admin-PC oder nicht im festgelegten Windows-Konto angemeldet. |
 | „Wird gerade von … bearbeitet – nur Ansicht.“ | Ein anderer Admin bearbeitet dieses Profil oder diese Gruppe. Warten Sie kurz. |
-| Ein Kollege meldet „Kein Empfänger eingestellt!“ | Das Alarm-Profil des Kollegen hat keine Empfänger. Siehe „Sender und Empfänger ändern“. |
+| Ein Tastenkürzel tut nichts, ohne Meldung | Prüfen Sie, ob der PC in diesem Alarm-Profil als Sender Empfänger zugeordnet hat und ob das Kürzel eingetragen ist. Siehe „Sender und Empfänger ändern“. |
+| Ein Kollege meldet „Kein Empfänger eingestellt!“ | Empfänger sind gewählt, aber gerade keiner ist erreichbar. Siehe „Sender und Empfänger ändern“. |
 | Ein PC steht als „noch nicht verifiziert“ | Der Alarm geht trotzdem. Verifizieren Sie ihn, wenn Sie ihn geprüft haben. |
 | Roter Hinweis „Lizenz … abgelaufen“, „Gruppen“ und „Alarm-Profile“ sind ausgegraut | Alarme gehen weiter. Neue Lizenz einspielen, siehe „Wenn die Lizenz abläuft“. |
 | Ein PC zeigt „Keine gültige Lizenz“ oder „Lizenz ausgeschöpft“ | Siehe „Lizenz einspielen“. |
