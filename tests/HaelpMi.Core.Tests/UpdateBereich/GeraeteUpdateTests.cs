@@ -36,6 +36,8 @@ public sealed class GeraeteUpdateTests : IDisposable
 
         Assert.True(DeviceUpdateOffer.ShowDeviceButton(s, _k.Admin.Id));
         Assert.False(DeviceUpdateOffer.ShowDeviceButton(s, fremd.Id));
+        // Läuft das eigene Update schon, gibt es keinen zweiten Start.
+        Assert.False(DeviceUpdateOffer.ShowDeviceButton(s with { OwnUpdateRunning = true }, _k.Admin.Id));
         Assert.True(DeviceUpdateOffer.ShowAllButton(s));
     }
 

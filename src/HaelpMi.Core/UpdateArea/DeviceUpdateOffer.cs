@@ -21,7 +21,7 @@ public static class DeviceUpdateOffer
     /// </summary>
     public static bool ShowDeviceButton(UpdateAreaSnapshot? s, Guid deviceId)
     {
-        if (s is not { CanAdminister: true, Task: UpdateTask.UpdateThisPc })
+        if (s is not { CanAdminister: true, Task: UpdateTask.UpdateThisPc, OwnUpdateRunning: false })
         {
             return false;
         }

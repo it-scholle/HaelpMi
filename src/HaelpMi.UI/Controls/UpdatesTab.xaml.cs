@@ -159,8 +159,7 @@ public partial class UpdatesTab : UserControl
             if (reply?.Snapshot is { } snapshot)
             {
                 _lastSnapshot = snapshot;
-                Apply(snapshot, stale: false);
-                SnapshotLoaded?.Invoke(this, snapshot);
+                Show(snapshot);
                 return true;
             }
 
@@ -189,12 +188,27 @@ public partial class UpdatesTab : UserControl
         }
     }
 
+    private void Show(UpdateAreaSnapshot snapshot)
+    {
+        Apply(snapshot, stale: false);
+        SnapshotLoaded?.Invoke(this, _snapshot!);
+    }
+
     /// <summary>Im Anhalte-Dialog gewählt: Die Geräteliste soll den ersten fehlgeschlagenen PC zeigen.</summary>
     public event EventHandler<Guid>? FailedPcRequested;
 
+    // Der Dienst übernimmt das eigene Update erst Minuten nach dem Klick; bis dahin zeigt die Zeile den Lauf schon an.
+    private bool _ownStarting;
+
     private void Apply(UpdateAreaSnapshot snapshot, bool stale)
     {
+        if (_ownStarting)
+        {
+            snapshot = snapshot with { OwnUpdateRunning = true };
+        }
+
         _snapshot = snapshot;
+        TaskButton.IsEnabled = !_ownStarting;
         var view = UpdateAreaView.Build(snapshot);
         _view = view;
 
@@ -299,7 +313,31 @@ public partial class UpdatesTab : UserControl
     /// <summary>Ein Schritt ohne Rückfrage: Knopf, dann die Zeile „Update läuft.“ (keine zweite Meldung) oder der Fehler mit Lösungsweg.</summary>
     private async Task StartDirectAsync(UpdateAreaAction action)
     {
-        var reply = await _send!(new UpdateAreaRequest(action));
+        if (action == UpdateAreaAction.ApproveThisPc && _lastSnapshot is { } before)
+        {
+            _ownStarting = true;
+            Show(before);
+        }
+
+        UpdateAreaReply? reply = null;
+        try
+        {
+            reply = await _send!(new UpdateAreaRequest(action));
+        }
+        finally
+        {
+            // Nach einem angenommenen Update endet der Agent; der angezeigte Lauf bleibt dann bis zum Neustart stehen.
+            if (_ownStarting)
+            {
+                _ownStarting = false;
+                TaskButton.IsEnabled = true;
+                if (reply is not { Ok: true } && _lastSnapshot is { } unchanged)
+                {
+                    Show(unchanged);
+                }
+            }
+        }
+
         if (reply is { Ok: true })
         {
             _expectDone = true;

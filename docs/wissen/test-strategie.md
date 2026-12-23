@@ -257,7 +257,7 @@ weil `workflow_dispatch` nur Workflows vom Default-Branch startet):
 - `filter` / `FILTER`: wird als `&(…)` an den `dotnet test`-Filter gehängt.
 - `zyklen` / `ZYKLEN`: Durchläufe für T10, T18 und T19, 1 bis 100, Default 25 (T10 etwa 50 s je Zyklus,
   T18 ohne Nachwelle weniger, T19 etwa 20 s, mit Agent-Neustart nach einem Treffer etwa 40 s). T10 und T18 mit je 100 Zyklen passen nicht zusammen in das Zeitlimit eines
-  Test-Jobs (210 min); dafür zwei Läufe: T10 mit `VMS=a,b` (T18 entfällt ohne C), T18 mit `VMS=a,b,c` und
+  Test-Jobs (250 min); dafür zwei Läufe: T10 mit `VMS=a,b` (T18 entfällt ohne C), T18 mit `VMS=a,b,c` und
   `FILTER=Bereich=Basis|(Bereich=R136&Teil=DreiGeraete&Teil!=MehrfachNachwelle)` (ohne den letzten Teil läuft
   T19 mit). T19 allein: `VMS=a,b,c`, `FILTER=Bereich=Basis|(Bereich=R136&Teil=MehrfachNachwelle)`; 100 Zyklen
   passen in das Zeitlimit.
