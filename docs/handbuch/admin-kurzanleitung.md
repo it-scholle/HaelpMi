@@ -118,7 +118,7 @@ Die Zuordnung hat zwei Teile: oben der **Sender** (wer löst aus), darunter die 
 
 ## Geräte und Updates
 
-Im Reiter **„Geräte / Updates“** steht oben eine Zeile mit der Lizenz: Paket, wie viele Plätze noch frei sind, und das Ablaufdatum. Darunter folgt der Kasten für Updates und darunter jeder PC mit Name, Raum, Nutzer, Version, „Verifiziert“ und einer Notiz (die Notiz sehen nur Sie an diesem Admin-PC).
+Im Reiter **„Geräte / Updates“** steht oben eine Zeile mit der Lizenz: Paket, wie viele Plätze noch frei sind, und das Ablaufdatum. Darunter folgt der Kasten für Updates und darunter die Liste aller PCs mit den Spalten **„Aktiv“**, **„Gerät“**, **„Raum / Nutzer“**, **„Version“**, **„Verifiziert“**, **„Notiz“** (die Notiz sehen nur Sie an diesem Admin-PC) und **„Aktionen“**.
 
 **Lizenz einspielen:**
 
@@ -132,10 +132,10 @@ Die neue Lizenz gilt in der Regel sofort. Ist sie kleiner als die laufende, merk
 
 **Weitere Knöpfe in der Liste:**
 
-- **Ein/Aus-Schalter:** Deaktivierte PCs zählen nicht zur Lizenz und bekommen keine Alarme.
-- **X-Symbol („Gerät löschen“):** entfernt einen PC dauerhaft („Endgültig löschen“). Er ist dann deaktiviert und braucht eine Neuinstallation. Für den eigenen PC gibt es diesen Knopf nicht.
-- **Power-Symbol:** markiert einen PC als deinstalliert (oder hebt die Markierung auf). Nötig nur, wenn sich ein deinstallierter PC nicht selbst abgemeldet hat.
-- **Kleine Schilder** neben dem Namen: „NEU“, „ADMIN“, „LIZENZ ÜBERSCHRITTEN“, „DEINSTALLIERT“.
+- **Ein/Aus-Schalter** (Spalte „Aktiv“): Deaktivierte PCs zählen nicht zur Lizenz und bekommen keine Alarme.
+- **X-Symbol („Gerät löschen“):** entfernt einen PC dauerhaft („Endgültig löschen“). Er ist dann deaktiviert und braucht eine Neuinstallation. Beim eigenen PC ist der Knopf ausgegraut.
+- **Power-Symbol:** markiert einen PC als deinstalliert (oder hebt die Markierung auf); beim eigenen PC ist es ebenfalls ausgegraut. Nötig nur, wenn sich ein deinstallierter PC nicht selbst abgemeldet hat.
+- **Kleine Schilder** unter dem Namen: „NEU“, „ADMIN“, „LIZENZ ÜBERSCHRITTEN“, „DEINSTALLIERT“.
 
 ### Wenn die Lizenz abläuft
 
@@ -148,23 +148,21 @@ Das Ablaufdatum ist der **letzte Tag, an dem die Lizenz noch gilt**. Abgelaufen 
 | Im Dashboard | Nach dem Ablauf |
 |---|---|
 | Reiter „Gruppen“ und „Alarm-Profile“ | Gesperrt. Sie sehen den Inhalt ausgegraut, können aber nichts anklicken oder ändern. |
-| Reiter „Geräte / Lizenz“ und „Updates“ | Weiter bedienbar. |
+| Reiter „Geräte / Updates“ | Weiter bedienbar. |
 | Knopf „Lizenz einspielen“ | Weiter bedienbar. |
 
 Oben im Dashboard steht dann ein roter Hinweis, dass die Lizenz abgelaufen ist. Darunter steht unter „Kontakt“, an wen Sie sich wenden können. Auch die User-PCs zeigen einen Hinweis und bitten, einen Admin zu informieren.
 
-**Das tun Sie:** Fordern Sie bei Ihrem Installationspartner eine neue Lizenz an. Er erstellt sie mit dem Install-Creator (seinem Programm für Installer und Lizenzen). Spielen Sie den Lizenzschlüssel dann wie oben beschrieben ein. Danach sind die beiden Reiter wieder frei.
-
-<!-- Entwickler-Notiz: Die Reiter „Geräte / Lizenz“ und „Updates“ werden in einer späteren Version zu einem Reiter zusammengeführt (Ticket 479); diese Anleitung wird dann dort angepasst. -->
+**Das tun Sie:** Fordern Sie bei Ihrem Installationspartner eine neue Lizenz an. Er erstellt sie mit dem Install-Creator (seinem Programm für Installer und Lizenzen). Spielen Sie den Lizenzschlüssel dann wie oben beschrieben ein. Danach sind „Gruppen“ und „Alarm-Profile“ wieder frei.
 
 ## Updates ausrollen
 
 Alles dazu steht im Reiter **„Geräte / Updates“**. Neue HälpMi-Fassungen lesen Sie im Kasten über der Liste mit **„Update-Dateien einlesen“** ein (die Dateien bekommen Sie von Ihrem Installationspartner). Danach gibt es zwei Knöpfe; die genauen Schritte stehen unter [Updates verteilen](admin-updates.md).
 
-- **„Aktualisieren“** (in der Zeile Ihres eigenen PCs): aktualisiert zuerst nur Ihren Admin-PC. Der PC ist danach etwa 10 bis 40 Sekunden nicht alarmbereit. Sagen Sie den Kollegen vorher Bescheid.
-- **„Alle aktualisieren“** (blau, im Kasten): gibt das Update für alle PCs frei, sobald Ihr eigener PC es erfolgreich hinter sich hat. Davor aktualisiert der Knopf zuerst Ihren PC. Die anderen PCs holen es sich danach selbst und nacheinander.
+- **„Aktualisieren“** (in der Spalte „Version“, nur in der Zeile Ihres eigenen PCs): aktualisiert zuerst nur Ihren Admin-PC. Der PC ist danach etwa 10 bis 40 Sekunden nicht alarmbereit. Sagen Sie den Kollegen vorher Bescheid.
+- **„Alle aktualisieren“** (blau, im Kasten): gibt das Update für alle PCs frei, sobald Ihr eigener PC es erfolgreich hinter sich hat. Ist Ihr PC noch nicht aktuell, aktualisiert derselbe Knopf zuerst nur ihn; **drücken Sie ihn danach noch einmal.** Die anderen PCs holen sich das Update dann selbst und nacheinander.
 
-Hinter der Version jedes PCs zeigt ein Symbol den Stand: **Sanduhr** (wartet), **drehende Pfeile** (Ihr PC wird gerade aktualisiert), **Warnzeichen** (hat nicht geklappt; anklicken zeigt die Lösung). Ohne Symbol ist nichts zu tun. Warum ein PC wartet, sehen Sie, wenn Sie mit der Maus auf das Symbol zeigen oder es mit der Tabulator-Taste erreichen.
+Hinter der Version jedes PCs zeigt ein Symbol den Stand: **Sanduhr** (wartet), **drehende Pfeile** (Ihr PC wird gerade aktualisiert), **Warnzeichen** (hat nicht geklappt; anklicken zeigt die Lösung). Ein PC ohne Symbol braucht gerade nichts; ob ein neues Update auf Ihren Klick wartet, steht im Kasten über der Liste. Warum ein PC wartet, sehen Sie, wenn Sie mit der Maus auf das Symbol zeigen oder es mit der Tabulator-Taste erreichen. Ist ein PC noch nicht verifiziert, verifizieren Sie ihn; sonst bekommt er das Update erst zuletzt. Sind alle PCs aktuell, fehlen beide Knöpfe.
 
 Updates gehen nur am Admin-PC im Windows-Konto, das als Zugang zum Dashboard festgelegt ist.
 
