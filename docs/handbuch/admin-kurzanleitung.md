@@ -134,7 +134,9 @@ Gilt schon eine Lizenz, steht die neue in Klammern daneben, mit dem Datum, ab de
 **Weitere Knöpfe in der Liste:**
 
 - **Ein/Aus-Schalter:** Deaktivierte PCs zählen nicht zur Lizenz und bekommen keine Alarme.
-- **Papierkorb:** „Endgültig löschen“ entfernt einen PC dauerhaft. Er ist dann deaktiviert und braucht eine Neuinstallation.
+- **X-Symbol („Gerät löschen“):** entfernt einen PC dauerhaft („Endgültig löschen“). Er ist dann deaktiviert und braucht eine Neuinstallation. Für den eigenen PC gibt es diesen Knopf nicht.
+- **Power-Symbol:** markiert einen PC als deinstalliert (oder hebt die Markierung auf). Nötig nur, wenn sich ein deinstallierter PC nicht selbst abgemeldet hat.
+- **Kleine Schilder** neben dem Namen: „NEU“, „ADMIN“, „LIZENZ ÜBERSCHRITTEN“, „DEINSTALLIERT“.
 
 ## Updates ausrollen
 
