@@ -208,9 +208,9 @@ public partial class UpdatesTab : UserControl
         }
 
         _snapshot = snapshot;
-        TaskButton.IsEnabled = !_ownStarting;
         var view = UpdateAreaView.Build(snapshot);
         _view = view;
+        TaskButton.IsEnabled = !(snapshot.OwnUpdateRunning && view.ButtonId == "this-pc");
 
         SetOptional(BannerBorder, BannerText, view.Banner);
         TaskText.Text = view.TaskText;
@@ -330,7 +330,6 @@ public partial class UpdatesTab : UserControl
             if (_ownStarting)
             {
                 _ownStarting = false;
-                TaskButton.IsEnabled = true;
                 if (reply is not { Ok: true } && _lastSnapshot is { } unchanged)
                 {
                     Show(unchanged);
