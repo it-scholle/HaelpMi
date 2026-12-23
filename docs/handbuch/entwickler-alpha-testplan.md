@@ -17,9 +17,10 @@ siehe_auch: [entwickler-bauen-und-installieren]
 > inzwischen als coded Suite unter `tests\HaelpMi.Installer.Tests\` vorhanden - dieses
 > Dokument bleibt für alles, was (noch) nicht automatisiert ist (UI-Erreichbarkeit, Ton,
 > erzwungener Vordergrund). Einige Detailpunkte unten sind veraltet (Version 0.1.1 statt
-> aktuell; "Kreise"-Tab existiert seit der 04.08.2026-Klarstellung nicht mehr als
-> Dashboard-Objekt, siehe CLAUDE.md) - noch nicht vollständig überarbeitet, bitte beim
-> Lesen im Kopf entsprechend übersetzen statt den Fehlern blind zu folgen.
+> aktuell) - noch nicht vollständig überarbeitet, bitte beim Lesen im Kopf entsprechend
+> übersetzen statt den Fehlern blind zu folgen. Die Schritte zu Gruppen und Empfängern
+> entsprechen dem Stand 0.48: Einen "Kreise"-Tab gibt es nicht, Empfänger werden je
+> Alarm-Profil und Sender gewählt.
 
 Checkliste für den ersten praktischen Alpha-Test. Alle Pfade sind vollständig ab dem
 Projekt-Root angegeben (dem Ordner, der `HälpMi.sln` enthält).
@@ -120,28 +121,29 @@ Fehlermeldung kam.
 - [ ] Button "Admin-Dashboard öffnen" ist sichtbar (wäre bei einer User-Installation
       nicht da - das aber erst in Test 6 testbar)
 - [ ] Dashboard öffnet sich ohne Fehlermeldung zum Edit-Lock (beim allerersten Gerät
-      ohne Kreis-Zuordnung sollte das ohne Sperre einfach aufgehen)
-- [ ] Tab "Kreise": neuen Kreis anlegen, Namen ändern, Tastenkürzel per Klick ins Feld +
-      Tastenkombination setzen, Signalton auswählen, "Speichern" - Statuszeile bestätigt
+      ohne weitere Admin-Geräte sollte das ohne Sperre einfach aufgehen)
 - [ ] Tab "Gruppen": neue Gruppe anlegen, mehrere Geräte in "Enthaltene Geräte" nacheinander
       *schnell hintereinander* anklicken (Regressionstest v0.8.1 - Race beim Speichern:
       zweiter Klick, bevor der erste fertig verteilt war, hat vorher die ganze Auswahl
       geleert) - alle angeklickten Geräte müssen am Ende grün markiert bleiben, keins darf
       wieder verschwinden
-- [ ] Tab "Alarm-Profile": neues Profil anlegen, Text/Tastenkürzel/Schwellwert setzen
+- [ ] Tab "Alarm-Profile": neues Profil anlegen (Plus-Symbol), Name/Anzeigetext/Schwellwert
+      setzen, Tastenkürzel per Klick ins Feld + Tastenkombination setzen - gespeichert wird
+      beim Verlassen des Feldes, es gibt keinen Speichern-Knopf
 - [ ] Direkt danach, ohne das Feld von Hand zu verlassen und OHNE Neustart von
       Agent/Dashboard, das neue Tastenkürzel auf genau diesem (Admin-)Gerät drücken - muss sofort senden (Regressionstest 26.08.2026:
       `HandleRebroadcastRequestAsync` registrierte Hotkeys beim eigenen Admin-Gerät bisher
       nicht neu, andere Geräte bekamen die Änderung sofort, das Admin-Gerät selbst erst
       nach einem Neustart des Agent-Prozesses)
-- [ ] Im Profil-Tab: "Empfängerkreise verwalten" öffnen, einen Sender hinzufügen, per
-      Drag-and-Drop einen Empfänger von "Verfügbar" nach "Zugeordnet" ziehen
-- [ ] Dasselbe nochmal nur mit den `>>`/`<<`-Buttons statt Drag-and-Drop (Fallback-Weg)
+- [ ] Im Profil-Tab: einen Sender wählen (Spalten "Nutzer", "Räume", "Gruppen") und darunter
+      Empfänger anklicken - grün = zugeordnet, erneuter Klick nimmt sie wieder heraus
+- [ ] "Empfängerliste übertragen": Liste eines Senders auf weitere Sender übertragen
+      ("Auswahl übernehmen"; die Liste dieser Sender wird ersetzt)
 - [ ] "Rückgängig" auf mindestens einer Änderung ausprobieren - macht sie sichtbar rückgängig
 - [ ] Alles nochmal öffnen/schließen - Änderungen sind nach Neustart des Dashboards noch da
 
-**Melde zurück:** Was von alldem hakt, insbesondere Drag-and-Drop (das ist der Teil, den
-ich am wenigsten "von Hand" nachvollziehen konnte, weil er reine Maus-/UI-Interaktion ist).
+**Melde zurück:** Was von alldem hakt, insbesondere die Auswahl von Sender und Empfängern
+(reine Maus-/UI-Interaktion).
 
 ---
 
@@ -176,8 +178,8 @@ in der laufenden App). Bitte möglichst genau die Fehlermeldung/den Text im Dial
 - [ ] Beide Geräte im selben Netzwerk/derselben VM-Netzwerkbrücke - nach spätestens einer
       Minute taucht Gerät #2 in der "Individuell"-Geräteliste auf Gerät #1 auf und
       umgekehrt (Boot-Call-Erkennung)
-- [ ] Auf Gerät #1: Kreis-Zuordnung für Gerät #2 im Admin-Dashboard vornehmbar (falls
-      noch nicht automatisch geschehen)
+- [ ] Auf Gerät #1: Gerät #2 lässt sich im Admin-Dashboard bei einem Alarm-Profil als
+      Empfänger wählen und in eine Gruppe aufnehmen
 
 **Melde zurück:** Sehen sich die Geräte überhaupt? Das ist der Punkt, an dem sich zeigt,
 ob die Kunden-Gruppen-ID wirklich exakt übereinstimmt.
@@ -282,11 +284,11 @@ einen versehentlich scharf bleibenden Testmodus.
 
 ## Test 7: Konfigurations-Synchronisation (Hot-Reload)
 
-- [ ] Auf Gerät #1 im Dashboard einen bestehenden Kreis umbenennen
+- [ ] Auf Gerät #1 im Dashboard eine bestehende Gruppe oder ein Alarm-Profil umbenennen
 - [ ] Auf Gerät #2 (ohne Neustart der App!): Innerhalb kurzer Zeit spiegelt sich die
       Änderung wider (z. B. im lokalen Cache/Verhalten sichtbar)
 - [ ] Ein zweites Admin-Gerät gleichzeitig öffnen (falls verfügbar) und versuchen, im
-      selben Kreis gleichzeitig zu editieren → eines der beiden sollte eine "wird gerade
+      selben Datensatz gleichzeitig zu editieren → eines der beiden sollte eine "wird gerade
       bearbeitet"-Meldung bekommen, nicht beide gleichzeitig unbemerkt schreiben
 
 ---
