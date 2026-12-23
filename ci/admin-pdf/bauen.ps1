@@ -7,7 +7,6 @@ param(
     [string]$Edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
 )
 $ErrorActionPreference = 'Stop'
-trap { Write-Host $_.InvocationInfo.PositionMessage; break }
 
 $markdown = Get-Content -Raw -Encoding utf8 (Join-Path $Quelle $Dokument)
 $markdown = $markdown -replace '\A---\r?\n[\s\S]*?\r?\n---\r?\n', '' -replace '<!--[\s\S]*?-->', ''
@@ -37,7 +36,7 @@ foreach ($schluessel in $werte.Keys) { $html = $html.Replace("{{$schluessel}}", 
 $ordner = (New-Item -ItemType Directory -Force $Ziel).FullName
 $htmlDatei = Join-Path $ordner "$Name.html"
 $pdfDatei = Join-Path $ordner "$Name.pdf"
-Set-Content -Encoding utf8 -NoNewline $htmlDatei $html
+[IO.File]::WriteAllText($htmlDatei, $html)
 
 $profil = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid())
 $lauf = Start-Process -PassThru -FilePath $Edge -ArgumentList @(
