@@ -142,7 +142,7 @@ Alle neuen Platzhaltertexte dieses Stands (Handtest 1.0.6-d) in einer Liste; Wor
 
 - #326 (Doku): Das Handbuch beschreibt den Stand von `develop` v0.48.34 (Texte der Fenster aus dem Quelltext, nicht unter Windows geprüft). Die Seiten enthalten Aussagen zum Verhalten des Dienstes bei Rückweg und gescheiterter Version, die erst die Generalprobe (AP 8) unter Windows belegt.
 - #326 (Doku): Die Wortliste der Prüfwörter ist Entwurf (`docs/wissen/pruefwoerter-liste.md`); das Handbuch nennt sie nicht als final.
-- #324 (PR #349): Die Version eines PCs im Dashboard gilt als die eigene, wenn der PC sich gemeldet hat und nie als abweichend gemeldet wurde (`DiscoveryService` meldet nur Abweichungen). Der Kontakt des Installationspartners ist ein Pflicht-Platzhalter `[Kontakt Installationspartner]`. Die Optik des Bereichs ist nur im Quelltext geprüft, nicht unter Windows (E2E T48 und Handtest).
+- #324 (PR #349): Der Kontakt des Installationspartners ist ein Pflicht-Platzhalter `[Kontakt Installationspartner]`. Die Optik des Bereichs ist nur im Quelltext geprüft, nicht unter Windows (E2E T48 und Handtest).
 
 - #73 (PR #220): Ursache des Original-Vorfalls (v0.34.1) nicht per Log belegt, Logs gibt es nicht
   mehr. Der Fix behebt die im Code belegten Wege (veraltete Adresse in der laufenden Session,

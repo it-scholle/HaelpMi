@@ -203,7 +203,7 @@ public sealed class BereichTexteTests
 
         var view = UpdateAreaView.Build(Snapshot() with { Rows = rows });
 
-        Assert.Equal(["CircleCheck", "Hourglass", "Play", "Power", "Bell", "CircleAlert", "CircleDashed", "Square", "Circle"], view.Rows.Select(r => r.Symbol));
+        Assert.Equal(["Check", "Hourglass", "Play", "Power", "Bell", "CircleAlert", "CircleDashed", "Square", "Circle"], view.Rows.Select(r => r.Symbol));
         Assert.Equal(view.Rows.Count, view.Rows.Select(r => r.Symbol).Distinct().Count());
         Assert.All(view.Rows, r =>
         {

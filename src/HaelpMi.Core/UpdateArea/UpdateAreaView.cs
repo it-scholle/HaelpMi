@@ -65,7 +65,7 @@ public static class UpdateAreaView
     {
         var (symbol, text, name) = row.State switch
         {
-            PcState.Current => ("CircleCheck", T("State.Current"), T("State.CurrentName")),
+            PcState.Current => ("Check", T("State.Current"), T("State.CurrentName")),
             PcState.Running => ("Play", T("State.Running"), T("State.RunningName")),
             PcState.Pending => ("Hourglass", T("State.Pending"), T("State.PendingName")),
             PcState.Offline => ("Power", T("State.Offline"), T("State.OfflineName")),

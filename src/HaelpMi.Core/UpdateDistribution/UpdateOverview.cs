@@ -1,3 +1,4 @@
+using HaelpMi.Core.Models;
 using HaelpMi.Core.UpdateService;
 
 namespace HaelpMi.Core.UpdateDistribution;
@@ -21,7 +22,16 @@ public enum DeviceUpdateState
 
 /// <param name="ProgramVersion">Zuletzt gemeldeter Stand der Software, falls bekannt.</param>
 /// <param name="VersionTrusted">Die Version stammt nicht aus einer unsignierten Ankündigung, sondern vom eigenen PC.</param>
-public sealed record DeviceView(Guid Id, string Name, string Room, string? ProgramVersion, bool Confirmed, bool Online, bool VersionTrusted = false);
+public sealed record DeviceView(Guid Id, string Name, string Room, string? ProgramVersion, bool Confirmed, bool Online, bool VersionTrusted = false)
+{
+    public static DeviceView Aus(DeviceEntry device, bool confirmed, bool online) => new(
+        device.DeviceId,
+        string.IsNullOrWhiteSpace(device.ComputerName) ? device.DeviceId.ToString("D")[..8] : device.ComputerName,
+        string.IsNullOrWhiteSpace(device.RoomName) ? device.RoomNumber : device.RoomName,
+        string.IsNullOrEmpty(device.ProgramVersion) ? null : device.ProgramVersion,
+        confirmed,
+        online);
+}
 
 public sealed record DeviceUpdateRow(DeviceView Device, DeviceUpdateState State, string? FailureCode, FailureAdvice? Advice);
 
