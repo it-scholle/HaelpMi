@@ -7,7 +7,7 @@ using static HaelpMi.E2E.Tests.ZweiGeraete;
 namespace HaelpMi.E2E.Tests;
 
 /// <summary>
-/// T65 (#477): Nach einem Neustart seines Agents hört A von B zuerst einen alten Stand und danach den echten, der dem von A gleicht.
+/// T65: Nach einem Neustart seines Agents hört A von B zuerst einen alten Stand und danach den echten, der dem von A gleicht.
 /// Die Liste im Reiter „Updates“ muss den echten zeigen. Den alten Stand meldet B als Boot-Call aus dem Testprozess, ein Update-Paket
 /// ist dafür nicht nötig.
 /// </summary>
@@ -32,12 +32,14 @@ internal static class Versionsanzeige
         Rendezvous.Signal("t65-a-alt");
 
         var echt = (await Rendezvous.WaitForAsync("t65-b-echt", SchrittTimeout)).Trim();
+        // Nur bei gleichem Stand auf A und B tritt der Fehler auf; sonst wäre der Fall ohne Aussage.
+        Assert.Equal(UpdateKette.InstallierteVersion(), echt);
         await WarteBisAsync(() => VersionInDerListe(b) == echt, DiscoveryTimeout,
             () => $"Vorbedingung: A hat den echten Stand {echt} von B nicht gespeichert (devices.json: {VersionInDerListe(b)}).");
 
         var antwort = await UpdateKette.SendeAsync(new UpdateAreaRequest(UpdateAreaAction.GetSnapshot), "T65");
         var zeile = antwort.Snapshot?.Rows.SingleOrDefault(r => r.DeviceId == b);
-        Assert.True(zeile?.Version == echt, $"[T65] Die Liste zeigt für B die Version {zeile?.Version ?? "keine"}, gemeldet ist {echt}.");
+        Assert.True(zeile?.Version == echt, $"[T65V] Die Liste zeigt für B die Version {zeile?.Version ?? "keine"}, gemeldet ist {echt}.");
         Rendezvous.Signal("t65-a-fertig");
     }
 
@@ -53,11 +55,14 @@ internal static class Versionsanzeige
         {
             var meldung = AttackSupport.BuildBootCall(LiesEinstellungen()!.AppliedConfigVersion, [], null) with { ProgramVersion = AlterStand };
             // UDP kann verloren gehen: wiederholen, bis A den Stand gespeichert hat.
-            await WarteBisAsync(() =>
+            var bestaetigt = Rendezvous.WaitForAsync("t65-a-alt", SchrittTimeout);
+            while (!bestaetigt.IsCompleted)
             {
                 AttackSupport.SendBootCall(meldung, ip);
-                return Rendezvous.Existiert("t65-a-alt");
-            }, SchrittTimeout, "A bestätigt den alten Stand nicht.");
+                await Task.WhenAny(bestaetigt, Task.Delay(TimeSpan.FromSeconds(2)));
+            }
+
+            await bestaetigt;
         }
         finally
         {
