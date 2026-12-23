@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>{{KOPF}}</title>
+<style>
+@page {
+  size: A4; margin: 18mm;
+  @top-left { content: "{{KOPF}}"; font: 9pt "Segoe UI"; color: {{TEXT_LEISE}}; }
+  @bottom-left { content: "{{STAND}}"; font: 9pt "Segoe UI"; color: {{TEXT_LEISE}}; }
+  @bottom-right { content: "Seite " counter(page) " von " counter(pages); font: 9pt "Segoe UI"; color: {{TEXT_LEISE}}; }
+}
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font: 11pt/1.45 "Segoe UI", sans-serif; color: {{TEXT}}; }
+h1, h2, h3 { line-height: 1.25; break-after: avoid; }
+h1 { font-size: 20pt; margin: 0 0 4mm; padding-bottom: 2mm; border-bottom: 2.5pt solid {{AKZENT}}; }
+h2 { font-size: 14pt; margin: 7mm 0 2.5mm; padding-left: 3mm; border-left: 3.5pt solid {{AKZENT}}; }
+h3 { font-size: 12pt; margin: 5mm 0 2mm; color: {{AKZENT}}; }
+p, li { orphans: 3; widows: 3; }
+p { margin: 0 0 2.5mm; }
+p:has(+ ol), p:has(+ ul), p:has(+ table) { break-after: avoid; }
+ol, ul { margin: 0 0 3mm; padding-left: 6mm; }
+li { margin-bottom: 1mm; break-inside: avoid; }
+blockquote { margin: 4mm 0; padding: 3.5mm 4.5mm; background: {{AKZENT_HELL}}; border: 1.5pt solid {{AKZENT}}; border-radius: 8px; font-size: 12pt; break-inside: avoid; }
+blockquote p { margin: 0; }
+blockquote strong:first-child { display: block; font-size: 15pt; margin-bottom: 1mm; }
+table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 10.5pt; }
+th, td { border: 0.75pt solid {{LINIE}}; padding: 1.8mm 2.5mm; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+th { background: {{FLAECHE}}; border-bottom: 1.5pt solid {{AKZENT}}; }
+tr { break-inside: avoid; }
+</style>
+</head>
+<body>
+{{INHALT}}
+</body>
+</html>

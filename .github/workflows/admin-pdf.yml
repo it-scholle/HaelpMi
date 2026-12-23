@@ -1,0 +1,39 @@
+# Liegt bewusst nur auf dem Branch docs/admin-pdf. Skript und Vorlage kommen von diesem Branch,
+# Text, Version und Farben immer vom aktuellen develop.
+name: Admin-Kurzanleitung als PDF
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [docs/admin-pdf]
+
+permissions:
+  contents: read
+
+jobs:
+  pdf:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ci/admin-pdf
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          path: quelle
+          sparse-checkout: |
+            docs/handbuch
+            design/xaml
+      - name: PDF erzeugen
+        shell: pwsh
+        run: ./ci/admin-pdf/bauen.ps1 -Quelle quelle -Ziel ausgabe
+      - name: Seiten als Bild rendern (Sichtprüfung)
+        # Windows PowerShell 5.1: nur dort sind die WinRT-Typen für PDF ohne Zusatzpaket ladbar.
+        shell: powershell
+        run: ./ci/admin-pdf/seiten.ps1 -Pdf ausgabe\haelpmi-admin-kurzanleitung.pdf -Ziel ausgabe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: admin-kurzanleitung-pdf
+          path: ausgabe
+          if-no-files-found: error
