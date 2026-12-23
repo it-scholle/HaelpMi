@@ -93,7 +93,7 @@ Ein **Alarm-Profil** ist ein Alarm mit eigenem Namen, Tastenkürzel und Text. Ih
 
 1. Öffnen Sie den Reiter **„Alarm-Profile“**.
 2. Klicken Sie oben auf das **Plus-Symbol**. Das neue Profil heißt „Neues Profil“ und hat den Text „Bitte sofort kommen!“.
-3. Füllen Sie die Felder aus. Jede Änderung wird beim Verlassen des Feldes gespeichert:
+3. Füllen Sie die Felder aus. Jede Änderung wird beim Verlassen des Feldes gespeichert (das Tastenkürzel schon beim Drücken):
    - **Name:** nur im Dashboard sichtbar, nicht im Alarmtext.
    - **Tastenkürzel:** Klicken Sie ins Feld und drücken Sie die Tasten. „Entf“ oder die Rücktaste löscht es wieder. Solange das Feld aktiv ist, löst auf diesem PC kein Tastenkürzel einen Alarm aus. Es gibt kein Standard-Tastenkürzel.
    - **Schwellwert:** Wie viele Kollegen „Bin unterwegs“ melden müssen, bevor sich das rote Fenster bei den Empfängern schließen lässt. Das Fenster schließt sich sonst nach einer Minute von selbst. Setzen Sie die Zahl nicht höher als die Zahl der Empfänger.
@@ -127,23 +127,7 @@ Im Reiter **„Geräte / Lizenz“** steht oben eine Zeile mit der Lizenz: Paket
 2. Fügen Sie den Lizenzschlüssel ein, zum Beispiel aus einer E-Mail kopiert.
 3. Klicken Sie auf **„Einspielen“**.
 
-Gilt schon eine Lizenz, steht die neue in Klammern daneben, mit dem Datum, ab dem sie gilt.
-
-### Wenn die Lizenz abläuft
-
-Das Ablaufdatum ist der **letzte Tag, an dem die Lizenz noch gilt** (seit Fassung 0.48.68). Abgelaufen ist sie ab dem Tag danach. Schon 30 Tage vorher erinnert Sie HälpMi.
-
-**Nach dem Ablauf läuft HälpMi weiter. Alarme werden wie bisher gesendet und empfangen.** Nur das Ändern ist eingeschränkt:
-
-| Im Dashboard | Nach dem Ablauf |
-|---|---|
-| Reiter „Gruppen“ und „Alarm-Profile“ | Gesperrt. Sie sehen den Inhalt ausgegraut, können aber nichts anklicken oder ändern. |
-| Reiter „Geräte / Lizenz“ und „Updates“ | Weiter bedienbar. |
-| Knopf „Lizenz einspielen“ | Weiter bedienbar. |
-
-Oben im Dashboard steht dann ein roter Hinweis, dass die Lizenz abgelaufen ist. Auch die User-PCs zeigen einen Hinweis und bitten, einen Admin zu informieren.
-
-**Das tun Sie:** Fordern Sie bei Ihrem Installationspartner eine neue Lizenz an. Er erstellt sie mit seinem Programm „Install-Creator“. Spielen Sie den Lizenzschlüssel dann wie oben beschrieben ein. Danach sind die beiden Reiter wieder frei.
+Die neue Lizenz gilt in der Regel sofort. Ist sie kleiner als die laufende, merkt HälpMi sie vor: Ihre Werte stehen dann in Klammern daneben, mit dem Datum, ab dem sie gilt.
 
 **Geräte verifizieren:** Bei jedem PC steht in der Spalte **„Verifiziert“**, ob Sie ihn schon geprüft haben. Der Alarm funktioniert auch auf PCs, die noch nicht verifiziert sind. Bei einem offenen PC klicken Sie auf **„Verifizieren …“** und vergleichen die Prüfwörter mit der Anzeige am PC (dort: HälpMi-Symbol, **„Gerät verifizieren“**). Stimmen sie genau überein, wählen Sie **„Bestätigen“**. Bis zu 5 PCs gehen mit **„Alle angezeigten verifizieren“** auf einmal. Alle Einzelheiten, auch zu „Gerät hat sich verändert“ und „Sperren“, stehen unter [PCs verifizieren und sperren](admin-pcs-zulassen.md).
 
@@ -153,6 +137,24 @@ Oben im Dashboard steht dann ein roter Hinweis, dass die Lizenz abgelaufen ist. 
 - **X-Symbol („Gerät löschen“):** entfernt einen PC dauerhaft („Endgültig löschen“). Er ist dann deaktiviert und braucht eine Neuinstallation. Für den eigenen PC gibt es diesen Knopf nicht.
 - **Power-Symbol:** markiert einen PC als deinstalliert (oder hebt die Markierung auf). Nötig nur, wenn sich ein deinstallierter PC nicht selbst abgemeldet hat.
 - **Kleine Schilder** neben dem Namen: „NEU“, „ADMIN“, „LIZENZ ÜBERSCHRITTEN“, „DEINSTALLIERT“.
+
+### Wenn die Lizenz abläuft
+
+Das Ablaufdatum ist der **letzte Tag, an dem die Lizenz noch gilt**. Abgelaufen ist sie ab dem Tag danach.
+
+**Vorwarnung:** Ab 30 Tagen vor dem Ablauf steht oben im Dashboard ein orangefarbener Hinweis. Am Admin-PC erscheint außerdem unten rechts ein Fenster (mit „Später erinnern“). Bis zum Ablauf können Sie alles wie gewohnt ändern.
+
+**Nach dem Ablauf läuft HälpMi weiter. Alarme werden wie bisher gesendet und empfangen.** Nur Gruppen und Alarm-Profile lassen sich nicht mehr ändern:
+
+| Im Dashboard | Nach dem Ablauf |
+|---|---|
+| Reiter „Gruppen“ und „Alarm-Profile“ | Gesperrt. Sie sehen den Inhalt ausgegraut, können aber nichts anklicken oder ändern. |
+| Reiter „Geräte / Lizenz“ und „Updates“ | Weiter bedienbar. |
+| Knopf „Lizenz einspielen“ | Weiter bedienbar. |
+
+Oben im Dashboard steht dann ein roter Hinweis, dass die Lizenz abgelaufen ist. Darunter steht unter „Kontakt“, an wen Sie sich wenden können. Auch die User-PCs zeigen einen Hinweis und bitten, einen Admin zu informieren.
+
+**Das tun Sie:** Fordern Sie bei Ihrem Installationspartner eine neue Lizenz an. Spielen Sie den Lizenzschlüssel dann wie oben beschrieben ein. Danach sind die beiden Reiter wieder frei.
 
 <!-- Entwickler-Notiz: Die Reiter „Geräte / Lizenz“ und „Updates“ werden in einer späteren Version zu einem Reiter zusammengeführt (Ticket 479); diese Anleitung wird dann dort angepasst. -->
 

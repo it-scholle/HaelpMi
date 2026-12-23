@@ -129,7 +129,7 @@ Fehlermeldung kam.
       wieder verschwinden
 - [ ] Tab "Alarm-Profile": neues Profil anlegen (Plus-Symbol), Name/Anzeigetext/Schwellwert
       setzen, Tastenkürzel per Klick ins Feld + Tastenkombination setzen - gespeichert wird
-      beim Verlassen des Feldes, es gibt keinen Speichern-Knopf
+      beim Verlassen des Feldes (Tastenkürzel: beim Drücken), es gibt keinen Speichern-Knopf
 - [ ] Direkt danach, ohne das Feld von Hand zu verlassen und OHNE Neustart von
       Agent/Dashboard, das neue Tastenkürzel auf genau diesem (Admin-)Gerät drücken - muss sofort senden (Regressionstest 26.08.2026:
       `HandleRebroadcastRequestAsync` registrierte Hotkeys beim eigenen Admin-Gerät bisher
@@ -176,7 +176,7 @@ in der laufenden App). Bitte möglichst genau die Fehlermeldung/den Text im Dial
 - [ ] `deployment.json` auf Gerät #2 hat `"Role": 0` (User)
 - [ ] Konfigurationsprogramm auf Gerät #2: kein "Admin-Dashboard öffnen"-Button sichtbar
 - [ ] Beide Geräte im selben Netzwerk/derselben VM-Netzwerkbrücke - nach spätestens einer
-      Minute taucht Gerät #2 in der "Individuell"-Geräteliste auf Gerät #1 auf und
+      Minute taucht Gerät #2 auf Gerät #1 im Dashboard unter "Geräte / Lizenz" auf und
       umgekehrt (Boot-Call-Erkennung)
 - [ ] Auf Gerät #1: Gerät #2 lässt sich im Admin-Dashboard bei einem Alarm-Profil als
       Empfänger wählen und in eine Gruppe aufnehmen
