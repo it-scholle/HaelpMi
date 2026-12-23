@@ -4,6 +4,7 @@ param(
     [string]$Dokument = 'docs/handbuch/admin-kurzanleitung.md',
     [string]$Name = 'haelpmi-admin-kurzanleitung',
     [string]$Kopf = 'HälpMi – Kurzanleitung für Administratoren',
+    [string]$Hinweis = 'Weitere im Text genannte Anleitungen sind nicht Teil dieser PDF. Fragen Sie dazu Ihren Installationspartner.',
     [string]$Edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
 )
 $ErrorActionPreference = 'Stop'
@@ -26,7 +27,7 @@ $zone = [TimeZoneInfo]::FindSystemTimeZoneById('Europe/Berlin')
 $datum = [TimeZoneInfo]::ConvertTimeFromUtc([DateTime]::UtcNow, $zone).ToString('dd.MM.yyyy')
 
 $werte = @{
-    KOPF = $Kopf; STAND = "Stand: Version $version vom $datum"; INHALT = $inhalt
+    KOPF = $Kopf; STAND = "Stand: Version $version vom $datum"; INHALT = $inhalt; HINWEIS = $Hinweis
     AKZENT = Farbe 'AccentColor'; AKZENT_HELL = Farbe 'AccentLightColor'; TEXT = Farbe 'TextPrimaryColor'
     TEXT_LEISE = Farbe 'TextSecondaryColor'; LINIE = Farbe 'HairlineColor'; FLAECHE = Farbe 'SubtleBackgroundColor'
 }
