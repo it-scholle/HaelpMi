@@ -7,6 +7,7 @@ param(
     [string]$Edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
 )
 $ErrorActionPreference = 'Stop'
+trap { Write-Host $_.InvocationInfo.PositionMessage; break }
 
 $markdown = Get-Content -Raw -Encoding utf8 (Join-Path $Quelle $Dokument)
 $markdown = $markdown -replace '\A---\r?\n[\s\S]*?\r?\n---\r?\n', '' -replace '<!--[\s\S]*?-->', ''
