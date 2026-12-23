@@ -54,18 +54,10 @@
   <data name="Btn.ViewSolution" xml:space="preserve"><value>Lösung ansehen</value></data>
   <data name="Btn.ImportList" xml:space="preserve"><value>Liste einlesen</value></data>
   <data name="Btn.ImportTrustList" xml:space="preserve"><value>Sicherheitsliste einlesen</value></data>
-  <data name="Overview.TabHeader" xml:space="preserve"><value>Updates</value></data>
-  <data name="Overview.TaskTitle" xml:space="preserve"><value>Was jetzt zu tun ist:</value></data>
-  <data name="Overview.NothingToDo" xml:space="preserve"><value>Nichts zu tun.</value></data>
-  <data name="Overview.PcsTitle" xml:space="preserve"><value>PCs</value></data>
   <data name="Overview.UpdatedAt" xml:space="preserve"><value>zuletzt aktualisiert um {0}</value></data>
   <data name="Overview.ShownState" xml:space="preserve"><value>Angezeigt wird der Stand von {0}</value></data>
-  <data name="Overview.ColPc" xml:space="preserve"><value>PC</value></data>
-  <data name="Overview.ColRoom" xml:space="preserve"><value>Raum</value></data>
   <data name="Overview.ColUpdate" xml:space="preserve"><value>Version</value></data>
-  <data name="Overview.ColState" xml:space="preserve"><value>Zustand</value></data>
   <data name="Overview.UnknownVersion" xml:space="preserve"><value>–</value></data>
-  <data name="Overview.NoDistribution" xml:space="preserve"><value>Keine Verteilung aktiv.</value></data>
   <data name="Overview.HaltedBanner" xml:space="preserve"><value>Die Verteilung ist angehalten.</value></data>
   <data name="Overview.AutoHaltedBanner" xml:space="preserve"><value>Die Verteilung wurde von selbst angehalten.</value></data>
   <data name="Overview.SyncingAdmin" xml:space="preserve"><value>Dieser PC gleicht gerade seinen Stand ab. Der Alarm funktioniert unverändert. Schalten Sie einen weiteren Admin-PC ein.</value></data>
@@ -81,19 +73,12 @@
   <data name="Task.NoAdmin.Text" xml:space="preserve"><value>Nur am Admin-PC möglich.</value></data>
   <data name="Task.Conflict.Text" xml:space="preserve"><value>Zwei Admins haben fast gleichzeitig freigegeben. Bitte geben Sie das Update noch einmal frei.</value></data>
   <data name="Task.Rollout.Text" xml:space="preserve"><value>Version {0} ausrollen</value></data>
+  <!-- PLATZHALTER: Wortlaut gibt Hannes frei (docs/STATUS.md). -->
+  <data name="Task.AllCurrent.Text" xml:space="preserve"><value>Version {0} ist auf allen verifizierten PCs.</value></data>
   <data name="Task.Syncing.Text" xml:space="preserve"><value>Stand wird abgeglichen …</value></data>
   <data name="Task.ThisPcRunning.Text" xml:space="preserve"><value>Das Update wird gerade auf diesem PC eingespielt. Das dauert etwa eine halbe Minute.</value></data>
-  <data name="State.Current" xml:space="preserve"><value>aktuell</value></data>
-  <data name="State.Pending" xml:space="preserve"><value>ausstehend</value></data>
-  <data name="State.Running" xml:space="preserve"><value>wird installiert</value></data>
-  <data name="State.Offline" xml:space="preserve"><value>wartet</value></data>
-  <data name="State.AlarmRunning" xml:space="preserve"><value>Alarm läuft</value></data>
-  <data name="State.Failed" xml:space="preserve"><value>Fehler</value></data>
-  <data name="State.AwaitingReport" xml:space="preserve"><value>wird geprüft</value></data>
   <data name="State.AwaitingReportName" xml:space="preserve"><value>wird geprüft: Der PC nennt die neue Version, seine Erfolgsmeldung ist noch nicht da.</value></data>
   <data name="State.AwaitingReportHelp" xml:space="preserve"><value>Der PC nennt die neue Version, aber seine Erfolgsmeldung ist noch nicht angekommen. Sie kommt von selbst, sobald der PC und ein Admin-PC erreichbar sind. Hier ist nichts zu tun.</value></data>
-  <data name="State.Halted" xml:space="preserve"><value>angehalten</value></data>
-  <data name="State.NotConfirmed" xml:space="preserve"><value>nicht verifiziert</value></data>
   <data name="State.CurrentName" xml:space="preserve"><value>aktuell: Der PC hat das freigegebene Update.</value></data>
   <data name="State.PendingName" xml:space="preserve"><value>ausstehend: Der PC ist erreichbar und bekommt das Update als Nächster.</value></data>
   <data name="State.RunningName" xml:space="preserve"><value>wird installiert: Das Update läuft gerade auf dem PC.</value></data>
@@ -108,7 +93,7 @@
   <data name="State.FailedHelp" xml:space="preserve"><value>Das Update hat auf diesem PC nicht geklappt.</value></data>
   <data name="State.OfflineHelp" xml:space="preserve"><value>Der PC hat sich seit der Freigabe nicht gemeldet. Er aktualisiert sich von selbst bei der nächsten Anmeldung; er hält die Verteilung nicht auf und muss nicht eingeschaltet werden.</value></data>
   <data name="State.AlarmHelp" xml:space="preserve"><value>Auf dem PC läuft gerade ein Alarm. Das Update beginnt danach von selbst. Hier ist nichts zu tun.</value></data>
-  <data name="State.NotConfirmedHelp" xml:space="preserve"><value>Der Admin hat diesen PC noch nicht verifiziert. Er bekommt das Update zuletzt. Was Sie tun: den PC im Reiter „Geräte / Lizenz“ verifizieren; danach steht er wie alle anderen PCs in der Liste.</value></data>
+  <data name="State.NotConfirmedHelp" xml:space="preserve"><value>Der Admin hat diesen PC noch nicht verifiziert. Er bekommt das Update zuletzt. Was Sie tun: den PC in der Spalte „Verifiziert“ verifizieren.</value></data>
   <data name="State.HaltedHelp" xml:space="preserve"><value>Die Verteilung ist angehalten, dieser PC bekommt das Update nicht mehr.</value></data>
   <data name="Who.AutoHaltedDialog" xml:space="preserve"><value>Von selbst angehalten am {0} um {1}.</value></data>
   <data name="Tech.Approval" xml:space="preserve"><value>Freigabe: Nummer {0}, Sicherheitsliste {1}, {2}</value></data>

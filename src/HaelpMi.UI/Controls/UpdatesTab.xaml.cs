@@ -10,17 +10,9 @@ using HaelpMi.UI.Windows;
 
 namespace HaelpMi.UI.Controls;
 
-/// <summary>Eine Zeile der PC-Liste, fertig für die Anzeige.</summary>
-public sealed record UpdatesPcItem(
-    PcRowView View, string Name, string Room, string VersionText, string StateText, string ScreenReader, string Help, bool HasHelp, string SolutionText,
-    System.Windows.Media.Geometry? Icon)
-{
-    public Visibility SolutionVisibility => View.HasSolution ? Visibility.Visible : Visibility.Collapsed;
-}
-
 /// <summary>
-/// Reiter „Updates“ im Admin-Dashboard. Zeigt den Stand, den der Agent liefert, und öffnet die Fenster für die einzelnen Schritte;
-/// Schlüssel, Dateien und Netz bleiben im Agent. Alle Texte kommen aus Core (<see cref="UpdateAreaView"/>, <see cref="UpdateAreaDialogs"/>).
+/// Updatekarte über der Geräteliste im Admin-Dashboard. Zeigt den Stand, den der Agent liefert, und öffnet die Fenster für die einzelnen
+/// Schritte; Schlüssel, Dateien und Netz bleiben im Agent. Alle Texte kommen aus Core (<see cref="UpdateAreaView"/>, <see cref="UpdateAreaDialogs"/>).
 /// </summary>
 public partial class UpdatesTab : UserControl
 {
@@ -41,16 +33,8 @@ public partial class UpdatesTab : UserControl
     public UpdatesTab()
     {
         InitializeComponent();
-        TaskTitleText.Text = UpdateTexts.Get("Overview.TaskTitle");
-        PcsTitleText.Text = UpdateTexts.Get("Overview.PcsTitle");
         TrustListButton.Content = UpdateTexts.Get("Btn.ImportTrustList");
         AutomationProperties.SetName(TrustListButton, UpdateTexts.Get("Btn.ImportTrustList"));
-        AutomationProperties.SetName(TaskText, UpdateTexts.Get("Overview.TaskTitle"));
-        AutomationProperties.SetName(PcList, UpdateTexts.Get("Overview.PcsTitle"));
-        ColPc.Header = UpdateTexts.Get("Overview.ColPc");
-        ColRoom.Header = UpdateTexts.Get("Overview.ColRoom");
-        ColVersion.Header = UpdateTexts.Get("Overview.ColUpdate");
-        ColState.Header = UpdateTexts.Get("Overview.ColState");
         AutomationProperties.SetName(BusyBar, UpdateTexts.Get("Overview.Loading"));
         TrustListButton.Visibility = Visibility.Collapsed;
         Unloaded += (_, _) => StopReportsWatcher();
@@ -98,10 +82,10 @@ public partial class UpdatesTab : UserControl
         _aktualisierung = new UpdatesAnsichtAktualisierung(searchAgain, LoadSnapshotAsync, Task.Delay, SearchGrace);
     }
 
-    /// <summary>Wartezeit nach der Suche, in der die Geräte antworten, bevor der Stand neu geholt wird (wie im Reiter Geräte / Lizenz).</summary>
+    /// <summary>Wartezeit nach der Suche, in der die Geräte antworten, bevor der Stand neu geholt wird (wie beim Öffnen des Dashboards).</summary>
     private static readonly TimeSpan SearchGrace = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>Der Stand wurde neu geholt und angezeigt; der Reiter Geräte / Lizenz richtet seine Knöpfe danach aus.</summary>
+    /// <summary>Der Stand wurde neu geholt und angezeigt; die Geräteliste richtet Symbole und Knöpfe danach aus.</summary>
     public event EventHandler<UpdateAreaSnapshot>? SnapshotLoaded;
 
     /// <summary>Der zuletzt geholte Stand, auch wenn der Reiter noch nie geöffnet war.</summary>
@@ -205,6 +189,9 @@ public partial class UpdatesTab : UserControl
         }
     }
 
+    /// <summary>Im Anhalte-Dialog gewählt: Die Geräteliste soll den ersten fehlgeschlagenen PC zeigen.</summary>
+    public event EventHandler<Guid>? FailedPcRequested;
+
     private void Apply(UpdateAreaSnapshot snapshot, bool stale)
     {
         _snapshot = snapshot;
@@ -227,21 +214,8 @@ public partial class UpdatesTab : UserControl
         UpdatedAtText.Text = "(" + UpdateTexts.Get("Overview.UpdatedAt", UpdateAreaDialogs.Time(snapshot.CreatedAt)) + ")";
         SetOptional(StaleText, stale ? UpdateTexts.Get("Overview.ShownState", UpdateAreaDialogs.Time(snapshot.CreatedAt)) : null);
 
-        ColState.Width = view.ShowsPcStateColumn ? StateColumnWidth : 0;
-        SetOptional(NoDistributionText, view.ShowsPcStateColumn ? null : view.NoDistributionText);
-        PcList.ItemsSource = view.Rows.Select(ToItem).ToList();
         ShowCompletion(snapshot);
         UpdateWatch(snapshot);
-    }
-
-    private const double StateColumnWidth = 380;
-
-    private UpdatesPcItem ToItem(PcRowView r)
-    {
-        var help = UpdateAreaView.StateHelp(r.Row.State);
-        return new UpdatesPcItem(
-            r, r.Row.Name, r.Row.Room, r.VersionText, r.StateText, r.ScreenReader, help, !string.IsNullOrEmpty(help),
-            UpdateTexts.Get("Btn.ViewSolution"), r.Symbol.Length == 0 ? null : FindResource("Icon." + r.Symbol) as System.Windows.Media.Geometry);
     }
 
     private static void SetOptional(TextBlock block, string? text)
@@ -411,26 +385,12 @@ public partial class UpdatesTab : UserControl
         _watch.Start();
     }
 
-    /// <summary>„Aktualisieren“ am eigenen PC im Reiter Geräte / Lizenz: der Schritt „dieser PC“.</summary>
+    /// <summary>„Aktualisieren“ in der Zeile des eigenen PCs: der Schritt „dieser PC“.</summary>
     public async Task OfferToThisPcAsync()
     {
         if (_snapshot is { Task: UpdateTask.UpdateThisPc } s)
         {
             await RunTaskAsync(s, "this-pc");
-        }
-    }
-
-    /// <summary>„Alle aktualisieren“: zuerst der eigene PC, danach die Freigabe für alle (Regel „erst eigener PC“).</summary>
-    public async Task OfferToAllAsync()
-    {
-        if (_snapshot is not { } s)
-        {
-            return;
-        }
-
-        if (s.Task is UpdateTask.UpdateThisPc or UpdateTask.ApproveAll)
-        {
-            await RunTaskAsync(s, s.Task == UpdateTask.UpdateThisPc ? "this-pc" : "all");
         }
     }
 
@@ -496,15 +456,9 @@ public partial class UpdatesTab : UserControl
         { Owner = _owner };
         window.ShowDialog();
         await RefreshAsync();
-        if (window.ResultId == "failed")
+        if (window.ResultId == "failed" && s.Rows.FirstOrDefault(r => r.State == PcState.Failed) is { } failed)
         {
-            var failed = PcList.Items.OfType<UpdatesPcItem>().FirstOrDefault(i => i.View.Row.State == PcState.Failed);
-            if (failed is not null)
-            {
-                PcList.SelectedItem = failed;
-                PcList.ScrollIntoView(failed);
-                PcList.Focus();
-            }
+            FailedPcRequested?.Invoke(this, failed.DeviceId);
         }
     }
 
@@ -554,12 +508,21 @@ public partial class UpdatesTab : UserControl
         }
     }
 
-    private void SolutionButton_Click(object sender, RoutedEventArgs e)
+    /// <summary>„Lösung ansehen“ zum Warnsymbol eines PCs; beim eigenen PC ohne Gerätebericht der Dialog zum eigenen Fehlschlag.</summary>
+    public async Task ShowSolutionAsync(Guid deviceId)
     {
-        if (((FrameworkElement)sender).DataContext is UpdatesPcItem item && _snapshot is { } s)
+        if (_snapshot is not { } s || _view?.Rows.FirstOrDefault(r => r.Row.DeviceId == deviceId) is not { HasSolution: true } row)
         {
-            new UpdateDialogWindow(UpdateAreaDialogs.Solution(s, item.View.Row)) { Owner = _owner }.ShowDialog();
+            return;
         }
+
+        if (row.Row.IsThisPc && s.OwnFailedVersion is not null && s.OwnFailedVersion == s.NewestImported)
+        {
+            await ConfirmAsync(UpdateAreaDialogs.ThisPcFailed(s, null), UpdateAreaAction.ApproveThisPc);
+            return;
+        }
+
+        new UpdateDialogWindow(UpdateAreaDialogs.Solution(s, row.Row)) { Owner = _owner }.ShowDialog();
     }
 
     private async void TrustListButton_Click(object sender, RoutedEventArgs e)

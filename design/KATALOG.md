@@ -42,6 +42,7 @@ Icons sind Dekoration. Ein Button, der nur ein Icon zeigt, braucht `AutomationPr
 
 | Name | Ressource | Bedeutung | Verwendet in | Ersetzt | Textalternative |
 |---|---|---|---|---|---|
+| `icons/lucide/refresh-cw.svg` | `Icon.RefreshCw` | Update läuft (dreht sich, wenn Windows-Animationen aktiv sind) | Zustandssymbol hinter der Version im Reiter „Geräte / Updates“ | – | Gerät, Raum, Version und „wird installiert“ |
 | `icons/lucide/x.svg` | `Icon.X` | schließen, entfernen | Schließen-Buttons aller Toasts und des Sender-Banners, „Gerät löschen“ | Zeichen ✕, gedrehte Rechtecke, eigener Pfad | „Schließen“ bzw. „Gerät löschen“ |
 | `icons/lucide/check.svg` | `Icon.Check` | erfolgreich erledigt; PC ist aktuell (Standard für „aktuell“) | Download-Toast, Build-Erfolgs-Toast, Reiter Updates (Spalte „Zustand“) | Zeichen ✓ | – (dekorativ, Titeltext daneben); „aktuell“ (Text daneben) |
 | `icons/lucide/chevron-down.svg` | `Icon.ChevronDown` | Auswahlliste aufklappen | ComboBox-Template | gefülltes Dreieck | – (Teil der ComboBox) |

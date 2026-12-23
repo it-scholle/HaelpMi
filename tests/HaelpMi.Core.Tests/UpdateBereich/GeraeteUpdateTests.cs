@@ -68,6 +68,16 @@ public sealed class GeraeteUpdateTests : IDisposable
     }
 
     [Fact]
+    public async Task IstDieVersionEinesGeraetsUnbekannt_BleibtAlleAktualisieren()
+    {
+        await Import();
+        _k.Admin.InstalledVersion = "1.0.1";
+        _k.AddPc("PC-2", "Büro", string.Empty);
+
+        Assert.True(DeviceUpdateOffer.ShowAllButton(await _k.Snapshot()));
+    }
+
+    [Fact]
     public async Task OhneEingelesenesUpdate_UndOhneAdminSchluessel_StehenKeineKnoepfe()
     {
         _k.AddPc("PC-2", "Büro", "0.48.28");

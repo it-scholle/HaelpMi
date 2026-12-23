@@ -51,20 +51,25 @@ public class BereichUiXamlTests
     }
 
     [Fact]
-    public void PcListe_HatZugaenglichenNamenUndEintragsnamen()
+    public void Zustandssymbol_HatNamenKurzhilfeUndDrehtNurAufBindung()
     {
-        var doc = XDocument.Load(Path.Combine(Root, Dateien[0]));
-        var liste = doc.Descendants(Presentation + "ListView").Single();
-        Assert.NotNull(liste.Attribute("AutomationProperties.LabeledBy"));
-        Assert.Contains(liste.Descendants(Presentation + "Setter"), s => (string?)s.Attribute("Property") == "AutomationProperties.Name");
+        var xaml = File.ReadAllText(Path.Combine(Root, "src/HaelpMi.UI/Windows/AdminDashboardWindow.xaml"));
+        var code = File.ReadAllText(Path.Combine(Root, "src/HaelpMi.UI/Windows/AdminDashboardWindow.xaml.cs"));
+        Assert.Contains("ToolTip=\"{Binding Update.Grund}\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"{Binding Update.Name}\"", xaml);
+        Assert.Contains("<DataTrigger Binding=\"{Binding Update.Dreht}\" Value=\"True\">", xaml);
+        // Ohne Windows-Animationen steht das Symbol still.
+        Assert.Contains("SystemParameters.ClientAreaAnimation", code);
     }
 
     [Fact]
-    public void Dashboard_BindetNeuenReiterUndKeinenAltenRollout()
+    public void Dashboard_HatEinenReiterFuerGeraeteUndUpdates()
     {
         var xaml = File.ReadAllText(Path.Combine(Root, "src/HaelpMi.UI/Windows/AdminDashboardWindow.xaml"));
         var code = File.ReadAllText(Path.Combine(Root, "src/HaelpMi.UI/Windows/AdminDashboardWindow.xaml.cs"));
         Assert.Contains("<ctl:UpdatesTab x:Name=\"UpdatesTabContent\"", xaml);
+        Assert.DoesNotContain("UpdatesTabItem", xaml);
+        Assert.DoesNotContain("UpdateAllButton", xaml);
         Assert.DoesNotContain("ReleaseVersionButton", xaml);
         Assert.DoesNotContain("_heldUpdateRolloutLock", code);
     }

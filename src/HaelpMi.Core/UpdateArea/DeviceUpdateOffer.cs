@@ -30,8 +30,11 @@ public static class DeviceUpdateOffer
         return row is { IsThisPc: true } && IsOutdated(row.Version, s.NewestImported);
     }
 
-    /// <summary>Knopf oben, in den Schritten „dieser PC“ und „für alle freigeben“, solange ein verifiziertes Gerät veraltet ist.</summary>
+    /// <summary>
+    /// „Alle aktualisieren“ in den Schritten „dieser PC“ und „für alle freigeben“, solange ein verifiziertes Gerät veraltet ist
+    /// oder seine Version unbekannt ist (dann ist nicht belegt, dass es aktuell ist).
+    /// </summary>
     public static bool ShowAllButton(UpdateAreaSnapshot? s) =>
         s is { CanAdminister: true, Task: UpdateTask.UpdateThisPc or UpdateTask.ApproveAll }
-        && s.Rows.Any(r => r.State != PcState.NotConfirmed && IsOutdated(r.Version, s.NewestImported));
+        && s.Rows.Any(r => r.State != PcState.NotConfirmed && (string.IsNullOrWhiteSpace(r.Version) || IsOutdated(r.Version, s.NewestImported)));
 }
