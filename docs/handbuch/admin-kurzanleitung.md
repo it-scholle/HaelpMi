@@ -27,7 +27,7 @@ Diese Seite ist für Sie, wenn Sie HälpMi in Ihrem Haus verwalten. Alles Techni
 
 ## Ersteinrichtung in der richtigen Reihenfolge
 
-1. Lizenz einspielen (siehe „Geräte / Lizenz“).
+1. Lizenz einspielen (siehe „Geräte und Updates“).
 2. Auf jedem PC den Raum eintragen (siehe „Räume“).
 3. Gruppen anlegen, falls Sie welche brauchen.
 4. Alarm-Profile anlegen und Sender und Empfänger wählen.
@@ -41,14 +41,13 @@ Diese Seite ist für Sie, wenn Sie HälpMi in Ihrem Haus verwalten. Alles Techni
 
 Den Punkt „Dashboard öffnen“ sehen nur Admins. Er geht nur an einem Admin-PC und nur im Windows-Konto, das bei der Installation als Zugang zum Dashboard festgelegt wurde (siehe [Admin-Installer mit Passwort](admin-installer-passwort.md)).
 
-## Die fünf Reiter im Überblick
+## Die vier Reiter im Überblick
 
 | Reiter | Wofür |
 |---|---|
 | **Alarm-Profile** | Wer kann welchen Alarm auslösen, mit welchem Tastenkürzel, und wer bekommt ihn? |
 | **Gruppen** | PCs zu Gruppen zusammenfassen, zum Beispiel „Erdgeschoss“. |
-| **Updates** | Neue HälpMi-Fassungen einlesen und für alle PCs freigeben. Siehe [Updates verteilen](admin-updates.md). |
-| **Geräte / Lizenz** | Alle PCs mit Raum und Version, Lizenz, Verifizieren, Deaktivieren, Löschen. |
+| **Geräte / Updates** | Alle PCs mit Raum und Version, Lizenz, Updates, Verifizieren, Deaktivieren, Löschen. |
 | **Änderungen** | Liste aller Änderungen: wer, wann, was. |
 
 Über den Reitern stehen zwei Dinge, die immer da sind: der Knopf **„User-Installer exportieren“** (siehe „Einen neuen PC hinzufügen“) und bei Problemen mit der Lizenz ein farbiger Hinweis mit dem Knopf **„Lizenz einspielen“**.
@@ -81,7 +80,7 @@ Ein **Raum** ist eine Eigenschaft eines PCs: ein Name (zum Beispiel „Empfang�
 2. Unter **„Allgemein – dieser Arbeitsplatz“** tragen Sie bei **„Raum“** den Namen und die Raumnummer ein. Sie werden beim Verlassen des Feldes gespeichert.
 3. Beim ersten Bearbeiten erscheint der Hinweis „Bitte nur durch den Administrator bearbeiten lassen – eine falsche Raumzuordnung kann Alarme falsch weiterleiten.“ Bestätigen Sie ihn mit „Verstanden“.
 
-Im Dashboard sehen Sie den Raum jedes PCs im Reiter „Geräte / Lizenz“.
+Im Dashboard sehen Sie den Raum jedes PCs im Reiter „Geräte / Updates“.
 
 **Räume im Dashboard verwenden:** Im Reiter „Alarm-Profile“ gibt es eine Spalte **„Räume“**. HälpMi fasst dort alle PCs mit derselben Raumnummer zu einem Raum zusammen, zum Beispiel „Empfang (214) – 2 Geräte“. PCs ohne Raumnummer tauchen in dieser Spalte nicht auf. Einen Raum können Sie, wie eine Gruppe, als Sender oder als Empfänger wählen.
 
@@ -117,9 +116,9 @@ Die Zuordnung hat zwei Teile: oben der **Sender** (wer löst aus), darunter die 
 
 **Wichtig:** Hat ein Sender keinen Empfänger, geht sein Alarm an niemanden. Der Auslöser sieht dann „Kein Empfänger eingestellt!“. Prüfen Sie neue Profile deshalb mit dem Selbsttest (siehe [Kurzanleitung für Mitarbeiter](nutzer-kurzanleitung.md)) und mit einem Probealarm an einen Kollegen.
 
-## Geräte / Lizenz
+## Geräte und Updates
 
-Im Reiter **„Geräte / Lizenz“** steht oben eine Zeile mit der Lizenz: Paket, wie viele Plätze noch frei sind, und das Ablaufdatum. Darunter steht jeder PC mit Name, Raum, Nutzer, Version und einer Notiz (die Notiz sehen nur Sie an diesem Admin-PC).
+Im Reiter **„Geräte / Updates“** steht oben eine Zeile mit der Lizenz: Paket, wie viele Plätze noch frei sind, und das Ablaufdatum. Darunter folgt der Kasten für Updates und darunter jeder PC mit Name, Raum, Nutzer, Version, „Verifiziert“ und einer Notiz (die Notiz sehen nur Sie an diesem Admin-PC).
 
 **Lizenz einspielen:**
 
@@ -140,10 +139,12 @@ Gilt schon eine Lizenz, steht die neue in Klammern daneben, mit dem Datum, ab de
 
 ## Updates ausrollen
 
-Neue HälpMi-Fassungen lesen Sie zuerst im Reiter **„Updates“** ein (die Dateien bekommen Sie von Ihrem Installationspartner). Die genauen Schritte stehen unter [Updates verteilen](admin-updates.md). Im Reiter **„Geräte / Lizenz“** gibt es zwei Abkürzungen. Sie erscheinen nur, wenn ein neueres Update eingelesen ist:
+Alles dazu steht im Reiter **„Geräte / Updates“**. Neue HälpMi-Fassungen lesen Sie im Kasten über der Liste mit **„Update-Dateien einlesen“** ein (die Dateien bekommen Sie von Ihrem Installationspartner). Danach gibt es zwei Knöpfe; die genauen Schritte stehen unter [Updates verteilen](admin-updates.md).
 
-- **„Aktualisieren“** (bei Ihrem eigenen PC): aktualisiert zuerst nur Ihren Admin-PC. Der PC ist danach etwa 10 bis 40 Sekunden nicht alarmbereit. Sagen Sie den Kollegen vorher Bescheid.
-- **„Alle aktualisieren“** (oben): gibt das Update für alle PCs frei, sobald Ihr eigener PC es erfolgreich hinter sich hat. Davor aktualisiert der Knopf zuerst Ihren PC. Die anderen PCs holen es sich danach selbst und nacheinander.
+- **„Aktualisieren“** (in der Zeile Ihres eigenen PCs): aktualisiert zuerst nur Ihren Admin-PC. Der PC ist danach etwa 10 bis 40 Sekunden nicht alarmbereit. Sagen Sie den Kollegen vorher Bescheid.
+- **„Alle aktualisieren“** (blau, im Kasten): gibt das Update für alle PCs frei, sobald Ihr eigener PC es erfolgreich hinter sich hat. Davor aktualisiert der Knopf zuerst Ihren PC. Die anderen PCs holen es sich danach selbst und nacheinander.
+
+Hinter der Version jedes PCs zeigt ein Symbol den Stand: **Sanduhr** (wartet), **drehende Pfeile** (Ihr PC wird gerade aktualisiert), **Warnzeichen** (hat nicht geklappt; anklicken zeigt die Lösung). Ohne Symbol ist nichts zu tun. Warum ein PC wartet, sehen Sie, wenn Sie mit der Maus auf das Symbol zeigen oder es mit der Tabulator-Taste erreichen.
 
 Updates gehen nur am Admin-PC im Windows-Konto, das als Zugang zum Dashboard festgelegt ist.
 
@@ -154,7 +155,7 @@ Updates gehen nur am Admin-PC im Windows-Konto, das als Zugang zum Dashboard fes
 1. Klicken Sie im Dashboard oben auf **„User-Installer exportieren“**. Es kann einen Moment dauern.
 2. Die Datei liegt danach im **Downloads-Ordner**. Eine Meldung zeigt es an.
 3. Starten Sie die Datei auf dem neuen PC. Windows fragt nach Administratorrechten und zeigt eventuell eine Warnung (siehe [Admin-Installer mit Passwort](admin-installer-passwort.md), Abschnitt „Windows-Warnung“).
-4. Der neue PC erscheint nach kurzer Zeit im Reiter „Geräte / Lizenz“. Er ist zuerst „noch nicht verifiziert“. Verifizieren Sie ihn wie oben beschrieben.
+4. Der neue PC erscheint nach kurzer Zeit im Reiter „Geräte / Updates“. Er ist zuerst „noch nicht verifiziert“. Verifizieren Sie ihn wie oben beschrieben.
 5. Tragen Sie bei Bedarf den Raum am PC ein (siehe „Räume“), nehmen Sie ihn in eine Gruppe auf und legen Sie ihn bei den Alarm-Profilen als Sender oder Empfänger fest.
 
 Geben Sie die Datei nur an Personen im Haus weiter. Wer sie hat, kann einen PC anmelden.

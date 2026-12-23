@@ -11,21 +11,30 @@ siehe_auch: [admin-pcs-zulassen, admin-schluesselverlust, nutzer-update-hinweis]
 
 # Updates verteilen
 
-Im Dashboard unter „Updates“ sehen Sie, welche HälpMi-Fassung auf den PCs läuft, und geben neue Fassungen frei. Der Alarm funktioniert
-im Normalbetrieb unverändert; nur während des kurzen Neustarts (10 bis 40 Sekunden) kann ein PC nichts senden und empfangen. Die Texte im Bereich führen Schritt für Schritt; hier steht der Ablauf im Überblick.
+Im Dashboard unter „Geräte / Updates“ sehen Sie, welche HälpMi-Fassung auf den PCs läuft, und geben neue Fassungen frei. Der Alarm funktioniert
+im Normalbetrieb unverändert; nur während des kurzen Neustarts (10 bis 40 Sekunden) kann ein PC nichts senden und empfangen. Der Kasten über der Geräteliste führt Schritt für Schritt; hier steht der Ablauf im Überblick.
 Einlesen, Freigeben und Anhalten gehen nur an einem **Admin-PC** und nur im Windows-Konto, das bei der Installation als Zugang zum Dashboard bestätigt wurde. Auf allen anderen PCs ist der Bereich eine reine Anzeige.
 
 ## So läuft ein Update
 
 1. **Update einlesen:** Wählen Sie die Update-Dateien aus, die Sie von Ihrem Installationspartner bekommen haben (er erstellt und signiert sie) (eine Programmdatei und die Echtheitsdatei des Anbieters). HälpMi prüft die Echtheit und die Vollständigkeit. Passen die Dateien nicht, nennt HälpMi den Grund.
-2. **Nur diesen PC aktualisieren:** Ihr Admin-PC wird zuerst aktualisiert. Dazu signiert er eine Freigabe, die nur für ihn gilt. Der Update-Dienst des PCs installiert das Update und prüft danach selbst, ob HälpMi richtig läuft.
-3. **Für alle PCs freigeben:** erst möglich, wenn Ihr PC das Update erfolgreich hinter sich hat. Lassen Sie ihn vorher einige Zeit arbeiten; vor der Freigabe zeigt der Bereich Laufzeit und Fehlerzahl des PCs an, empfohlen sind 30 Minuten ohne Fehler (nur ein Hinweis, kein Zwang).
+2. **Aktualisieren** (in der Zeile Ihres PCs): Ihr Admin-PC wird zuerst aktualisiert. Dazu signiert er eine Freigabe, die nur für ihn gilt. Der Update-Dienst des PCs installiert das Update und prüft danach selbst, ob HälpMi richtig läuft.
+3. **Alle aktualisieren:** gibt das Update für alle PCs frei, sobald Ihr PC es erfolgreich hinter sich hat. Lassen Sie ihn vorher einige Zeit arbeiten, empfohlen sind 30 Minuten ohne Fehler (nur ein Hinweis, kein Zwang). Sind schon alle verifizierten PCs aktuell, gibt es den Knopf nicht.
    Danach holen sich die PCs das Update selbst von einem Admin-PC.
 
 > **Hinweis bei „Aktualisieren“ am eigenen PC:** Läuft auf Ihrem PC ein Alarm (oder endete er vor weniger als 2 Minuten), wartet HälpMi mit dem Update und beginnt danach von selbst. Das Update beendet alle HälpMi-Programme Ihres PCs; der PC ist anschließend etwa 10 bis 40 Sekunden nicht alarmbereit.
 > Wählen Sie dennoch einen ruhigen Zeitpunkt und sagen Sie den Kollegen vorher Bescheid.
 
 Die Freigabe gilt für genau diese Update-Dateien. Ein Update lässt sich nur von Hand und mit Ihrer Bestätigung freigeben, nie automatisch.
+
+## Was die Symbole hinter der Version heißen
+
+| Symbol | Bedeutung |
+|---|---|
+| keines | nichts zu tun (der PC ist aktuell, oder es ist gerade keine Verteilung offen) |
+| Sanduhr | wartet; der Grund steht in der Kurzhilfe (Maus oder Tabulator-Taste) |
+| drehende Pfeile | Ihr Admin-PC wird gerade aktualisiert. Andere PCs melden das Einspielen nicht; sie zeigen bis zum Ende die Sanduhr. |
+| Warnzeichen | das Update hat nicht geklappt; anklicken zeigt die Lösung |
 
 ## Wie die PCs vorgehen
 
@@ -38,7 +47,7 @@ Die Freigabe gilt für genau diese Update-Dateien. Ein Update lässt sich nur vo
 
 ## Wenn etwas nicht klappt
 
-- **Ein PC schafft das Update nicht:** Er stellt den alten Zustand selbst wieder her (automatischer Rückweg) und meldet den Fehler. Der Bereich zeigt den PC als „fehlgeschlagen“ mit Lösungsweg. Dasselbe Update versucht dieser PC nicht noch einmal; es hilft ein nächstes Update des Anbieters mit höherer Version. Nur wenn der Bereich „Rückweg gescheitert“ meldet, ist eine Reparatur-Installation an diesem PC nötig (derselbe Installer, mit dem der PC eingerichtet wurde).
+- **Ein PC schafft das Update nicht:** Er stellt den alten Zustand selbst wieder her (automatischer Rückweg) und meldet den Fehler. Hinter seiner Version steht ein Warnzeichen; ein Klick darauf zeigt den Lösungsweg. Dasselbe Update versucht dieser PC nicht noch einmal; es hilft ein nächstes Update des Anbieters mit höherer Version. Nur wenn der Bereich „Rückweg gescheitert“ meldet, ist eine Reparatur-Installation an diesem PC nötig (derselbe Installer, mit dem der PC eingerichtet wurde).
 - **Ein PC bleibt auf dem alten Stand:** Meist läuft dort gerade ein Alarm oder die Sperrzeit von 2 Minuten danach (das Update versucht es nach 60 Sekunden bzw. am Alarmende erneut), der PC ist aus oder niemand ist angemeldet. Auf PCs mit Version 1.0.0 bis 1.0.2 wartet zusätzlich der alte Hinweis auf die Antwort des Nutzers (dreimal Aufschub, danach beginnt das Update von selbst).
 - **Die Verteilung hält von selbst an,** wenn zu viele bestätigte PCs scheitern: bei 3 gescheiterten PCs oder bei 10 % der verifizierten PCs, je nachdem, was zuerst eintritt (bis 10 PCs also schon beim ersten, ab 21 PCs bei 3). Der Admin-PC liefert dann nichts mehr aus.
   Der Bereich zeigt „Angehalten von selbst am …“. Fortgesetzt wird nur mit einer neuen, bewusst erteilten Freigabe.
