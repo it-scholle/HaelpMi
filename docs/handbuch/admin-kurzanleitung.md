@@ -22,7 +22,7 @@ Diese Seite ist für Sie, wenn Sie HälpMi in Ihrem Haus verwalten. Alles Techni
 - **Admin-PC:** ein PC, auf dem der Admin-Installer ausgeführt wurde. Nur dort gibt es „Dashboard öffnen“. Alle anderen PCs sind **User-PCs**. „PC“, „Gerät“ und „Arbeitsplatz“ meinen dasselbe.
 - **Sender:** wer einen Alarm auslösen darf. Das kann ein einzelner PC sein, ein Raum oder eine Gruppe.
 - **Empfänger:** wer den Alarm bekommt (PC, Raum oder Gruppe).
-- **Platz (Lizenz):** ein PC. Hat die Lizenz 25 Plätze, dürfen 25 PCs angemeldet sein.
+- **Platz (Lizenz):** Die Lizenz hat eine Zahl von Plätzen, zum Beispiel 25. Jeder bekannte User-PC belegt einen, auch ein ausgeschalteter, gesperrter oder als deinstalliert markierter. **Auch jeder Admin-PC belegt einen**, selbst wenn er nur zum Verwalten dient. Keinen Platz belegen deaktivierte und endgültig gelöschte PCs (siehe „Geräte und Updates“).
 - **Installationspartner:** die Firma, von der Sie HälpMi und die Installer haben. Ihr Kontakt steht in Ihren Installationsunterlagen.
 
 ## Ersteinrichtung in der richtigen Reihenfolge
@@ -140,9 +140,9 @@ Die neue Lizenz gilt in der Regel sofort. Ist sie kleiner als die laufende, merk
 
 **Weitere Knöpfe in der Liste:**
 
-- **Ein/Aus-Schalter** (Spalte „Aktiv“): Deaktivierte PCs zählen nicht zur Lizenz und bekommen keine Alarme. Schalten können Sie User-PCs und Ihren eigenen Admin-PC; einen anderen Admin-PC kann nur jemand an diesem PC selbst schalten.
+- **Ein/Aus-Schalter** (Spalte „Aktiv“): Deaktivierte PCs belegen keinen Platz, und sie senden und empfangen keine Alarme. Schalten können Sie User-PCs und Ihren eigenen Admin-PC; einen anderen Admin-PC kann nur jemand an diesem PC selbst schalten. **Nutzen Sie einen Admin-PC nur zum Verwalten**, schalten Sie ihn dort in seiner eigenen Zeile aus: Dann belegt er keinen Platz, und das Dashboard bleibt nutzbar.
 - **X-Symbol („Gerät löschen“):** entfernt einen PC dauerhaft („Endgültig löschen“). **Ein Klick genügt: HälpMi fragt nicht nach, und Sie können das nicht zurücknehmen.** Der PC ist dann deaktiviert. Eine Neuinstallation darüber reicht nicht: Soll er wieder mitmachen, deinstallieren Sie HälpMi an diesem PC, antworten auf die Frage, ob auch die gespeicherten Einstellungen und die Geräteliste entfernt werden sollen, mit **„Ja“** und installieren HälpMi neu. Beim eigenen PC ist der Knopf ausgegraut.
-- **Power-Symbol:** markiert einen PC als deinstalliert (oder hebt die Markierung auf); beim eigenen PC ist es ebenfalls ausgegraut. Nötig nur, wenn sich ein deinstallierter PC nicht selbst abgemeldet hat.
+- **Power-Symbol:** markiert einen PC als deinstalliert (oder hebt die Markierung auf); beim eigenen PC ist es ebenfalls ausgegraut. Nötig nur, wenn sich ein deinstallierter PC nicht selbst abgemeldet hat. **Ein so markierter PC belegt weiter einen Platz**, außer er war vorher schon deaktiviert. Nutzen Sie ihn nicht mehr, machen Sie den Platz mit „Gerät löschen“ (X-Symbol, siehe oben) frei.
 - **Kleine Schilder** unter dem Namen: „NEU“ (neu gefunden und noch nicht verifiziert), „ADMIN“, „LIZENZ ÜBERSCHRITTEN“, „DEINSTALLIERT“.
 
 ### Wenn die Lizenz abläuft
@@ -188,7 +188,7 @@ Geben Sie die Datei nur an Personen im Haus weiter. Wer sie hat, kann einen PC a
 
 **Neuer Admin-PC:** Dafür brauchen Sie den Admin-Installer und sein Passwort. Siehe [Admin-Installer mit Passwort](admin-installer-passwort.md).
 
-Reicht die Lizenz nicht für einen weiteren PC, meldet das Dashboard „Lizenzkontingent überschritten“. Der PC kann dann keine Alarme senden oder empfangen, bis Sie eine größere Lizenz einspielen oder einen anderen PC deaktivieren.
+Reicht die Lizenz nicht für einen weiteren PC, meldet das Dashboard „Lizenzkontingent überschritten“. Ein User-PC ohne Platz kann keine Alarme senden oder empfangen, bis Sie eine größere Lizenz einspielen oder einen Platz frei machen: einen anderen PC deaktivieren oder einen nicht mehr genutzten löschen. Admin-PCs werden nicht wegen fehlender Plätze gesperrt.
 
 ## Änderungen nachsehen
 
