@@ -529,15 +529,19 @@ public partial class AdminDashboardWindow : Window
                                     ? "Deaktiviert - anklicken zum Aktivieren."
                                     : "Lizenzkontingent ausgeschöpft - erst ein anderes Gerät deaktivieren.";
 
+                var freigabe = FreigabeSpalteFuer(d, isOwnDevice);
+                // „NEU“ heißt neu entdeckt und noch nicht geprüft; mit dem Verifizieren ist es erledigt.
+                var isNew = d.IsNew && _freigabeZustaende.GetValueOrDefault(d.DeviceId, FreigabeZustand.AdminGeraet) == FreigabeZustand.NochNichtZugelassen;
+
                 return new DeviceRow(
                     d.DeviceId, d.ComputerName,
                     string.IsNullOrWhiteSpace(d.RoomName) ? "kein Raum" : $"{d.RoomName} ({d.RoomNumber})",
-                    d.User, d.Note, d.IsNew, d.Role == Role.Admin, isActive,
+                    d.User, d.Note, isNew, d.Role == Role.Admin, isActive,
                     IsLicenseExceeded: !isActive && !d.Removed && d.LicenseOverride == LicenseOverride.None,
                     CanToggle: canToggle, CanDelete: !isOwnDevice, ToggleTooltip: toggleTooltip,
                     IsUninstalled: d.Removed,
                     UninstalledSinceDisplay: d.RemovedSetAtUtc is { } removedAt ? $"Deinstalliert seit {removedAt.ToLocalTime():dd.MM.yyyy HH:mm}" : "Deinstalliert",
-                    Freigabe: FreigabeSpalteFuer(d, isOwnDevice),
+                    Freigabe: freigabe,
                     VersionText: VersionAnzeige(isOwnDevice ? LiveIdentityFactory.CurrentProgramVersion : d.ProgramVersion),
                     ShowUpdateButton: DeviceUpdateOffer.ShowDeviceButton(_updateSnapshot, d.DeviceId),
                     Update: d.Removed ? UpdateSymbol.Keins : UpdateSymbolFuer(updateRows.GetValueOrDefault(d.DeviceId)));

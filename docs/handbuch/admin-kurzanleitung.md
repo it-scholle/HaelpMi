@@ -66,7 +66,7 @@ Eine **Gruppe** ist eine Sammlung von PCs. Sie sparen sich damit Arbeit: Statt j
 
 **Löschen:** Mit **„Löschen“** entfernen Sie die ausgewählte Gruppe. HälpMi fragt vorher nicht nach, und **„Rückgängig“** holt eine gelöschte Gruppe nicht gezielt zurück. Prüfen Sie danach die Alarm-Profile, in denen die Gruppe Sender oder Empfänger war.
 
-**Rückgängig:** Lesen Sie vor dem Klicken die Warnung unter „Alarm-Profile“ (Abschnitt „Rückgängig“). Sie gilt auch für Gruppen.
+**Rückgängig:** Wie bei den Alarm-Profilen (Abschnitt „Rückgängig“): Nur die ausgewählte Gruppe wird zurückgesetzt.
 
 **Die Gruppe „Alle“:** Sie ist immer da. Sie enthält automatisch alle bekannten PCs. Sie lässt sich nicht umbenennen, ändern oder löschen.
 
@@ -105,7 +105,7 @@ Mit dem **Minus-Symbol** löschen Sie das ausgewählte Profil. HälpMi fragt vor
 
 ### Rückgängig
 
-**Achtung: „Rückgängig“ nimmt mehr zurück, als der Knopf vermuten lässt.** HälpMi stellt **alle** Gruppen und Alarm-Profile so wieder her, wie sie vor Ihrer letzten Änderung an der ausgewählten Gruppe oder dem ausgewählten Profil waren. Alles, was danach an **anderen** Gruppen und Profilen geändert, angelegt oder gelöscht wurde, geht dabei verloren, auch Änderungen anderer Admins. „Rückgängig“ kennt nur Änderungen, die an diesem Admin-PC gemacht wurden. Nutzen Sie den Knopf deshalb nur unmittelbar nach dem Versehen und prüfen Sie danach Gruppen und Profile.
+„Rückgängig“ nimmt die letzte Änderung an der ausgewählten Gruppe oder dem ausgewählten Profil zurück. Alle anderen Gruppen und Profile bleiben, wie sie sind. Noch einmal klicken geht einen Schritt weiter zurück. Ist dabei der Schritt erreicht, mit dem die Gruppe oder das Profil angelegt wurde, wird sie bzw. es ohne Rückfrage entfernt und lässt sich nicht zurückholen. Die ausgewählte Gruppe bzw. das Profil wird dabei als Ganzes auf den früheren Stand gesetzt, auch wenn inzwischen ein anderer Admin daran gearbeitet hat. „Rückgängig“ kennt nur Änderungen, die an diesem Admin-PC gemacht wurden.
 
 ### Sender und Empfänger ändern
 
@@ -143,7 +143,7 @@ Die neue Lizenz gilt in der Regel sofort. Ist sie kleiner als die laufende, merk
 - **Ein/Aus-Schalter** (Spalte „Aktiv“): Deaktivierte PCs belegen keinen Platz, und sie senden und empfangen keine Alarme. Schalten können Sie User-PCs und Ihren eigenen Admin-PC; einen anderen Admin-PC kann nur jemand an diesem PC selbst schalten. **Nutzen Sie einen Admin-PC nur zum Verwalten**, schalten Sie ihn dort in seiner eigenen Zeile aus: Dann belegt er keinen Platz, und das Dashboard bleibt nutzbar.
 - **X-Symbol („Gerät löschen“):** entfernt einen PC dauerhaft („Endgültig löschen“). **Ein Klick genügt: HälpMi fragt nicht nach, und Sie können das nicht zurücknehmen.** Der PC ist dann deaktiviert. Eine Neuinstallation darüber reicht nicht: Soll er wieder mitmachen, deinstallieren Sie HälpMi an diesem PC, antworten auf die Frage, ob auch die gespeicherten Einstellungen und die Geräteliste entfernt werden sollen, mit **„Ja“** und installieren HälpMi neu. Beim eigenen PC ist der Knopf ausgegraut.
 - **Power-Symbol:** markiert einen PC als deinstalliert (oder hebt die Markierung auf); beim eigenen PC ist es ebenfalls ausgegraut. Nötig nur, wenn sich ein deinstallierter PC nicht selbst abgemeldet hat. **Ein so markierter PC belegt weiter einen Platz**, außer er war vorher schon deaktiviert. Nutzen Sie ihn nicht mehr, machen Sie den Platz mit „Gerät löschen“ (X-Symbol, siehe oben) frei.
-- **Kleine Schilder** unter dem Namen: „NEU“, „ADMIN“, „LIZENZ ÜBERSCHRITTEN“, „DEINSTALLIERT“.
+- **Kleine Schilder** unter dem Namen: „NEU“ (neu gefunden und noch nicht verifiziert), „ADMIN“, „LIZENZ ÜBERSCHRITTEN“, „DEINSTALLIERT“.
 
 ### Wenn die Lizenz abläuft
 
@@ -194,7 +194,7 @@ Reicht die Lizenz nicht für einen weiteren PC, meldet das Dashboard „Lizenzko
 
 Im Reiter **„Änderungen“** stehen vor allem zwei Arten von Einträgen, jeweils mit Zeitpunkt und dem Namen des Admin-PCs:
 
-- **Änderungen an Gruppen und Alarm-Profilen:** nur die, die **an diesem Admin-PC** gemacht wurden. Hier steht zusätzlich das Windows-Konto, unter dem die Änderung gemacht wurde. Was andere Admins an ihren PCs geändert haben, sehen Sie hier nicht. Nehmen Sie eine Änderung mit „Rückgängig“ zurück, verschwindet ihr Eintrag aus der Liste; das Rückgängig selbst wird nicht aufgeführt.
+- **Änderungen an Gruppen und Alarm-Profilen:** nur die, die **an diesem Admin-PC** gemacht wurden. Hier steht zusätzlich das Windows-Konto, unter dem die Änderung gemacht wurde. Was andere Admins an ihren PCs geändert haben, sehen Sie hier nicht. Nehmen Sie eine Änderung mit „Rückgängig“ zurück, bleibt ihr Eintrag stehen, und das Rückgängig erscheint als eigener Eintrag.
 - **Verifizieren, Sperren und endgültiges Löschen von PCs:** von allen Admin-PCs. Ein Windows-Konto oder ein Personenname steht hier nicht.
 
 Das Deaktivieren eines PCs und das Einspielen einer Lizenz stehen dort nicht. Die Liste enthält Windows-Kontonamen, die Klarnamen sein können: Zeigen Sie sie nur Personen, die sie wirklich brauchen.

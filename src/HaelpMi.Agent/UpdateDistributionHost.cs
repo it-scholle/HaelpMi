@@ -113,6 +113,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
             InstallStarting = _ => ShowStartToast(),
             InstallAborted = () => TryDelete(StartMarker),
             ResultAvailable = OnResult,
+            ResultExpected = () => File.Exists(StartMarker),
             ScheduleRecheck = ScheduleRecheck,
             Delay = Task.Delay,
             StateFile = Path.Combine(_folder, "state.json"),

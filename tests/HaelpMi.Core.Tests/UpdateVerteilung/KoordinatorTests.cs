@@ -36,7 +36,7 @@ public sealed class KoordinatorTests : IDisposable
 
     private byte[] ReleaseAll() => _admin.Issuer!.Issue(_admin.AllRequest(_files.Approved)).Envelope!;
 
-    private UpdateCoordinator Coordinator(Node node, Node[]? admins = null, Guid[]? active = null, UpdateGateOptions? gateOptions = null)
+    private UpdateCoordinator Coordinator(Node node, Node[]? admins = null, Guid[]? active = null, UpdateGateOptions? gateOptions = null, Func<bool>? resultExpected = null)
     {
         var peers = (admins ?? [_admin]).Select(a => new PeerCandidate(a.Id, a.Endpoint)).ToList();
         var gate = _gate = new UpdateGate(() => _alarm, _kit.Clock, gateOptions ?? new UpdateGateOptions());
@@ -58,6 +58,7 @@ public sealed class KoordinatorTests : IDisposable
             Service = node.Service,
             LocalAnswerer = node.AdminKey is null ? null : node.Answerer,
             InstallStarting = _starts.Add,
+            ResultExpected = resultExpected,
             ScheduleRecheck = _rechecks.Add,
             Delay = (_, _) => Task.CompletedTask,
             StateFile = Path.Combine(node.Dir, "gemeldet.json"),
@@ -534,6 +535,18 @@ public sealed class KoordinatorTests : IDisposable
         Assert.False(node.Sync.IsSynced);
         Assert.True((await reconciler.ReconcileAsync([], Ct)).Synced);
         Assert.True(node.Sync.IsSynced);
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task OhneErgebnisDesDienstes_WirdNurBeiAusstehenderMeldungNochmalGefragt(bool erwartet, int rechecks)
+    {
+        _user.LastResult = null;
+
+        await Coordinator(_user, resultExpected: () => erwartet).PublishPendingResultAsync(Ct);
+
+        Assert.Equal(rechecks, _rechecks.Count);
     }
 
     private UpdateCoordinator CoordinatorWithPeers(Node node, List<PeerCandidate> peers) =>
