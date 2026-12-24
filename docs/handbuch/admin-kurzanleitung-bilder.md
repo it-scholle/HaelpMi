@@ -11,7 +11,7 @@ siehe_auch: [admin-kurzanleitung]
 
 # HälpMi einrichten und verwalten
 
-**Inhalt:** 1 Was ist HälpMi · 2 Admin-PC einrichten · 3 Dashboard und neue PCs · 4 Alarm-Profile · 5 Gruppen · 6 Geräte und Lizenz · 7 Updates · 8 Alarm auslösen und erhalten · 9 Einstellungen am PC
+**Inhalt:** 1 Was ist HälpMi · 2 Admin-PC einrichten · 3 Dashboard und neue PCs · 4 Alarm-Profile · 5 Gruppen · 6 Geräte und Lizenz · 7 Updates · 8 Alarm auslösen und erhalten, „Der Alarm kommt nicht an“ · 9 Einstellungen am PC
 
 ## 1 Was ist HälpMi?
 
@@ -22,6 +22,8 @@ Mit HälpMi löst ein PC per Tastenkürzel einen Alarm aus, und die zugeordneten
 **HälpMi ist kein Notrufsystem.** Es ersetzt weder den Notruf 110 oder 112 noch vorgeschriebene Melde- und Alarmwege.
 
 Ein **Admin-PC** ist ein PC, auf dem der Admin-Installer ausgeführt wurde; alle anderen sind **User-PCs**. Ihr **Installationspartner** ist die Firma, von der Sie HälpMi haben.
+
+Installationspartner: ______________________  Telefon: ______________________
 
 ## 2 Admin-PC einrichten
 
@@ -37,6 +39,8 @@ Legen Sie bereit: Admin-Installer, sein Passwort, den Lizenzschlüssel und Admin
 
 Wer Datei und Passwort hat, kann einen PC zum Admin-PC machen. Bewahren Sie beides getrennt auf.
 
+**Weiterer oder neuer Admin-PC:** denselben Admin-Installer mit Passwort dort ausführen; er übernimmt Einstellungen und Update-Stand von den anderen Admin-PCs. Zwei Admin-PCs sind deshalb sinnvoll. **Anderes Konto:** Admin-Installer erneut ausführen und das Konto ändern. **Passwort verloren:** Ihr Installationspartner erstellt einen neuen Admin-Installer.
+
 ### 2.2 Dashboard öffnen und Lizenz einspielen
 
 ![Menü des HälpMi-Symbols](bilder/admin/pdf/09d-menue.png)
@@ -46,7 +50,11 @@ Wer Datei und Passwort hat, kann einen PC zum Admin-PC machen. Bewahren Sie beid
 3. Öffnen Sie **„Geräte / Updates“** und klicken Sie auf **„Lizenz einspielen“**.
 4. Fügen Sie den Lizenzschlüssel ein (zum Beispiel aus der E-Mail kopiert) und klicken Sie auf **„Einspielen“**.
 
-Ohne gültige Lizenz senden und empfangen User-PCs keine Alarme.
+Unter **„Geräte / Updates“** zeigt eine Zeile Paket, freie Plätze und Ablaufdatum der Lizenz.
+
+- **Keine oder unpassende Lizenz:** User-PCs senden und empfangen keine Alarme.
+- **Abgelaufene Lizenz:** Alarme laufen weiter (6.3).
+- **Kein freier Platz:** nur der PC ohne Platz alarmiert nicht (6.2).
 
 ## 3 Dashboard und neue PCs
 
@@ -88,12 +96,14 @@ Mit dem **Minus-Symbol** löschen Sie das ausgewählte Profil. HälpMi fragt vor
 
 ![Sender und Empfänger eines Alarms](bilder/admin/pdf/02a-zuordnung.png)
 
-Der **Sender** löst aus, die **Empfänger** bekommen den Alarm. Die Spalte **Nutzer** zeigt einzelne PCs; eine blaue Zahl heißt, dass dieser Sender schon Empfänger hat.
+Der **Sender** löst aus, die **Empfänger** bekommen den Alarm. Die Spalte **Nutzer** zeigt einzelne PCs. Gruppen legen Sie in Abschnitt 5 an.
 
 1. Klicken Sie unter **Sender** einen PC, Raum oder eine Gruppe an.
 2. Klicken Sie darunter die **Empfänger** an. Grün heißt zugeordnet.
-3. Wiederholen Sie das für jeden Sender, oder kopieren Sie mit **„Empfängerliste übertragen“** (ersetzt die Liste der gewählten Sender).
-4. Lösen Sie den Alarm am Sender-PC zur Probe aus, nach Ansage an die Empfänger.
+3. Wiederholen Sie das für jeden Sender, oder übertragen Sie die Liste (unten; ersetzt die Liste der Ziel-Sender).
+4. **Probealarm:** Sagen Sie den Empfängern Bescheid und drücken Sie am Sender-PC das Tastenkürzel. Er ist gelungen, wenn bei **„Empfangen“** alle gezählt sind und bei den Empfängern Fenster und Ton da waren. Beenden Sie ihn mit **„Abbrechen“**.
+
+Die blaue Zahl ist die Anzahl der zugeordneten Empfänger. **Liste übertragen:** Sender mit Empfängern wählen, **„Empfängerliste übertragen“**, die Ziel-Sender anklicken, **„Auswahl übernehmen“**.
 
 ### 4.3 Rückgängig
 
@@ -124,7 +134,7 @@ Eine Gruppe fasst PCs zusammen, damit Sie nicht jeden einzeln wählen müssen. D
 Unter **„Geräte / Updates“** stehen alle PCs mit Raum, Nutzer und Version. Die **Notiz** sehen nur Sie an diesem Admin-PC.
 
 1. Schalter **„Aktiv“** aus: Der PC sendet und empfängt keine Alarme. Einen anderen Admin-PC schaltet man nur an diesem PC selbst.
-2. **Power-Symbol:** markiert einen PC als deinstalliert oder hebt das auf.
+2. **Power-Symbol:** markiert einen PC als deinstalliert oder hebt das auf. Nur nötig, wenn er sich nicht selbst abgemeldet hat. Er belegt weiter einen Platz; brauchen Sie ihn nicht mehr, löschen Sie ihn.
 3. **X-Symbol:** löscht einen PC. HälpMi fragt nach (**„Endgültig löschen“**, Standard ist „Abbrechen“). Danach gibt es kein Zurück: Soll er wieder mitmachen, HälpMi dort deinstallieren (gespeicherte Einstellungen mit entfernen) und neu installieren.
 
 Das Schild **„NEU“** steht an neu gefundenen, noch nicht verifizierten PCs.
@@ -135,7 +145,7 @@ Das Schild **„NEU“** steht an neu gefundenen, noch nicht verifizierten PCs.
 
 Jeder bekannte PC belegt einen Platz, **auch der Admin-PC**, auch ausgeschaltet oder als deinstalliert markiert. PCs mit „Aktiv“ auf Aus und gelöschte PCs belegen keinen.
 
-Hat ein User-PC keinen Platz, erscheint oben ein roter Hinweis: Dieser PC kann weder alarmieren noch Alarme empfangen. Der Hinweis hat den Knopf **„Lizenz einspielen“**.
+Hat ein User-PC keinen Platz, steht oben im Dashboard ein roter Hinweis mit dem Knopf **„Lizenz einspielen“**. Der PC kann weder alarmieren noch Alarme empfangen. In der Liste steht sein Schalter auf Aus, darunter **„LIZENZ ÜBERSCHRITTEN“**.
 
 1. Nutzen Sie den Admin-PC nur zum Verwalten? Schalten Sie in seiner Zeile **„Aktiv“** aus: Er belegt dann keinen Platz, das Dashboard bleibt nutzbar.
 2. Sonst: einen Platz frei machen oder eine größere Lizenz einspielen.
@@ -154,7 +164,7 @@ Beim Verifizieren prüfen Sie, ob es wirklich Ihr PC ist. Der Alarm geht auch oh
 
 1. Klicken Sie beim PC auf **„Verifizieren …“**.
 2. Wählen Sie an diesem PC beim HälpMi-Symbol **„Gerät verifizieren“**.
-3. Vergleichen Sie die Wörter. Nur wenn sie genau übereinstimmen, klicken Sie auf **„Bestätigen“**.
+3. Vergleichen Sie die Wörter. Nur wenn sie genau übereinstimmen, klicken Sie auf **„Bestätigen“**, sonst auf **„Schließen“**; dann ändert sich nichts.
 
 ### 6.5 Änderungen nachsehen
 
@@ -171,7 +181,7 @@ Der Reiter **„Änderungen“** zeigt, was wann geändert wurde. Änderungen an
 Die Update-Dateien bekommen Sie von Ihrem Installationspartner.
 
 1. Klicken Sie unter **„Geräte / Updates“** auf **„Update-Dateien einlesen“**.
-2. Wählen Sie mit **„Auswählen“** die Update-Datei.
+2. Legen Sie beide Update-Dateien (.exe und .manifest) in denselben Ordner und wählen Sie mit **„Auswählen“** eine davon.
 3. Bestätigen Sie mit **„Update-Dateien einlesen“**.
 
 ### 7.2 Update verteilen
@@ -181,8 +191,10 @@ Die Update-Dateien bekommen Sie von Ihrem Installationspartner.
 Zuerst wird Ihr Admin-PC aktualisiert; er ist dabei etwa eine halbe Minute nicht alarmbereit. Sagen Sie den Kollegen vorher Bescheid.
 
 1. Klicken Sie auf **„Alle aktualisieren“**.
-2. Ist Ihr PC fertig, klicken Sie **noch einmal** darauf.
-3. Die anderen PCs holen sich das Update dann selbst, nach und nach.
+2. Ist Ihr PC fertig (die drehenden Pfeile in seiner Zeile sind weg), klicken Sie **noch einmal** darauf. Empfohlen: vorher 30 Minuten ohne Fehler abwarten.
+3. Die anderen PCs holen sich das Update dann von einem Admin-PC, nacheinander. Lassen Sie ihn eingeschaltet. Jeder PC ist dabei 10 bis 40 Sekunden nicht alarmbereit.
+
+**„Verteilung anhalten“** stoppt die Verteilung jederzeit. Scheitern zu viele PCs, hält sie von selbst an. Weiter geht es nur mit einer neuen Freigabe. **„Sicherheitsliste einlesen“** brauchen Sie nur, wenn HälpMi dazu auffordert.
 
 ### 7.3 Stand je PC
 
@@ -209,7 +221,7 @@ Der PC bekommt erst das **nächste** Update. Ein Neustart ändert daran nichts.
 
 Bei **„keine Rückmeldung“** prüfen Sie, ob der PC eingeschaltet und im Netz ist. Vielleicht ist er schon fertig.
 
-*Das Bild zeigt eine ältere Fassung des Fensters. Der Text ist jetzt kürzer und verlangt keinen Neustart.*
+*Zum Bild: Es stammt aus einer früheren Version. Das Fenster ist jetzt kürzer; ein Neustart ist nicht nötig.*
 
 ## 8 Alarm auslösen und erhalten
 
@@ -231,6 +243,19 @@ Der Empfänger sieht Raum und Raumnummer groß, darunter den Text des Alarms. Da
 1. Der Empfänger klickt auf **„Bin unterwegs“**.
 2. **„Schließen“** geht, sobald genug Kollegen unterwegs sind oder der Alarm beim Sender beendet ist.
 
+Der Signalton kommt auf allen Lautsprechern, auch bei Stummschaltung oder Kopfhörer.
+
+### 8.3 Der Alarm kommt nicht an
+
+Prüfen Sie am **Empfänger-PC**:
+
+- Er ist an, die richtige Person ist angemeldet (nicht „Benutzer wechseln“) und das HälpMi-Symbol ist neben der Uhr zu sehen.
+- Er ist **nicht gesperrt** (dann springt das Fenster nicht nach vorn) und nicht im Ruhezustand.
+- Er ist mit dem Netzwerk des Hauses verbunden; kein Update läuft gerade.
+- Im Dashboard ist er „Aktiv“ und hat einen Lizenzplatz.
+
+**Tastenkürzel tut nichts:** Prüfen Sie, ob der PC im Profil als Sender Empfänger hat und das Kürzel eingetragen ist (4.2). Der **„Selbsttest“** unter „HälpMi konfigurieren“ geht nur an den eigenen PC und prüft weder Sender noch Empfänger. HälpMi meldet verpasste Alarme nicht; wiederholen Sie den Probealarm deshalb regelmäßig.
+
 ## 9 Einstellungen am PC
 
 ### 9.1 Raum ändern
@@ -243,12 +268,8 @@ Den Raum ändern Sie am PC selbst, nicht im Dashboard. Unter **„Meine Alarme�
 2. Füllen Sie bei **Raum** Name und Nummer aus und verlassen Sie das Feld.
 3. Bestätigen Sie den Hinweis mit **„Verstanden“**.
 
-### 9.2 Kundennummer und Ansprechpartner
+### 9.2 Kundennummer
 
 ![Fenster Über HälpMi](bilder/admin/pdf/11-ueber.png)
 
 Unter Ihrer Kundennummer führt Sie Ihr Installationspartner. Halten Sie sie bei Fragen bereit: rechte Maustaste auf das HälpMi-Symbol, dann **„Über HälpMi“**.
-
-Installationspartner: ______________________
-
-Telefon: ______________________
