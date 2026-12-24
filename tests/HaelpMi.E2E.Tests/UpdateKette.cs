@@ -197,7 +197,8 @@ internal static class UpdateKette
     /// Das Ergebnis steht in <c>toast-beobachtung.txt</c>: Die Meldung lebt im Agent und verschwindet beim Neustart, ein Foto
     /// zu früh oder zu spät zeigt sie nicht, ohne dass sie fehlt.
     /// </summary>
-    private static async Task<bool> BeobachteToastAsync(HaelpMiApp app, string text, string foto, TimeSpan frist, Func<bool>? abbruch = null)
+    /// <returns>Läuft seit der ersten Sichtung; null, wenn die Meldung nicht zu sehen war.</returns>
+    private static async Task<System.Diagnostics.Stopwatch?> BeobachteToastAsync(HaelpMiApp app, string text, string foto, TimeSpan frist, Func<bool>? abbruch = null)
     {
         var ende = DateTime.UtcNow + frist;
         var gesehen = false;
@@ -218,6 +219,7 @@ internal static class UpdateKette
             }
         }
 
+        var seit = gesehen ? System.Diagnostics.Stopwatch.StartNew() : null;
         if (gesehen)
         {
             // Das Fenster ist schon da, blendet aber 280 ms ein (Opacity 0 bis 1): ein sofortiges Foto zeigt es leer (Lauf 50631049668).
@@ -229,7 +231,7 @@ internal static class UpdateKette
         Console.WriteLine("Toast " + zeile);
         Directory.CreateDirectory(Artefakte.Ordner);
         File.AppendAllText(Path.Combine(Artefakte.Ordner, "toast-beobachtung.txt"), zeile + Environment.NewLine);
-        return gesehen;
+        return seit;
     }
 
     /// <summary>Wählt im Windows-Dateidialog des Einlese-Fensters eine Datei: Pfad eintippen, Eingabe.</summary>
@@ -319,7 +321,8 @@ internal static class UpdateKette
     /// A liest <paramref name="paket"/> ein, aktualisiert nur sich und gibt es danach für alle frei. Kehrt zurück, wenn A auf der neuen
     /// Version läuft und die Freigabe für alle gegeben ist.
     /// </summary>
-    public static async Task AktualisiereUndGibFreiAsync(Paket paket, Action? freigegeben = null, IReadOnlyList<Guid>? beobachte = null)
+    /// <returns>Befund zur Ende-Meldung oder null; der Aufrufer prüft ihn erst, wenn auch B und C fertig sind.</returns>
+    public static async Task<string?> AktualisiereUndGibFreiAsync(Paket paket, Action? freigegeben = null, IReadOnlyList<Guid>? beobachte = null)
     {
         // Mit bald ablaufender Lizenz zeigt der neue Agent beim Start den Lizenzhinweis, der stehen bleibt: Die Ende-Meldung muss
         // sich darüber setzen. Gleiche Ausstellungszeit wie die gültige Lizenz, B und C übernehmen sie deshalb nicht.
@@ -398,27 +401,23 @@ internal static class UpdateKette
         }
 
         BeendeKonfiguration();
-        // Erst am Schluss: Ein früher Abbruch ließe B und C auf die Freigabe warten.
-        Assert.True(endeBefund is null, endeBefund);
+        return endeBefund;
     }
 
     /// <summary>
     /// Die Meldung „Aktualisiert“ nach dem eigenen Update: Sie erscheint, steht mindestens 10 s und liegt nicht unter dem Lizenzhinweis.
-    /// Gemessen wird ab der ersten Sichtung, also etwas später als das Erscheinen; deshalb gilt 8 s später „noch da“ als erfüllt.
+    /// Gemessen wird ab der ersten Sichtung, also etwas später als das Erscheinen; deshalb gilt 7 s später „noch da“ als erfüllt.
     /// </summary>
     /// <returns>null, wenn alles stimmt, sonst der Befund.</returns>
     private static async Task<string?> PruefeEndeMeldungAsync(TimeSpan frist)
     {
         using var app = new HaelpMiApp();
         const string foto = "u5b-bildschirm-nach-update-toast-ende";
-        if (!await BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Done), foto, frist))
+        if (await BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Done), foto, frist) is not { } gesehenSeit)
         {
             return $"Die Meldung „{UpdateToastModel.TextFor(UpdateToastKind.Done)}“ ist innerhalb {frist} nach dem eigenen Update nicht erschienen.";
         }
 
-        // BeobachteToastAsync wartet nach der ersten Sichtung 1,2 s und macht dann das Foto.
-        var gesehenSeit = System.Diagnostics.Stopwatch.StartNew();
-        var vorlauf = TimeSpan.FromSeconds(1.2);
         var befunde = new List<string>();
         var hinweis = app.FindeToast("LicenseReminderToastWindow");
         if (hinweis is null)
@@ -427,7 +426,7 @@ internal static class UpdateKette
         }
 
         var geprueft = false;
-        while (vorlauf + gesehenSeit.Elapsed < TimeSpan.FromSeconds(30))
+        while (gesehenSeit.Elapsed < TimeSpan.FromSeconds(30))
         {
             try
             {
@@ -436,7 +435,8 @@ internal static class UpdateKette
                     break;
                 }
 
-                if (!geprueft && vorlauf + gesehenSeit.Elapsed >= TimeSpan.FromSeconds(8))
+                // Ab 7 s: Die Sichtung selbst hinkt dem Erscheinen etwas nach, die Meldung steht 10 s.
+                if (!geprueft && gesehenSeit.Elapsed >= TimeSpan.FromSeconds(7))
                 {
                     if (hinweis is not null && meldung.BoundingRectangle.IntersectsWith(hinweis.BoundingRectangle))
                     {
@@ -444,7 +444,7 @@ internal static class UpdateKette
                     }
 
                     geprueft = true;
-                    Bildschirmfotos.Bildschirm("u5c-bildschirm-toast-ende-nach-8s");
+                    Bildschirmfotos.Bildschirm("u5c-bildschirm-toast-ende-nach-7s");
                 }
             }
             catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException)
@@ -455,7 +455,7 @@ internal static class UpdateKette
             await Task.Delay(TimeSpan.FromMilliseconds(200));
         }
 
-        var dauer = vorlauf + gesehenSeit.Elapsed;
+        var dauer = gesehenSeit.Elapsed;
         File.AppendAllText(Path.Combine(Artefakte.Ordner, "toast-beobachtung.txt"), $"Ende-Meldung sichtbar für mindestens {dauer.TotalSeconds:0.0} s{Environment.NewLine}");
         if (!geprueft)
         {

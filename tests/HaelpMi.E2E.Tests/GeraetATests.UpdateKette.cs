@@ -35,12 +35,15 @@ public partial class GeraetATests
             await UpdateKette.StelleZulassungSicherAsync(ids);
 
             // Die Marke geht direkt nach der Freigabe raus, noch während A auf die Zustände von B und C wartet.
-            await UpdateKette.AktualisiereUndGibFreiAsync(paket, () => Rendezvous.Signal(UpdateKette.MarkeZiel, paket.Version), ids);
+            var endeBefund = await UpdateKette.AktualisiereUndGibFreiAsync(paket, () => Rendezvous.Signal(UpdateKette.MarkeZiel, paket.Version), ids);
 
             await Rendezvous.WaitForAsync("t49-b-aktuell", UpdateKette.Verteilung);
             if (mitC)
             {
                 await Rendezvous.WaitForAsync("t49-c-aktuell", UpdateKette.Verteilung);
             }
+
+            // Erst am Schluss: Ein früher Abbruch ließe die folgenden Fälle auf A anlaufen, während B und C noch aktualisieren.
+            Assert.True(endeBefund is null, endeBefund);
         }, UpdateKette.Praefix);
 }
