@@ -48,7 +48,7 @@ Den Punkt „Dashboard öffnen“ sehen nur Admins. Er geht nur an einem Admin-P
 | **Alarm-Profile** | Wer kann welchen Alarm auslösen, mit welchem Tastenkürzel, und wer bekommt ihn? |
 | **Gruppen** | PCs zu Gruppen zusammenfassen, zum Beispiel „Erdgeschoss“. |
 | **Geräte / Updates** | Alle PCs mit Raum und Version, Lizenz, Updates, Verifizieren, Deaktivieren, Löschen. |
-| **Änderungen** | Liste aller Änderungen: wer, wann, was. |
+| **Änderungen** | Änderungen nachsehen: was, wann, an welchem Admin-PC. |
 
 Über den Reitern stehen zwei Dinge, die immer da sind: der Knopf **„User-Installer exportieren“** (siehe „Einen neuen PC hinzufügen“) und bei Problemen mit der Lizenz ein farbiger Hinweis mit dem Knopf **„Lizenz einspielen“**.
 
@@ -192,12 +192,12 @@ Reicht die Lizenz nicht für einen weiteren PC, meldet das Dashboard „Lizenzko
 
 ## Änderungen nachsehen
 
-Im Reiter **„Änderungen“** stehen vor allem zwei Arten von Einträgen, jeweils mit Person und Zeitpunkt:
+Im Reiter **„Änderungen“** stehen vor allem zwei Arten von Einträgen, jeweils mit Zeitpunkt und dem Namen des Admin-PCs:
 
-- **Änderungen an Gruppen und Alarm-Profilen:** nur die, die **an diesem Admin-PC** gemacht wurden. Was andere Admins an ihren PCs geändert haben, sehen Sie hier nicht. Nehmen Sie eine Änderung mit „Rückgängig“ zurück, verschwindet ihr Eintrag aus der Liste; das Rückgängig selbst wird nicht aufgeführt.
-- **Verifizieren, Sperren und endgültiges Löschen von PCs:** von allen Admin-PCs.
+- **Änderungen an Gruppen und Alarm-Profilen:** nur die, die **an diesem Admin-PC** gemacht wurden. Hier steht zusätzlich das Windows-Konto, unter dem die Änderung gemacht wurde. Was andere Admins an ihren PCs geändert haben, sehen Sie hier nicht. Nehmen Sie eine Änderung mit „Rückgängig“ zurück, verschwindet ihr Eintrag aus der Liste; das Rückgängig selbst wird nicht aufgeführt.
+- **Verifizieren, Sperren und endgültiges Löschen von PCs:** von allen Admin-PCs. Ein Windows-Konto oder ein Personenname steht hier nicht.
 
-Das Deaktivieren eines PCs und das Einspielen einer Lizenz stehen dort nicht. Die Liste enthält Klarnamen: Zeigen Sie sie nur Personen, die sie wirklich brauchen.
+Das Deaktivieren eines PCs und das Einspielen einer Lizenz stehen dort nicht. Die Liste enthält Windows-Kontonamen, die Klarnamen sein können: Zeigen Sie sie nur Personen, die sie wirklich brauchen.
 
 ## Wenn etwas nicht klappt
 
