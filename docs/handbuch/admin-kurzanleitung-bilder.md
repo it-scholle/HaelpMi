@@ -62,6 +62,7 @@ Oben stehen der Knopf **„User-Installer exportieren“** und vier Reiter. Jede
 2. Starten Sie die Datei auf dem neuen PC. Windows warnt wie beim Admin-Installer (2.1) und fragt nach Administratorrechten.
 3. Geben Sie bei der Installation Raum und Raumnummer ein.
 4. Der PC erscheint nach kurzer Zeit unter **„Geräte / Updates“**. Verifizieren Sie ihn (6.4).
+5. Ordnen Sie ihn unter **„Alarm-Profile“** zu (4.2): als **Sender** (löst aus) und/oder als **Empfänger** (bekommt den Alarm), als PC, Raum oder Gruppe. Jeder Sender hat seine eigene Empfängerliste.
 
 Geben Sie die Datei nur an Personen im Haus weiter: Wer sie hat, kann einen PC anmelden.
 
@@ -193,7 +194,7 @@ Die Update-Dateien bekommen Sie von Ihrem Installationspartner.
 Zuerst wird Ihr Admin-PC aktualisiert; er ist dabei etwa eine halbe Minute nicht alarmbereit. Sagen Sie den Kollegen vorher Bescheid.
 
 1. Klicken Sie auf **„Alle aktualisieren“**.
-2. Ist Ihr PC fertig (die drehenden Pfeile in seiner Zeile sind weg), klicken Sie **noch einmal** darauf. Empfohlen: vorher 30 Minuten ohne Fehler abwarten.
+2. Beim Update Ihres PCs schließt sich das Dashboard und öffnet sich nicht von selbst. Öffnen Sie es nach etwa einer halben Minute wieder (**„Dashboard öffnen“**, 2.2). Ist Ihr PC fertig (die drehenden Pfeile in seiner Zeile sind weg), klicken Sie **noch einmal** darauf. Empfohlen: vorher 30 Minuten ohne Fehler abwarten.
 3. Die anderen PCs holen sich das Update dann von einem Admin-PC, nacheinander. Lassen Sie ihn eingeschaltet. Jeder PC ist dabei 10 bis 40 Sekunden nicht alarmbereit.
 
 **„Verteilung anhalten“** stoppt die Verteilung jederzeit. Scheitern zu viele PCs, hält sie von selbst an. Weiter geht es nur mit einer neuen Freigabe. **„Sicherheitsliste einlesen“** brauchen Sie nur, wenn HälpMi dazu auffordert.
@@ -269,6 +270,8 @@ Den Raum ändern Sie am PC selbst, nicht im Dashboard. Unter **„Meine Alarme�
 1. Rechte Maustaste auf das HälpMi-Symbol, dann **„HälpMi konfigurieren“**.
 2. Füllen Sie bei **Raum** Name und Nummer aus und verlassen Sie das Feld.
 3. Bestätigen Sie den Hinweis mit **„Verstanden“**.
+
+**Achtung:** PCs mit **gleicher Raumnummer** gelten als **ein Raum**, auch bei verschiedenen Raumnamen. Wählen Sie diesen Raum als Sender oder Empfänger, gilt das für alle diese PCs.
 
 ### 9.2 Kundennummer
 
