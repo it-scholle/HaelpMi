@@ -138,7 +138,7 @@ Der Reiter **„Änderungen“** zeigt, was wann geändert wurde. Änderungen an
 Die Update-Dateien bekommen Sie von Ihrem Installationspartner.
 
 1. Klicken Sie unter **„Geräte / Updates“** auf **„Update-Dateien einlesen“**.
-2. Wählen Sie mit **„Auswählen“** die Update-Datei (.exe oder .manifest).
+2. Wählen Sie mit **„Auswählen“** die Update-Datei.
 3. Bestätigen Sie mit **„Update-Dateien einlesen“**.
 
 ![Fenster Update einlesen](bilder/admin/pdf/07b-einlesen.png)
@@ -147,7 +147,7 @@ Die Update-Dateien bekommen Sie von Ihrem Installationspartner.
 
 Zuerst wird Ihr Admin-PC aktualisiert; er ist dabei etwa eine halbe Minute nicht alarmbereit. Sagen Sie den Kollegen vorher Bescheid.
 
-1. Klicken Sie auf **„Alle aktualisieren“**. Während Ihr PC aktualisiert wird, ist der Knopf blass.
+1. Klicken Sie auf **„Alle aktualisieren“**.
 2. Ist Ihr PC fertig, klicken Sie **noch einmal** darauf.
 3. Die anderen PCs holen sich das Update dann selbst, nach und nach.
 
