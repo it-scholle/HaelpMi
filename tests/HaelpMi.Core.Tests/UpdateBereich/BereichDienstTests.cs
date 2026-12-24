@@ -454,7 +454,8 @@ public sealed class BereichDienstTests : IDisposable
         Assert.Equal("SelbsttestFehlgeschlagen", row.FailureCode);
         var dialog = UpdateAreaDialogs.Solution(s, row);
         Assert.Equal("PC-0107 (Lager 3): Update hat nicht geklappt", dialog.Title);
-        Assert.Contains(dialog.Paragraphs, p => p.Contains("Der alte Zustand ist wieder da", StringComparison.Ordinal));
+        Assert.StartsWith("Der Alarm funktioniert auf diesem PC. Der alte Zustand (Update ", dialog.Paragraphs[0]);
+        Assert.Contains("ist wieder da", dialog.Paragraphs[0], StringComparison.Ordinal);
         Assert.Contains("Prüfung nach dem Update fehlgeschlagen", dialog.Technical![0]);
         Assert.Equal("Unbekannter Fehler", UpdateAreaDialogs.FailureInfo("InstallerExit3").Code);
     }
