@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Neue Fassung der Admin-Kurzanleitung vom aktuellen develop bauen und herunterladen.
+# Textfassung der Admin-Kurzanleitung vom Stand des Branches docs/admin-pdf bauen und herunterladen.
 # Aufruf aus einem beliebigen Ordner im Repo:
 #   git fetch -q origin && git show origin/docs/admin-pdf:ci/admin-pdf/neu.sh | bash -s -- <neuer-zielordner>
 set -euo pipefail
