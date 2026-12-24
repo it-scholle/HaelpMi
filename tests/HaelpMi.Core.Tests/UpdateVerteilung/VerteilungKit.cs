@@ -42,6 +42,9 @@ internal sealed class FakeServiceLink(UpdateChecker checker, Func<ServiceStatus>
     /// <summary>Simuliert einen Alarm, der zwischen Übergabe und Beenden des Agents beginnt.</summary>
     public Action? AlarmStartsDuringHandover { get; set; }
 
+    /// <summary>Simuliert eine gescheiterte Vorbereitung nach der letzten Rückfrage.</summary>
+    public bool RefuseAfterAlarmQuery { get; set; }
+
     public List<byte[]> TrustLists { get; } = [];
 
     public bool ReachTrustList { get; set; } = true;
@@ -50,7 +53,7 @@ internal sealed class FakeServiceLink(UpdateChecker checker, Func<ServiceStatus>
 
     public async Task<ServiceReply> InstallAsync(
         ReadOnlyMemory<byte> manifest, ReadOnlyMemory<byte> approval, Stream package,
-        Func<byte[], CancellationToken, Task<byte[]>> requestFreshness, Func<bool> alarmBlocked, CancellationToken ct)
+        Func<byte[], CancellationToken, Task<byte[]>> requestFreshness, Func<Task<bool>> alarmBlocked, CancellationToken ct)
     {
         var pre = checker.PreCheck(manifest, approval);
         if (!pre.Accepted)
@@ -74,9 +77,14 @@ internal sealed class FakeServiceLink(UpdateChecker checker, Func<ServiceStatus>
 
         AlarmAsked++;
         AlarmStartsDuringHandover?.Invoke();
-        if (alarmBlocked())
+        if (await alarmBlocked())
         {
             return new ServiceReply(false, RejectionKind.AlarmActive, []);
+        }
+
+        if (RefuseAfterAlarmQuery)
+        {
+            return new ServiceReply(false, RejectionKind.Failed, []);
         }
 
         Installed.Add(pre.Manifest!.Version);
@@ -193,7 +201,7 @@ internal sealed class Node : IDisposable
             TrustSync.CurrentList, () => new UpdateDevice(Device.Id, new UpdateGeraet(UpdateArchitektur.X64, false, InstalledVersion)),
             ServiceState, new FreshnessVerifier(kit.Clock, TimeSpan.FromSeconds(60)), serviceAudit, kit.Update.Keys);
         Service = new FakeServiceLink(checker, () => new ServiceStatus(
-            "0.48.28", InstalledVersion, null, TrustSync.CurrentList()?.Nummer ?? 0, TrustSync.CurrentList()?.Epoche ?? 0, 0, 0, false, FailedVersions, LastResult, true));
+            "0.48.28", InstalledVersion, UpdatePhase, TrustSync.CurrentList()?.Nummer ?? 0, TrustSync.CurrentList()?.Epoche ?? 0, 0, 0, false, FailedVersions, LastResult, true));
     }
 
     public VerteilungKit Kit { get; }
@@ -217,6 +225,8 @@ internal sealed class Node : IDisposable
     public List<string> FailedVersions { get; } = [];
 
     public UpdateResult? LastResult { get; set; }
+
+    public string? UpdatePhase { get; set; }
 
     public TrustListSync TrustSync { get; }
 

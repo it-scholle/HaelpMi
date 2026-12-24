@@ -168,6 +168,47 @@ public sealed class KoordinatorTests : IDisposable
     }
 
     [Fact]
+    public async Task Beginn_KommtBeimAdminPcAn_BevorDerDienstWeitermacht()
+    {
+        ReleaseAll();
+        _user.Approvals.Offer(_admin.Approvals.Current()!.Envelope);
+
+        await Coordinator(_user).RunAsync(Ct);
+
+        Assert.Equal("1.0.1", _admin.Reports.StartFor(_user.Id)!.Start.Version);
+    }
+
+    [Fact]
+    public async Task Beginn_WirdZurueckgenommen_WennDerDienstDochAblehnt()
+    {
+        ReleaseAll();
+        _user.Approvals.Offer(_admin.Approvals.Current()!.Envelope);
+        _user.Service.RefuseAfterAlarmQuery = true;
+
+        Assert.Equal(RunStep.ServiceRefused, (await Coordinator(_user).RunAsync(Ct)).Step);
+
+        Assert.Null(_admin.Reports.StartFor(_user.Id));
+    }
+
+    [Fact]
+    public async Task NichtZugestellterBeginn_WirdNachgestellt_SolangeDerDienstArbeitet()
+    {
+        ReleaseAll();
+        _user.Approvals.Offer(_admin.Approvals.Current()!.Envelope);
+        _user.Service.AlarmStartsDuringHandover = () => _admin.ServesAsAdmin = false;
+        var coordinator = Coordinator(_user);
+        await coordinator.RunAsync(Ct);
+        Assert.Null(_admin.Reports.StartFor(_user.Id));
+
+        _admin.ServesAsAdmin = true;
+        _user.UpdatePhase = "Installing";
+        await coordinator.PublishPendingResultAsync(Ct);
+
+        Assert.NotNull(_admin.Reports.StartFor(_user.Id));
+        Assert.False(File.Exists(Path.Combine(_user.Dir, "gemeldet.json.start")));
+    }
+
+    [Fact]
     public async Task Alarm_VorDemBeendenDesAgents_VerschiebtDasUpdate_OhneBeginnMeldung()
     {
         ReleaseAll();

@@ -34,8 +34,8 @@ public partial class GeraetATests
             Assert.Equal(UpdateKette.BasisVersion, UpdateKette.InstallierteVersion());
             await UpdateKette.StelleZulassungSicherAsync(ids);
 
-            await UpdateKette.AktualisiereUndGibFreiAsync(paket);
-            Rendezvous.Signal(UpdateKette.MarkeZiel, paket.Version);
+            // Die Marke geht direkt nach der Freigabe raus, noch während A auf die Zustände von B und C wartet.
+            await UpdateKette.AktualisiereUndGibFreiAsync(paket, () => Rendezvous.Signal(UpdateKette.MarkeZiel, paket.Version), ids);
 
             await Rendezvous.WaitForAsync("t49-b-aktuell", UpdateKette.Verteilung);
             if (mitC)

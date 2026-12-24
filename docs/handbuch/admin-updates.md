@@ -33,7 +33,8 @@ Die Freigabe gilt für genau diese Update-Dateien. Ein Update lässt sich nur vo
 |---|---|
 | keines | nichts zu tun (der PC ist aktuell, oder es ist gerade keine Verteilung offen) |
 | Sanduhr | wartet; der Grund steht in der Kurzhilfe (Maus oder Tabulator-Taste) |
-| drehende Pfeile | Ihr Admin-PC wird gerade aktualisiert. Andere PCs melden das Einspielen nicht; sie zeigen bis zum Ende die Sanduhr. |
+| drehende Pfeile | Der PC wird gerade aktualisiert. PCs, deren bisherige Version den Beginn noch nicht meldet, zeigen bis zum Ende die Sanduhr. |
+| Warnzeichen „keine Rückmeldung“ | Der PC hat mit dem Update begonnen, aber seit über 5 Minuten kein Ergebnis gemeldet. Vielleicht ist er schon fertig: prüfen Sie, ob er eingeschaltet und im Netz ist. |
 | Warnzeichen | das Update hat nicht geklappt; anklicken zeigt die Lösung |
 
 ## Wie die PCs vorgehen

@@ -84,6 +84,8 @@
   <data name="State.RunningName" xml:space="preserve"><value>wird installiert: Das Update läuft gerade auf dem PC.</value></data>
   <data name="State.OfflineName" xml:space="preserve"><value>wartet auf Erreichbarkeit: Der PC ist ausgeschaltet oder nicht im Netz und aktualisiert sich bei der nächsten Anmeldung.</value></data>
   <data name="State.AlarmRunningName" xml:space="preserve"><value>Alarm läuft, später: Das Update beginnt nach dem Alarm.</value></data>
+  <data name="State.NoResponseName" xml:space="preserve"><value>keine Rückmeldung: Der PC hat das Update begonnen, aber noch kein Ergebnis gemeldet.</value></data>
+  <data name="State.NoResponseHelp" xml:space="preserve"><value>Der PC hat vor einigen Minuten mit dem Update begonnen und noch kein Ergebnis gemeldet. Vielleicht ist er trotzdem schon fertig. Was Sie tun: prüfen, ob der PC eingeschaltet und im Netz ist. Die Meldung kommt dann meist von selbst.</value></data>
   <data name="State.FailedName" xml:space="preserve"><value>Fehler: Das Update hat auf diesem PC nicht geklappt.</value></data>
   <data name="State.HaltedName" xml:space="preserve"><value>angehalten: Dieser PC bekommt das Update nicht mehr.</value></data>
   <data name="State.NotConfirmedName" xml:space="preserve"><value>nicht verifiziert: Der PC bekommt das Update zuletzt.</value></data>
