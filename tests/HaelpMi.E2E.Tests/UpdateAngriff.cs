@@ -41,7 +41,7 @@ internal static class UpdateAngriff
     /// <summary>Schickt wie der Agent einen Install-Befehl an den Dienst; das Paket liest der Dienst nur, wenn alles davor stimmt.</summary>
     private static async Task<ServiceReply> InstalliereAsync(byte[] manifest, byte[] freigabe) =>
         await new UpdateServiceClient().InstallAsync(manifest, freigabe, new MemoryStream(),
-            (_, _) => Task.FromResult(Array.Empty<byte>()), () => false);
+            (_, _) => Task.FromResult(Array.Empty<byte>()), () => Task.FromResult(false));
 
     /// <summary>Der Dienst lehnt ab; der Grund (Teil davon) steht als letzte Zeile im Audit-Protokoll.</summary>
     private static async Task LehntAbAsync(string was, byte[] manifest, byte[] freigabe, string erwarteterGrund, string? nichtGrund = null)

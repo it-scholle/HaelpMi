@@ -46,7 +46,7 @@ Icons sind Dekoration. Ein Button, der nur ein Icon zeigt, braucht `AutomationPr
 | `icons/lucide/x.svg` | `Icon.X` | schließen, entfernen | Schließen-Buttons aller Toasts und des Sender-Banners, „Gerät löschen“ | Zeichen ✕, gedrehte Rechtecke, eigener Pfad | „Schließen“ bzw. „Gerät löschen“ |
 | `icons/lucide/check.svg` | `Icon.Check` | erfolgreich erledigt; PC ist aktuell (Standard für „aktuell“) | Download-Toast, Build-Erfolgs-Toast, Reiter Updates (Spalte „Zustand“) | Zeichen ✓ | – (dekorativ, Titeltext daneben); „aktuell“ (Text daneben) |
 | `icons/lucide/chevron-down.svg` | `Icon.ChevronDown` | Auswahlliste aufklappen | ComboBox-Template | gefülltes Dreieck | – (Teil der ComboBox) |
-| `icons/lucide/triangle-alert.svg` | `Icon.TriangleAlert` | Alarm/Warnung | Kopf des Alarm-Popups, Kopf „Gerät hat sich verändert“ | Zeichen ⚠ | – (dekorativ, „HälpMi - Alarm“ daneben) |
+| `icons/lucide/triangle-alert.svg` | `Icon.TriangleAlert` | Alarm/Warnung | Kopf des Alarm-Popups, Kopf „Gerät hat sich verändert“; Fehler bzw. keine Rückmeldung im Reiter „Geräte / Updates“ | Zeichen ⚠ | – (dekorativ, „HälpMi - Alarm“ daneben) |
 | `icons/lucide/volume-2.svg` | `Icon.Volume2` | Ton wird abgespielt | Alarm-Popup, Hinweis zum Signalton | Emoji 🔊 | – (dekorativ, Text daneben) |
 | `icons/lucide/plus.svg` | `Icon.Plus` | neu anlegen | „Neues Alarm-Profil“ | zwei Rechtecke | „Neues Alarm-Profil“ |
 | `icons/lucide/minus.svg` | `Icon.Minus` | löschen (mit Rückgängig) | „Alarm-Profil löschen“ | Rechteck | „Alarm-Profil löschen“ |

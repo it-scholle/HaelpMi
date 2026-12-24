@@ -386,6 +386,31 @@ public sealed class BereichDienstTests : IDisposable
     }
 
     [Fact]
+    public async Task FremderPcMitBeginn_WirdInstalliert_NachDerFristOhneRueckmeldung_UndErgebnisLoestAb()
+    {
+        var node = _k.Kit.UserNode("PC-0922");
+        // Die neue Version ist schon angekündigt, das Ergebnis fehlt noch: Der Beginn geht vor.
+        var pc = new DeviceView(node.Id, "PC-0922", "Büro 12", "1.0.1", true, true);
+        _k.Devices.Add(pc);
+        await Import();
+        _k.Admin.InstalledVersion = "1.0.1";
+        await _k.Send(UpdateAreaAction.ApproveAll);
+        _k.Admin.Reports.Accept(node.ReportSigner.Sign(new UpdateStart(node.Id, "1.0.1", 1, 100, false, 1, 2))!);
+
+        async Task<PcState> State() => (await _k.Snapshot()).Rows.Single(r => r.DeviceId == pc.Id).State;
+        Assert.Equal(PcState.Running, await State());
+
+        // Nach der Frist: Nennt der PC die neue Version, wird nur noch die Meldung geprüft, sonst fehlt die Rückmeldung.
+        _k.Kit.Clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal(PcState.AwaitingReport, await State());
+        _k.Devices[0] = pc with { ProgramVersion = "0.48.28" };
+        Assert.Equal(PcState.NoResponse, await State());
+
+        _k.Admin.Reports.Accept(node.ReportSigner.Sign(new UpdateReport(node.Id, "1.0.1", true, "OK", 1, 1, 2))!);
+        Assert.Equal(PcState.Current, await State());
+    }
+
+    [Fact]
     public async Task OhneFreigabeFuerAlle_HatKeinPcEinenVerteilungszustand()
     {
         _k.AddPc("PC-0922", "Büro 12");

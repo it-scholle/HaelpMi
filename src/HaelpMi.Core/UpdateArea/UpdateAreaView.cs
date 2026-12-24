@@ -89,6 +89,7 @@ public static class UpdateAreaView
             PcState.Halted => ("Hourglass", T("State.HaltedName")),
             PcState.NotConfirmed => ("Hourglass", T("State.NotConfirmedName")),
             PcState.Failed => ("TriangleAlert", T("State.FailedName")),
+            PcState.NoResponse => ("TriangleAlert", T("State.NoResponseName")),
             _ => ("", ""),
         };
         var version = row.Version ?? T("Overview.UnknownVersion");
@@ -115,6 +116,7 @@ public static class UpdateAreaView
         PcState.Pending => T("State.PendingHelp"),
         PcState.Running => T("State.RunningHelp"),
         PcState.Failed => T("State.FailedHelp"),
+        PcState.NoResponse => T("State.NoResponseHelp"),
         _ => "",
     };
 }

@@ -23,7 +23,7 @@ public enum PcState
     Current,
     Pending,
 
-    /// <summary>Das Update wird gerade auf dem PC eingespielt (nur für den eigenen PC bekannt).</summary>
+    /// <summary>Das Update wird gerade auf dem PC eingespielt (eigener PC oder offene Beginn-Meldung).</summary>
     Running,
     Offline,
 
@@ -38,6 +38,9 @@ public enum PcState
 
     /// <summary>Es gibt keine Freigabe für alle PCs.</summary>
     NoRelease,
+
+    /// <summary>Der PC hat den Beginn gemeldet, aber innerhalb der Frist weder Erfolg noch Fehler.</summary>
+    NoResponse,
 }
 
 public sealed record PcRow(

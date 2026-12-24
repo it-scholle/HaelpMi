@@ -319,7 +319,7 @@ internal static class UpdateKette
     /// A liest <paramref name="paket"/> ein, aktualisiert nur sich und gibt es danach für alle frei. Kehrt zurück, wenn A auf der neuen
     /// Version läuft und die Freigabe für alle gegeben ist.
     /// </summary>
-    public static async Task AktualisiereUndGibFreiAsync(Paket paket)
+    public static async Task AktualisiereUndGibFreiAsync(Paket paket, Action? freigegeben = null, IReadOnlyList<Guid>? beobachte = null)
     {
         using (var app = new HaelpMiApp())
         {
@@ -369,6 +369,7 @@ internal static class UpdateKette
 
             Bildschirmfotos.Fenster(seite.Fenster, "u6d-updates-alle-aktualisieren-knopf");
             await GibFreiAsync(app, seite, "Btn.All");
+            freigegeben?.Invoke();
             // Die anderen PCs haben die Version noch nicht: hinter ihrer Version steht ein Symbol, beim eigenen (aktuellen) PC keines.
             await WarteBisAsync(() => seite.Fenster.FindAllDescendants().Any(e => e.Properties.AutomationId.ValueOrDefault?.StartsWith("UpdateStateButton_", StringComparison.Ordinal) == true),
                 Frist, "Nach „Alle aktualisieren“ steht hinter keiner Version ein Zustandssymbol.");
@@ -377,9 +378,53 @@ internal static class UpdateKette
             Bildschirmfotos.Fenster(seite.Fenster, "u7-updates-alle-aktualisiert-verteilung");
             FotoZustandsTooltip(seite, "u7b-bildschirm-tooltip-zustand");
             FotoSchmalesFenster(seite, "u7c-updates-schmales-fenster");
+            // Zuletzt: Danach sind B und C aktuell und zeigen kein Symbol mehr.
+            if (beobachte is not null)
+            {
+                await SieheInstallationAsync(seite, beobachte);
+            }
         }
 
         BeendeKonfiguration();
+    }
+
+    /// <summary>
+    /// T49, Admin-Sicht ohne jeden Klick: hinter der Version jedes anderen PCs steht erst „wird installiert“, danach kein Symbol (aktuell).
+    /// </summary>
+    private static async Task SieheInstallationAsync(DashboardSeite seite, IReadOnlyList<Guid> ids)
+    {
+        var laeuft = UpdateTexts.Get("State.RunningName");
+        var gesehen = new HashSet<Guid>();
+        var fertig = new HashSet<Guid>();
+        var zuletzt = new Dictionary<Guid, string>();
+        await WarteBisAsync(() =>
+        {
+            foreach (var id in ids.Where(id => !fertig.Contains(id)))
+            {
+                try
+                {
+                    var symbol = seite.Fenster.FindFirstDescendant(c => c.ByAutomationId($"UpdateStateButton_{id}"));
+                    zuletzt[id] = symbol?.Name ?? "(kein Symbol)";
+                    if (symbol?.Name.Contains(laeuft, StringComparison.Ordinal) == true)
+                    {
+                        if (gesehen.Add(id))
+                        {
+                            Bildschirmfotos.Fenster(seite.Fenster, $"u7a-admin-sieht-wird-installiert-{gesehen.Count}");
+                        }
+                    }
+                    else if (symbol is null && gesehen.Contains(id))
+                    {
+                        fertig.Add(id);
+                    }
+                }
+                catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+                {
+                    // Zeile wird gerade ersetzt: beim nächsten Durchgang erneut lesen.
+                }
+            }
+
+            return fertig.Count == ids.Count;
+        }, Verteilung, () => $"Admin-Ansicht: nicht jeder PC zeigte „wird installiert“ und danach „aktuell“ (gesehen: {gesehen.Count}, fertig: {fertig.Count} von {ids.Count}; zuletzt: {string.Join(" | ", zuletzt.Select(z => $"{z.Key}: {z.Value}"))}).");
     }
 
     // ------------------------------------------------------------------ Agent-Schnittstelle des Dashboards (ohne Fenster)

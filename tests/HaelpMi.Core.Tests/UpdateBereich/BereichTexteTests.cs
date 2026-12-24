@@ -203,8 +203,8 @@ public sealed class BereichTexteTests
 
         var view = UpdateAreaView.Build(Snapshot() with { Rows = rows });
 
-        // Reihenfolge wie PcState: aktuell, ausstehend, läuft, offline, Alarm, Fehler, wird geprüft, angehalten, nicht verifiziert.
-        Assert.Equal(["", "Hourglass", "RefreshCw", "Hourglass", "Hourglass", "TriangleAlert", "Hourglass", "Hourglass", "Hourglass"],
+        // Reihenfolge wie PcState: aktuell, ausstehend, läuft, offline, Alarm, Fehler, wird geprüft, angehalten, nicht verifiziert, keine Rückmeldung.
+        Assert.Equal(["", "Hourglass", "RefreshCw", "Hourglass", "Hourglass", "TriangleAlert", "Hourglass", "Hourglass", "Hourglass", "TriangleAlert"],
             view.Rows.Select(r => r.Symbol));
         Assert.All(view.Rows, r =>
         {
