@@ -89,6 +89,7 @@ internal static class Demo
         [
             E(EditScopeKind.Profile, Hilfe.Id, "Alarm-Profil angelegt", null, Hilfe.Name, 19, 0),
             E(EditScopeKind.Profile, Hilfe.Id, "Alarm-Profil - Anzeigetext", "", Hilfe.Text, 19, 2),
+            E(EditScopeKind.Group, GruppeVerwaltung.Id, "Gruppe angelegt", null, "Verwaltung", 11, -2),
             E(EditScopeKind.Group, GruppeEmpfang.Id, "Gruppe angelegt", null, "Empfang", 11, 0),
             E(EditScopeKind.Profile, Stoerer.Id, "Alarm-Profil angelegt", null, Stoerer.Name, 8, 0),
             E(EditScopeKind.Profile, Hilfe.Id, "Alarm-Profil - Schwellwert", "1", "2", 2, 0),
@@ -167,9 +168,13 @@ internal static class Demo
     }
 
 
-    /// <summary>Neues Update eingelesen, noch nichts verteilt.</summary>
-    public static UpdateAreaSnapshot Normal(bool eigenesLaeuft = false) => Stand(UpdateTask.UpdateThisPc, Naechste,
-        [.. Alle.Select(d => Zeile(d, Version, PcState.NoRelease))], eigenesLaeuft);
+    /// <summary>Dieser PC ist schon auf dem neuen Stand, die anderen noch nicht.</summary>
+    public static UpdateAreaSnapshot Normal() => Stand(UpdateTask.ApproveAll, Version,
+        [.. Alle.Select(d => d == Admin ? Zeile(d, Version, PcState.Current) : Zeile(d, Vorige, PcState.NoRelease))]);
+
+    /// <summary>Nächstes Update: Nur dieser PC lässt sich als eigener aktualisieren, deshalb eine eigene Version.</summary>
+    public static UpdateAreaSnapshot EigenesUpdateLaeuft() => Stand(UpdateTask.UpdateThisPc, Naechste,
+        [.. Alle.Select(d => Zeile(d, Version, PcState.NoRelease))], eigenesLaeuft: true);
 
     public static UpdateAreaSnapshot Verteilung() => Stand(UpdateTask.Running, Version,
     [

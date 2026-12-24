@@ -138,7 +138,8 @@ internal static class Program
 
     private static async Task DashboardAsync()
     {
-        var fenster = await Dashboard(Demo.Dashboard(() => Demo.Normal()));
+        var fenster = await Dashboard(Demo.Dashboard(Demo.Normal));
+        await KlickeEintrag(fenster, "SenderUsersList", "empfang (");
         Foto.Fenster(fenster, "01-dashboard-gesamt");
 
         var profile = Foto.Finde<ComboBox>(fenster, "ProfileCombo");
@@ -198,7 +199,7 @@ internal static class Program
         loesung.Close();
         fenster.Close();
 
-        var eigener = await Dashboard(Demo.Dashboard(() => Demo.Normal(eigenesLaeuft: true)));
+        var eigener = await Dashboard(Demo.Dashboard(Demo.EigenesUpdateLaeuft));
         await Reiter(eigener, "Geräte / Updates");
         Foto.Fenster(eigener, "05d-eigener-pc-wird-aktualisiert");
         eigener.Close();
@@ -209,10 +210,12 @@ internal static class Program
     private static async Task LizenzAsync()
     {
         var bald = await Dashboard(Demo.Dashboard(Demo.Ruhig, ablaufTage: 10));
+        await KlickeEintrag(bald, "SenderUsersList", "empfang (");
         Foto.Fenster(bald, "10a-lizenz-laeuft-ab");
         bald.Close();
 
         var voll = await Dashboard(Demo.Dashboard(Demo.Ruhig, plaetze: 5));
+        await KlickeEintrag(voll, "SenderUsersList", "empfang (");
         Foto.Fenster(voll, "10b-lizenzkontingent-ueberschritten");
         await Reiter(voll, "Geräte / Updates");
         Foto.Fenster(voll, "10c-lizenzkontingent-geraeteliste");
@@ -221,7 +224,7 @@ internal static class Program
 
     private static async Task EinlesenAsync()
     {
-        Task<UpdateAreaReply?> Antwort(UpdateAreaRequest _) => Task.FromResult<UpdateAreaReply?>(new UpdateAreaReply(UpdateAreaCode.Ok, Version: Demo.Naechste));
+        Task<UpdateAreaReply?> Antwort(UpdateAreaRequest _) => Task.FromResult<UpdateAreaReply?>(new UpdateAreaReply(UpdateAreaCode.Ok, Version: Demo.Version));
         var fenster = new UpdateImportWindow(UpdateImportKind.UpdateFiles, Antwort, null) { WindowStartupLocation = WindowStartupLocation.CenterScreen };
         Foto.Vergroessern(fenster, 1.6);
         await Zeige(fenster);
@@ -232,7 +235,7 @@ internal static class Program
         foreach (var (feld, endung) in new[] { ("_main1", "exe"), ("_main2", "manifest") })
         {
             var zeile = typ.GetField(feld, Privat)!.GetValue(fenster)!;
-            var pfad = $@"C:\Updates\HaelpMi-Update-{Demo.Naechste}.{endung}";
+            var pfad = $@"C:\Updates\HaelpMi-Update-{Demo.Version}.{endung}";
             zeile.GetType().GetProperty("Path")!.SetValue(zeile, pfad);
             if (endung == "exe") ((TextBlock)zeile.GetType().GetProperty("PathText")!.GetValue(zeile)!).Text = pfad;
         }
@@ -245,7 +248,7 @@ internal static class Program
 
     private static async Task VerifizierenAsync()
     {
-        var amPc = new VerifizierenWindow(Demo.Empfang.ComputerName, Demo.Abdruck(Demo.Empfang.ComputerName), PruefAnsicht.Woerter, _ => { })
+        var amPc = new VerifizierenWindow(Demo.Archiv.ComputerName, Demo.Abdruck(Demo.Archiv.ComputerName), PruefAnsicht.Woerter, _ => { })
         {
             WindowStartupLocation = WindowStartupLocation.CenterScreen,
         };
