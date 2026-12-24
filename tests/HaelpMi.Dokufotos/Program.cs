@@ -139,7 +139,7 @@ internal static class Program
     private static async Task DashboardAsync()
     {
         var fenster = await Dashboard(Demo.Dashboard(Demo.Normal));
-        await KlickeEintrag(fenster, "SenderUsersList", "empfang (");
+        await KlickeEintrag(fenster, "SenderUsersList", "buero2 (");
         Foto.Fenster(fenster, "01-dashboard-gesamt");
 
         var profile = Foto.Finde<ComboBox>(fenster, "ProfileCombo");
@@ -210,12 +210,12 @@ internal static class Program
     private static async Task LizenzAsync()
     {
         var bald = await Dashboard(Demo.Dashboard(Demo.Ruhig, ablaufTage: 10));
-        await KlickeEintrag(bald, "SenderUsersList", "empfang (");
+        await KlickeEintrag(bald, "SenderUsersList", "buero2 (");
         Foto.Fenster(bald, "10a-lizenz-laeuft-ab");
         bald.Close();
 
         var voll = await Dashboard(Demo.Dashboard(Demo.Ruhig, plaetze: 5));
-        await KlickeEintrag(voll, "SenderUsersList", "empfang (");
+        await KlickeEintrag(voll, "SenderUsersList", "buero2 (");
         Foto.Fenster(voll, "10b-lizenzkontingent-ueberschritten");
         await Reiter(voll, "Geräte / Updates");
         Foto.Fenster(voll, "10c-lizenzkontingent-geraeteliste");
