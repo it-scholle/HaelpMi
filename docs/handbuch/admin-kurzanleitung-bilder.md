@@ -79,7 +79,7 @@ Eine Gruppe fasst PCs zusammen, damit Sie nicht jeden einzeln wählen müssen. D
 2. Geben Sie bei **Name** einen Namen ein und verlassen Sie das Feld.
 3. Klicken Sie die PCs an, die dazugehören. Grün heißt Mitglied.
 
-**„Löschen“** fragt nicht nach, und „Rückgängig“ holt eine gelöschte Gruppe nicht gezielt zurück.
+**„Löschen“** fragt nicht nach, und eine gelöschte Gruppe lässt sich mit „Rückgängig“ nicht zuverlässig zurückholen (Warnung in 4.2).
 
 ![Gruppe mit zwei Mitgliedern](bilder/admin/pdf/03b-gruppe.png)
 
@@ -97,12 +97,12 @@ Unter **„Geräte / Updates“** stehen alle PCs mit Raum, Nutzer und Version. 
 
 ### 6.2 Lizenzplätze
 
-Jeder bekannte PC belegt einen Platz, **auch der Admin-PC**, auch wenn er gerade ausgeschaltet oder als deinstalliert markiert ist. PCs mit Schalter „Aktiv“ auf Aus und gelöschte PCs belegen keinen. Ein User-PC ohne Platz sendet und empfängt keine Alarme.
+Jeder bekannte PC belegt einen Platz, **auch der Admin-PC**, auch wenn er gerade ausgeschaltet oder als deinstalliert markiert ist. PCs mit Schalter „Aktiv“ auf Aus und gelöschte PCs belegen keinen. Ein User-PC ohne Platz trägt in der Liste **„LIZENZ ÜBERSCHRITTEN“** und sendet und empfängt keine Alarme.
 
 1. Nutzen Sie den Admin-PC nur zum Verwalten? Schalten Sie **„Aktiv“** in seiner eigenen Zeile aus: Er belegt dann keinen Platz, das Dashboard bleibt nutzbar.
 2. Sonst: einen Platz frei machen oder eine größere Lizenz einspielen (Abschnitt 2, Schritte 4 und 5).
 
-![Hinweis: Lizenzkontingent überschritten](bilder/admin/pdf/10c-plaetze.png)
+![Geräteliste mit einem PC ohne Lizenzplatz](bilder/admin/pdf/10c-plaetze.png)
 
 ### 6.3 Lizenz läuft ab
 
@@ -155,11 +155,10 @@ Zuerst wird Ihr Admin-PC aktualisiert; er ist dabei etwa eine halbe Minute nicht
 
 ### 7.3 Stand je PC
 
-Während einer Verteilung steht hinter der Version ein Symbol. Ein PC ohne Symbol braucht gerade nichts.
+Während einer Verteilung steht hinter der Version ein Symbol: **Sanduhr** (wartet), **drehende Pfeile** (Ihr Admin-PC wird gerade aktualisiert) oder **Warnzeichen** (hat nicht geklappt). Ein PC ohne Symbol braucht gerade nichts.
 
-1. **Sanduhr:** wartet. Mit der Maus darauf zeigen, um den Grund zu sehen.
-2. **Drehende Pfeile:** Ihr Admin-PC wird gerade aktualisiert.
-3. **Warnzeichen:** hat nicht geklappt (7.4).
+1. Zeigen Sie mit der Maus auf eine Sanduhr, um den Grund zu sehen.
+2. Klicken Sie auf ein Warnzeichen (7.4).
 
 ![Liste während der Verteilung](bilder/admin/pdf/05a-verteilung.png)
 
@@ -174,9 +173,9 @@ Das Fenster nennt die Ursache und was Sie tun können.
 
 ## 8 Alarm erhalten
 
-Das sehen Ihre Kollegen: Raum und Raumnummer groß, darunter den Text des Alarms. Das Signal wird höchstens 5 Minuten wiederholt; eine Minute nach dem letzten Signal schließt sich das Fenster von selbst.
+Der Empfänger sieht Raum und Raumnummer groß, darunter den Text des Alarms. Das Signal wird höchstens 5 Minuten wiederholt; eine Minute nach dem letzten Signal schließt sich das Fenster von selbst.
 
-1. Sie klicken auf **„Bin unterwegs“**.
+1. Der Empfänger klickt auf **„Bin unterwegs“**.
 2. **„Schließen“** geht, sobald genug Kollegen unterwegs sind oder der Alarm beim Sender beendet ist.
 
 ![Alarmfenster, eine Person ist unterwegs](bilder/admin/pdf/09b-alarm.png)
@@ -185,7 +184,7 @@ Das sehen Ihre Kollegen: Raum und Raumnummer groß, darunter den Text des Alarms
 
 ### 9.1 Raum ändern
 
-Den Raum ändern Sie am PC selbst, nicht im Dashboard. Unter **„Meine Alarme“** sehen Ihre Kollegen dort ihre Tastenkürzel.
+Den Raum ändern Sie am PC selbst, nicht im Dashboard. Im selben Fenster stehen unter **„Meine Alarme“** die Tastenkürzel dieses PCs.
 
 1. Rechte Maustaste auf das HälpMi-Symbol, dann **„HälpMi konfigurieren“**.
 2. Füllen Sie bei **Raum** Name und Nummer aus und verlassen Sie das Feld.
@@ -198,6 +197,7 @@ Den Raum ändern Sie am PC selbst, nicht im Dashboard. Unter **„Meine Alarme�
 Unter Ihrer Kundennummer führt Sie Ihr Installationspartner. Halten Sie sie bei Fragen bereit.
 
 1. Rechte Maustaste auf das HälpMi-Symbol, dann **„Über HälpMi“**.
-2. Notieren Sie: Installationspartner ______________________  Telefon ______________________
+
+Installationspartner: ______________________  Telefon: ______________________
 
 ![Fenster Über HälpMi](bilder/admin/pdf/11-ueber.png)

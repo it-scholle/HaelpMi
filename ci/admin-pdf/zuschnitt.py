@@ -15,23 +15,23 @@ KANAELE = {2: 3, 6: 4}
 # Name: (Ausschnitt links, oben, rechts, unten), abzudeckende Flächen (Rechteck, Farbe)
 BILDER: dict[str, tuple[str, tuple[int, int, int, int], list]] = {
     # Zielname: (Originalbild, Ausschnitt links/oben/rechts/unten, abzudeckende Flächen)
-    "01-kopf": ("01-dashboard-gesamt", (8, 36, 720, 200), []),
+    "01-kopf": ("01-dashboard-gesamt", (8, 36, 430, 122), []),
     "02a-felder": ("02a-alarmprofil-hilfe-am-empfang", (8, 124, 1432, 312), []),
     "02a-zuordnung": ("02a-alarmprofil-hilfe-am-empfang", (8, 320, 1432, 776), []),
     "03b-gruppe": ("03b-gruppe-empfang", (8, 86, 1432, 546), []),
-    "04-liste": ("04-geraete-updates-normal", (8, 340, 1432, 756), []),
+    "04-liste": ("04-geraete-updates-normal", (8, 366, 1432, 756), []),
     "05a-verteilung": ("05a-verteilung-laeuft", (8, 268, 1432, 728), []),
     "05c-fehler": ("05c-verteilung-fehler-loesung", (438, 295, 1001, 646), []),
     "05d-eigener-pc": ("05d-eigener-pc-wird-aktualisiert", (8, 268, 1432, 728), []),
-    "06-aenderungen": ("06-aenderungen", (24, 130, 760, 500), []),
+    "06-aenderungen": ("06-aenderungen", (24, 130, 880, 500), []),
     "07b-einlesen": ("07b-update-einlesen-geprueft", (231, 60, 1209, 388), []),
     "08b-verifizieren": ("08b-verifizieren-beim-admin", (376, 60, 1064, 603), []),
     "09a-alarm": ("09a-alarmfenster-empfaenger", (260, 60, 1180, 661), []),
     "09b-alarm": ("09b-alarmfenster-eine-person-unterwegs", (260, 60, 1180, 661), []),
     "09d-menue": ("09d-tray-menue", (690, 560, 1420, 798), []),
     "10a-ablauf": ("10a-lizenz-laeuft-ab", (8, 36, 1432, 376), [((22, 68, 320, 85), (25, 80))]),
-    "10c-plaetze": ("10c-lizenzkontingent-geraeteliste", (8, 36, 1432, 600), []),
-    "11-ueber": ("11-ueber-haelpmi", (347, 60, 1093, 458), []),
+    "10c-plaetze": ("10c-lizenzkontingent-geraeteliste", (8, 250, 1432, 600), []),
+    "11-ueber": ("11-ueber-haelpmi", (347, 60, 1093, 440), []),
     "12-einstellungen": ("12-konfiguration-am-pc", (8, 36, 1432, 640), []),
 }
 
