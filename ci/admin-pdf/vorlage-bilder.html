@@ -12,17 +12,39 @@
   @bottom-right { content: "Seite " counter(page) " von " counter(pages); font: 9pt "Segoe UI"; color: {{TEXT_LEISE}}; }
 }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-body { margin: 0; font: 11pt/1.35 "Segoe UI", sans-serif; color: {{TEXT}}; }
+body { margin: 0; font: 11.5pt/1.38 "Segoe UI", sans-serif; color: {{TEXT}}; }
 h1, h2, h3 { line-height: 1.25; break-after: avoid; }
 h1 { font-size: 20pt; margin: 0 0 3mm; padding-bottom: 2mm; border-bottom: 2.5pt solid {{AKZENT}}; }
 h2 { font-size: 14pt; margin: 0 0 2mm; padding-left: 3mm; border-left: 3.5pt solid {{AKZENT}}; }
 h3 { font-size: 12pt; margin: 0 0 2mm; }
-section { break-inside: avoid; margin-bottom: 6mm; }
+section { break-inside: avoid; display: flow-root; margin-bottom: 7mm; }
 p { margin: 0 0 2mm; }
-ol { margin: 0 0 2mm; padding-left: 6mm; }
-li { margin-bottom: 0.5mm; }
-img { display: block; max-width: 100%; max-height: 112mm; border: 0.75pt solid {{LINIE}}; }
-img[src*="/01-"], img[src*="/05c-"], img[src*="/06-"], img[src*="/07b-"], img[src*="/08b-"], img[src*="/09"], img[src*="/11-"] { max-width: 130mm; max-height: 68mm; }
+ol, ul { margin: 0 0 2mm; padding-left: 6mm; }
+li { margin-bottom: 0.8mm; }
+code { font: 10pt Consolas, monospace; }
+p:has(> img) { float: right; margin: 0 0 2mm 6mm; }
+img { display: block; height: auto; border: 0.75pt solid {{LINIE}}; }
+/* Breite je Bild: rund 0,2 mm je Bildpunkt, damit die Schrift in den Fenstern lesbar bleibt. */
+img[src$="/09a-alarm.png"] { width: 105mm; }
+img[src$="/09d-menue.png"] { width: 100mm; }
+img[src$="/01-kopf.png"] { width: 93mm; }
+img[src$="/02a-felder.png"] { width: 220mm; }
+img[src$="/02a-zuordnung.png"] { width: 180mm; }
+img[src$="/03b-gruppe.png"] { width: 144mm; }
+img[src$="/04-liste.png"] { width: 172mm; }
+img[src$="/10c-plaetze.png"] { width: 172mm; }
+img[src$="/10a-ablauf.png"] { width: 130mm; }
+img[src$="/08b-verifizieren.png"] { width: 115mm; }
+img[src$="/06-aenderungen.png"] { width: 165mm; }
+img[src$="/07b-einlesen.png"] { width: 140mm; }
+img[src$="/05d-eigener-pc.png"] { width: 172mm; }
+img[src$="/05a-verteilung.png"] { width: 172mm; }
+img[src$="/05c-fehler.png"] { width: 112mm; }
+img[src$="/09b-alarm.png"] { width: 112mm; }
+img[src$="/12-einstellungen.png"] { width: 165mm; }
+img[src$="/11-ueber.png"] { width: 115mm; }
+/* Breite Zuschnitte stehen über die ganze Seite unter der Überschrift. */
+p:has(> img[src$="/02a-felder.png"]) { float: none; margin-left: 0; }
 .hinweis { font-size: 9.5pt; color: {{TEXT_LEISE}}; }
 </style>
 </head>

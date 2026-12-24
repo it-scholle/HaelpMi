@@ -50,7 +50,7 @@ Den Punkt „Dashboard öffnen“ sehen nur Admins. Er geht nur an einem Admin-P
 | **Geräte / Updates** | Alle PCs mit Raum und Version, Lizenz, Updates, Verifizieren, Deaktivieren, Löschen. |
 | **Änderungen** | Änderungen nachsehen: was, wann, an welchem Admin-PC. |
 
-Über den Reitern steht immer der Knopf **„User-Installer exportieren“** (siehe „Einen neuen PC hinzufügen“). Fehlt die Lizenz, ist sie ungültig, abgelaufen oder läuft sie bald ab, steht darüber ein farbiger Hinweis mit dem Knopf **„Lizenz einspielen“**. Der rote Hinweis mit den PCs, die wegen der Lizenz gesperrt sind („Lizenzkontingent überschritten“ oder „Keine gültige Lizenz“), hat diesen Knopf nicht, sondern je PC nur **„Gelesen“**.
+Über den Reitern steht immer der Knopf **„User-Installer exportieren“** (siehe „Einen neuen PC hinzufügen“). Fehlt die Lizenz, ist sie ungültig, abgelaufen oder läuft sie bald ab, steht darüber ein farbiger Hinweis mit dem Knopf **„Lizenz einspielen“**. Der rote Hinweis mit den PCs, die wegen der Lizenz gesperrt sind („Lizenzkontingent überschritten“ oder „Keine gültige Lizenz“), nennt die Folge (diese PCs können weder alarmieren noch Alarme empfangen) und den Ausweg. Er hat ebenfalls den Knopf **„Lizenz einspielen“**, dazu je PC **„Gelesen“**.
 
 ## Gruppen einrichten und verwenden
 
@@ -170,7 +170,7 @@ Alles dazu steht im Reiter **„Geräte / Updates“**. Neue HälpMi-Fassungen l
 - **„Aktualisieren“** (in der Spalte „Version“, nur in der Zeile Ihres eigenen PCs): aktualisiert zuerst nur Ihren Admin-PC. Das Einspielen dauert etwa eine halbe Minute; in dieser Zeit ist der PC nicht alarmbereit. Sagen Sie den Kollegen vorher Bescheid.
 - **„Alle aktualisieren“** (blau, im Kasten): gibt das Update für alle PCs frei, sobald Ihr eigener PC es erfolgreich hinter sich hat. Ist Ihr PC noch nicht aktuell, aktualisiert derselbe Knopf zuerst nur ihn; **drücken Sie ihn danach noch einmal.** Die anderen PCs holen sich das Update dann selbst, nach und nach.
 
-Hinter der Version jedes PCs zeigt ein Symbol den Stand: **Sanduhr** (wartet), **drehende Pfeile** (der PC wird gerade aktualisiert), **Warnzeichen** (hat nicht geklappt, anklicken zeigt die Lösung; oder keine Rückmeldung seit dem Beginn, siehe Kurzhilfe). Ein PC ohne Symbol braucht gerade nichts; ob ein neues Update auf Ihren Klick wartet, steht im Kasten über der Liste. Warum ein PC wartet, sehen Sie, wenn Sie mit der Maus auf das Symbol zeigen oder es mit der Tabulator-Taste erreichen. Ist ein PC noch nicht verifiziert, verifizieren Sie ihn; sonst bekommt er das Update erst zuletzt. Sind alle PCs aktuell, fehlen beide Knöpfe.
+Hinter der Version jedes PCs zeigt ein Symbol den Stand: **Sanduhr** (wartet), **drehende Pfeile** (der PC wird gerade aktualisiert), **Warnzeichen** (hat nicht geklappt, anklicken zeigt die Lösung; oder keine Rückmeldung seit dem Beginn, siehe Kurzhilfe). Ein PC ohne Symbol braucht gerade nichts; ob ein neues Update auf Ihren Klick wartet, steht im Kasten über der Liste. Warum ein PC wartet, sehen Sie, wenn Sie mit der Maus auf das Symbol zeigen oder es mit der Tabulator-Taste erreichen. Ist ein PC noch nicht verifiziert, verifizieren Sie ihn; sonst bekommt er das Update erst zuletzt. Sind alle PCs aktuell, fehlen beide Knöpfe. Ist das Update auf PCs fehlgeschlagen, nennt der Kasten die Zahl, zum Beispiel „1 PC fehlgeschlagen“.
 
 Updates gehen nur am Admin-PC im Windows-Konto, das als Zugang zum Dashboard festgelegt ist.
 

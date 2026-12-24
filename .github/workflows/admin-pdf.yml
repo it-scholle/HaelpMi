@@ -1,5 +1,5 @@
 # Liegt bewusst nur auf dem Branch docs/admin-pdf. Skript und Vorlage kommen von diesem Branch,
-# Text, Version und Farben immer vom aktuellen develop.
+# Skript, Vorlage, Text, Version und Farben kommen von diesem Branch.
 name: Admin-Kurzanleitung als PDF
 
 on:
@@ -20,16 +20,10 @@ jobs:
           sparse-checkout: |
             ci/admin-pdf
             docs/handbuch
-      - uses: actions/checkout@v4
-        with:
-          ref: develop
-          path: quelle
-          sparse-checkout: |
-            docs/handbuch
             design/xaml
       - name: PDF erzeugen
         shell: pwsh
-        run: ./ci/admin-pdf/bauen.ps1 -Quelle quelle -Ziel ausgabe
+        run: ./ci/admin-pdf/bauen.ps1 -Quelle . -Ziel ausgabe
       - name: Seiten als Bild rendern (Sichtprüfung)
         # Windows PowerShell 5.1: nur dort sind die WinRT-Typen für PDF ohne Zusatzpaket ladbar.
         shell: powershell
@@ -37,7 +31,7 @@ jobs:
       - name: Bebilderte PDF erzeugen (Text und Bilder von diesem Branch)
         shell: pwsh
         run: >
-          ./ci/admin-pdf/bauen.ps1 -Quelle quelle -Ziel ausgabe-bilder -DokumentWurzel .
+          ./ci/admin-pdf/bauen.ps1 -Quelle . -Ziel ausgabe-bilder
           -Dokument docs/handbuch/admin-kurzanleitung-bilder.md -Name admin-kurzanleitung-bilder
           -Vorlage vorlage-bilder.html -Abschnitte
           -Hinweis 'Fragen, die hier nicht stehen, beantwortet Ihr Installationspartner.'
