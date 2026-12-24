@@ -15,7 +15,7 @@ Diese Seite ist für Sie, wenn Sie HälpMi in Ihrem Haus verwalten. Alles Techni
 
 > **HälpMi ist kein Notrufsystem.** Es ersetzt weder den Notruf 110 oder 112 noch vorgeschriebene Melde- und Alarmwege.
 
-**Wichtig vorab:** Alle PCs im Haus sprechen direkt miteinander; es gibt keinen Server und kein Internet. Wenn Sie im Dashboard etwas ändern, speichert HälpMi es sofort und schickt es an alle PCs. Einen Speichern-Knopf gibt es nicht.
+**Wichtig vorab:** Alle PCs im Haus sprechen direkt miteinander; es gibt keinen Server und kein Internet. Wenn Sie im Dashboard etwas ändern, speichert HälpMi es sofort und schickt es an die anderen PCs. Ein PC, der gerade ausgeschaltet ist, holt Änderungen an Gruppen und Alarm-Profilen nach, sobald er wieder läuft und einen PC mit dem neuen Stand erreicht. Einen Speichern-Knopf gibt es nicht.
 
 ## Die wichtigsten Wörter
 
@@ -28,7 +28,7 @@ Diese Seite ist für Sie, wenn Sie HälpMi in Ihrem Haus verwalten. Alles Techni
 ## Ersteinrichtung in der richtigen Reihenfolge
 
 1. Lizenz einspielen (siehe „Geräte und Updates“). Ohne gültige Lizenz senden und empfangen User-PCs keine Alarme.
-2. Auf jedem PC den Raum eintragen (siehe „Räume“).
+2. Bei jedem PC den Raum prüfen. Er wird schon bei der Installation abgefragt (siehe „Räume“).
 3. Gruppen anlegen, falls Sie welche brauchen.
 4. Alarm-Profile anlegen und Sender und Empfänger wählen.
 5. Jeden PC verifizieren (nicht zwingend, der Alarm geht auch ohne).
@@ -48,9 +48,9 @@ Den Punkt „Dashboard öffnen“ sehen nur Admins. Er geht nur an einem Admin-P
 | **Alarm-Profile** | Wer kann welchen Alarm auslösen, mit welchem Tastenkürzel, und wer bekommt ihn? |
 | **Gruppen** | PCs zu Gruppen zusammenfassen, zum Beispiel „Erdgeschoss“. |
 | **Geräte / Updates** | Alle PCs mit Raum und Version, Lizenz, Updates, Verifizieren, Deaktivieren, Löschen. |
-| **Änderungen** | Liste aller Änderungen: wer, wann, was. |
+| **Änderungen** | Änderungen nachsehen: was, wann, an welchem Admin-PC. |
 
-Über den Reitern stehen zwei Dinge, die immer da sind: der Knopf **„User-Installer exportieren“** (siehe „Einen neuen PC hinzufügen“) und bei Problemen mit der Lizenz ein farbiger Hinweis mit dem Knopf **„Lizenz einspielen“**.
+Über den Reitern steht immer der Knopf **„User-Installer exportieren“** (siehe „Einen neuen PC hinzufügen“). Fehlt die Lizenz, ist sie ungültig, abgelaufen oder läuft sie bald ab, steht darüber ein farbiger Hinweis mit dem Knopf **„Lizenz einspielen“**. Der rote Hinweis mit den PCs, die wegen der Lizenz gesperrt sind („Lizenzkontingent überschritten“ oder „Keine gültige Lizenz“), hat diesen Knopf nicht, sondern je PC nur **„Gelesen“**.
 
 ## Gruppen einrichten und verwenden
 
@@ -70,16 +70,16 @@ Eine **Gruppe** ist eine Sammlung von PCs. Sie sparen sich damit Arbeit: Statt j
 
 **Die Gruppe „Alle“:** Sie ist immer da. Sie enthält automatisch alle bekannten PCs. Sie lässt sich nicht umbenennen, ändern oder löschen.
 
-**Wenn ein anderer Admin dieselbe Gruppe bearbeitet:** Dann steht dort „Wird gerade von … bearbeitet – nur Ansicht.“ Warten Sie kurz. Es kann immer nur eine Person dieselbe Gruppe oder dasselbe Alarm-Profil bearbeiten. Nach 10 Minuten ohne Eingabe gibt HälpMi die Sperre von selbst frei.
+**Wenn ein anderer Admin dieselbe Gruppe bearbeitet:** Dann steht dort „Wird gerade von … bearbeitet – nur Ansicht.“ Warten Sie kurz. HälpMi verhindert, dass zwei Admin-PCs, die sich erreichen, dieselbe Gruppe oder dasselbe Alarm-Profil gleichzeitig zum Bearbeiten öffnen. Ihre Anzeige ändert sich nicht von allein, wenn der andere fertig ist: Wählen Sie dann erst eine andere Gruppe (oder ein anderes Profil) und wieder diese, oder öffnen Sie das Dashboard neu. Die Sperre verfällt nach 10 Minuten ohne gespeicherte Änderung, auch wenn das Fenster noch offen ist, und HälpMi zeigt das nicht an. Wählen Sie deshalb auch nach einer längeren Pause zuerst neu aus, bevor Sie etwas ändern.
 
 ## Räume
 
 Ein **Raum** ist eine Eigenschaft eines PCs: ein Name (zum Beispiel „Empfang“) und eine Raumnummer (zum Beispiel „214“). Bei einem Alarm erscheinen Raum und Raumnummer in großer Schrift auf den Bildschirmen der Empfänger.
 
-**Raum einem PC zuordnen:** Das geschieht **am PC selbst**, nicht im Dashboard.
+**Raum einem PC zuordnen:** Das geschieht **am PC selbst**, nicht im Dashboard. Bei der Installation werden Raumbezeichnung und Raumnummer als Pflichtfelder abgefragt. So ändern Sie sie später:
 
 1. Am PC: rechte Maustaste auf das HälpMi-Symbol, dann **„HälpMi konfigurieren“**.
-2. Unter **„Allgemein – dieser Arbeitsplatz“** tragen Sie bei **„Raum“** den Namen und die Raumnummer ein. Sie werden beim Verlassen des Feldes gespeichert.
+2. Unter **„Allgemein – dieser Arbeitsplatz“** tragen Sie bei **„Raum“** den Namen und die Raumnummer ein. HälpMi speichert erst, wenn **beide** Felder ausgefüllt sind, und zwar beim Verlassen eines Feldes.
 3. Beim ersten Bearbeiten erscheint der Hinweis „Bitte nur durch den Administrator bearbeiten lassen – eine falsche Raumzuordnung kann Alarme falsch weiterleiten.“ Bestätigen Sie ihn mit „Verstanden“.
 
 Im Dashboard sehen Sie den Raum jedes PCs im Reiter „Geräte / Updates“.
@@ -97,7 +97,7 @@ Ein **Alarm-Profil** ist ein Alarm mit eigenem Namen, Tastenkürzel und Text. Ih
 3. Füllen Sie die Felder aus. Jede Änderung wird beim Verlassen des Feldes gespeichert (das Tastenkürzel schon beim Drücken):
    - **Name:** Ihn sieht auch der Sender: in „Meine Alarme“ und im Fenster, das beim Auslösen erscheint. Im Alarmtext steht er nicht.
    - **Tastenkürzel:** Klicken Sie ins Feld und drücken Sie die Tasten. „Entf“ oder die Rücktaste löscht es wieder. Solange das Feld aktiv ist, löst auf diesem PC kein Tastenkürzel einen Alarm aus. Es gibt kein Standard-Tastenkürzel.
-   - **Schwellwert:** Wie viele Kollegen „Bin unterwegs“ melden müssen, bevor sich das rote Fenster bei den Empfängern schließen lässt. Das Fenster schließt sich sonst nach einer Minute von selbst. Setzen Sie die Zahl nicht höher als die Zahl der Empfänger.
+   - **Schwellwert:** Wie viele Kollegen „Bin unterwegs“ melden müssen, damit sich das rote Fenster bei den Empfängern schließen lässt. Es lässt sich auch schließen, sobald der Alarm beim Sender beendet ist. Von selbst schließt es sich eine Minute nach dem letzten Alarmsignal (der Alarm wird höchstens 5 Minuten lang wiederholt). Setzen Sie die Zahl nicht höher als die Zahl der Empfänger.
    - **Anzeigetext:** Der Text, den die Empfänger beim Alarm sehen.
 4. Legen Sie fest, **wer** den Alarm bekommt (nächster Abschnitt).
 
@@ -120,7 +120,7 @@ Die Zuordnung hat zwei Teile: oben der **Sender** (wer löst aus), darunter die 
 
 **Beispiel „nur eine Etage“:** Legen Sie vorher eine Gruppe für die Etage an und wählen Sie diese als Empfänger.
 
-**Wichtig:** Hat ein PC in einem Profil weder selbst noch über seinen Raum oder eine Gruppe Empfänger zugeordnet, ist er dort kein Sender: Das Tastenkürzel tut nichts, und es erscheint **keine Meldung**. Sind Empfänger gewählt, aber keiner davon kommt in Frage (zum Beispiel alle deaktiviert, gesperrt oder deinstalliert, eine leere Gruppe oder nur der Sender selbst), zeigt HälpMi beim Auslösen „Kein Empfänger eingestellt!“. Ausgeschaltete PCs lösen diese Meldung nicht aus. Beides findet der Selbsttest nicht. Prüfen Sie neue Profile deshalb mit einem Probealarm per Tastenkürzel.
+**Wichtig:** Hat ein PC in einem Profil weder selbst noch über seinen Raum oder eine Gruppe Empfänger zugeordnet, ist er dort kein Sender: Das Tastenkürzel tut nichts, und es erscheint **keine Meldung**. Sind Empfänger gewählt, aber keiner davon kommt in Frage (zum Beispiel alle deaktiviert, gesperrt, gelöscht oder deinstalliert, eine leere Gruppe oder nur der Sender selbst), zeigt HälpMi beim Auslösen „Kein Empfänger eingestellt!“. Ausgeschaltete PCs lösen diese Meldung nicht aus. Beides findet der Selbsttest nicht. Prüfen Sie neue Profile deshalb mit einem Probealarm per Tastenkürzel.
 
 ## Geräte und Updates
 
@@ -128,7 +128,7 @@ Im Reiter **„Geräte / Updates“** steht oben eine Zeile mit der Lizenz: Pake
 
 **Lizenz einspielen:**
 
-1. Klicken Sie auf **„Lizenz einspielen“**. Der Knopf steht in der Lizenzzeile und im farbigen Hinweis oben, wenn mit der Lizenz etwas nicht stimmt.
+1. Klicken Sie auf **„Lizenz einspielen“**. Der Knopf steht in der Lizenzzeile und im Hinweis oben zu einer fehlenden, ungültigen, abgelaufenen oder bald ablaufenden Lizenz.
 2. Fügen Sie den Lizenzschlüssel ein, zum Beispiel aus einer E-Mail kopiert.
 3. Klicken Sie auf **„Einspielen“**.
 
@@ -140,8 +140,8 @@ Die neue Lizenz gilt in der Regel sofort. Ist sie kleiner als die laufende, merk
 
 **Weitere Knöpfe in der Liste:**
 
-- **Ein/Aus-Schalter** (Spalte „Aktiv“): Deaktivierte PCs zählen nicht zur Lizenz und bekommen keine Alarme.
-- **X-Symbol („Gerät löschen“):** entfernt einen PC dauerhaft („Endgültig löschen“). **Ein Klick genügt: HälpMi fragt nicht nach, und Sie können das nicht zurücknehmen.** Der PC ist dann deaktiviert und braucht eine Neuinstallation. Beim eigenen PC ist der Knopf ausgegraut.
+- **Ein/Aus-Schalter** (Spalte „Aktiv“): Deaktivierte PCs zählen nicht zur Lizenz und bekommen keine Alarme. Schalten können Sie User-PCs und Ihren eigenen Admin-PC; einen anderen Admin-PC kann nur jemand an diesem PC selbst schalten.
+- **X-Symbol („Gerät löschen“):** entfernt einen PC dauerhaft („Endgültig löschen“). **Ein Klick genügt: HälpMi fragt nicht nach, und Sie können das nicht zurücknehmen.** Der PC ist dann deaktiviert. Eine Neuinstallation darüber reicht nicht: Soll er wieder mitmachen, deinstallieren Sie HälpMi an diesem PC, antworten auf die Frage, ob auch die gespeicherten Einstellungen und die Geräteliste entfernt werden sollen, mit **„Ja“** und installieren HälpMi neu. Beim eigenen PC ist der Knopf ausgegraut.
 - **Power-Symbol:** markiert einen PC als deinstalliert (oder hebt die Markierung auf); beim eigenen PC ist es ebenfalls ausgegraut. Nötig nur, wenn sich ein deinstallierter PC nicht selbst abgemeldet hat.
 - **Kleine Schilder** unter dem Namen: „NEU“, „ADMIN“, „LIZENZ ÜBERSCHRITTEN“, „DEINSTALLIERT“.
 
@@ -168,7 +168,7 @@ Oben im Dashboard steht dann ein roter Hinweis, dass die Lizenz abgelaufen ist. 
 Alles dazu steht im Reiter **„Geräte / Updates“**. Neue HälpMi-Fassungen lesen Sie im Kasten über der Liste mit **„Update-Dateien einlesen“** ein (die Dateien bekommen Sie von Ihrem Installationspartner). Danach gibt es zwei Knöpfe; die genauen Schritte stehen unter [Updates verteilen](admin-updates.md).
 
 - **„Aktualisieren“** (in der Spalte „Version“, nur in der Zeile Ihres eigenen PCs): aktualisiert zuerst nur Ihren Admin-PC. Das Einspielen dauert etwa eine halbe Minute; in dieser Zeit ist der PC nicht alarmbereit. Sagen Sie den Kollegen vorher Bescheid.
-- **„Alle aktualisieren“** (blau, im Kasten): gibt das Update für alle PCs frei, sobald Ihr eigener PC es erfolgreich hinter sich hat. Ist Ihr PC noch nicht aktuell, aktualisiert derselbe Knopf zuerst nur ihn; **drücken Sie ihn danach noch einmal.** Die anderen PCs holen sich das Update dann selbst und nacheinander.
+- **„Alle aktualisieren“** (blau, im Kasten): gibt das Update für alle PCs frei, sobald Ihr eigener PC es erfolgreich hinter sich hat. Ist Ihr PC noch nicht aktuell, aktualisiert derselbe Knopf zuerst nur ihn; **drücken Sie ihn danach noch einmal.** Die anderen PCs holen sich das Update dann selbst, nach und nach.
 
 Hinter der Version jedes PCs zeigt ein Symbol den Stand: **Sanduhr** (wartet), **drehende Pfeile** (Ihr PC wird gerade aktualisiert), **Warnzeichen** (hat nicht geklappt; anklicken zeigt die Lösung). Ein PC ohne Symbol braucht gerade nichts; ob ein neues Update auf Ihren Klick wartet, steht im Kasten über der Liste. Warum ein PC wartet, sehen Sie, wenn Sie mit der Maus auf das Symbol zeigen oder es mit der Tabulator-Taste erreichen. Ist ein PC noch nicht verifiziert, verifizieren Sie ihn; sonst bekommt er das Update erst zuletzt. Sind alle PCs aktuell, fehlen beide Knöpfe.
 
@@ -182,7 +182,7 @@ Updates gehen nur am Admin-PC im Windows-Konto, das als Zugang zum Dashboard fes
 2. Die Datei liegt danach im **Downloads-Ordner**. Eine Meldung zeigt es an.
 3. Starten Sie die Datei auf dem neuen PC. Windows fragt nach Administratorrechten und zeigt eventuell eine Warnung (siehe [Admin-Installer mit Passwort](admin-installer-passwort.md), Abschnitt „Windows-Warnung“).
 4. Der neue PC erscheint nach kurzer Zeit im Reiter „Geräte / Updates“. Er ist zuerst „noch nicht verifiziert“. Verifizieren Sie ihn wie oben beschrieben.
-5. Tragen Sie bei Bedarf den Raum am PC ein (siehe „Räume“), nehmen Sie ihn in eine Gruppe auf und legen Sie ihn bei den Alarm-Profilen als Sender oder Empfänger fest.
+5. Prüfen Sie den Raum, der bei der Installation eingegeben wurde (siehe „Räume“), nehmen Sie ihn in eine Gruppe auf und legen Sie ihn bei den Alarm-Profilen als Sender oder Empfänger fest.
 
 Geben Sie die Datei nur an Personen im Haus weiter. Wer sie hat, kann einen PC anmelden.
 
@@ -192,12 +192,12 @@ Reicht die Lizenz nicht für einen weiteren PC, meldet das Dashboard „Lizenzko
 
 ## Änderungen nachsehen
 
-Im Reiter **„Änderungen“** stehen vor allem zwei Arten von Einträgen, jeweils mit Person und Zeitpunkt:
+Im Reiter **„Änderungen“** stehen vor allem zwei Arten von Einträgen, jeweils mit Zeitpunkt und dem Namen des Admin-PCs:
 
-- **Änderungen an Gruppen und Alarm-Profilen:** nur die, die **an diesem Admin-PC** gemacht wurden. Was andere Admins an ihren PCs geändert haben, sehen Sie hier nicht. Nehmen Sie eine Änderung mit „Rückgängig“ zurück, verschwindet ihr Eintrag aus der Liste; das Rückgängig selbst wird nicht aufgeführt.
-- **Verifizieren, Sperren und endgültiges Löschen von PCs:** von allen Admin-PCs.
+- **Änderungen an Gruppen und Alarm-Profilen:** nur die, die **an diesem Admin-PC** gemacht wurden. Hier steht zusätzlich das Windows-Konto, unter dem die Änderung gemacht wurde. Was andere Admins an ihren PCs geändert haben, sehen Sie hier nicht. Nehmen Sie eine Änderung mit „Rückgängig“ zurück, verschwindet ihr Eintrag aus der Liste; das Rückgängig selbst wird nicht aufgeführt.
+- **Verifizieren, Sperren und endgültiges Löschen von PCs:** von allen Admin-PCs. Ein Windows-Konto oder ein Personenname steht hier nicht.
 
-Das Deaktivieren eines PCs und das Einspielen einer Lizenz stehen dort nicht. Die Liste enthält Klarnamen: Zeigen Sie sie nur Personen, die sie wirklich brauchen.
+Das Deaktivieren eines PCs und das Einspielen einer Lizenz stehen dort nicht. Die Liste enthält Windows-Kontonamen, die Klarnamen sein können: Zeigen Sie sie nur Personen, die sie wirklich brauchen.
 
 ## Wenn etwas nicht klappt
 
@@ -206,7 +206,7 @@ Das Deaktivieren eines PCs und das Einspielen einer Lizenz stehen dort nicht. Di
 | „Dashboard öffnen“ fehlt im Menü | Sie sind nicht an einem Admin-PC oder nicht im festgelegten Windows-Konto angemeldet. |
 | „Wird gerade von … bearbeitet – nur Ansicht.“ | Ein anderer Admin bearbeitet dieses Profil oder diese Gruppe. Warten Sie kurz. |
 | Ein Tastenkürzel tut nichts, ohne Meldung | Prüfen Sie, ob dem PC (selbst, über seinen Raum oder eine Gruppe) in diesem Alarm-Profil als Sender Empfänger zugeordnet sind und ob das Kürzel eingetragen ist. Siehe „Sender und Empfänger ändern“. |
-| Ein Kollege meldet „Kein Empfänger eingestellt!“ | Empfänger sind gewählt, aber alle sind deaktiviert, gesperrt oder deinstalliert, die Gruppe ist leer oder enthält nur den Sender. Siehe „Sender und Empfänger ändern“. |
+| Ein Kollege meldet „Kein Empfänger eingestellt!“ | Empfänger sind gewählt, aber alle sind deaktiviert, gesperrt, gelöscht oder deinstalliert, die Gruppe ist leer oder enthält nur den Sender. Siehe „Sender und Empfänger ändern“. |
 | Ein PC steht als „noch nicht verifiziert“ | Der Alarm geht trotzdem. Verifizieren Sie ihn, wenn Sie ihn geprüft haben. |
 | Roter Hinweis „Lizenz … abgelaufen“, „Gruppen“ und „Alarm-Profile“ sind ausgegraut | Alarme gehen weiter. Neue Lizenz einspielen, siehe „Wenn die Lizenz abläuft“. |
 | Ein PC zeigt „Keine gültige Lizenz“ oder „Lizenz ausgeschöpft“ | Siehe „Lizenz einspielen“. |
@@ -216,7 +216,7 @@ Das Deaktivieren eines PCs und das Einspielen einer Lizenz stehen dort nicht. Di
 
 Das Wort „Kreis“ steht noch in älteren Unterlagen. Im Dashboard gibt es dafür **keinen Reiter und keinen Knopf**. Heute gilt:
 
-- **Ihr Haus, Ihre Installation.** Jede Installation von HälpMi trägt eine feste Kundennummer. Sie wird beim Erstellen der Installer eingebaut und lässt sich nicht ändern. In „Über HälpMi“ im Menü des HälpMi-Symbols steht sie. PCs mit einer anderen Kundennummer reagieren nie auf Ihre Alarme. Zwei Installationen im selben Netz stören sich also nicht. Das lässt sich im Dashboard weder einrichten noch ändern. Eine neue, getrennte Installation bekommen Sie von Ihrem Installationspartner (er erstellt dafür neue Installer).
+- **Ihr Haus, Ihre Installation.** Beim Erstellen der Installer wird eine feste interne Kennung eingebaut. Ihre PCs verarbeiten nur Nachrichten von PCs mit derselben Kennung. Zwei Installationen mit verschiedenen Kennungen im selben Netz stören sich also nicht. Die Kennung selbst sehen Sie nicht. In „Über HälpMi“ im Menü des HälpMi-Symbols steht Ihre **Kundennummer**; unter ihr führt Ihr Installationspartner Sie. Die Kennung lässt sich im Dashboard weder einrichten noch ändern. Wenn Sie eine zweite, getrennte Installation brauchen, sagen Sie das Ihrem Installationspartner ausdrücklich: Er muss dafür Installer mit einer neuen Kennung erstellen.
 - **Gruppen.** Das ist die einzige Ordnung, die Sie im Dashboard selbst anlegen: zum Beispiel eine Etage oder eine Abteilung. Wie das geht, steht oben unter „Gruppen einrichten und verwenden“.
 
 Wenn Sie also „einen neuen Kreis“ meinen, brauchen Sie meistens eine **neue Gruppe**.
