@@ -105,7 +105,7 @@ Mit dem **Minus-Symbol** löschen Sie das ausgewählte Profil. HälpMi fragt vor
 
 ### Rückgängig
 
-„Rückgängig“ nimmt die letzte Änderung an der ausgewählten Gruppe oder dem ausgewählten Profil zurück. Alle anderen Gruppen und Profile bleiben, wie sie sind. Noch einmal klicken geht einen Schritt weiter zurück. Die ausgewählte Gruppe bzw. das Profil wird dabei als Ganzes auf den früheren Stand gesetzt, auch wenn inzwischen ein anderer Admin daran gearbeitet hat. „Rückgängig“ kennt nur Änderungen, die an diesem Admin-PC gemacht wurden.
+„Rückgängig“ nimmt die letzte Änderung an der ausgewählten Gruppe oder dem ausgewählten Profil zurück. Alle anderen Gruppen und Profile bleiben, wie sie sind. Noch einmal klicken geht einen Schritt weiter zurück. Ist dabei der Schritt erreicht, mit dem die Gruppe oder das Profil angelegt wurde, wird sie bzw. es ohne Rückfrage entfernt und lässt sich nicht zurückholen. Die ausgewählte Gruppe bzw. das Profil wird dabei als Ganzes auf den früheren Stand gesetzt, auch wenn inzwischen ein anderer Admin daran gearbeitet hat. „Rückgängig“ kennt nur Änderungen, die an diesem Admin-PC gemacht wurden.
 
 ### Sender und Empfänger ändern
 
