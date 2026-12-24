@@ -18,8 +18,8 @@
             <Border x:Name="FehlerRahmen" Visibility="Collapsed" BorderBrush="{StaticResource DangerBrush}" BorderThickness="2" CornerRadius="8"
                     Padding="10,8" Margin="0,0,0,12" Background="{StaticResource CardBackgroundBrush}">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="✖" Foreground="{StaticResource DangerBrush}" FontWeight="Bold" Margin="0,0,8,0" AutomationProperties.Name="Fehler" />
-                    <TextBlock x:Name="FehlerText" TextWrapping="Wrap" MaxWidth="440" />
+                    <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.CircleAlert}" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Top" Foreground="{StaticResource DangerBrush}" Focusable="False" />
+                    <TextBlock x:Name="FehlerText" AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}, StringFormat=Fehler: {0}}" TextWrapping="Wrap" MaxWidth="440" />
                 </StackPanel>
             </Border>
 

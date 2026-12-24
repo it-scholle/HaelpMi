@@ -65,6 +65,9 @@ public sealed class UpdateCoordinatorDeps
     /// <summary>Meldet ein neues Ergebnis des Dienstes (Erfolg, Version, eindeutiger Schlüssel); kann bei erneutem Versuch zu derselben Meldung mehrfach kommen.</summary>
     public Action<bool, string, string>? ResultAvailable { get; init; }
 
+    /// <summary>Ob noch ein Update-Ergebnis aussteht: Der Start wurde gemeldet, das Ende noch nicht.</summary>
+    public Func<bool>? ResultExpected { get; init; }
+
     /// <summary>Stößt einen einmaligen späteren Versuch an. Nie ein fester Takt: Es läuft nur, solange ein Update aussteht.</summary>
     public required Action<TimeSpan> ScheduleRecheck { get; init; }
 
@@ -503,30 +506,32 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
     /// </summary>
     public async Task PublishPendingResultAsync(CancellationToken ct)
     {
+        _resultRecheckDue = false;
         if (await d.Service.GetStatusAsync(ct) is not { LastResult: { } result } status)
         {
+            AwaitResult();
             return;
         }
 
         // Bei einem zweistufigen Update (Brückenversion, dann Nachfolger) startet der neue Agent, bevor der Dienst das Ergebnis der letzten
         // Stufe geschrieben hat; ohne weiteren Anlass bliebe die Meldung aus und die übrigen PCs warteten in der Welle auf diesen PC.
-        _resultRecheckDue = false;
+        var key = $"{result.Version}|{result.Time:O}";
+        var alreadyReported = ReadReportedKey() == key;
         if (status.InstalledVersion is { } installed && UpdateApproval.IsVersion(installed)
             && VersionComparer.Instance.Compare(result.Version, installed) < 0)
         {
-            if (_resultRechecks++ < MaxResultRechecks)
-            {
-                _resultRecheckDue = true;
-                d.ScheduleRecheck(ResultRecheckAfter);
-            }
+            ScheduleResultRecheck();
+        }
+        else if (alreadyReported)
+        {
+            AwaitResult();
         }
         else
         {
             _resultRechecks = 0;
         }
 
-        var key = $"{result.Version}|{result.Time:O}";
-        if (ReadReportedKey() == key)
+        if (alreadyReported)
         {
             BetriebsLog.Info("Update", $"Kein neues Ergebnis zu melden (letztes Ergebnis des Dienstes: Version {result.Version}, installiert: {status.InstalledVersion}).");
             return;
@@ -554,6 +559,25 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         if (reachedAdmin || d.AdminPeers().Count == 0 && delivered)
         {
             File.WriteAllText(d.StateFile, JsonSerializer.Serialize(new { lastReported = key }));
+        }
+    }
+
+    // Der Helfer schreibt das Ergebnis erst nach dem Selbsttest, der neue Agent fragt aber schon beim Start. Ohne diesen zweiten
+    // Blick fehlt die Meldung „Aktualisiert“ bis zum nächsten Anlass.
+    private void AwaitResult()
+    {
+        if (d.ResultExpected?.Invoke() == true)
+        {
+            ScheduleResultRecheck();
+        }
+    }
+
+    private void ScheduleResultRecheck()
+    {
+        if (_resultRechecks++ < MaxResultRechecks)
+        {
+            _resultRecheckDue = true;
+            d.ScheduleRecheck(ResultRecheckAfter);
         }
     }
 

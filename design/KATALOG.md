@@ -46,7 +46,7 @@ Icons sind Dekoration. Ein Button, der nur ein Icon zeigt, braucht `AutomationPr
 | `icons/lucide/x.svg` | `Icon.X` | schließen, entfernen | Schließen-Buttons aller Toasts und des Sender-Banners, „Gerät löschen“ | Zeichen ✕, gedrehte Rechtecke, eigener Pfad | „Schließen“ bzw. „Gerät löschen“ |
 | `icons/lucide/check.svg` | `Icon.Check` | erfolgreich erledigt; PC ist aktuell (Standard für „aktuell“) | Download-Toast, Build-Erfolgs-Toast, Reiter Updates (Spalte „Zustand“) | Zeichen ✓ | – (dekorativ, Titeltext daneben); „aktuell“ (Text daneben) |
 | `icons/lucide/chevron-down.svg` | `Icon.ChevronDown` | Auswahlliste aufklappen | ComboBox-Template | gefülltes Dreieck | – (Teil der ComboBox) |
-| `icons/lucide/triangle-alert.svg` | `Icon.TriangleAlert` | Alarm/Warnung | Kopf des Alarm-Popups | Zeichen ⚠ | – (dekorativ, „HälpMi - Alarm“ daneben) |
+| `icons/lucide/triangle-alert.svg` | `Icon.TriangleAlert` | Alarm/Warnung | Kopf des Alarm-Popups, Kopf „Gerät hat sich verändert“ | Zeichen ⚠ | – (dekorativ, „HälpMi - Alarm“ daneben) |
 | `icons/lucide/volume-2.svg` | `Icon.Volume2` | Ton wird abgespielt | Alarm-Popup, Hinweis zum Signalton | Emoji 🔊 | – (dekorativ, Text daneben) |
 | `icons/lucide/plus.svg` | `Icon.Plus` | neu anlegen | „Neues Alarm-Profil“ | zwei Rechtecke | „Neues Alarm-Profil“ |
 | `icons/lucide/minus.svg` | `Icon.Minus` | löschen (mit Rückgängig) | „Alarm-Profil löschen“ | Rechteck | „Alarm-Profil löschen“ |
@@ -60,7 +60,7 @@ Icons sind Dekoration. Ein Button, der nur ein Icon zeigt, braucht `AutomationPr
 | `icons/lucide/hourglass.svg` | `Icon.Hourglass` | PC ist an der Reihe, noch nicht dran | Reiter Updates, Spalte „Zustand“ | Zeichen ⏳ | „ausstehend“ (Text daneben) |
 | `icons/lucide/play.svg` | `Icon.Play` | Update läuft auf dem PC | Reiter Updates, Spalte „Zustand“ | Zeichen ▶ | „wird installiert“ (Text daneben) |
 | `icons/lucide/bell.svg` | `Icon.Bell` | Alarm läuft, Update später | Reiter Updates, Spalte „Zustand“ | Emoji 🔔 | „Alarm läuft“ (Text daneben) |
-| `icons/lucide/circle-alert.svg` | `Icon.CircleAlert` | Fehler; Gerät noch nicht verifiziert | Reiter Updates (Spalte „Zustand“, Meldungszeile), Geräteliste Spalte „Verifiziert“ | Zeichen ! | „Fehler“ (Text daneben) |
+| `icons/lucide/circle-alert.svg` | `Icon.CircleAlert` | Fehler; Gerät noch nicht verifiziert | Reiter Updates (Spalte „Zustand“, Meldungszeile), Geräteliste Spalte „Verifiziert“, Fehlerrahmen der Verifizier-Dialoge | Zeichen ! | „Fehler“ (Text daneben) |
 | `icons/lucide/circle-dashed.svg` | `Icon.CircleDashed` | Bericht des PCs steht noch aus | Reiter Updates, Spalte „Zustand“ | Zeichen ◔ | „wird geprüft“ (Text daneben) |
 | `icons/lucide/square.svg` | `Icon.Square` | Verteilung angehalten | Reiter Updates, Spalte „Zustand“ und Banner | Zeichen ■ | „angehalten“ (Text daneben) |
 | `icons/lucide/circle.svg` | `Icon.Circle` | PC noch nicht verifiziert | Reiter Updates, Spalte „Zustand“ | Zeichen ◌ | „nicht verifiziert“ (Text daneben) |

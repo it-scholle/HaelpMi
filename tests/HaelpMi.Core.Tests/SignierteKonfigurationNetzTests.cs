@@ -699,6 +699,40 @@ public sealed class SignierteKonfigurationNetzTests : IDisposable
     }
 
     [Fact]
+    public async Task Rueckgaengig_NimmtNurDieGewaehlteGruppeZurueck_UndBleibtImVerlauf()
+    {
+        var ich = _admin.Id;
+        new SettingsStore().Save(new OwnSettings { DeviceId = ich, CustomerGroupId = _kundengruppe });
+        await using var dienst = new ConfigSyncService(() => Identitaet(_kundengruppe, ich), () => []);
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        Task Aendere(Guid id, Action<SharedConfig> was) => dienst.PublishAsync(c =>
+        {
+            was(c);
+            return c;
+        }, EditScopeKind.Group, id, "Gruppe", null, null);
+        string Name(Guid id) => _vertrauen.LadeGespeicherte()!.Wert!.Konfiguration.DeviceGroups.Single(g => g.Id == id).Name;
+
+        await Aendere(a, c => c.DeviceGroups.Add(new DeviceGroup { Id = a, Name = "A1" }));
+        await Aendere(a, c => c.DeviceGroups.Single(g => g.Id == a).Name = "A2");
+        await Aendere(b, c => c.DeviceGroups.Add(new DeviceGroup { Id = b, Name = "B1" }));
+
+        Assert.True(await dienst.UndoLastChangeAsync(EditScopeKind.Group, a));
+
+        Assert.Equal("A1", Name(a));
+        Assert.Equal("B1", Name(b));
+        var verlauf = new ConfigHistoryStore().Load();
+        Assert.Equal(4, verlauf.Count);
+        Assert.Single(verlauf, e => e.FieldPath == "Undo: Gruppe" && e.RevertsEntryId is not null);
+
+        // Der nächste Schritt geht weiter zurück, statt das Rückgängig wieder umzudrehen: Die Gruppe war davor noch nicht da.
+        Assert.True(await dienst.UndoLastChangeAsync(EditScopeKind.Group, a));
+        Assert.DoesNotContain(_vertrauen.LadeGespeicherte()!.Wert!.Konfiguration.DeviceGroups, g => g.Id == a);
+        Assert.Equal("B1", Name(b));
+        Assert.False(await dienst.UndoLastChangeAsync(EditScopeKind.Group, a));
+    }
+
+    [Fact]
     public void VeraendertesProtokoll_ImUmschlag_WirdAbgelehnt_AuchMitBeiBehaltenerLaenge()
     {
         var umschlag = AdminKonfiguration(5, c => GeraeteZulassung.Anwenden(c, Zulassung(DeviceApprovalAction.Approve, _geraetB), T0));
