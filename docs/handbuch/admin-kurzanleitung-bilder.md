@@ -190,8 +190,6 @@ Die Update-Dateien bekommen Sie von Ihrem Installationspartner.
 
 ### 7.2 Update verteilen
 
-![Der eigene PC wird aktualisiert](bilder/admin/pdf/05d-eigener-pc.png)
-
 Zuerst wird Ihr Admin-PC aktualisiert; er ist dabei etwa eine halbe Minute nicht alarmbereit. Sagen Sie den Kollegen vorher Bescheid.
 
 1. Klicken Sie auf **„Alle aktualisieren“**.

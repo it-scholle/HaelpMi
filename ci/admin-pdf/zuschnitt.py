@@ -24,7 +24,6 @@ BILDER: dict[str, tuple[str, tuple[int, int, int, int], list]] = {
     "04-liste": ("04-geraete-updates-normal", (8, 366, 1432, 732), []),
     "05a-verteilung": ("05a-verteilung-laeuft", (8, 268, 1432, 728), []),
     "05c-fehler": ("05c-verteilung-fehler-loesung", (438, 295, 1001, 646), []),
-    "05d-eigener-pc": ("05d-eigener-pc-wird-aktualisiert", (8, 268, 1432, 728), []),
     "06-aenderungen": ("06-aenderungen", (24, 130, 880, 500), []),
     "07b-einlesen": ("07b-update-einlesen-geprueft", (231, 60, 1209, 388), []),
     "08b-verifizieren": ("08b-verifizieren-beim-admin", (376, 60, 1064, 603), []),
@@ -45,7 +44,6 @@ STREIFEN: dict[str, tuple[list[tuple[int, int]], list[tuple[int, int]]]] = {
     "03b-gruppe": ([(610, 1390)], []),
     "04-liste": ([(248, 840)], []),
     "05a-verteilung": ([(248, 840)], []),
-    "05d-eigener-pc": ([(248, 840)], []),
     "10a-ablauf": ([(440, 1270)], []),
     "10c-plaetze": ([(248, 840)], []),
 }

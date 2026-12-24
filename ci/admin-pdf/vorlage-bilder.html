@@ -15,7 +15,8 @@
 body { margin: 0; font: 11.5pt/1.38 "Segoe UI", sans-serif; color: {{TEXT}}; }
 h1, h2, h3 { line-height: 1.25; break-after: avoid; }
 h1 { font-size: 20pt; margin: 0 0 3mm; padding-bottom: 2mm; border-bottom: 2.5pt solid {{AKZENT}}; }
-h2 { font-size: 14pt; margin: 0 0 2mm; padding-left: 3mm; border-left: 3.5pt solid {{AKZENT}}; break-inside: avoid; }
+h2 { font-size: 14pt; margin: 0 0 2mm; break-inside: avoid; }
+h2::before { content: ""; display: inline-block; width: 3.5pt; height: 1em; margin-right: 2.5mm; vertical-align: -0.15em; background: {{AKZENT}}; }
 h3 { font-size: 12pt; margin: 0 0 2mm; }
 section { break-inside: avoid; margin-bottom: 7mm; }
 section::after { content: ""; display: block; clear: both; }
@@ -38,7 +39,6 @@ img[src$="/10a-ablauf.png"] { width: 130mm; }
 img[src$="/08b-verifizieren.png"] { width: 115mm; }
 img[src$="/06-aenderungen.png"] { width: 165mm; }
 img[src$="/07b-einlesen.png"] { width: 140mm; }
-img[src$="/05d-eigener-pc.png"] { width: 172mm; }
 img[src$="/05a-verteilung.png"] { width: 172mm; }
 img[src$="/05c-fehler.png"] { width: 112mm; }
 img[src$="/09b-alarm.png"] { width: 112mm; }
