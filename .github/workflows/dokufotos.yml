@@ -1,0 +1,32 @@
+# Nur auf docs/screenshots-admin: Bilder für die Admin-Kurzanleitung mit erfundenen Daten. Keine Test-VMs.
+name: Dokufotos
+on:
+  push:
+    branches: [docs/screenshots-admin]
+    paths: ['tests/HaelpMi.Dokufotos/**', '.github/workflows/dokufotos.yml']
+permissions:
+  contents: read
+jobs:
+  fotos:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build tests/HaelpMi.Dokufotos -c Release -p:Platform=x64
+      - name: Fotos aufnehmen
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          $exe = Get-ChildItem tests/HaelpMi.Dokufotos/bin -Recurse -Filter HaelpMi.Dokufotos.exe | Select-Object -First 1
+          $p = Start-Process $exe.FullName -ArgumentList "$PWD/fotos" -PassThru -NoNewWindow
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); throw 'Zeitüberschreitung' }
+          exit $p.ExitCode
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dokufotos
+          path: fotos/

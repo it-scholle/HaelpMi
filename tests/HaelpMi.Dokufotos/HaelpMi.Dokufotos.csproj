@@ -1,0 +1,20 @@
+<!-- Nur auf docs/screenshots-admin: öffnet die echten HälpMi-Fenster mit erfundenen Daten und fotografiert sie für die Admin-Kurzanleitung. Nicht Teil der Solution. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Platforms>x64</Platforms>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\HaelpMi.UI\HaelpMi.UI.csproj" />
+    <ProjectReference Include="..\..\src\HaelpMi.Core\HaelpMi.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+</Project>
