@@ -74,7 +74,7 @@ Geben Sie die Datei nur an Personen im Haus weiter: Wer sie hat, kann einen PC a
 
 ### 3.3 Weiterer Admin-PC
 
-**Weiterer oder neuer Admin-PC:** denselben Admin-Installer mit Passwort dort ausführen; er übernimmt Einstellungen und Update-Stand von den anderen Admin-PCs. Zwei Admin-PCs sind deshalb sinnvoll. **Anderes Konto:** Admin-Installer erneut ausführen und das Konto ändern. **Passwort verloren:** Ihr Installationspartner erstellt einen neuen Admin-Installer.
+Auch ein neuer Admin-PC entsteht so: denselben Admin-Installer mit Passwort dort ausführen; er übernimmt Einstellungen und Update-Stand von den anderen Admin-PCs. Zwei Admin-PCs sind deshalb sinnvoll. **Anderes Konto:** Admin-Installer erneut ausführen und das Konto ändern. **Passwort verloren:** Ihr Installationspartner erstellt einen neuen Admin-Installer.
 
 ## 4 Alarm-Profile
 
@@ -157,8 +157,8 @@ Ab 30 Tagen vorher erscheint ein orangefarbener Hinweis. Nach dem Ablauf laufen 
 Unter **„Geräte / Updates“** zeigt eine Zeile Paket, freie Plätze und Ablaufdatum der Lizenz.
 
 - **Keine oder unpassende Lizenz:** User-PCs senden und empfangen keine Alarme.
-- **Abgelaufene Lizenz:** Alarme laufen weiter (6.3).
-- **Kein freier Platz:** nur der PC ohne Platz alarmiert nicht (6.2).
+- **Abgelaufene Lizenz:** Alarme laufen weiter.
+- **Kein freier Platz:** nur der PC ohne Platz alarmiert nicht.
 
 ### 6.4 PCs verifizieren
 
