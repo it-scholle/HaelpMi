@@ -70,7 +70,7 @@ Eine **Gruppe** ist eine Sammlung von PCs. Sie sparen sich damit Arbeit: Statt j
 
 **Die Gruppe „Alle“:** Sie ist immer da. Sie enthält automatisch alle bekannten PCs. Sie lässt sich nicht umbenennen, ändern oder löschen.
 
-**Wenn ein anderer Admin dieselbe Gruppe bearbeitet:** Dann steht dort „Wird gerade von … bearbeitet – nur Ansicht.“ Warten Sie kurz. Zwei Admin-PCs, die sich gegenseitig erreichen, können dieselbe Gruppe oder dasselbe Alarm-Profil nicht gleichzeitig bearbeiten. Nach 10 Minuten ohne Eingabe gibt HälpMi die Sperre von selbst frei. Die Anzeige bei Ihnen ändert sich dabei nicht von allein: Wählen Sie danach erst eine andere Gruppe (oder ein anderes Profil) und dann wieder diese, oder schließen Sie das Dashboard und öffnen Sie es neu.
+**Wenn ein anderer Admin dieselbe Gruppe bearbeitet:** Dann steht dort „Wird gerade von … bearbeitet – nur Ansicht.“ Warten Sie kurz. HälpMi verhindert, dass zwei Admin-PCs, die sich erreichen, dieselbe Gruppe oder dasselbe Alarm-Profil gleichzeitig zum Bearbeiten öffnen. Ihre Anzeige ändert sich nicht von allein, wenn der andere fertig ist: Wählen Sie dann erst eine andere Gruppe (oder ein anderes Profil) und wieder diese, oder öffnen Sie das Dashboard neu. Die Sperre verfällt nach 10 Minuten ohne gespeicherte Änderung, auch wenn das Fenster noch offen ist, und HälpMi zeigt das nicht an. Wählen Sie deshalb auch nach einer längeren Pause zuerst neu aus, bevor Sie etwas ändern.
 
 ## Räume
 
