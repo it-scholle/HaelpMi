@@ -25,7 +25,7 @@ internal static class Foto
     private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out Rect rect, int size);
 
     [DllImport("user32.dll")]
-    private static extern bool SetCursorPos(int x, int y);
+    internal static extern bool SetCursorPos(int x, int y);
 
     [DllImport("user32.dll")]
     private static extern void mouse_event(uint flags, int dx, int dy, uint data, IntPtr extra);

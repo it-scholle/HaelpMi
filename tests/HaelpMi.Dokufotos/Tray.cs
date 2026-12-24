@@ -9,6 +9,7 @@ using System.Windows.Automation;
 using HaelpMi.Core.Licensing;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Storage;
+using Microsoft.Win32;
 using Org.BouncyCastle.Crypto.Generators;
 using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.Crypto.Signers;
@@ -62,21 +63,27 @@ internal static class Tray
         try
         {
             await Foto.Warte(12000);
+            // nur Sichtbarkeit: eigenes Symbol in die Taskleiste, fremde in den Überlauf
+            using (var symbole = Registry.CurrentUser.OpenSubKey(@"Control Panel\NotifyIconSettings"))
+            {
+                foreach (var name in symbole?.GetSubKeyNames() ?? [])
+                {
+                    using var eintrag = Registry.CurrentUser.OpenSubKey($@"Control Panel\NotifyIconSettings\{name}", writable: true)!;
+                    var eigenes = eintrag.GetValue("ExecutablePath") is string exe && exe.Contains("HaelpMi.Agent", StringComparison.OrdinalIgnoreCase);
+                    eintrag.SetValue("IsPromoted", eigenes ? 1 : 0, RegistryValueKind.DWord);
+                }
+            }
+
+            await Foto.Warte(5000);
             var symbol = await FindeAsync();
             var r = symbol.Current.BoundingRectangle;
-            Foto.KlickBei((int)(r.Left + r.Width / 2), (int)(r.Top + r.Height / 2), rechts: true);
+            var (x, y) = ((int)(r.Left + r.Width / 2), (int)(r.Top + r.Height / 2));
+            Foto.SetCursorPos(x, y);
             await Foto.Warte(2000);
-            var schirm = System.Windows.Forms.Screen.PrimaryScreen!.Bounds;
-            using var ausschnitt = new Bitmap(720, 400, PixelFormat.Format24bppRgb);
-            using (var g = Graphics.FromImage(ausschnitt))
-                g.CopyFromScreen(schirm.Width - 720, schirm.Height - 400, 0, 0, ausschnitt.Size);
-            using var gross = new Bitmap(1440, 800, PixelFormat.Format24bppRgb);
-            using (var g = Graphics.FromImage(gross))
-            {
-                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                g.DrawImage(ausschnitt, 0, 0, 1440, 800);
-            }
-            gross.Save(Path.Combine(Foto.Ordner, "09c-tray-symbol-menue.png"), ImageFormat.Png);
+            Ecke("09c-tray-symbol", 240);
+            Foto.KlickBei(x, y, rechts: true);
+            await Foto.Warte(2000);
+            Ecke("09d-tray-menue", 400);
             System.Windows.Forms.SendKeys.SendWait("{ESC}");
         }
         finally
@@ -85,6 +92,22 @@ internal static class Tray
             foreach (var log in Directory.GetFiles(programmdaten, "*.log"))
                 File.Copy(log, Path.Combine(Foto.Ordner, "agent-" + Path.GetFileName(log)), overwrite: true);
         }
+    }
+
+    private static void Ecke(string name, int hoehe)
+    {
+        var schirm = System.Windows.Forms.Screen.PrimaryScreen!.Bounds;
+        using var ausschnitt = new Bitmap(720, hoehe, PixelFormat.Format24bppRgb);
+        using (var g = Graphics.FromImage(ausschnitt))
+            g.CopyFromScreen(schirm.Width - 720, schirm.Height - hoehe, 0, 0, ausschnitt.Size);
+        using var gross = new Bitmap(1440, hoehe * 2, PixelFormat.Format24bppRgb);
+        using (var g = Graphics.FromImage(gross))
+        {
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.DrawImage(ausschnitt, 0, 0, gross.Width, gross.Height);
+        }
+
+        gross.Save(Path.Combine(Foto.Ordner, name + ".png"), ImageFormat.Png);
     }
 
     private static void Schreibe<T>(string pfad, T wert) where T : class => JsonFileStore.Save(pfad, wert);

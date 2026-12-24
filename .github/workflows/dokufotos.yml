@@ -17,6 +17,13 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet build tests/HaelpMi.Dokufotos -c Release -p:Platform=x64
       - run: dotnet build src/HaelpMi.Agent -c Release -p:Platform=x64 -o agent
+      - name: Deutsche Datums- und Uhrzeitanzeige
+        shell: pwsh
+        run: |
+          Set-Culture de-DE
+          Add-Type -Namespace W -Name U -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode)] public static extern System.IntPtr SendMessageTimeout(System.IntPtr h, uint m, System.IntPtr w, string l, uint f, uint t, out System.IntPtr r);'
+          $r = [IntPtr]::Zero
+          [void][W.U]::SendMessageTimeout([IntPtr]0xffff, 0x1a, [IntPtr]::Zero, "intl", 2, 5000, [ref]$r)
       - name: Fotos aufnehmen
         timeout-minutes: 12
         shell: pwsh
