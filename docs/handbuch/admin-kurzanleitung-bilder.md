@@ -39,8 +39,6 @@ Legen Sie bereit: Admin-Installer, sein Passwort, den Lizenzschlüssel und Admin
 
 Wer Datei und Passwort hat, kann einen PC zum Admin-PC machen. Bewahren Sie beides getrennt auf.
 
-**Weiterer oder neuer Admin-PC:** denselben Admin-Installer mit Passwort dort ausführen; er übernimmt Einstellungen und Update-Stand von den anderen Admin-PCs. Zwei Admin-PCs sind deshalb sinnvoll. **Anderes Konto:** Admin-Installer erneut ausführen und das Konto ändern. **Passwort verloren:** Ihr Installationspartner erstellt einen neuen Admin-Installer.
-
 ### 2.2 Dashboard öffnen und Lizenz einspielen
 
 ![Menü des HälpMi-Symbols](bilder/admin/pdf/09d-menue.png)
@@ -50,11 +48,7 @@ Wer Datei und Passwort hat, kann einen PC zum Admin-PC machen. Bewahren Sie beid
 3. Öffnen Sie **„Geräte / Updates“** und klicken Sie auf **„Lizenz einspielen“**.
 4. Fügen Sie den Lizenzschlüssel ein (zum Beispiel aus der E-Mail kopiert) und klicken Sie auf **„Einspielen“**.
 
-Unter **„Geräte / Updates“** zeigt eine Zeile Paket, freie Plätze und Ablaufdatum der Lizenz.
-
-- **Keine oder unpassende Lizenz:** User-PCs senden und empfangen keine Alarme.
-- **Abgelaufene Lizenz:** Alarme laufen weiter (6.3).
-- **Kein freier Platz:** nur der PC ohne Platz alarmiert nicht (6.2).
+Ohne gültige Lizenz senden und empfangen User-PCs keine Alarme (6.2).
 
 ## 3 Dashboard und neue PCs
 
@@ -77,6 +71,10 @@ Geben Sie die Datei nur an Personen im Haus weiter: Wer sie hat, kann einen PC a
 2. Ist er mit dem **Netzwerk des Hauses** verbunden? Die PCs finden sich nur im selben Netzabschnitt (Subnetz bzw. VLAN). Fragen Sie dazu Ihre IT.
 3. **Firewall:** Stand am Ende der Installation ein Hinweis zur Windows-Firewall, lässt die IT die Dienste „Windows-Firewall“ und „Basisfiltermodul“ prüfen und führt den Installer erneut aus.
 4. Verwaltet Ihre IT die Firewall zentral, muss sie dort `HaelpMi.Agent.exe` freigeben (auf Admin-PCs auch `HaelpMi.Config.exe`).
+
+### 3.3 Weiterer Admin-PC
+
+**Weiterer oder neuer Admin-PC:** denselben Admin-Installer mit Passwort dort ausführen; er übernimmt Einstellungen und Update-Stand von den anderen Admin-PCs. Zwei Admin-PCs sind deshalb sinnvoll. **Anderes Konto:** Admin-Installer erneut ausführen und das Konto ändern. **Passwort verloren:** Ihr Installationspartner erstellt einen neuen Admin-Installer.
 
 ## 4 Alarm-Profile
 
@@ -155,6 +153,12 @@ Hat ein User-PC keinen Platz, steht oben im Dashboard ein roter Hinweis mit dem 
 ![Hinweis zum Lizenzablauf](bilder/admin/pdf/10a-ablauf.png)
 
 Ab 30 Tagen vorher erscheint ein orangefarbener Hinweis. Nach dem Ablauf laufen Alarme weiter, aber **Gruppen** und **Alarm-Profile** sind gesperrt. Fordern Sie beim Installationspartner eine neue Lizenz an und spielen Sie sie ein (2.2).
+
+Unter **„Geräte / Updates“** zeigt eine Zeile Paket, freie Plätze und Ablaufdatum der Lizenz.
+
+- **Keine oder unpassende Lizenz:** User-PCs senden und empfangen keine Alarme.
+- **Abgelaufene Lizenz:** Alarme laufen weiter (6.3).
+- **Kein freier Platz:** nur der PC ohne Platz alarmiert nicht (6.2).
 
 ### 6.4 PCs verifizieren
 

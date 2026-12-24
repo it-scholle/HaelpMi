@@ -17,7 +17,8 @@ h1, h2, h3 { line-height: 1.25; break-after: avoid; }
 h1 { font-size: 20pt; margin: 0 0 3mm; padding-bottom: 2mm; border-bottom: 2.5pt solid {{AKZENT}}; }
 h2 { font-size: 14pt; margin: 0 0 2mm; padding-left: 3mm; border-left: 3.5pt solid {{AKZENT}}; break-inside: avoid; }
 h3 { font-size: 12pt; margin: 0 0 2mm; }
-section { break-inside: avoid; display: flow-root; margin-bottom: 7mm; }
+section { break-inside: avoid; margin-bottom: 7mm; }
+section::after { content: ""; display: block; clear: both; }
 p { margin: 0 0 2mm; }
 ol, ul { margin: 0 0 2mm; padding-left: 6mm; }
 li { margin-bottom: 0.8mm; }
