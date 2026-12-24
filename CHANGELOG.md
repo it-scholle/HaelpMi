@@ -12,6 +12,9 @@ Noch nicht freigegeben; der Umfang ist in `docs/release-notes/1.0.0.md` beschrie
 - Einstellungen, Gerätestatus und das Geräteverzeichnis gelten nur noch mit der Signatur eines Admin-PCs dieses Kunden; PCs lassen sich anhand von Prüfwörtern zulassen oder sperren (#321)
 - Der Admin-Installer ist mit einem Passwort verschlüsselt und legt das Windows-Konto fest, das das Dashboard öffnen darf; jeder PC bekommt einen eigenen Schlüssel und Ausweis (#319, #320)
 ### Verbessert
+- „Rückgängig“ im Dashboard nimmt nur noch die letzte Änderung der gewählten Gruppe bzw. des gewählten Alarm-Profils zurück; alle anderen bleiben, und der Verlauf unter „Änderungen“ zeigt Änderung und Rückgängig (#490)
+- Die Meldung „Aktualisiert“ nach einem Update bleibt nicht mehr aus, steht 10 Sekunden und setzt sich über andere Meldungen (#466)
+- „NEU“ steht in der Geräteliste nur noch an PCs, die noch nicht verifiziert sind (#476); „Über HälpMi“ zeigt ohne Kundennummer keine Zeile mehr (#467)
 - Updates: Unter „Geräte / Updates“ zeigt jetzt jeder PC ohne Klick, dass er gerade aktualisiert wird (drehende Pfeile), nicht mehr nur der eigene. Kommt 5 Minuten lang weder Erfolg noch Fehler, steht dort „keine Rückmeldung“. Gilt ab dem Update, das auf einen PC mit dieser Version folgt (#456)
 - Die Reiter „Geräte / Lizenz“ und „Updates“ sind jetzt ein Reiter „Geräte / Updates“ mit einer Liste und Spaltenüberschriften; hinter der Version zeigt nur ein Symbol, ob ein PC noch wartet (Sanduhr), gerade aktualisiert wird (drehend) oder ein Fehler vorliegt (Warnzeichen), der Grund steht als Kurzhilfe daran (#479)
 - Der Reiter „Updates“ zeigt je PC die zuletzt gemeldete Version, auch nachdem der Admin-PC neu gestartet wurde; „aktuell“ hat einen gut erkennbaren Haken (#477)

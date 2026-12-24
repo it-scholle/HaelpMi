@@ -116,6 +116,84 @@ internal static class Dashboardwege
         BeendeKonfiguration();
     }
 
+    /// <summary>
+    /// T66: Gruppe 1 ändern, danach Gruppe 2 und ein Alarm-Profil, dann bei Gruppe 1 „Rückgängig“: Nur Gruppe 1 geht zurück.
+    /// Ebenso „Rückgängig“ beim Profil: Gruppe 2 bleibt geändert. Läuft nur auf A.
+    /// </summary>
+    public static async Task RueckgaengigNurGewaehlterEintragAsync()
+    {
+        const string alt1 = "E2E-T66-Eins";
+        const string neu1 = "E2E-T66-Eins-neu";
+        const string alt2 = "E2E-T66-Zwei";
+        const string neu2 = "E2E-T66-Zwei-neu";
+        const string altProfil = "E2E-T66-Profil";
+        const string neuProfil = "E2E-T66-Profil-neu";
+
+        using var app = new HaelpMiApp();
+        await app.SchliesseSenderBannerAsync();
+        var seite = DashboardSeite.Oeffne(app);
+
+        seite.WaehleTab("Gruppen");
+        var eins = await seite.NeueGruppeAsync();
+        await SetzeGruppenNameAsync(seite, eins, alt1);
+        var zwei = await seite.NeueGruppeAsync();
+        await SetzeGruppenNameAsync(seite, zwei, alt2);
+        seite.WaehleTab("Alarm-Profile");
+        var profil = await seite.NeuesProfilAsync();
+        await seite.SetzeTextAsync("ProfileNameBox", altProfil, c => Profil(c, profil)?.Name == altProfil);
+
+        seite.WaehleTab("Gruppen");
+        await WaehleGruppeAsync(seite, alt1);
+        await SetzeGruppenNameAsync(seite, eins, neu1);
+        await WaehleGruppeAsync(seite, alt2);
+        await SetzeGruppenNameAsync(seite, zwei, neu2);
+        seite.WaehleTab("Alarm-Profile");
+        await seite.WaehleProfilAsync(altProfil);
+        await seite.SetzeTextAsync("ProfileNameBox", neuProfil, c => Profil(c, profil)?.Name == neuProfil);
+
+        seite.WaehleTab("Gruppen");
+        await WaehleGruppeAsync(seite, neu1);
+        seite.Element("UndoGroupButton").AsButton().Invoke();
+        await WarteBisAsync(() => LiesGruppenName(eins) == alt1, SpeicherTimeout,
+            () => $"„Rückgängig“ stellt den Namen der ersten Gruppe nicht wieder her (Status: „{seite.Statustext("GroupStatusText")}“).");
+        Assert.Equal(neu2, LiesGruppenName(zwei));
+        Assert.Equal(neuProfil, Profil(LiesConfig(), profil)?.Name);
+
+        seite.WaehleTab("Alarm-Profile");
+        await seite.WaehleProfilAsync(neuProfil);
+        seite.Element("UndoProfileButton").AsButton().Invoke();
+        await WarteBisAsync(() => Profil(LiesConfig(), profil)?.Name == altProfil, SpeicherTimeout,
+            () => $"„Rückgängig“ stellt den Profilnamen nicht wieder her (Status: „{seite.Statustext()}“).");
+        Assert.Equal(alt1, LiesGruppenName(eins));
+        Assert.Equal(neu2, LiesGruppenName(zwei));
+
+        // Aufräumen.
+        await seite.WaehleProfilAsync(altProfil);
+        seite.Element("DeleteProfileIconButton").AsButton().Invoke();
+        await WarteBisAsync(() => LiesConfig()?.AlarmProfiles.Any(p => p.Id == profil) == false, SpeicherTimeout, "T66: Profil wurde nicht gelöscht.");
+        seite.WaehleTab("Gruppen");
+        foreach (var (id, name) in new[] { (eins, alt1), (zwei, neu2) })
+        {
+            await WaehleGruppeAsync(seite, name);
+            seite.Element("DeleteGroupButton").AsButton().Invoke();
+            await WarteBisAsync(() => LiesConfig()?.DeviceGroups.Any(g => g.Id == id) == false, SpeicherTimeout, "T66: Gruppe wurde nicht gelöscht.");
+        }
+
+        BeendeKonfiguration();
+    }
+
+    private static string? LiesGruppenName(Guid id) => LiesConfig()?.DeviceGroups.FirstOrDefault(g => g.Id == id)?.Name;
+
+    private static Task SetzeGruppenNameAsync(DashboardSeite seite, Guid gruppe, string name) =>
+        seite.SetzeTextAsync("GroupNameBox", name, c => c.DeviceGroups.Any(g => g.Id == gruppe && g.Name == name), "GroupStatusText");
+
+    private static async Task WaehleGruppeAsync(DashboardSeite seite, string name)
+    {
+        await seite.KlickeListenEintragAsync("GroupsList", n => n == name, $"Gruppe {name}",
+            () => DashboardSeite.Wert(seite.Element("GroupNameBox")) == name, wirkungPflicht: true);
+        await WarteBisAsync(() => seite.Element("GroupNameBox").IsEnabled, TimeSpan.FromSeconds(30), $"Gruppe {name} wird nicht bearbeitbar (Edit-Lock?).");
+    }
+
     private static async Task PruefeAnzeigeModiAsync(DashboardSeite seite)
     {
         var rechner = Environment.MachineName;

@@ -321,6 +321,10 @@ internal static class UpdateKette
     /// </summary>
     public static async Task AktualisiereUndGibFreiAsync(Paket paket, Action? freigegeben = null, IReadOnlyList<Guid>? beobachte = null)
     {
+        // Mit bald ablaufender Lizenz zeigt der neue Agent beim Start den Lizenzhinweis, der stehen bleibt: Die Ende-Meldung muss
+        // sich darüber setzen. Gleiche Ausstellungszeit wie die gültige Lizenz, B und C übernehmen sie deshalb nicht.
+        Lizenz.Einspielen(Lizenz.Bald);
+        Task<string?> endeMeldung;
         using (var app = new HaelpMiApp())
         {
             await app.SchliesseSenderBannerAsync();
@@ -335,15 +339,13 @@ internal static class UpdateKette
             await WarteAufLaufMeldungFuerFotoAsync(seite);
             Bildschirmfotos.Fenster(seite.Fenster, "u4-updates-waehrend-update");
             await beginn;
+            // Die Ende-Meldung steht nur 10 s und kann schon kommen, während noch auf die Version gewartet wird: nebenher beobachten.
+            endeMeldung = Task.Run(() => PruefeEndeMeldungAsync(EigenesUpdate + TimeSpan.FromMinutes(6)));
         }
 
         await WarteAufVersionAsync(paket.Version, EigenesUpdate, "A");
-        // Die Ende-Meldung steht nur 10 s: sofort suchen, nicht erst nach dem Warten auf den Agent.
-        using (var beobachter = new HaelpMiApp())
-        {
-            await BeobachteToastAsync(beobachter, UpdateToastModel.TextFor(UpdateToastKind.Done), "u5b-bildschirm-nach-update-toast-ende", TimeSpan.FromMinutes(6));
-        }
-
+        var endeBefund = await endeMeldung;
+        Lizenz.Einspielen(Lizenz.Gueltig);
         await WarteAufAgentAsync(TimeSpan.FromMinutes(2));
 
         using (var app = new HaelpMiApp())
@@ -374,24 +376,101 @@ internal static class UpdateKette
             await WarteBisAsync(() => seite.Fenster.FindAllDescendants().Any(e => e.Properties.AutomationId.ValueOrDefault?.StartsWith("UpdateStateButton_", StringComparison.Ordinal) == true),
                 Frist, "Nach „Alle aktualisieren“ steht hinter keiner Version ein Zustandssymbol.");
             Assert.Null(seite.Fenster.FindFirstDescendant(c => c.ByAutomationId($"UpdateStateButton_{EigeneDeviceId()}")));
-            await Task.Delay(TimeSpan.FromSeconds(3));
-            Bildschirmfotos.Fenster(seite.Fenster, "u7-updates-alle-aktualisiert-verteilung");
-            FotoZustandsTooltip(seite, "u7b-bildschirm-tooltip-zustand");
-            FotoSchmalesFenster(seite, "u7c-updates-schmales-fenster");
-            // Zuletzt: Danach sind B und C aktuell und zeigen kein Symbol mehr.
+            // Die Fotos laufen zwischen den Beobachtungsrunden: Davor gemacht, könnte ein PC schon fertig sein, ehe er gesehen wurde.
+            Action[] fotos =
+            {
+                () => Bildschirmfotos.Fenster(seite.Fenster, "u7-updates-alle-aktualisiert-verteilung"),
+                () => FotoZustandsTooltip(seite, "u7b-bildschirm-tooltip-zustand"),
+                () => FotoSchmalesFenster(seite, "u7c-updates-schmales-fenster"),
+            };
             if (beobachte is not null)
             {
-                await SieheInstallationAsync(seite, beobachte);
+                await SieheInstallationAsync(seite, beobachte, new Queue<Action>(fotos));
+            }
+            else
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3));
+                foreach (var foto in fotos)
+                {
+                    foto();
+                }
             }
         }
 
         BeendeKonfiguration();
+        // Erst am Schluss: Ein früher Abbruch ließe B und C auf die Freigabe warten.
+        Assert.True(endeBefund is null, endeBefund);
+    }
+
+    /// <summary>
+    /// Die Meldung „Aktualisiert“ nach dem eigenen Update: Sie erscheint, steht mindestens 10 s und liegt nicht unter dem Lizenzhinweis.
+    /// Gemessen wird ab der ersten Sichtung, also etwas später als das Erscheinen; deshalb gilt 8 s später „noch da“ als erfüllt.
+    /// </summary>
+    /// <returns>null, wenn alles stimmt, sonst der Befund.</returns>
+    private static async Task<string?> PruefeEndeMeldungAsync(TimeSpan frist)
+    {
+        using var app = new HaelpMiApp();
+        const string foto = "u5b-bildschirm-nach-update-toast-ende";
+        if (!await BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Done), foto, frist))
+        {
+            return $"Die Meldung „{UpdateToastModel.TextFor(UpdateToastKind.Done)}“ ist innerhalb {frist} nach dem eigenen Update nicht erschienen.";
+        }
+
+        // BeobachteToastAsync wartet nach der ersten Sichtung 1,2 s und macht dann das Foto.
+        var gesehenSeit = System.Diagnostics.Stopwatch.StartNew();
+        var vorlauf = TimeSpan.FromSeconds(1.2);
+        var befunde = new List<string>();
+        var hinweis = app.FindeToast("LicenseReminderToastWindow");
+        if (hinweis is null)
+        {
+            befunde.Add("Der Lizenzhinweis (bald ablaufende Lizenz) ist nicht sichtbar, die Überdeckung ist damit nicht geprüft.");
+        }
+
+        var geprueft = false;
+        while (vorlauf + gesehenSeit.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            try
+            {
+                if (app.FindeToast("UpdateResultToastWindow") is not { } meldung)
+                {
+                    break;
+                }
+
+                if (!geprueft && vorlauf + gesehenSeit.Elapsed >= TimeSpan.FromSeconds(8))
+                {
+                    if (hinweis is not null && meldung.BoundingRectangle.IntersectsWith(hinweis.BoundingRectangle))
+                    {
+                        befunde.Add($"Die Ende-Meldung {meldung.BoundingRectangle} und der Lizenzhinweis {hinweis.BoundingRectangle} überschneiden sich.");
+                    }
+
+                    geprueft = true;
+                    Bildschirmfotos.Bildschirm("u5c-bildschirm-toast-ende-nach-8s");
+                }
+            }
+            catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+            {
+                // Fenster kurz nicht lesbar: erneut versuchen.
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(200));
+        }
+
+        var dauer = vorlauf + gesehenSeit.Elapsed;
+        File.AppendAllText(Path.Combine(Artefakte.Ordner, "toast-beobachtung.txt"), $"Ende-Meldung sichtbar für mindestens {dauer.TotalSeconds:0.0} s{Environment.NewLine}");
+        if (!geprueft)
+        {
+            befunde.Add($"Die Ende-Meldung war schon nach {dauer.TotalSeconds:0.0} s weg (verlangt: 10 s).");
+        }
+
+        // Der Hinweis bliebe sonst über dem Dashboard stehen und in den folgenden Fotos.
+        hinweis?.FindFirstDescendant(c => c.ByAutomationId("CloseButton"))?.AsButton().Invoke();
+        return befunde.Count == 0 ? null : string.Join(" ", befunde);
     }
 
     /// <summary>
     /// T49, Admin-Sicht ohne jeden Klick: hinter der Version jedes anderen PCs steht erst „wird installiert“, danach kein Symbol (aktuell).
     /// </summary>
-    private static async Task SieheInstallationAsync(DashboardSeite seite, IReadOnlyList<Guid> ids)
+    private static async Task SieheInstallationAsync(DashboardSeite seite, IReadOnlyList<Guid> ids, Queue<Action> fotos)
     {
         var laeuft = UpdateTexts.Get("State.RunningName");
         var gesehen = new HashSet<Guid>();
@@ -421,6 +500,13 @@ internal static class UpdateKette
                 {
                     // Zeile wird gerade ersetzt: beim nächsten Durchgang erneut lesen.
                 }
+            }
+
+            // Höchstens ein Foto je Runde, damit die Beobachtung nur kurz aussetzt.
+            if (fotos.TryDequeue(out var foto))
+            {
+                foto();
+                return false;
             }
 
             return fertig.Count == ids.Count;

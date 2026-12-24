@@ -90,7 +90,7 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | D6 | Sender: Räume, Gruppen; Empfänger: Räume | T35 | Kundenweg |
 | D7 | Anzeige „Nutzer / Gerät / Beides“ | T35 | Kundenweg |
 | D8 | „Empfängerliste übertragen“ → „Auswahl übernehmen“ bzw. „Abbrechen“ | T35 | Kundenweg |
-| D9 | „Rückgängig“ nach einer Änderung; Alarm-Profil löschen | T35 | Kundenweg; „Rückgängig“ nach dem Löschen: Produktbefund, siehe unten |
+| D9 | „Rückgängig“ nach einer Änderung; Alarm-Profil löschen | T35, T66 | Kundenweg; „Rückgängig“ nach dem Löschen: Produktbefund, siehe unten |
 | D10 | Neue Gruppe, Name, Geräte | T6 | Kundenweg |
 | D11 | Gruppe löschen | T35 | Kundenweg; „Rückgängig“ nach dem Löschen: Produktbefund, siehe unten |
 | D12 | Gerät aktivieren/deaktivieren (Geräte / Updates); deaktiviert fehlt es in der Sender-, Empfänger- und Gruppenauswahl | T8, T15, T16 | Kundenweg |

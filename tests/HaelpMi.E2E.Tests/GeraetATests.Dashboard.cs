@@ -35,6 +35,10 @@ public partial class GeraetATests
     public Task T39_Tastenkuerzelfeld_LoestKeinenAlarmAus() =>
         Artefakte.SichereAsync(nameof(T39_Tastenkuerzelfeld_LoestKeinenAlarmAus), Dashboardwege.EigenesKuerzelErneutEingebenAsync);
 
+    [Fact, TestPriority(167), Trait("Bereich", "Bedienung")]
+    public Task T66_Dashboard_RueckgaengigNurGewaehlterEintrag() =>
+        Artefakte.SichereAsync(nameof(T66_Dashboard_RueckgaengigNurGewaehlterEintrag), Dashboardwege.RueckgaengigNurGewaehlterEintragAsync);
+
     /// <summary>Nach den Update-Fällen T49 bis T51 (C braucht sie als Gegenstelle): C wird dabei deinstalliert und gelöscht.</summary>
     [Fact, TestPriority(299), Trait("Teil", DreiGeraete.Teil), Trait("Bereich", "Bedienung")]
     public Task T37_Geraet_MarkierenUndLoeschen() =>
