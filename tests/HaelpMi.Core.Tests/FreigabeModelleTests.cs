@@ -66,12 +66,11 @@ public sealed class FreigabeModelleTests
     // --- Hinweis über der Liste ---
 
     [Fact]
-    public void Hinweis_NenntZuerstDieAuswirkungAufDenAlarm()
+    public void Hinweis_BehauptetNichtsUngeprueftesZumAlarm()
     {
         var offen = FreigabeTexte.Hinweis(offen: 2, veraendert: 0)!;
         Assert.False(offen.Achtung);
-        Assert.StartsWith("Der Alarm funktioniert auf allen Geräten.", offen.Text);
-        Assert.Contains("2 Geräte sind noch nicht verifiziert", offen.Text);
+        Assert.Equal("2 Geräte sind noch nicht verifiziert.", offen.Text);
         Assert.Contains("1 Gerät ist noch nicht verifiziert", FreigabeTexte.Hinweis(1, 0)!.Text);
 
         var achtung = FreigabeTexte.Hinweis(offen: 2, veraendert: 1)!;

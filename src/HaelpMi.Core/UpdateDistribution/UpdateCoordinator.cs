@@ -19,6 +19,12 @@ public sealed class UpdateCoordinatorOptions
 
     /// <summary>Wann es nach einer Ablehnung durch den Dienst wegen eines Alarms erneut versucht wird (Ende des Alarms löst es ohnehin aus).</summary>
     public TimeSpan AlarmRetryAfter { get; init; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>So lange darf die Beginn-Meldung die Übergabe an den Dienst höchstens aufhalten.</summary>
+    public TimeSpan StartSendTimeout { get; init; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>Abstand zwischen zwei Zustellversuchen der Beginn-Meldung innerhalb dieser Frist.</summary>
+    public TimeSpan StartSendRetryAfter { get; init; } = TimeSpan.FromMilliseconds(500);
 }
 
 public sealed class UpdateCoordinatorDeps
@@ -64,6 +70,9 @@ public sealed class UpdateCoordinatorDeps
 
     /// <summary>Meldet ein neues Ergebnis des Dienstes (Erfolg, Version, eindeutiger Schlüssel); kann bei erneutem Versuch zu derselben Meldung mehrfach kommen.</summary>
     public Action<bool, string, string>? ResultAvailable { get; init; }
+
+    /// <summary>Ob noch ein Update-Ergebnis aussteht: Der Start wurde gemeldet, das Ende noch nicht.</summary>
+    public Func<bool>? ResultExpected { get; init; }
 
     /// <summary>Stößt einen einmaligen späteren Versuch an. Nie ein fester Takt: Es läuft nur, solange ein Update aussteht.</summary>
     public required Action<TimeSpan> ScheduleRecheck { get; init; }
@@ -275,12 +284,19 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
                 : new RunResult(RunStep.WaitingForAlarmEnd, version);
         }
 
+        // Zurückgenommen wird nur, was dieser Versuch selbst gemeldet hat.
+        _sentStart = null;
         await using var file = d.Packages.OpenPackage(version)!;
-        var reply = await d.Service.InstallAsync(package.ManifestFile, current.Envelope, file, RequestFreshnessAsync, () => AlarmBlockedBeforeStop(version), ct);
+        var reply = await d.Service.InstallAsync(package.ManifestFile, current.Envelope, file, RequestFreshnessAsync, () => AlarmBlockedBeforeStopAsync(version, ct), ct);
         if (!reply.Ok && _startAnnounced)
         {
             _startAnnounced = false;
             d.InstallAborted?.Invoke();
+        }
+
+        if (!reply.Ok)
+        {
+            await WithdrawStartAsync(ct);
         }
 
         d.Audit.Record("update.install.requested", version, reply.Ok ? "OK" : reply.Rejection?.ToString() ?? "Fehler");
@@ -292,8 +308,17 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
     }
 
     // Die Meldung „wird eingespielt“ kommt erst mit der letzten Freigabe des Dienstes, damit sie nie vor einem abgelehnten Versuch erscheint.
-    private bool AlarmBlockedBeforeStop(string version)
+    private async Task<bool> AlarmBlockedBeforeStopAsync(string version, CancellationToken ct)
     {
+        if (d.Gate.AlarmBlocked())
+        {
+            return true;
+        }
+
+        // Vor der Antwort an den Dienst: Danach beendet er den Agent.
+        await SendStartAsync(version, ct);
+
+        // Ein Alarm kann während der Zustellung begonnen haben.
         var blocked = d.Gate.AlarmBlocked();
         if (!blocked)
         {
@@ -302,6 +327,143 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         }
 
         return blocked;
+    }
+
+    private UpdateStart? _sentStart;
+
+    private string PendingStartFile => d.StateFile + ".start";
+
+    // Auf einem Admin-PC kennt die eigene Ansicht den Lauf vom Update-Dienst; gemeldet wird er den anderen Admin-PCs.
+    private async Task SendStartAsync(string version, CancellationToken ct)
+    {
+        var highest = d.Approvals.Highest;
+        var start = new UpdateStart(
+            d.Self, version, d.Reports.NextSequence(d.Self), d.Clock.GetUtcNow().ToUnixTimeMilliseconds(), Aborted: false,
+            highest?.Epoche ?? 0, highest?.Nummer ?? 0);
+        if (d.AdminPeers().Count == 0 || d.ReportSigner.Sign(start) is not { } envelope)
+        {
+            return;
+        }
+
+        _sentStart = start;
+        DeletePending(PendingWithdrawalFile);
+        if (!await DeliverAsync(envelope, ct))
+        {
+            // Der neue Agent stellt sie nach, solange der Dienst noch am selben Update arbeitet.
+            WritePending(PendingStartFile, envelope);
+        }
+    }
+
+    private async Task WithdrawStartAsync(CancellationToken ct)
+    {
+        if (_sentStart is not { } start)
+        {
+            return;
+        }
+
+        _sentStart = null;
+        DeletePending(PendingStartFile);
+        if (d.ReportSigner.Sign(start with { Aborted = true }) is { } envelope && !await DeliverAsync(envelope, ct))
+        {
+            WritePending(PendingWithdrawalFile, envelope);
+        }
+    }
+
+    private string PendingWithdrawalFile => d.StateFile + ".abort";
+
+    /// <returns><c>true</c>, wenn mindestens ein Admin-PC die Meldung innerhalb der Frist angenommen hat.</returns>
+    private async Task<bool> DeliverAsync(byte[] envelope, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(d.Options.StartSendTimeout);
+        try
+        {
+            while (true)
+            {
+                // Ein ausgeschalteter zweiter Admin-PC darf die Annahme durch den ersten nicht verwerfen: jeder Abruf endet für sich.
+                var replies = await Task.WhenAll(d.AdminPeers().Select(p => PostStartAsync(p, envelope, limit.Token, ct)));
+                if (replies.Any(r => r.Ok))
+                {
+                    return true;
+                }
+
+                // Eine Ablehnung ändert sich durch Wiederholen nicht (z. B. Admin-PC mit älterer Version).
+                if (replies.Length == 0 || replies.All(r => r.Rejection is not null))
+                {
+                    return false;
+                }
+
+                await Task.Delay(d.Options.StartSendRetryAfter, limit.Token);
+            }
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            BetriebsLog.Info("Update", "Die Beginn-Meldung erreichte in der Frist keinen Admin-PC.");
+            return false;
+        }
+    }
+
+    private async Task<PeerReply> PostStartAsync(PeerCandidate peer, byte[] envelope, CancellationToken limit, CancellationToken ct)
+    {
+        try
+        {
+            return await d.Client.PostReportAsync(peer.Endpoint, envelope, limit);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return PeerReply.NetworkFailure;
+        }
+    }
+
+    private async Task RepeatPendingStartAsync(ServiceStatus status, CancellationToken ct)
+    {
+        // Ist der Dienst fertig, ersetzt das Ergebnis den Beginn; eine Rücknahme bleibt dagegen nötig, denn es gibt kein Ergebnis.
+        if (status.UpdatePhase is not { Length: > 0 })
+        {
+            DeletePending(PendingStartFile);
+        }
+
+        await RepeatPendingAsync(PendingStartFile, ct);
+        await RepeatPendingAsync(PendingWithdrawalFile, ct);
+    }
+
+    private async Task RepeatPendingAsync(string path, CancellationToken ct)
+    {
+        try
+        {
+            if (File.Exists(path) && await DeliverAsync(await File.ReadAllBytesAsync(path, ct), ct))
+            {
+                DeletePending(path);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            BetriebsLog.Warnung("Update", "Eine vorgemerkte Beginn-Meldung konnte nicht gelesen werden.", ex);
+        }
+    }
+
+    private void WritePending(string path, byte[] envelope)
+    {
+        try
+        {
+            File.WriteAllBytes(path, envelope);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            BetriebsLog.Warnung("Update", "Die Beginn-Meldung konnte nicht vorgemerkt werden.", ex);
+        }
+    }
+
+    private void DeletePending(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
+        {
+            BetriebsLog.Warnung("Update", "Die vorgemerkte Beginn-Meldung konnte nicht gelöscht werden.", ex);
+        }
     }
 
     // Wartezeiten wegen eines Alarms zählen nicht gegen die Obergrenze: Sie enden von selbst und dürfen das Update nicht liegen lassen.
@@ -503,30 +665,39 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
     /// </summary>
     public async Task PublishPendingResultAsync(CancellationToken ct)
     {
-        if (await d.Service.GetStatusAsync(ct) is not { LastResult: { } result } status)
+        _resultRecheckDue = false;
+        if (await d.Service.GetStatusAsync(ct) is not { } status)
         {
+            AwaitResult();
+            return;
+        }
+
+        await RepeatPendingStartAsync(status, ct);
+        if (status.LastResult is not { } result)
+        {
+            AwaitResult();
             return;
         }
 
         // Bei einem zweistufigen Update (Brückenversion, dann Nachfolger) startet der neue Agent, bevor der Dienst das Ergebnis der letzten
         // Stufe geschrieben hat; ohne weiteren Anlass bliebe die Meldung aus und die übrigen PCs warteten in der Welle auf diesen PC.
-        _resultRecheckDue = false;
+        var key = $"{result.Version}|{result.Time:O}";
+        var alreadyReported = ReadReportedKey() == key;
         if (status.InstalledVersion is { } installed && UpdateApproval.IsVersion(installed)
             && VersionComparer.Instance.Compare(result.Version, installed) < 0)
         {
-            if (_resultRechecks++ < MaxResultRechecks)
-            {
-                _resultRecheckDue = true;
-                d.ScheduleRecheck(ResultRecheckAfter);
-            }
+            ScheduleResultRecheck();
+        }
+        else if (alreadyReported)
+        {
+            AwaitResult();
         }
         else
         {
             _resultRechecks = 0;
         }
 
-        var key = $"{result.Version}|{result.Time:O}";
-        if (ReadReportedKey() == key)
+        if (alreadyReported)
         {
             BetriebsLog.Info("Update", $"Kein neues Ergebnis zu melden (letztes Ergebnis des Dienstes: Version {result.Version}, installiert: {status.InstalledVersion}).");
             return;
@@ -554,6 +725,25 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         if (reachedAdmin || d.AdminPeers().Count == 0 && delivered)
         {
             File.WriteAllText(d.StateFile, JsonSerializer.Serialize(new { lastReported = key }));
+        }
+    }
+
+    // Der Helfer schreibt das Ergebnis erst nach dem Selbsttest, der neue Agent fragt aber schon beim Start. Ohne diesen zweiten
+    // Blick fehlt die Meldung „Aktualisiert“ bis zum nächsten Anlass.
+    private void AwaitResult()
+    {
+        if (d.ResultExpected?.Invoke() == true)
+        {
+            ScheduleResultRecheck();
+        }
+    }
+
+    private void ScheduleResultRecheck()
+    {
+        if (_resultRechecks++ < MaxResultRechecks)
+        {
+            _resultRecheckDue = true;
+            d.ScheduleRecheck(ResultRecheckAfter);
         }
     }
 

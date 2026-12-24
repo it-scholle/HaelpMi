@@ -68,7 +68,7 @@ Kommt nichts an, zeigt HälpMi eine Meldung mit dem Grund. Dann wenden Sie sich 
 
 Das Menü des HälpMi-Symbols (Rechtsklick) hat weitere Punkte. Für den Alltag brauchen Sie sie nicht:
 
-- **„Über HälpMi“:** zeigt Version, Gerätename und Kundennummer.
+- **„Über HälpMi“:** zeigt Version, Gerätename und, falls hinterlegt, die Kundennummer.
 - **„Gerät verifizieren“:** zeigt Prüfwörter (oder Emojis bzw. Zeichen) und die vollständige Prüfsumme für Ihren PC. Ihr Admin fragt danach, wenn er Ihren PC verifiziert. Sonst nicht nötig.
 - **„Dashboard öffnen“:** sehen nur Admins.
 

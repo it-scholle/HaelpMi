@@ -90,17 +90,17 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | D6 | Sender: Räume, Gruppen; Empfänger: Räume | T35 | Kundenweg |
 | D7 | Anzeige „Nutzer / Gerät / Beides“ | T35 | Kundenweg |
 | D8 | „Empfängerliste übertragen“ → „Auswahl übernehmen“ bzw. „Abbrechen“ | T35 | Kundenweg |
-| D9 | „Rückgängig“ nach einer Änderung; Alarm-Profil löschen | T35 | Kundenweg; „Rückgängig“ nach dem Löschen: Produktbefund, siehe unten |
+| D9 | „Rückgängig“ nach einer Änderung; Alarm-Profil löschen | T35, T66 | Kundenweg; „Rückgängig“ nach dem Löschen: Produktbefund, siehe unten |
 | D10 | Neue Gruppe, Name, Geräte | T6 | Kundenweg |
 | D11 | Gruppe löschen | T35 | Kundenweg; „Rückgängig“ nach dem Löschen: Produktbefund, siehe unten |
-| D12 | Gerät aktivieren/deaktivieren (Geräte / Lizenz); deaktiviert fehlt es in der Sender-, Empfänger- und Gruppenauswahl | T8, T15, T16 | Kundenweg |
+| D12 | Gerät aktivieren/deaktivieren (Geräte / Updates); deaktiviert fehlt es in der Sender-, Empfänger- und Gruppenauswahl | T8, T15, T16 | Kundenweg |
 | D13 | Notiz zu einem Gerät | T36 | Kundenweg |
 | D14 | Gerät „Als deinstalliert markieren“ und Markierung aufheben; das Gerät zeigt bzw. schließt „Jetzt deinstallieren“ | T37 (A markiert C) | Kundenweg |
 | D15 | Gerät löschen | T37 (A löscht C) | Kundenweg |
 | D16 | „User-Installer exportieren“, Hinweis „Ordner öffnen“ | T36 | Kundenweg |
 | D19 | Erstbestätigung der vorhandenen Einstellungen und „Alle zulassen“ (Sammelzulassung) im Geräte-Reiter | T47 | Kundenweg |
-| D17 | Reiter „Updates“ öffnen, „Sicherheitsliste einlesen“ öffnen und mit Esc schließen | T48 | Kundenweg |
-| D18 | „Update-Dateien einlesen“ (beide Dateien über den Dateidialog), „Nur diesen PC aktualisieren“, „Für alle PCs freigeben“ mit den Bestätigungen | T49 | Kundenweg. Weitere Verteilungen (T50 bis T54) laufen über die Schnittstelle des Dashboards: Nach der Freigabe für alle zeigt der Reiter „Updates“ kein Einlesen mehr (Produktbefund, `docs/plan/ap8-e2e-luckenanalyse.md`); Ausnahme bis zur Klärung |
+| D17 | Reiter „Geräte / Updates“ öffnen, „Sicherheitsliste einlesen“ öffnen und mit Esc schließen | T48 | Kundenweg |
+| D18 | „Update-Dateien einlesen“ (beide Dateien über den Dateidialog), „Aktualisieren“ in der Zeile des eigenen PCs, „Alle aktualisieren“; Zustandssymbol hinter der Version | T49 | Kundenweg. Weitere Verteilungen (T50 bis T54) laufen über die Schnittstelle des Dashboards: Nach der Freigabe für alle zeigt der Reiter „Updates“ kein Einlesen mehr (Produktbefund, `docs/plan/ap8-e2e-luckenanalyse.md`); Ausnahme bis zur Klärung |
 | D18 | Zwei Admins bearbeiten denselben Datensatz (Exklusiv-Edit-Lock) | – | Lücke: die Suite hat ein Admin-Gerät; Vorschlag: B als zweites Admin-Gerät in einem eigenen Lauf |
 | D19 | Schon vergebenes Kürzel im Tastenkürzel-Feld erneut drücken: kein Alarm, Kürzel bleibt eingetragen | T39 | Kundenweg |
 
@@ -109,7 +109,7 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | # | Aktion | Rolle | Testfall | Stand |
 |---|---|---|---|---|
 | L1 | Lizenz einspielen (Kopfzeile des Dashboards) | Admin | T9 L2 | Kundenweg |
-| L2 | Lizenz einspielen im Reiter „Geräte / Lizenz“ | Admin | T36 | Kundenweg |
+| L2 | Lizenz einspielen im Reiter „Geräte / Updates“ | Admin | T36 | Kundenweg |
 | L3 | Ungültigen Schlüssel einspielen: Meldung „nicht als Lizenzschlüssel erkannt“; „Abbrechen“ | Admin | T36 | Kundenweg |
 | L4 | Ohne Lizenz: Erinnerung, Sperre, Banner; Selbsttest geht | beide | T9 L1 | Kundenweg (Lizenzdatei-Wechsel ist Testvorbereitung) |
 | L5 | Bald ablaufend: Warnung, „Später erinnern“ | Admin | T9 L3 | Kundenweg |
@@ -130,11 +130,8 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 
 ## Produktbefunde aus dem Inventar
 
-- „Gerät löschen“ im Reiter „Geräte / Lizenz“ löscht sofort und endgültig, ohne Bestätigung (AGENTS.md Teil A, UI:
-  gefährliche Aktionen brauchen eine Bestätigung).
-- Alarm-Profil und Gruppe werden ohne Bestätigung gelöscht; laut Code deckt „Rückgängig“ ein Versehen ab. Nach dem
-  Löschen ist aber ein anderes Profil bzw. keine Gruppe gewählt, „Rückgängig“ wirkt dann auf das andere Profil bzw.
-  gar nicht. Das Löschen lässt sich so nicht zurücknehmen.
+- PC, Alarm-Profil und Gruppe werden erst nach einer Rückfrage gelöscht (T35, T37, T39, T66). Zurücknehmen lässt sich
+  das Löschen nicht: danach ist ein anderes Profil bzw. keine Gruppe gewählt, „Rückgängig“ trifft es nicht.
 - Ein vom System oder einem anderen Programm belegtes Tastenkürzel meldet der Agent nur im `audit.log` (F5).
 - Der Admin- und User-Installer zeigt bei `/VERYSILENT /SUPPRESSMSGBOXES` auf einem neuen Gerät die Meldung „nicht unbeaufsichtigt“ trotzdem (`MsgBox` statt `SuppressibleMsgBox`) und wartet auf „OK“; eine Softwareverteilung hängt dort (T28, Marke `[T28S]`). Behoben in #263 (#259 baut auf dessen Branch auf, T28 prüft den Fix).
 - „Erneut suchen“ im Einstellungsfenster gibt außer dem kurz gesperrten Knopf keine Rückmeldung.

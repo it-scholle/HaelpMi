@@ -17,6 +17,7 @@ public partial class AboutWindow : Window
         VersionText.Text = $"Version {LiveIdentityFactory.CurrentProgramVersion}";
         DeviceNameText.Text = Environment.MachineName;
         CustomerNumberText.Text = deployment.CustomerNumber.ToString();
+        CustomerNumberPanel.Visibility = deployment.CustomerNumber > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();

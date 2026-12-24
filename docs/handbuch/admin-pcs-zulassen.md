@@ -11,7 +11,7 @@ siehe_auch: [admin-updates, admin-installer-passwort, entwickler-alpha-testplan]
 
 # PCs verifizieren und sperren
 
-Im Dashboard unter „Geräte / Lizenz“ steht bei jedem PC in der Spalte „Verifiziert“, ob er verifiziert ist. Das „?“ neben der Spaltenüberschrift erklärt, was das heißt (auch per Tastatur erreichbar). Der Alarm funktioniert auch auf
+Im Dashboard unter „Geräte / Updates“ steht bei jedem PC in der Spalte „Verifiziert“, ob er verifiziert ist. Das „?“ neben der Spaltenüberschrift erklärt, was das heißt (auch per Tastatur erreichbar). Der Alarm funktioniert auch auf
 PCs, die noch nicht verifiziert sind. Die Verifizierung entscheidet nur, ob ein PC bei Updates mitzählt und sich bei der Deinstallation selbst
 abmelden kann. Verifizieren und Sperren geht nur an einem PC mit Admin-Rechten.
 
@@ -49,4 +49,4 @@ Bei einem gesperrten PC steht „<Name> wieder verifizieren …“. Es gelten di
 
 ## Liste aller Änderungen
 
-Der Reiter „Änderungen“ zeigt, wer wann was geändert hat, auch jedes Verifizieren und Sperren mit Prüfwörtern und Prüfsumme des PCs. Auch „Endgültig löschen“ steht dort („PC endgültig gelöscht“, mit dem zuletzt bekannten Schlüssel, falls einer bekannt war). Ein endgültig gelöschter PC lässt sich nicht mehr verifizieren oder sperren. Aus Datenschutzgründen steht dort der Rechnername des Admin-PCs, nicht das Windows-Konto der Person. Fehlgeschlagene Versuche stehen nicht in dieser Liste, sondern nur im lokalen Protokoll des PCs.
+Der Reiter „Änderungen“ zeigt, was wann an welchem Admin-PC geändert wurde, auch jedes Verifizieren und Sperren mit Prüfwörtern und Prüfsumme des PCs. Auch „Endgültig löschen“ steht dort („PC endgültig gelöscht“, mit dem zuletzt bekannten Schlüssel, falls einer bekannt war). Ein endgültig gelöschter PC lässt sich nicht mehr verifizieren oder sperren. Aus Datenschutzgründen steht beim Verifizieren, Sperren und Löschen nur der Rechnername des Admin-PCs, nicht das Windows-Konto der Person. Bei Änderungen an Gruppen und Alarm-Profilen steht das Windows-Konto dabei. Fehlgeschlagene Versuche stehen nicht in dieser Liste, sondern nur im lokalen Protokoll des PCs.

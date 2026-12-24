@@ -102,7 +102,7 @@ public sealed class BereichTexteTests
         NewestImported = "1.0.1",
         OwnRun = run ?? new OwnRunInfo("1.0.1", true, 83 * 60, 0, true, false),
         AutoHalt = halt,
-        Rows = [],
+        Rows = [new PcRow(Guid.NewGuid(), "PC-2", "Büro", "1.0.0", PcState.NoRelease, null, null, false)],
         TotalPcs = total,
         ConfirmedPcs = confirmed,
         UpToDatePcs = 14,
@@ -174,7 +174,7 @@ public sealed class BereichTexteTests
 
     [Theory]
     [InlineData(UpdateTask.ReadFiles, "Update-Dateien einlesen")]
-    [InlineData(UpdateTask.UpdateThisPc, "Aktualisieren")]
+    [InlineData(UpdateTask.UpdateThisPc, "Alle aktualisieren")]
     [InlineData(UpdateTask.ApproveAll, "Alle aktualisieren")]
     [InlineData(UpdateTask.Running, "Verteilung anhalten")]
     [InlineData(UpdateTask.AutoHalted, "Anhalten für alle PCs bestätigen")]
@@ -196,39 +196,82 @@ public sealed class BereichTexteTests
     }
 
     [Fact]
-    public void JederZustandHatSymbolTextUndScreenreaderName()
+    public void JederZustandHatSymbolUndScreenreaderName_AktuellHatKeines()
     {
         var rows = Enum.GetValues<PcState>().Where(s => s != PcState.NoRelease)
             .Select(s => new PcRow(Guid.NewGuid(), "PC-1", "Raum", "1.0.0", s, null, null, false)).ToList();
 
         var view = UpdateAreaView.Build(Snapshot() with { Rows = rows });
 
-        Assert.Equal(["CircleCheck", "Hourglass", "Play", "Power", "Bell", "CircleAlert", "CircleDashed", "Square", "Circle"], view.Rows.Select(r => r.Symbol));
-        Assert.Equal(view.Rows.Count, view.Rows.Select(r => r.Symbol).Distinct().Count());
+        // Reihenfolge wie PcState: aktuell, ausstehend, läuft, offline, Alarm, Fehler, wird geprüft, angehalten, nicht verifiziert, keine Rückmeldung.
+        Assert.Equal(["", "Hourglass", "RefreshCw", "Hourglass", "Hourglass", "TriangleAlert", "Hourglass", "Hourglass", "Hourglass", "TriangleAlert"],
+            view.Rows.Select(r => r.Symbol));
         Assert.All(view.Rows, r =>
         {
-            // Ein Symbol je Zeile, aus dem Design-System; im Text steht nur das Wort.
-            Assert.DoesNotContain(r.StateText, c => !char.IsLetter(c) && c != ' ');
-            Assert.True(r.StateText.Length <= 20, r.StateText);
             Assert.Contains("PC-1, Raum, Version 1.0.0", r.ScreenReader, StringComparison.Ordinal);
             Assert.True(r.ScreenReader.Length > "PC-1, Raum, Version 1.0.0".Length);
+            Assert.Equal(r.Symbol.Length > 0, r.Help.Length > 0);
+            Assert.Equal("v 1.0.0", r.VersionText);
         });
     }
 
-    [Fact]
-    public void ZustaendeNennenDenTatsaechlichenStatusUndDieVersionMitV()
+    [Theory]
+    [InlineData(0, null)]
+    [InlineData(1, "1 PC fehlgeschlagen")]
+    [InlineData(2, "2 PCs fehlgeschlagen")]
+    public void DieKarteNenntDieZahlDerFehlgeschlagenenPcs(int fehler, string? erwartet)
     {
-        var rows = new[] { PcState.Offline, PcState.Pending, PcState.Running, PcState.Failed }
-            .Select(s => new PcRow(Guid.NewGuid(), "PC-1", "Raum", "1.0.3", s, null, null, false)).ToList();
+        var rows = Enumerable.Range(0, 3)
+            .Select(i => new PcRow(Guid.NewGuid(), "PC-1", "Raum", "1.0.0", i < fehler ? PcState.Failed : PcState.Pending, i < fehler ? "PaketVeraendert" : null, null, false))
+            .ToArray();
+
+        Assert.Equal(erwartet, UpdateAreaView.Build(Snapshot(UpdateTask.Running) with { Rows = rows }).FailedText);
+    }
+
+    [Fact]
+    public void DerLoesungsdialog_WidersprichtSichNichtBeimNeustart()
+    {
+        var row = new PcRow(Guid.NewGuid(), "PC-1", "Raum", "1.0.0", PcState.Failed, "SelbsttestFehlgeschlagen", null, false);
+
+        var text = string.Join(" ", UpdateAreaDialogs.Solution(Snapshot(), row).Paragraphs);
+
+        Assert.DoesNotContain("Starten Sie", text, StringComparison.Ordinal);
+        Assert.Contains("Ein Neustart ändert daran nichts.", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DerFehlergrundStehtInDerKurzhilfe()
+    {
+        var rows = new[] { new PcRow(Guid.NewGuid(), "PC-1", "Raum", "1.0.0", PcState.Failed, "PaketVeraendert", null, false) };
+
+        var row = UpdateAreaView.Build(Snapshot() with { Rows = rows }).Rows.Single();
+
+        Assert.Contains("beschädigt", row.Help, StringComparison.Ordinal);
+        Assert.True(row.HasSolution);
+    }
+
+    [Fact]
+    public void EigenerPc_ZeigtLaufUndFehlschlag_AuchOhneFreigabeFuerAlle()
+    {
+        var rows = new[] { new PcRow(Guid.NewGuid(), "PC-0815", "Empfang", "1.0.0", PcState.NoRelease, null, null, true) };
+
+        var running = UpdateAreaView.Build(Snapshot(UpdateTask.UpdateThisPc) with { Rows = rows, OwnUpdateRunning = true });
+        var failed = UpdateAreaView.Build(Snapshot(UpdateTask.ReadFiles) with { Rows = rows, OwnFailedVersion = "1.0.1", OwnFailureCode = "PaketVeraendert" });
+
+        Assert.Equal("RefreshCw", running.Rows.Single().Symbol);
+        Assert.Equal("TriangleAlert", failed.Rows.Single().Symbol);
+    }
+
+    [Fact]
+    public void SindAllePcsAktuell_GibtEsKeinenKnopfFuerAlle()
+    {
+        var rows = new[] { new PcRow(Guid.NewGuid(), "PC-2", "Büro", "1.0.1", PcState.NoRelease, null, null, false) };
 
         var view = UpdateAreaView.Build(Snapshot() with { Rows = rows });
 
-        Assert.Equal("wartet", view.Rows[0].StateText);
-        Assert.Contains("ausstehend", view.Rows[1].StateText, StringComparison.Ordinal);
-        Assert.Contains("wird installiert", view.Rows[2].StateText, StringComparison.Ordinal);
-        Assert.Contains("Fehler", view.Rows[3].StateText, StringComparison.Ordinal);
-        Assert.DoesNotContain(view.Rows, r => r.StateText.Contains("davor", StringComparison.Ordinal));
-        Assert.All(view.Rows, r => Assert.Equal("v 1.0.3", r.VersionText));
+        Assert.Null(view.ButtonText);
+        Assert.Equal("Version 1.0.1 ist auf allen PCs.", view.TaskText);
+        Assert.Equal("Update-Dateien einlesen", view.SecondaryButtonText);
     }
 
     [Theory]

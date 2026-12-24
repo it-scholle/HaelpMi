@@ -23,12 +23,14 @@
         <TextBlock Text="GERÄTENAME" FontSize="10" FontWeight="SemiBold"
                    Foreground="{StaticResource TextSecondaryBrush}" />
         <TextBlock x:Name="DeviceNameText" Text="PC-0815"
-                   FontFamily="Consolas" FontSize="12" Margin="0,4,0,16" TextWrapping="Wrap" />
-
-        <TextBlock Text="KUNDENNUMMER" FontSize="10" FontWeight="SemiBold"
-                   Foreground="{StaticResource TextSecondaryBrush}" />
-        <TextBlock x:Name="CustomerNumberText" Text="10042"
                    FontFamily="Consolas" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+
+        <StackPanel x:Name="CustomerNumberPanel" Margin="0,16,0,0">
+            <TextBlock Text="KUNDENNUMMER" FontSize="10" FontWeight="SemiBold"
+                       Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBlock x:Name="CustomerNumberText" Text="10042"
+                       FontFamily="Consolas" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+        </StackPanel>
 
         <Border BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,1,0,0" Margin="0,16,0,16" />
 

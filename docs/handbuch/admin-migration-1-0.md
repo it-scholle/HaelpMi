@@ -28,7 +28,7 @@ unverändert, auch zwischen PCs mit alter und neuer Version.
 2. **Dashboard öffnen.** Beim ersten Speichern fragt HälpMi einmalig, ob die vorhandenen Einstellungen in Ordnung sind (Gruppen, Alarmarten, Zuordnungen und Geräte). Der Grund:
    Unter 0.46.1 war nichts davor geschützt, verändert zu werden. Erst nach Ihrer Bestätigung signiert Ihr PC die Einstellungen. Wenn Ihnen etwas nicht bekannt vorkommt, wählen Sie „Nichts ändern“ und fragen Sie Ihre IT.
 3. **Weitere Admin-PCs** mit demselben Admin-Installer, dann alle anderen PCs mit dem **User-Installer**. Den User-Installer exportieren Sie im Dashboard.
-4. **PCs verifizieren.** Neue Geräte stehen im Dashboard unter „Geräte / Lizenz“ als „noch nicht verifiziert“ (siehe „PCs verifizieren und sperren“). Der Alarm funktioniert auch ohne Verifizieren.
+4. **PCs verifizieren.** Neue Geräte stehen im Dashboard unter „Geräte / Updates“ als „noch nicht verifiziert“ (siehe „PCs verifizieren und sperren“). Der Alarm funktioniert auch ohne Verifizieren.
 
 Aktualisieren Sie die **Admin-PCs vor den anderen**: Einstellungen, die ein PC mit 0.46.1 sendet, nimmt ein PC mit 1.0 nicht mehr an. PCs mit 0.46.1 bekommen die Einstellungen eines Admin-PCs mit 1.0 weiterhin in der alten Form, sofern sie hineinpassen (Deaktivierungen schickt das Dashboard zusätzlich auf dem alten Weg); ist die Einstellung dafür zu groß, warnt das Dashboard.
 

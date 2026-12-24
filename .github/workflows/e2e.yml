@@ -406,7 +406,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: [self-hosted, haelpmi-e2e, 'vm-${{ matrix.geraet }}']
-    timeout-minutes: 210
+    timeout-minutes: 250
     defaults:
       run:
         shell: pwsh
@@ -682,7 +682,7 @@ jobs:
     needs: [plan, reset, build]
     if: (github.event_name == 'workflow_dispatch' || (github.event.label.name == 'e2e' && github.event.pull_request.head.repo.full_name == github.repository)) && needs.plan.outputs.relay == 'true'
     runs-on: [self-hosted, pve-orchestrator]
-    timeout-minutes: 215
+    timeout-minutes: 255
     defaults:
       run:
         shell: bash
@@ -695,7 +695,7 @@ jobs:
         run: |
           relay="$(ci/e2e/geraete.sh relay "$VMS")"
           read -ra seiten <<< "$relay"
-          ci/e2e/rendezvous-relay.sh --timeout 180 "${seiten[@]}"
+          ci/e2e/rendezvous-relay.sh --timeout 230 "${seiten[@]}"
 
   stop:
     name: VMs herunterfahren

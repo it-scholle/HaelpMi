@@ -149,7 +149,7 @@ internal static class UpdateKette
     internal static DashboardSeite OeffneUpdates(HaelpMiApp app)
     {
         var seite = DashboardSeite.Oeffne(app);
-        seite.WaehleTab("Updates");
+        seite.WaehleTabPerId("DevicesTabItem");
         return seite;
     }
 
@@ -160,7 +160,7 @@ internal static class UpdateKette
         {
             knopf = seite.Fenster.FindFirstDescendant(c => c.ByAutomationId("TaskButton"));
             return knopf is not null && !knopf.IsOffscreen && knopf.Name == knopfText;
-        }, timeout, () => $"Der Reiter „Updates“ zeigt den Knopf „{knopfText}“ nicht (jetzt: „{knopf?.Name}“, Aufgabe: „{seite.Element("TaskText").Name}“).");
+        }, timeout, () => $"Die Updatekarte zeigt den Knopf „{knopfText}“ nicht (jetzt: „{knopf?.Name}“, Aufgabe: „{seite.Element("TaskText").Name}“).");
         return knopf!;
     }
 
@@ -197,7 +197,8 @@ internal static class UpdateKette
     /// Das Ergebnis steht in <c>toast-beobachtung.txt</c>: Die Meldung lebt im Agent und verschwindet beim Neustart, ein Foto
     /// zu früh oder zu spät zeigt sie nicht, ohne dass sie fehlt.
     /// </summary>
-    private static async Task<bool> BeobachteToastAsync(HaelpMiApp app, string text, string foto, TimeSpan frist, Func<bool>? abbruch = null)
+    /// <returns>Läuft seit der ersten Sichtung; null, wenn die Meldung nicht zu sehen war.</returns>
+    private static async Task<System.Diagnostics.Stopwatch?> BeobachteToastAsync(HaelpMiApp app, string text, string foto, TimeSpan frist, Func<bool>? abbruch = null)
     {
         var ende = DateTime.UtcNow + frist;
         var gesehen = false;
@@ -218,6 +219,7 @@ internal static class UpdateKette
             }
         }
 
+        var seit = gesehen ? System.Diagnostics.Stopwatch.StartNew() : null;
         if (gesehen)
         {
             // Das Fenster ist schon da, blendet aber 280 ms ein (Opacity 0 bis 1): ein sofortiges Foto zeigt es leer (Lauf 50631049668).
@@ -229,7 +231,7 @@ internal static class UpdateKette
         Console.WriteLine("Toast " + zeile);
         Directory.CreateDirectory(Artefakte.Ordner);
         File.AppendAllText(Path.Combine(Artefakte.Ordner, "toast-beobachtung.txt"), zeile + Environment.NewLine);
-        return gesehen;
+        return seit;
     }
 
     /// <summary>Wählt im Windows-Dateidialog des Einlese-Fensters eine Datei: Pfad eintippen, Eingabe.</summary>
@@ -299,7 +301,17 @@ internal static class UpdateKette
         throw new InvalidOperationException($"pakete.json hat kein Paket mit Version {version} (Zwischen-Update).");
     }
 
-    /// <summary>Knopf der Aufgabe („Aktualisieren“ und „Alle aktualisieren“, beide mit einem Klick und ohne Rückfrage).</summary>
+    /// <summary>„Aktualisieren“ in der Zeile des eigenen PCs: ein Klick, ohne Rückfrage.</summary>
+    public static async Task AktualisiereDiesenPcAsync(DashboardSeite seite)
+    {
+        var id = $"DeviceUpdateButton_{EigeneDeviceId()}";
+        AutomationElement? knopf = null;
+        await WarteBisAsync(() => (knopf = seite.Fenster.FindFirstDescendant(c => c.ByAutomationId(id))) is not null,
+            TimeSpan.FromSeconds(90), () => $"In der Zeile dieses PCs steht kein Knopf „Aktualisieren“ (Aufgabe: „{seite.Element("TaskText").Name}“).");
+        knopf!.AsButton().Invoke();
+    }
+
+    /// <summary>Knopf der Updatekarte, mit einem Klick und ohne Rückfrage.</summary>
     public static async Task GibFreiAsync(HaelpMiApp app, DashboardSeite seite, string knopfTextKey)
     {
         (await WarteAufAufgabeAsync(seite, UpdateTexts.Get(knopfTextKey), TimeSpan.FromSeconds(90))).AsButton().Invoke();
@@ -309,8 +321,13 @@ internal static class UpdateKette
     /// A liest <paramref name="paket"/> ein, aktualisiert nur sich und gibt es danach für alle frei. Kehrt zurück, wenn A auf der neuen
     /// Version läuft und die Freigabe für alle gegeben ist.
     /// </summary>
-    public static async Task AktualisiereUndGibFreiAsync(Paket paket)
+    /// <returns>Befund zur Ende-Meldung oder null; der Aufrufer prüft ihn erst, wenn auch B und C fertig sind.</returns>
+    public static async Task<string?> AktualisiereUndGibFreiAsync(Paket paket, Action? freigegeben = null, IReadOnlyList<Guid>? beobachte = null)
     {
+        // Mit bald ablaufender Lizenz zeigt der neue Agent beim Start den Lizenzhinweis, der stehen bleibt: Die Ende-Meldung muss
+        // sich darüber setzen. Gleiche Ausstellungszeit wie die gültige Lizenz, B und C übernehmen sie deshalb nicht.
+        Lizenz.Einspielen(Lizenz.Bald);
+        Task<string?> endeMeldung;
         using (var app = new HaelpMiApp())
         {
             await app.SchliesseSenderBannerAsync();
@@ -320,20 +337,18 @@ internal static class UpdateKette
             await LiesPaketEinAsync(app, seite, paket);
             await Task.Delay(TimeSpan.FromSeconds(2));
             Bildschirmfotos.Fenster(seite.Fenster, "u3-updates-eingelesen-aktualisieren");
-            await GibFreiAsync(app, seite, "Btn.ThisPc");
+            await AktualisiereDiesenPcAsync(seite);
             var beginn = BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Starting), "u4b-bildschirm-toast-beginn", TimeSpan.FromMinutes(2));
             await WarteAufLaufMeldungFuerFotoAsync(seite);
             Bildschirmfotos.Fenster(seite.Fenster, "u4-updates-waehrend-update");
             await beginn;
+            // Die Ende-Meldung steht nur 10 s und kann schon kommen, während noch auf die Version gewartet wird: nebenher beobachten.
+            endeMeldung = Task.Run(() => PruefeEndeMeldungAsync(EigenesUpdate + TimeSpan.FromMinutes(6)));
         }
 
         await WarteAufVersionAsync(paket.Version, EigenesUpdate, "A");
-        // Die Ende-Meldung steht nur 10 s: sofort suchen, nicht erst nach dem Warten auf den Agent.
-        using (var beobachter = new HaelpMiApp())
-        {
-            await BeobachteToastAsync(beobachter, UpdateToastModel.TextFor(UpdateToastKind.Done), "u5b-bildschirm-nach-update-toast-ende", TimeSpan.FromMinutes(6));
-        }
-
+        var endeBefund = await endeMeldung;
+        Lizenz.Einspielen(Lizenz.Gueltig);
         await WarteAufAgentAsync(TimeSpan.FromMinutes(2));
 
         using (var app = new HaelpMiApp())
@@ -342,9 +357,7 @@ internal static class UpdateKette
             var seite = OeffneUpdates(app);
             await Task.Delay(TimeSpan.FromSeconds(2));
             Bildschirmfotos.Fenster(seite.Fenster, "u5-updates-nach-eigenem-update");
-            seite.WaehleTabPerId("DevicesTabItem");
-            await Task.Delay(TimeSpan.FromSeconds(2));
-            Bildschirmfotos.Fenster(seite.Fenster, "u6-geraete-lizenz-version-aktualisieren");
+            Bildschirmfotos.Fenster(seite.Fenster, "u6-geraete-updates-version-und-zustand");
             // Geräteliste mit langem Rechnernamen: Name gekürzt, keine Überlappung mit Raum und Benutzer; danach die Erklärung zur Spalte „Verifiziert“.
             if (seite.Fenster.FindFirstDescendant(c => c.ByAutomationId("VerifiziertHilfeButton")) is { } hilfe)
             {
@@ -359,15 +372,145 @@ internal static class UpdateKette
                 Bildschirmfotos.Fenster(seite.Fenster, "u6b-lizenz-banner");
             }
 
-            seite.WaehleTab("Updates");
-            await Task.Delay(TimeSpan.FromSeconds(2));
             Bildschirmfotos.Fenster(seite.Fenster, "u6d-updates-alle-aktualisieren-knopf");
             await GibFreiAsync(app, seite, "Btn.All");
-            await Task.Delay(TimeSpan.FromSeconds(3));
-            Bildschirmfotos.Fenster(seite.Fenster, "u7-updates-alle-aktualisiert-verteilung");
+            freigegeben?.Invoke();
+            // Die anderen PCs haben die Version noch nicht: hinter ihrer Version steht ein Symbol, beim eigenen (aktuellen) PC keines.
+            await WarteBisAsync(() => seite.Fenster.FindAllDescendants().Any(e => e.Properties.AutomationId.ValueOrDefault?.StartsWith("UpdateStateButton_", StringComparison.Ordinal) == true),
+                Frist, "Nach „Alle aktualisieren“ steht hinter keiner Version ein Zustandssymbol.");
+            Assert.Null(seite.Fenster.FindFirstDescendant(c => c.ByAutomationId($"UpdateStateButton_{EigeneDeviceId()}")));
+            // Die Fotos laufen zwischen den Beobachtungsrunden: Davor gemacht, könnte ein PC schon fertig sein, ehe er gesehen wurde.
+            Action[] fotos =
+            {
+                () => Bildschirmfotos.Fenster(seite.Fenster, "u7-updates-alle-aktualisiert-verteilung"),
+                () => FotoZustandsTooltip(seite, "u7b-bildschirm-tooltip-zustand"),
+                () => FotoSchmalesFenster(seite, "u7c-updates-schmales-fenster"),
+            };
+            if (beobachte is not null)
+            {
+                await SieheInstallationAsync(seite, beobachte, new Queue<Action>(fotos));
+            }
+            else
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3));
+                foreach (var foto in fotos)
+                {
+                    foto();
+                }
+            }
         }
 
         BeendeKonfiguration();
+        return endeBefund;
+    }
+
+    /// <summary>
+    /// Die Meldung „Aktualisiert“ nach dem eigenen Update: Sie erscheint, steht mindestens 10 s und liegt nicht unter dem Lizenzhinweis.
+    /// Gemessen wird ab der ersten Sichtung, also etwas später als das Erscheinen; deshalb gilt 7 s später „noch da“ als erfüllt.
+    /// </summary>
+    /// <returns>null, wenn alles stimmt, sonst der Befund.</returns>
+    private static async Task<string?> PruefeEndeMeldungAsync(TimeSpan frist)
+    {
+        using var app = new HaelpMiApp();
+        const string foto = "u5b-bildschirm-nach-update-toast-ende";
+        if (await BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Done), foto, frist) is not { } gesehenSeit)
+        {
+            return $"Die Meldung „{UpdateToastModel.TextFor(UpdateToastKind.Done)}“ ist innerhalb {frist} nach dem eigenen Update nicht erschienen.";
+        }
+
+        var befunde = new List<string>();
+        var hinweis = app.FindeToast("LicenseReminderToastWindow");
+        if (hinweis is null)
+        {
+            befunde.Add("Der Lizenzhinweis (bald ablaufende Lizenz) ist nicht sichtbar, die Überdeckung ist damit nicht geprüft.");
+        }
+
+        var geprueft = false;
+        while (gesehenSeit.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            try
+            {
+                if (app.FindeToast("UpdateResultToastWindow") is not { } meldung)
+                {
+                    break;
+                }
+
+                // Ab 7 s: Die Sichtung selbst hinkt dem Erscheinen etwas nach, die Meldung steht 10 s.
+                if (!geprueft && gesehenSeit.Elapsed >= TimeSpan.FromSeconds(7))
+                {
+                    if (hinweis is not null && meldung.BoundingRectangle.IntersectsWith(hinweis.BoundingRectangle))
+                    {
+                        befunde.Add($"Die Ende-Meldung {meldung.BoundingRectangle} und der Lizenzhinweis {hinweis.BoundingRectangle} überschneiden sich.");
+                    }
+
+                    geprueft = true;
+                    Bildschirmfotos.Bildschirm("u5c-bildschirm-toast-ende-nach-7s");
+                }
+            }
+            catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+            {
+                // Fenster kurz nicht lesbar: erneut versuchen.
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(200));
+        }
+
+        var dauer = gesehenSeit.Elapsed;
+        File.AppendAllText(Path.Combine(Artefakte.Ordner, "toast-beobachtung.txt"), $"Ende-Meldung sichtbar für mindestens {dauer.TotalSeconds:0.0} s{Environment.NewLine}");
+        if (!geprueft)
+        {
+            befunde.Add($"Die Ende-Meldung war schon nach {dauer.TotalSeconds:0.0} s weg (verlangt: 10 s).");
+        }
+
+        // Der Hinweis bliebe sonst über dem Dashboard stehen und in den folgenden Fotos.
+        hinweis?.FindFirstDescendant(c => c.ByAutomationId("CloseButton"))?.AsButton().Invoke();
+        return befunde.Count == 0 ? null : string.Join(" ", befunde);
+    }
+
+    /// <summary>
+    /// T49, Admin-Sicht ohne jeden Klick: hinter der Version jedes anderen PCs steht erst „wird installiert“, danach kein Symbol (aktuell).
+    /// </summary>
+    private static async Task SieheInstallationAsync(DashboardSeite seite, IReadOnlyList<Guid> ids, Queue<Action> fotos)
+    {
+        var laeuft = UpdateTexts.Get("State.RunningName");
+        var gesehen = new HashSet<Guid>();
+        var fertig = new HashSet<Guid>();
+        var zuletzt = new Dictionary<Guid, string>();
+        await WarteBisAsync(() =>
+        {
+            foreach (var id in ids.Where(id => !fertig.Contains(id)))
+            {
+                try
+                {
+                    var symbol = seite.Fenster.FindFirstDescendant(c => c.ByAutomationId($"UpdateStateButton_{id}"));
+                    zuletzt[id] = symbol?.Name ?? "(kein Symbol)";
+                    if (symbol?.Name.Contains(laeuft, StringComparison.Ordinal) == true)
+                    {
+                        if (gesehen.Add(id))
+                        {
+                            Bildschirmfotos.Fenster(seite.Fenster, $"u7a-admin-sieht-wird-installiert-{gesehen.Count}");
+                        }
+                    }
+                    else if (symbol is null && gesehen.Contains(id))
+                    {
+                        fertig.Add(id);
+                    }
+                }
+                catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+                {
+                    // Zeile wird gerade ersetzt: beim nächsten Durchgang erneut lesen.
+                }
+            }
+
+            // Höchstens ein Foto je Runde, damit die Beobachtung nur kurz aussetzt.
+            if (fotos.TryDequeue(out var foto))
+            {
+                foto();
+                return false;
+            }
+
+            return fertig.Count == ids.Count;
+        }, Verteilung, () => $"Admin-Ansicht: nicht jeder PC zeigte „wird installiert“ und danach „aktuell“ (gesehen: {gesehen.Count}, fertig: {fertig.Count} von {ids.Count}; zuletzt: {string.Join(" | ", zuletzt.Select(z => $"{z.Key}: {z.Value}"))}).");
     }
 
     // ------------------------------------------------------------------ Agent-Schnittstelle des Dashboards (ohne Fenster)
@@ -602,6 +745,50 @@ internal static class UpdateKette
         }
     }
 
+    /// <summary>Kurzhilfe des ersten Zustandssymbols: nur überfahren, nicht klicken (ein Klick kann ein Lösungsfenster öffnen). Kein Testergebnis.</summary>
+    private static void FotoZustandsTooltip(DashboardSeite seite, string name)
+    {
+        try
+        {
+            var symbol = seite.Fenster.FindAllDescendants()
+                .FirstOrDefault(e => e.Properties.AutomationId.ValueOrDefault?.StartsWith("UpdateStateButton_", StringComparison.Ordinal) == true);
+            if (symbol is null)
+            {
+                Console.WriteLine($"Foto {name}: kein Zustandssymbol sichtbar.");
+                return;
+            }
+
+            seite.Fenster.SetForeground();
+            var r = symbol.BoundingRectangle;
+            Mouse.MoveTo(new System.Drawing.Point(r.Left + (r.Width / 2), r.Top + (r.Height / 2)));
+            Thread.Sleep(TimeSpan.FromSeconds(2));
+            Bildschirmfotos.Bildschirm(name);
+            Mouse.MoveTo(new System.Drawing.Point(0, 0));
+        }
+        catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            Console.WriteLine($"Foto {name}: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Reiter in der Mindestbreite des Dashboards (860), danach wieder maximiert. Kein Testergebnis.</summary>
+    private static void FotoSchmalesFenster(DashboardSeite seite, string name)
+    {
+        try
+        {
+            var fenster = seite.Fenster.Patterns.Window.PatternOrDefault;
+            fenster?.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Normal);
+            Thread.Sleep(500);
+            seite.Fenster.Patterns.Transform.PatternOrDefault?.Resize(860, 720);
+            Bildschirmfotos.Fenster(seite.Fenster, name);
+            fenster?.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
+        }
+        catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            Console.WriteLine($"Foto {name}: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
     /// <summary>Foto des Reiters „Updates“ auf dem Admin-Gerät in seinem aktuellen Zustand (z. B. „wird installiert“, „Fehler“). Kein Testergebnis.</summary>
     internal static async Task FotoUpdatesReiterAsync(string name)
     {
@@ -611,6 +798,7 @@ internal static class UpdateKette
             var seite = OeffneUpdates(app);
             await Task.Delay(TimeSpan.FromSeconds(2));
             Bildschirmfotos.Fenster(seite.Fenster, name);
+            FotoZustandsTooltip(seite, name + "-bildschirm-tooltip");
         }
         catch (Exception ex) when (ex is FlaUI.Core.Exceptions.FlaUIException or System.Runtime.InteropServices.COMException or InvalidOperationException or IOException or TimeoutException or Xunit.Sdk.XunitException)
         {

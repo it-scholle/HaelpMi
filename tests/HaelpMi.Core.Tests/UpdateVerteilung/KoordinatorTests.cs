@@ -36,7 +36,7 @@ public sealed class KoordinatorTests : IDisposable
 
     private byte[] ReleaseAll() => _admin.Issuer!.Issue(_admin.AllRequest(_files.Approved)).Envelope!;
 
-    private UpdateCoordinator Coordinator(Node node, Node[]? admins = null, Guid[]? active = null, UpdateGateOptions? gateOptions = null)
+    private UpdateCoordinator Coordinator(Node node, Node[]? admins = null, Guid[]? active = null, UpdateGateOptions? gateOptions = null, Func<bool>? resultExpected = null)
     {
         var peers = (admins ?? [_admin]).Select(a => new PeerCandidate(a.Id, a.Endpoint)).ToList();
         var gate = _gate = new UpdateGate(() => _alarm, _kit.Clock, gateOptions ?? new UpdateGateOptions());
@@ -58,6 +58,7 @@ public sealed class KoordinatorTests : IDisposable
             Service = node.Service,
             LocalAnswerer = node.AdminKey is null ? null : node.Answerer,
             InstallStarting = _starts.Add,
+            ResultExpected = resultExpected,
             ScheduleRecheck = _rechecks.Add,
             Delay = (_, _) => Task.CompletedTask,
             StateFile = Path.Combine(node.Dir, "gemeldet.json"),
@@ -165,6 +166,65 @@ public sealed class KoordinatorTests : IDisposable
 
         Assert.Equal(["1.0.1"], _user.Service.Installed);
         Assert.Equal(["1.0.1"], _starts);
+    }
+
+    [Fact]
+    public async Task Beginn_KommtBeimAdminPcAn_BevorDerDienstWeitermacht()
+    {
+        ReleaseAll();
+        _user.Approvals.Offer(_admin.Approvals.Current()!.Envelope);
+
+        await Coordinator(_user).RunAsync(Ct);
+
+        Assert.Equal("1.0.1", _admin.Reports.StartFor(_user.Id)!.Start.Version);
+    }
+
+    [Fact]
+    public async Task Beginn_WirdZurueckgenommen_WennDerDienstDochAblehnt()
+    {
+        ReleaseAll();
+        _user.Approvals.Offer(_admin.Approvals.Current()!.Envelope);
+        _user.Service.RefuseAfterAlarmQuery = true;
+
+        Assert.Equal(RunStep.ServiceRefused, (await Coordinator(_user).RunAsync(Ct)).Step);
+
+        Assert.Null(_admin.Reports.StartFor(_user.Id));
+    }
+
+    [Fact]
+    public async Task NichtZugestellterBeginn_WirdNachgestellt_SolangeDerDienstArbeitet()
+    {
+        ReleaseAll();
+        _user.Approvals.Offer(_admin.Approvals.Current()!.Envelope);
+        _user.Service.AlarmStartsDuringHandover = () => _admin.ServesAsAdmin = false;
+        var coordinator = Coordinator(_user);
+        await coordinator.RunAsync(Ct);
+        Assert.Null(_admin.Reports.StartFor(_user.Id));
+
+        _admin.ServesAsAdmin = true;
+        _user.UpdatePhase = "Installing";
+        await coordinator.PublishPendingResultAsync(Ct);
+
+        Assert.NotNull(_admin.Reports.StartFor(_user.Id));
+        Assert.False(File.Exists(Path.Combine(_user.Dir, "gemeldet.json.start")));
+    }
+
+    [Fact]
+    public async Task NichtZugestellteRuecknahme_WirdNachgestellt()
+    {
+        ReleaseAll();
+        _user.Approvals.Offer(_admin.Approvals.Current()!.Envelope);
+        _user.Service.RefuseAfterAlarmQuery = true;
+        var coordinator = Coordinator(_user);
+        // Der Admin-PC nimmt den Beginn an und ist bei der Rücknahme weg.
+        _user.Service.BeforeRefusal = () => _admin.ServesAsAdmin = false;
+        await coordinator.RunAsync(Ct);
+        Assert.NotNull(_admin.Reports.StartFor(_user.Id));
+
+        _admin.ServesAsAdmin = true;
+        await coordinator.PublishPendingResultAsync(Ct);
+
+        Assert.Null(_admin.Reports.StartFor(_user.Id));
     }
 
     [Fact]
@@ -534,6 +594,18 @@ public sealed class KoordinatorTests : IDisposable
         Assert.False(node.Sync.IsSynced);
         Assert.True((await reconciler.ReconcileAsync([], Ct)).Synced);
         Assert.True(node.Sync.IsSynced);
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task OhneErgebnisDesDienstes_WirdNurBeiAusstehenderMeldungNochmalGefragt(bool erwartet, int rechecks)
+    {
+        _user.LastResult = null;
+
+        await Coordinator(_user, resultExpected: () => erwartet).PublishPendingResultAsync(Ct);
+
+        Assert.Equal(rechecks, _rechecks.Count);
     }
 
     private UpdateCoordinator CoordinatorWithPeers(Node node, List<PeerCandidate> peers) =>

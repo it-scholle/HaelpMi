@@ -122,7 +122,8 @@ public sealed class ConfigSyncService : IAsyncDisposable
         string fieldPath,
         string? oldValueDisplay,
         string? newValueDisplay,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Guid? revertsEntryId = null)
     {
         var updated = Speichere(mutate, out var previousSnapshotJson, out var epoche);
 
@@ -140,6 +141,7 @@ public sealed class ConfigSyncService : IAsyncDisposable
             NewValue = newValueDisplay,
             ResultingConfigVersion = updated.ConfigVersion,
             PreviousConfigSnapshotJson = previousSnapshotJson,
+            RevertsEntryId = revertsEntryId,
         });
         _historyStore.Save(history);
 
@@ -273,34 +275,64 @@ public sealed class ConfigSyncService : IAsyncDisposable
         return updated;
     }
 
-    /// <summary>Reverts the most recent change for a Gruppe/Alarm-Profil by re-publishing its pre-change snapshot (Teil 2, Abschnitt 10: Undo).</summary>
+    /// <summary>
+    /// Nimmt die letzte noch nicht zurückgenommene Änderung an genau dieser Gruppe bzw. diesem Alarm-Profil zurück. Alles andere
+    /// bleibt auf dem aktuellen Stand, auch wenn es später geändert wurde.
+    /// </summary>
     public async Task<bool> UndoLastChangeAsync(EditScopeKind scopeKind, Guid scopeId, CancellationToken ct = default)
     {
         var history = _historyStore.Load();
-        var lastForScope = ConfigHistoryStore.ForScope(history, scopeKind, scopeId).FirstOrDefault();
-        if (lastForScope is null)
+        var reverted = history.Where(e => e.RevertsEntryId is not null).Select(e => e.RevertsEntryId!.Value).ToHashSet();
+        var lastForScope = ConfigHistoryStore.ForScope(history, scopeKind, scopeId)
+            .FirstOrDefault(e => e.RevertsEntryId is null && !reverted.Contains(e.Id));
+        if (lastForScope is null || string.IsNullOrEmpty(lastForScope.PreviousConfigSnapshotJson))
         {
             return false;
         }
 
-        var restored = System.Text.Json.JsonSerializer.Deserialize<SharedConfig>(lastForScope.PreviousConfigSnapshotJson);
-        if (restored is null)
+        var before = System.Text.Json.JsonSerializer.Deserialize<SharedConfig>(lastForScope.PreviousConfigSnapshotJson);
+        if (before is null)
         {
             return false;
         }
 
-        // Rückgängig macht nur Gruppen- und Profiländerungen; Geräteverzeichnis und Gerätestatus bleiben, wie sie sind.
-        await PublishAsync(aktuell =>
+        Action<SharedConfig> restore;
+        switch (scopeKind)
         {
-            restored.DeviceDirectory = aktuell.DeviceDirectory;
-            restored.DeviceStatus = aktuell.DeviceStatus;
-            restored.DeviceApprovalLog = aktuell.DeviceApprovalLog;
-            return restored;
-        }, scopeKind, scopeId, $"Undo: {lastForScope.FieldPath}", lastForScope.NewValue, lastForScope.OldValue, ct);
+            case EditScopeKind.Group:
+                restore = c => RestoreEntry(c.DeviceGroups, before.DeviceGroups, g => g.Id == scopeId);
+                break;
+            case EditScopeKind.Profile:
+                restore = c => RestoreEntry(c.AlarmProfiles, before.AlarmProfiles, p => p.Id == scopeId);
+                break;
+            default:
+                return false;
+        }
 
-        history.RemoveAll(e => e.Id == lastForScope.Id);
-        _historyStore.Save(history);
+        await PublishAsync(current =>
+        {
+            restore(current);
+            return current;
+        }, scopeKind, scopeId, $"Undo: {lastForScope.FieldPath}", lastForScope.NewValue, lastForScope.OldValue, ct, lastForScope.Id);
         return true;
+    }
+
+    private static void RestoreEntry<T>(List<T> current, List<T> before, Predicate<T> isTarget)
+    {
+        var index = current.FindIndex(isTarget);
+        var previousIndex = before.FindIndex(isTarget);
+        if (previousIndex < 0)
+        {
+            current.RemoveAll(isTarget);
+        }
+        else if (index >= 0)
+        {
+            current[index] = before[previousIndex];
+        }
+        else
+        {
+            current.Insert(Math.Min(previousIndex, current.Count), before[previousIndex]);
+        }
     }
 
     private async Task AnnounceAsync(int configVersion, long epoche, CancellationToken ct)

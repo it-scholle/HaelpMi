@@ -31,11 +31,15 @@ public sealed record ReportResult(ReportOutcome Outcome, Ablehnungsgrund? Reason
 /// erneut geprüft. Ungeprüfte Geräte werden angezeigt, aber nie in den Wellen gezählt.
 /// </summary>
 public sealed class ReportBook(
-    string file, Func<Vertrauensliste?> trustList, IConfirmedDevices confirmed, Func<Geraeteverzeichnis?>? directory = null)
+    string file, Func<Vertrauensliste?> trustList, IConfirmedDevices confirmed, Func<Geraeteverzeichnis?>? directory = null,
+    Func<UpdateStart, bool>? startAllowed = null, TimeProvider? clock = null)
 {
     public const int MaxDevices = 2000;
     private readonly object _lock = new();
     private Dictionary<Guid, Entry>? _entries;
+
+    // Getrennt von den Ergebnissen: Beginn-Meldungen zählen nicht in Wellen und Anhalten und werden nicht weitergegeben.
+    private readonly Dictionary<Guid, StartEntry> _starts = [];
 
     public ReportResult Accept(ReadOnlyMemory<byte> envelope)
     {
@@ -53,7 +57,9 @@ public sealed class ReportBook(
         var report = UpdateReport.Parse(verified.Wert.Inhalt.Span);
         if (report is null)
         {
-            return new ReportResult(ReportOutcome.Rejected, Ablehnungsgrund.InhaltUngueltig);
+            return UpdateStart.Parse(verified.Wert.Inhalt.Span) is { } start
+                ? AcceptStart(start, verified.Wert.Unterzeichner.GeraeteId, envelope)
+                : new ReportResult(ReportOutcome.Rejected, Ablehnungsgrund.InhaltUngueltig);
         }
 
         if (report.DeviceId != verified.Wert.Unterzeichner.GeraeteId)
@@ -75,8 +81,60 @@ public sealed class ReportBook(
             }
 
             entries[report.DeviceId] = new Entry(report, envelope.ToArray());
+            if (_starts.TryGetValue(report.DeviceId, out var started) && started.Start.Sequence <= report.Sequence)
+            {
+                _starts.Remove(report.DeviceId);
+            }
+
             Save(entries);
             return new ReportResult(ReportOutcome.Accepted);
+        }
+    }
+
+    private ReportResult AcceptStart(UpdateStart start, Guid signer, ReadOnlyMemory<byte> envelope)
+    {
+        if (start.DeviceId != signer)
+        {
+            return new ReportResult(ReportOutcome.WrongSender);
+        }
+
+        if (startAllowed is not null && !startAllowed(start))
+        {
+            return new ReportResult(ReportOutcome.Rejected, Ablehnungsgrund.GeltungsbereichFremd);
+        }
+
+        lock (_lock)
+        {
+            var entries = Entries();
+            if (entries.TryGetValue(start.DeviceId, out var result) && result.Report.Sequence >= start.Sequence
+                || _starts.TryGetValue(start.DeviceId, out var known) && !IsNewer(start, known.Start))
+            {
+                return new ReportResult(ReportOutcome.Replay);
+            }
+
+            if (!_starts.ContainsKey(start.DeviceId) && _starts.Count >= MaxDevices)
+            {
+                return new ReportResult(ReportOutcome.TooMany);
+            }
+
+            _starts[start.DeviceId] = new StartEntry(start, envelope.ToArray(), (clock ?? TimeProvider.System).GetUtcNow());
+            Save(entries);
+            return new ReportResult(ReportOutcome.Accepted);
+        }
+    }
+
+    private static bool IsNewer(UpdateStart start, UpdateStart known) =>
+        (start.Sequence, start.Attempt, start.Aborted).CompareTo((known.Sequence, known.Attempt, known.Aborted)) > 0;
+
+    /// <summary>Der offene Beginn eines Geräts: weder durch ein Ergebnis abgelöst noch abgebrochen. Sonst <c>null</c>.</summary>
+    public OpenStart? StartFor(Guid deviceId)
+    {
+        lock (_lock)
+        {
+            Entries();
+            return _starts.TryGetValue(deviceId, out var entry) && !entry.Start.Aborted
+                ? new OpenStart(entry.Start, entry.ReceivedAt)
+                : null;
         }
     }
 
@@ -137,6 +195,17 @@ public sealed class ReportBook(
                     _entries[report.DeviceId] = new Entry(report, envelope);
                 }
             }
+
+            foreach (var saved in stored.Starts)
+            {
+                var verified = UmschlagPruefer.Pruefe(saved.Envelope, UmschlagArt.Updatemeldung, list, directory?.Invoke());
+                var start = verified.Gueltig ? UpdateStart.Parse(verified.Wert.Inhalt.Span) : null;
+                if (start is not null && start.DeviceId == verified.Wert!.Unterzeichner.GeraeteId
+                    && (!_entries.TryGetValue(start.DeviceId, out var result) || result.Report.Sequence < start.Sequence))
+                {
+                    _starts[start.DeviceId] = new StartEntry(start, saved.Envelope, saved.ReceivedAt);
+                }
+            }
         }
         catch (JsonException)
         {
@@ -147,15 +216,33 @@ public sealed class ReportBook(
     }
 
     private void Save(Dictionary<Guid, Entry> entries) =>
-        JsonFileStore.Save(file, new Persisted { Envelopes = [.. entries.Values.Select(e => e.Envelope)] });
+        JsonFileStore.Save(file, new Persisted
+        {
+            Envelopes = [.. entries.Values.Select(e => e.Envelope)],
+            Starts = [.. _starts.Values.Select(s => new SavedStart { Envelope = s.Envelope, ReceivedAt = s.ReceivedAt })],
+        });
 
     private sealed record Entry(UpdateReport Report, byte[] Envelope);
+
+    private sealed record StartEntry(UpdateStart Start, byte[] Envelope, DateTimeOffset ReceivedAt);
 
     private sealed class Persisted
     {
         public List<byte[]> Envelopes { get; init; } = [];
+
+        public List<SavedStart> Starts { get; init; } = [];
+    }
+
+    private sealed class SavedStart
+    {
+        public byte[] Envelope { get; init; } = [];
+
+        public DateTimeOffset ReceivedAt { get; init; }
     }
 }
+
+/// <param name="ReceivedAt">Zeitpunkt des Empfangs nach der Uhr dieses PCs; ab ihm läuft die Frist ohne Rückmeldung.</param>
+public sealed record OpenStart(UpdateStart Start, DateTimeOffset ReceivedAt);
 
 /// <param name="Confirmed">Das Gerät steht im von einem Admin bestätigten Geräteverzeichnis.</param>
 public sealed record CountedReport(UpdateReport Report, bool Confirmed);

@@ -58,11 +58,11 @@ von Alarm-Fenstern und dem Bestätigen des Update-Hinweises („Später“ darf 
 |---|---|---|---|
 | 1 | 0.46.1 installieren (Admin-Installer auf A, User-Installer auf B und C), Profile anlegen, Alarm A → B, C | A, B, C | Alarme gehen, Schließen nach Schwelle |
 | 2 | Admin zuerst: Admin-Installer 1.0.0 über 0.46.1 auf A (Konto des Dashboards bestätigen, Installer-Passwort) | A | Dashboard öffnet, Gruppen und Profile vollständig, Alarm A → B, C geht (B, C noch 0.46.1) |
-| 3 | A: „Alle angezeigten verifizieren“ nur für B und C (die Prüfwörter am Gerät und im Dashboard müssen übereinstimmen, wenn das Dashboard sie zur Bestätigung anzeigt) | A | B und C stehen als verifiziert im Reiter „Geräte / Lizenz“ |
+| 3 | A: „Alle angezeigten verifizieren“ nur für B und C (die Prüfwörter am Gerät und im Dashboard müssen übereinstimmen, wenn das Dashboard sie zur Bestätigung anzeigt) | A | B und C stehen als verifiziert im Reiter „Geräte / Updates“ |
 | 4 | User-Installer 1.0.0 auf B und C ausführen (das ist die letzte Handlung an B und C) | B, C | keine Raum-Abfrage, keine Firewall-Abfrage; Agent und Dienst `HaelpMiUpdateService` vorhanden |
 | 5 | Alarm A → B, C in jedem Zwischenstand (nach Schritt 2, nach B, nach C) | A, B, C | geht |
 | 6 | **Ab hier keine Bedienung mehr an B und C, außer dem Hinweis „HälpMi wird aktualisiert“ (Schritt 8).** A: Update 1.0.1 einlesen, „Nur diesen PC aktualisieren“ | A | A aktualisiert, Selbsttest ok, Dashboard öffnet |
-| 7 | A: „Für alle PCs freigeben“ | A | Erste Welle ein PC, danach weitere; Reiter „Updates“ zeigt Stand je PC |
+| 7 | A: „Für alle PCs freigeben“ | A | Erste Welle ein PC, danach weitere; Reiter „Geräte / Updates“ zeigt Stand je PC |
 | 8 | Warten, bis B und C 1.0.1 melden (Zeit notieren). Auf B und C erscheint vorher der Hinweis „HälpMi wird aktualisiert“; „Jetzt aktualisieren“ ist die einzige erlaubte Bedienung (ohne Klick wartet der PC; erst nach dreimal „In 1 Stunde erinnern“ beginnt das Update von selbst) | A, B, C | beide „aktuell“, keine Fehlermeldung |
 | 9 | Alarm A → B, C, B → A (Profil P4), C → A | A, B, C | alle Richtungen gehen, Konfiguration unverändert (Version, Raum, Lizenz, Geräte-ID) |
 | 10 | Dateiversion `HaelpMi.Agent.exe` und `HaelpMi.UpdateService.exe` auf allen drei prüfen; genau ein Agent je Sitzung | A, B, C | 1.0.1 |
@@ -106,8 +106,8 @@ Die Zwei-Sitzungen-Prüfung bleibt Handtest (V3).
 - **Rückweg, Stromausfall (T55):** defektes, echt signiertes 1.0.2-Testpaket nur auf A freigeben. Erwartung: Selbsttest schlägt fehl, Rückweg auf 1.0.1,
   Meldung im Dashboard auf A, Registry-Eintrag der Version wieder 1.0.1, Journal abgeschlossen. Danach A hart ausschalten (PVE „Stop“)
   mitten im Update, einschalten: nach dem Start läuft 1.0.1 oder 1.0.2 vollständig, nie ein Mischstand.
-- **Gesperrter Admin (T61):** zweiten Admin-PC einrichten (Admin-Setup auf B), per Sicherheitsliste sperren, dann von ihm ein Update freigeben. Erwartung: A, B und C nehmen die Freigabe nicht an, Meldung im Reiter „Updates“.
-- **Zusatzknopf „Update-Dateien einlesen“ (#370):** Im Reiter „Updates“ des Dashboards auf A nach einer Freigabe „Update-Dateien einlesen“ drücken und
+- **Gesperrter Admin (T61):** zweiten Admin-PC einrichten (Admin-Setup auf B), per Sicherheitsliste sperren, dann von ihm ein Update freigeben. Erwartung: A, B und C nehmen die Freigabe nicht an, Meldung im Reiter „Geräte / Updates“.
+- **Zusatzknopf „Update-Dateien einlesen“ (#370):** Im Reiter „Geräte / Updates“ des Dashboards auf A nach einer Freigabe „Update-Dateien einlesen“ drücken und
   eine neuere Version (1.0.2) wählen. Erwartung (Mockup `docs/wissen/mockup-updates.md`): Die neuere Version wird jederzeit eingelesen, auch wenn die Verteilung der alten noch läuft oder fertig ist.
 - **Alarm auf gesperrtem PC (Win+L), ungetestet:** Auf B mit Win+L sperren, auf A einen Alarm auslösen. Erwartung: Alarmton und Popup kommen an, sobald
   der PC entsperrt wird oder, soweit Windows es zulässt, schon auf dem Sperrbildschirm; Befund im Protokoll festhalten (nicht automatisiert, bisher nie geprüft).
@@ -155,5 +155,5 @@ Anhänge: agent.log, audit.log, Betriebs-Log des Update-Dienstes je Gerät.
 ## Abnahme durch den Repo-Owner
 
 Der Repo-Owner führt nur die Abnahme aus: Er sieht das ausgefüllte Protokoll durch, wiederholt auf A einen Alarm in alle Richtungen,
-öffnet im Dashboard den Reiter „Updates“ und gibt die Abnahme im Ticket #325 frei. Alles andere (Installer bauen, Dateien kopieren,
+öffnet im Dashboard den Reiter „Geräte / Updates“ und gibt die Abnahme im Ticket #325 frei. Alles andere (Installer bauen, Dateien kopieren,
 VMs zurücksetzen, Protokoll füllen) ist erledigt, bevor er beginnt.

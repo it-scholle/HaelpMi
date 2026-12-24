@@ -36,6 +36,8 @@ public sealed class GeraeteUpdateTests : IDisposable
 
         Assert.True(DeviceUpdateOffer.ShowDeviceButton(s, _k.Admin.Id));
         Assert.False(DeviceUpdateOffer.ShowDeviceButton(s, fremd.Id));
+        // Läuft das eigene Update schon, gibt es keinen zweiten Start.
+        Assert.False(DeviceUpdateOffer.ShowDeviceButton(s with { OwnUpdateRunning = true }, _k.Admin.Id));
         Assert.True(DeviceUpdateOffer.ShowAllButton(s));
     }
 
@@ -65,6 +67,16 @@ public sealed class GeraeteUpdateTests : IDisposable
 
         Assert.False(DeviceUpdateOffer.ShowAllButton(s));
         Assert.False(DeviceUpdateOffer.ShowDeviceButton(s, _k.Admin.Id));
+    }
+
+    [Fact]
+    public async Task IstDieVersionEinesGeraetsUnbekannt_BleibtAlleAktualisieren()
+    {
+        await Import();
+        _k.Admin.InstalledVersion = "1.0.1";
+        _k.AddPc("PC-2", "Büro", string.Empty);
+
+        Assert.True(DeviceUpdateOffer.ShowAllButton(await _k.Snapshot()));
     }
 
     [Fact]

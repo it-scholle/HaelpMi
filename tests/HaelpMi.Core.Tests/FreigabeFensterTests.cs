@@ -86,6 +86,16 @@ public sealed class FreigabeFensterTests
         Assert.Null(fenster.FindName("PruefnummerBox"));
     });
 
+    [Theory]
+    [InlineData(0, Visibility.Collapsed)]
+    [InlineData(42, Visibility.Visible)]
+    public void UeberFenster_ZeigtDieKundennummerNurWennEsEineGibt(int nummer, Visibility erwartet) => StaThread.Run(() =>
+    {
+        var fenster = new AboutWindow(new DeploymentInfo { CustomerNumber = nummer, CustomerGroupId = Guid.NewGuid(), LicensePublicKeyHex = "", Role = Role.User });
+
+        Assert.Equal(erwartet, Finde<StackPanel>(fenster, "CustomerNumberPanel").Visibility);
+    });
+
     [Fact]
     public void VerifizierenFenster_ZeigtCodesUndVollstaendigePruefsummeUndMerktDieWahl() => StaThread.Run(() =>
     {
