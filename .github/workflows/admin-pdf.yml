@@ -17,7 +17,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: ci/admin-pdf
+          sparse-checkout: |
+            ci/admin-pdf
+            docs/handbuch
       - uses: actions/checkout@v4
         with:
           ref: develop
@@ -32,6 +34,21 @@ jobs:
         # Windows PowerShell 5.1: nur dort sind die WinRT-Typen für PDF ohne Zusatzpaket ladbar.
         shell: powershell
         run: ./ci/admin-pdf/seiten.ps1 -Pdf ausgabe\haelpmi-admin-kurzanleitung.pdf -Ziel ausgabe
+      - name: Bebilderte PDF erzeugen (Text und Bilder von diesem Branch)
+        shell: pwsh
+        run: >
+          ./ci/admin-pdf/bauen.ps1 -Quelle quelle -Ziel ausgabe-bilder -DokumentWurzel .
+          -Dokument docs/handbuch/admin-kurzanleitung-bilder.md -Name admin-kurzanleitung-bilder
+          -Vorlage vorlage-bilder.html -Abschnitte
+          -Hinweis 'Fragen, die hier nicht stehen, beantwortet Ihr Installationspartner.'
+      - name: Seiten der bebilderten PDF als Bild rendern
+        shell: powershell
+        run: ./ci/admin-pdf/seiten.ps1 -Pdf ausgabe-bilder\admin-kurzanleitung-bilder.pdf -Ziel ausgabe-bilder -Breite 1754
+      - uses: actions/upload-artifact@v4
+        with:
+          name: admin-kurzanleitung-bilder-pdf
+          path: ausgabe-bilder
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: admin-kurzanleitung-pdf

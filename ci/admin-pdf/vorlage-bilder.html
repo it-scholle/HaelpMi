@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<base href="{{BASIS}}">
+<title>{{KOPF}}</title>
+<style>
+@page {
+  size: A4 landscape; margin: 14mm 14mm 14mm;
+  @top-left { content: "{{KOPF}}"; font: 9pt "Segoe UI"; color: {{TEXT_LEISE}}; }
+  @bottom-left { content: "{{STAND}}"; font: 9pt "Segoe UI"; color: {{TEXT_LEISE}}; }
+  @bottom-right { content: "Seite " counter(page) " von " counter(pages); font: 9pt "Segoe UI"; color: {{TEXT_LEISE}}; }
+}
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font: 11pt/1.35 "Segoe UI", sans-serif; color: {{TEXT}}; }
+h1, h2, h3 { line-height: 1.25; break-after: avoid; }
+h1 { font-size: 20pt; margin: 0 0 3mm; padding-bottom: 2mm; border-bottom: 2.5pt solid {{AKZENT}}; }
+h2 { font-size: 14pt; margin: 0 0 2mm; padding-left: 3mm; border-left: 3.5pt solid {{AKZENT}}; }
+h3 { font-size: 12pt; margin: 0 0 2mm; }
+section { break-inside: avoid; margin-bottom: 6mm; }
+p { margin: 0 0 2mm; }
+ol { margin: 0 0 2mm; padding-left: 6mm; }
+li { margin-bottom: 0.5mm; }
+img { display: block; max-width: 100%; max-height: 112mm; border: 0.75pt solid {{LINIE}}; }
+img[src*="/05c-"], img[src*="/07b-"], img[src*="/08b-"], img[src*="/09"], img[src*="/11-"] { max-width: 140mm; max-height: 85mm; }
+.hinweis { font-size: 9.5pt; color: {{TEXT_LEISE}}; }
+</style>
+</head>
+<body>
+{{INHALT}}
+<p class="hinweis">{{HINWEIS}}</p>
+</body>
+</html>
