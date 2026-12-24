@@ -88,7 +88,8 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         Confirmed = new ApprovedDevices(self, SignedConfiguration);
         Reports = new ReportBook(
             Path.Combine(_folder, "reports.json"), Trust.CurrentList, Confirmed, () => SignedConfiguration()?.Verzeichnis,
-            startAllowed: start => Approvals.Current()?.Approval.Packages.Any(p => p.Version == start.Version) == true);
+            startAllowed: start => Approvals.Current()?.Approval is { } approval && approval.Epoch == start.ApprovalEpoch
+                && approval.Packages.Any(p => p.Version == start.Version));
         var reportSigner = new ReportSigner(signer, Device);
         _client = new DistributionClient(() => (deps.Deployment.CustomerGroupId, self));
         var gate = new UpdateGate(deps.AlarmActive, TimeProvider.System, new UpdateGateOptions());

@@ -400,7 +400,10 @@ public sealed class BereichDienstTests : IDisposable
         async Task<PcState> State() => (await _k.Snapshot()).Rows.Single(r => r.DeviceId == pc.Id).State;
         Assert.Equal(PcState.Running, await State());
 
+        // Nach der Frist: Nennt der PC die neue Version, wird nur noch die Meldung geprüft, sonst fehlt die Rückmeldung.
         _k.Kit.Clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal(PcState.AwaitingReport, await State());
+        _k.Devices[0] = pc with { ProgramVersion = "0.48.28" };
         Assert.Equal(PcState.NoResponse, await State());
 
         _k.Admin.Reports.Accept(node.ReportSigner.Sign(new UpdateReport(node.Id, "1.0.1", true, "OK", 1, 1, 2))!);

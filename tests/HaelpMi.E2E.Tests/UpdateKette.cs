@@ -370,11 +370,6 @@ internal static class UpdateKette
             Bildschirmfotos.Fenster(seite.Fenster, "u6d-updates-alle-aktualisieren-knopf");
             await GibFreiAsync(app, seite, "Btn.All");
             freigegeben?.Invoke();
-            if (beobachte is not null)
-            {
-                await SieheInstallationAsync(seite, beobachte);
-            }
-
             // Die anderen PCs haben die Version noch nicht: hinter ihrer Version steht ein Symbol, beim eigenen (aktuellen) PC keines.
             await WarteBisAsync(() => seite.Fenster.FindAllDescendants().Any(e => e.Properties.AutomationId.ValueOrDefault?.StartsWith("UpdateStateButton_", StringComparison.Ordinal) == true),
                 Frist, "Nach „Alle aktualisieren“ steht hinter keiner Version ein Zustandssymbol.");
@@ -383,6 +378,11 @@ internal static class UpdateKette
             Bildschirmfotos.Fenster(seite.Fenster, "u7-updates-alle-aktualisiert-verteilung");
             FotoZustandsTooltip(seite, "u7b-bildschirm-tooltip-zustand");
             FotoSchmalesFenster(seite, "u7c-updates-schmales-fenster");
+            // Zuletzt: Danach sind B und C aktuell und zeigen kein Symbol mehr.
+            if (beobachte is not null)
+            {
+                await SieheInstallationAsync(seite, beobachte);
+            }
         }
 
         BeendeKonfiguration();

@@ -281,6 +281,8 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
                 : new RunResult(RunStep.WaitingForAlarmEnd, version);
         }
 
+        // Zurückgenommen wird nur, was dieser Versuch selbst gemeldet hat.
+        _sentStart = null;
         await using var file = d.Packages.OpenPackage(version)!;
         var reply = await d.Service.InstallAsync(package.ManifestFile, current.Envelope, file, RequestFreshnessAsync, () => AlarmBlockedBeforeStopAsync(version, ct), ct);
         if (!reply.Ok && _startAnnounced)
@@ -341,10 +343,11 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         }
 
         _sentStart = start;
+        DeletePending(PendingWithdrawalFile);
         if (!await DeliverAsync(envelope, ct))
         {
             // Der neue Agent stellt sie nach, solange der Dienst noch am selben Update arbeitet.
-            WritePendingStart(envelope);
+            WritePending(PendingStartFile, envelope);
         }
     }
 
@@ -356,12 +359,14 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         }
 
         _sentStart = null;
-        DeletePendingStart();
-        if (d.ReportSigner.Sign(start with { Aborted = true }) is { } envelope)
+        DeletePending(PendingStartFile);
+        if (d.ReportSigner.Sign(start with { Aborted = true }) is { } envelope && !await DeliverAsync(envelope, ct))
         {
-            await DeliverAsync(envelope, ct);
+            WritePending(PendingWithdrawalFile, envelope);
         }
     }
+
+    private string PendingWithdrawalFile => d.StateFile + ".abort";
 
     /// <returns><c>true</c>, wenn mindestens ein Admin-PC die Meldung innerhalb der Frist angenommen hat.</returns>
     private async Task<bool> DeliverAsync(byte[] envelope, CancellationToken ct)
@@ -372,7 +377,8 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         {
             while (true)
             {
-                var replies = await Task.WhenAll(d.AdminPeers().Select(p => d.Client.PostReportAsync(p.Endpoint, envelope, limit.Token)));
+                // Ein ausgeschalteter zweiter Admin-PC darf die Annahme durch den ersten nicht verwerfen: jeder Abruf endet für sich.
+                var replies = await Task.WhenAll(d.AdminPeers().Select(p => PostStartAsync(p, envelope, limit.Token, ct)));
                 if (replies.Any(r => r.Ok))
                 {
                     return true;
@@ -394,32 +400,50 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         }
     }
 
-    private async Task RepeatPendingStartAsync(ServiceStatus status, CancellationToken ct)
+    private async Task<PeerReply> PostStartAsync(PeerCandidate peer, byte[] envelope, CancellationToken limit, CancellationToken ct)
     {
-        if (!File.Exists(PendingStartFile))
-        {
-            return;
-        }
-
         try
         {
-            // Ist der Dienst fertig, ersetzt das Ergebnis den Beginn.
-            if (status.UpdatePhase is not { Length: > 0 } || await DeliverAsync(await File.ReadAllBytesAsync(PendingStartFile, ct), ct))
+            return await d.Client.PostReportAsync(peer.Endpoint, envelope, limit);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return PeerReply.NetworkFailure;
+        }
+    }
+
+    private async Task RepeatPendingStartAsync(ServiceStatus status, CancellationToken ct)
+    {
+        // Ist der Dienst fertig, ersetzt das Ergebnis den Beginn; eine Rücknahme bleibt dagegen nötig, denn es gibt kein Ergebnis.
+        if (status.UpdatePhase is not { Length: > 0 })
+        {
+            DeletePending(PendingStartFile);
+        }
+
+        await RepeatPendingAsync(PendingStartFile, ct);
+        await RepeatPendingAsync(PendingWithdrawalFile, ct);
+    }
+
+    private async Task RepeatPendingAsync(string path, CancellationToken ct)
+    {
+        try
+        {
+            if (File.Exists(path) && await DeliverAsync(await File.ReadAllBytesAsync(path, ct), ct))
             {
-                DeletePendingStart();
+                DeletePending(path);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            BetriebsLog.Warnung("Update", "Die vorgemerkte Beginn-Meldung konnte nicht gelesen werden.", ex);
+            BetriebsLog.Warnung("Update", "Eine vorgemerkte Beginn-Meldung konnte nicht gelesen werden.", ex);
         }
     }
 
-    private void WritePendingStart(byte[] envelope)
+    private void WritePending(string path, byte[] envelope)
     {
         try
         {
-            File.WriteAllBytes(PendingStartFile, envelope);
+            File.WriteAllBytes(path, envelope);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -427,11 +451,11 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         }
     }
 
-    private void DeletePendingStart()
+    private void DeletePending(string path)
     {
         try
         {
-            File.Delete(PendingStartFile);
+            File.Delete(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
         {

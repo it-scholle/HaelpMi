@@ -45,6 +45,8 @@ internal sealed class FakeServiceLink(UpdateChecker checker, Func<ServiceStatus>
     /// <summary>Simuliert eine gescheiterte Vorbereitung nach der letzten Rückfrage.</summary>
     public bool RefuseAfterAlarmQuery { get; set; }
 
+    public Action? BeforeRefusal { get; set; }
+
     public List<byte[]> TrustLists { get; } = [];
 
     public bool ReachTrustList { get; set; } = true;
@@ -84,6 +86,7 @@ internal sealed class FakeServiceLink(UpdateChecker checker, Func<ServiceStatus>
 
         if (RefuseAfterAlarmQuery)
         {
+            BeforeRefusal?.Invoke();
             return new ServiceReply(false, RejectionKind.Failed, []);
         }
 
@@ -186,7 +189,7 @@ internal sealed class Node : IDisposable
         Approvals = new ApprovalStore(Path.Combine(Dir, "freigabe.json"), TrustSync.CurrentList, () => Device.Id, Audit);
         Packages = new PackageStore(Path.Combine(Dir, "pakete"), kit.Update.Keys);
         Halt = new WaveHalt(Path.Combine(Dir, "halt.json"), Audit, kit.Clock);
-        Reports = new ReportBook(Path.Combine(Dir, "meldungen.json"), TrustSync.CurrentList, kit.Confirmed);
+        Reports = new ReportBook(Path.Combine(Dir, "meldungen.json"), TrustSync.CurrentList, kit.Confirmed, clock: kit.Clock);
         var deviceSigner = new UmschlagErsteller(anchor, device);
         ReportSigner = new ReportSigner(deviceSigner, () => device.Ausweis);
         Answerer = new FreshnessAnswerer(deviceSigner, () => device.Ausweis, () => device.Fingerabdruck, Approvals, Sync, Halt, Audit);

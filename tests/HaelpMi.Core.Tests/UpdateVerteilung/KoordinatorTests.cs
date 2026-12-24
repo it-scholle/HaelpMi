@@ -209,6 +209,24 @@ public sealed class KoordinatorTests : IDisposable
     }
 
     [Fact]
+    public async Task NichtZugestellteRuecknahme_WirdNachgestellt()
+    {
+        ReleaseAll();
+        _user.Approvals.Offer(_admin.Approvals.Current()!.Envelope);
+        _user.Service.RefuseAfterAlarmQuery = true;
+        var coordinator = Coordinator(_user);
+        // Der Admin-PC nimmt den Beginn an und ist bei der Rücknahme weg.
+        _user.Service.BeforeRefusal = () => _admin.ServesAsAdmin = false;
+        await coordinator.RunAsync(Ct);
+        Assert.NotNull(_admin.Reports.StartFor(_user.Id));
+
+        _admin.ServesAsAdmin = true;
+        await coordinator.PublishPendingResultAsync(Ct);
+
+        Assert.Null(_admin.Reports.StartFor(_user.Id));
+    }
+
+    [Fact]
     public async Task Alarm_VorDemBeendenDesAgents_VerschiebtDasUpdate_OhneBeginnMeldung()
     {
         ReleaseAll();
