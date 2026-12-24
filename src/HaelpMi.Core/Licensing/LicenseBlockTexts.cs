@@ -25,4 +25,14 @@ public static class LicenseBlockTexts
     /// <summary>Überschrift des Dashboard-Banners; manuell deaktivierte Geräte erscheinen dort nie.</summary>
     public static string DashboardBannerTitle(LicenseBlockReason reason) =>
         reason == LicenseBlockReason.NoLicense ? "Keine gültige Lizenz - Geräte gesperrt" : "Lizenzkontingent überschritten";
+
+    /// <summary>Folge und Ausweg im Dashboard-Banner für die dort aufgeführten PCs.</summary>
+    public static string DashboardBannerHint(LicenseBlockReason reason, int count)
+    {
+        var folge = count == 1 ? "Dieser PC kann weder alarmieren noch Alarme empfangen" : "Diese PCs können weder alarmieren noch Alarme empfangen";
+        var weg = reason == LicenseBlockReason.NoLicense
+            ? "bis Sie eine gültige Lizenz einspielen"
+            : "bis Sie eine größere Lizenz einspielen oder einen anderen PC deaktivieren";
+        return $"{folge}, {weg}.";
+    }
 }

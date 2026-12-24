@@ -58,6 +58,8 @@
   <data name="Overview.ShownState" xml:space="preserve"><value>Angezeigt wird der Stand von {0}</value></data>
   <data name="Overview.ColUpdate" xml:space="preserve"><value>Version</value></data>
   <data name="Overview.UnknownVersion" xml:space="preserve"><value>–</value></data>
+  <data name="Overview.FailedOne" xml:space="preserve"><value>1 PC fehlgeschlagen</value></data>
+  <data name="Overview.FailedMany" xml:space="preserve"><value>{0} PCs fehlgeschlagen</value></data>
   <data name="Overview.HaltedBanner" xml:space="preserve"><value>Die Verteilung ist angehalten.</value></data>
   <data name="Overview.AutoHaltedBanner" xml:space="preserve"><value>Die Verteilung wurde von selbst angehalten.</value></data>
   <data name="Overview.SyncingAdmin" xml:space="preserve"><value>Dieser PC gleicht gerade seinen Stand ab. Der Alarm funktioniert unverändert. Schalten Sie einen weiteren Admin-PC ein.</value></data>
@@ -169,19 +171,18 @@
   <data name="Solution.LeadUnknown" xml:space="preserve"><value>Der Alarm funktioniert auf diesem PC. Der alte Zustand ist wieder da.</value></data>
   <data name="Solution.WhatHappened" xml:space="preserve"><value>Was passiert ist:</value></data>
   <data name="Solution.WhatToDo" xml:space="preserve"><value>Was Sie tun können:</value></data>
-  <data name="Solution.NotAgain" xml:space="preserve"><value>Dieser PC versucht dasselbe Update nicht noch einmal. Er bekommt erst das nächste Update.</value></data>
-  <data name="Solution.HowBack" xml:space="preserve"><value>Wie kommt der PC wieder in die Verteilung? Von selbst nicht, ein Neustart ändert daran nichts. Sobald Sie neue Update-Dateien einlesen und freigeben, bekommt er das neue Update wie alle anderen PCs. Auch ohne dieses läuft HälpMi auf dem PC weiter, mit dem alten Zustand.</value></data>
+  <data name="Solution.HowBack" xml:space="preserve"><value>Dieser PC bekommt erst das nächste Update, sobald Sie neue Update-Dateien einlesen und freigeben. Ein Neustart ändert daran nichts.</value></data>
   <data name="Solution.ErrorCode" xml:space="preserve"><value>Fehlercode: {0}</value></data>
   <data name="Solution.ReportedAt" xml:space="preserve"><value>gemeldet am {0}</value></data>
-  <data name="Fail.Selftest" xml:space="preserve"><value>Das Update wurde eingespielt, aber das Programm startete danach nicht richtig. Der alte Zustand ist wieder da; der Alarm funktioniert. Starten Sie den PC neu.</value></data>
+  <data name="Fail.Selftest" xml:space="preserve"><value>Das Programm startete nach dem Update nicht richtig.</value></data>
   <data name="Fail.Selftest.Code" xml:space="preserve"><value>Prüfung nach dem Update fehlgeschlagen</value></data>
-  <data name="Fail.Timeout" xml:space="preserve"><value>Das Update dauerte zu lange. Der alte Zustand ist wieder da; der Alarm funktioniert. Prüfen Sie, ob der PC ausgelastet ist oder ein Virenscanner das Update bremst.</value></data>
+  <data name="Fail.Timeout" xml:space="preserve"><value>Das Update dauerte zu lange. Vielleicht ist der PC ausgelastet oder ein Virenscanner bremst.</value></data>
   <data name="Fail.Timeout.Code" xml:space="preserve"><value>Zeitüberschreitung</value></data>
-  <data name="Fail.Changed" xml:space="preserve"><value>Die Update-Datei auf diesem PC war beschädigt. Es wurde nichts verändert. Die Datei wird beim nächsten Versuch neu geholt.</value></data>
+  <data name="Fail.Changed" xml:space="preserve"><value>Die Update-Datei auf diesem PC war beschädigt. Es wurde nichts verändert.</value></data>
   <data name="Fail.Changed.Code" xml:space="preserve"><value>Update-Datei verändert</value></data>
-  <data name="Fail.Interrupted" xml:space="preserve"><value>Das Update wurde unterbrochen, zum Beispiel durch Ausschalten. Der alte Zustand ist wieder da. Lassen Sie den PC bei einem neuen Versuch eingeschaltet.</value></data>
+  <data name="Fail.Interrupted" xml:space="preserve"><value>Das Update wurde unterbrochen, zum Beispiel durch Ausschalten.</value></data>
   <data name="Fail.Interrupted.Code" xml:space="preserve"><value>Unterbrochen</value></data>
-  <data name="Fail.Unknown" xml:space="preserve"><value>Das Update meldete einen Fehler. Der alte Zustand ist wieder da; der Alarm funktioniert. Wenden Sie sich an Ihre IT.</value></data>
+  <data name="Fail.Unknown" xml:space="preserve"><value>Das Update meldete einen Fehler.</value></data>
   <data name="Fail.Unknown.Code" xml:space="preserve"><value>Unbekannter Fehler</value></data>
   <data name="Trust.Title" xml:space="preserve"><value>Sicherheitsliste einlesen</value></data>
   <data name="Trust.Lead" xml:space="preserve"><value>Das ist eine Liste des Anbieters, die sagt, welchen Geräten nicht mehr zu trauen ist (zum Beispiel einem verlorenen Admin-PC). Sie müssen sie nie von Hand ändern. Der Alarm funktioniert unverändert.</value></data>

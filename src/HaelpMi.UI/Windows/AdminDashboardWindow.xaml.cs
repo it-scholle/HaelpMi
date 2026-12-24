@@ -75,7 +75,7 @@ public partial class AdminDashboardWindow : Window
 
     /// <param name="Name">Vollständige Ansage für Screenreader (Gerät, Raum, Version, Zustand).</param>
     /// <param name="Grund">Kurzhilfe: worauf gewartet wird oder was fehlschlug.</param>
-    private sealed record UpdateSymbol(Geometry? Form, string Name, string Grund, bool Sichtbar, bool Dreht, bool Loesbar = false)
+    private sealed record UpdateSymbol(Geometry? Form, string Name, string Grund, bool Sichtbar, bool Dreht, bool Loesbar = false, bool Warnung = false)
     {
         public static readonly UpdateSymbol Keins = new(null, string.Empty, string.Empty, Sichtbar: false, Dreht: false);
     }
@@ -464,8 +464,9 @@ public partial class AdminDashboardWindow : Window
             .OrderBy(r => r.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        LicenseLimitBannerTitle.Text = LicenseBlockTexts.DashboardBannerTitle(
-            blocked.Any(d => reasons[d.DeviceId] == LicenseBlockReason.NoLicense) ? LicenseBlockReason.NoLicense : LicenseBlockReason.LimitExceeded);
+        var bannerReason = blocked.Any(d => reasons[d.DeviceId] == LicenseBlockReason.NoLicense) ? LicenseBlockReason.NoLicense : LicenseBlockReason.LimitExceeded;
+        LicenseLimitBannerTitle.Text = LicenseBlockTexts.DashboardBannerTitle(bannerReason);
+        LicenseLimitBannerHint.Text = LicenseBlockTexts.DashboardBannerHint(bannerReason, blocked.Count);
         LicenseLimitDevicesList.ItemsSource = rows;
         LicenseLimitBanner.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -647,7 +648,8 @@ public partial class AdminDashboardWindow : Window
             ? UpdateSymbol.Keins
             : new UpdateSymbol(
                 Symbolform(row.Symbol), row.ScreenReader, row.Help, Sichtbar: true,
-                Dreht: row.Row.State == PcState.Running && SystemParameters.ClientAreaAnimation, Loesbar: row.HasSolution);
+                Dreht: row.Row.State == PcState.Running && SystemParameters.ClientAreaAnimation, Loesbar: row.HasSolution,
+                Warnung: row.Symbol == "TriangleAlert");
 
     // Nur geänderte Zeilen ersetzen: Während einer Verteilung wird alle paar Sekunden neu geladen; ein Neuaufbau der ganzen
     // Liste würde Fokus und Eingabe (Notiz) verlieren.
@@ -775,11 +777,20 @@ public partial class AdminDashboardWindow : Window
 
     private void DeleteDeviceButton_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: Guid deviceId })
+        if (sender is Button { Tag: Guid deviceId }
+            && _deviceRows.FirstOrDefault(r => r.DeviceId == deviceId) is { } row
+            && LoeschenBestaetigt(LoeschRueckfragen.Geraet(row.ComputerName)))
         {
             _context.DeleteDevice(deviceId);
             RefreshDevicesTab();
         }
+    }
+
+    private bool LoeschenBestaetigt(UpdateDialog rueckfrage)
+    {
+        var fenster = new UpdateDialogWindow(rueckfrage) { Owner = this };
+        fenster.ShowDialog();
+        return fenster.ResultId == LoeschRueckfragen.LoeschenId;
     }
 
     /// <summary>
@@ -1124,12 +1135,16 @@ public partial class AdminDashboardWindow : Window
             return; // "Alle" (Nutzerwunsch 09.08.2026): nicht löschbar, Button ist dafür bereits deaktiviert (LoadGroupDetail)
         }
 
-        // Nutzerwunsch 04.08.2026: kein natives MessageBox-Bestätigungsfenster mehr ("noch
-        // hässlich alt Windows") - Rückgängig deckt ein Versehen ab.
         try
         {
+            // Vor der Rückfrage merken: Während sie offen ist, kann ein Config-Sync die Auswahl neu laden.
             var groupId = _selectedGroup.Id;
             var name = _selectedGroup.Name;
+            if (!LoeschenBestaetigt(LoeschRueckfragen.Gruppe(name)))
+            {
+                return;
+            }
+
             await PublishAsync(cfg => { cfg.DeviceGroups.RemoveAll(g => g.Id == groupId); return cfg; }, EditScopeKind.Group, groupId, "Gruppe gelöscht", name, null);
             _selectedGroup = null;
             if (_heldGroupLockId == groupId)
@@ -1484,9 +1499,6 @@ public partial class AdminDashboardWindow : Window
         }
     }
 
-    // Nutzerwunsch 04.08.2026: kein natives MessageBox-Bestätigungsfenster mehr ("noch
-    // hässlich alt Windows") - stattdessen ein "-" direkt neben dem "+" im Dropdown, löscht
-    // sofort; Rückgängig deckt ein Versehen ab (siehe UndoProfileButton_Click).
     private async void DeleteProfileIconButton_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedProfile is null)
@@ -1498,6 +1510,11 @@ public partial class AdminDashboardWindow : Window
         {
             var profileId = _selectedProfile.Id;
             var name = _selectedProfile.Name;
+            if (!LoeschenBestaetigt(LoeschRueckfragen.Profil(name)))
+            {
+                return;
+            }
+
             await PublishAsync(cfg => { cfg.AlarmProfiles.RemoveAll(p => p.Id == profileId); return cfg; }, EditScopeKind.Profile, profileId, "Alarm-Profil gelöscht", name, null);
             _selectedProfile = null;
             if (_heldProfileLockId == profileId)

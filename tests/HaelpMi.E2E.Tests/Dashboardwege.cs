@@ -2,6 +2,7 @@ using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
+using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Licensing;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Storage;
@@ -105,6 +106,10 @@ internal static class Dashboardwege
         // Löschen. „Rückgängig“ nach dem Löschen prüft T35 nicht: danach ist ein anderes Profil gewählt (Produktbefund im PR).
         await seite.WaehleProfilAsync(ProfilName);
         seite.Element("DeleteProfileIconButton").AsButton().Invoke();
+        await BeantworteLoeschRueckfrageAsync(app, loeschen: false);
+        Assert.Contains(LiesConfig()!.AlarmProfiles, p => p.Id == profil);
+        seite.Element("DeleteProfileIconButton").AsButton().Invoke();
+        await BeantworteLoeschRueckfrageAsync(app);
         await WarteBisAsync(() => LiesConfig()?.AlarmProfiles.Any(p => p.Id == profil) == false, SpeicherTimeout, "Profil wurde nicht gelöscht.");
 
         seite.WaehleTab("Gruppen");
@@ -112,6 +117,7 @@ internal static class Dashboardwege
             () => DashboardSeite.Wert(seite.Element("GroupNameBox")) == GruppenName);
         await WarteBisAsync(() => seite.Element("DeleteGroupButton").IsEnabled, TimeSpan.FromSeconds(30), "„Löschen“ wird für die Gruppe nicht bedienbar (Edit-Lock?).");
         seite.Element("DeleteGroupButton").AsButton().Invoke();
+        await BeantworteLoeschRueckfrageAsync(app);
         await WarteBisAsync(() => LiesConfig()?.DeviceGroups.Any(g => g.Id == gruppe) == false, SpeicherTimeout, "Gruppe wurde nicht gelöscht.");
         BeendeKonfiguration();
     }
@@ -170,12 +176,14 @@ internal static class Dashboardwege
         // Aufräumen.
         await seite.WaehleProfilAsync(altProfil);
         seite.Element("DeleteProfileIconButton").AsButton().Invoke();
+        await BeantworteLoeschRueckfrageAsync(app);
         await WarteBisAsync(() => LiesConfig()?.AlarmProfiles.Any(p => p.Id == profil) == false, SpeicherTimeout, "T66: Profil wurde nicht gelöscht.");
         seite.WaehleTab("Gruppen");
         foreach (var (id, name) in new[] { (eins, alt1), (zwei, neu2) })
         {
             await WaehleGruppeAsync(seite, name);
             seite.Element("DeleteGroupButton").AsButton().Invoke();
+            await BeantworteLoeschRueckfrageAsync(app);
             await WarteBisAsync(() => LiesConfig()?.DeviceGroups.Any(g => g.Id == id) == false, SpeicherTimeout, "T66: Gruppe wurde nicht gelöscht.");
         }
 
@@ -342,6 +350,7 @@ internal static class Dashboardwege
                 seite.WaehleTab("Alarm-Profile");
                 await seite.WaehleProfilAsync(name);
                 seite.Element("DeleteProfileIconButton").AsButton().Invoke();
+                await BeantworteLoeschRueckfrageAsync(app);
                 await WarteBisAsync(() => LiesConfig()?.AlarmProfiles.Any(p => p.Id == profil) == false, SpeicherTimeout, "T39: Profil wurde nicht gelöscht.");
                 BeendeKonfiguration();
             }
@@ -385,6 +394,7 @@ internal static class Dashboardwege
         await Rendezvous.WaitForAsync("t37-c-deinstalliert", TimeSpan.FromMinutes(10));
 
         await KlickeZeilenKnopfAsync(seite, c, "Gerät löschen");
+        await BeantworteLoeschRueckfrageAsync(app);
         await WarteBisAsync(() => LiesGeraete().All(d => d.DeviceId != c), SpeicherTimeout, "C steht nach „Gerät löschen“ noch in devices.json.");
         await WarteAufSigniertenStatusAsync(c, s => s.DeletedAtUtc is not null, "C gelöscht");
         // #351: „Gerät löschen“ steht im signierten Protokoll von Zulassen und Sperren.
@@ -428,6 +438,15 @@ internal static class Dashboardwege
         }
 
         Rendezvous.Signal("t37-c-deinstalliert");
+    }
+
+    private static async Task BeantworteLoeschRueckfrageAsync(HaelpMiApp app, bool loeschen = true)
+    {
+        var knopfId = "UpdateDialogButton_" + (loeschen ? LoeschRueckfragen.LoeschenId : "cancel");
+        Window? Rueckfrage() => app.FindeFensterMitKind(KonfigProzess, knopfId);
+        await WarteBisAsync(() => Rueckfrage() is not null, TimeSpan.FromSeconds(10), "Die Rückfrage vor dem Löschen erscheint nicht.");
+        Element(Rueckfrage()!, knopfId).AsButton().Invoke();
+        await WarteBisAsync(() => Rueckfrage() is null, TimeSpan.FromSeconds(10), "Die Rückfrage vor dem Löschen schließt nicht.");
     }
 
     private static async Task KlickeZeilenKnopfAsync(DashboardSeite seite, Guid geraet, string name)

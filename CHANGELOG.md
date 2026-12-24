@@ -12,6 +12,7 @@ Noch nicht freigegeben; der Umfang ist in `docs/release-notes/1.0.0.md` beschrie
 - Einstellungen, Gerätestatus und das Geräteverzeichnis gelten nur noch mit der Signatur eines Admin-PCs dieses Kunden; PCs lassen sich anhand von Prüfwörtern zulassen oder sperren (#321)
 - Der Admin-Installer ist mit einem Passwort verschlüsselt und legt das Windows-Konto fest, das das Dashboard öffnen darf; jeder PC bekommt einen eigenen Schlüssel und Ausweis (#319, #320)
 ### Verbessert
+- Löschen von PC, Gruppe und Alarm-Profil fragt jetzt nach; „Abbrechen“ ist der Standard. Das Lizenzbanner nennt Folge und Ausweg, die Updatekarte die Zahl fehlgeschlagener PCs, der Fehlerdialog ist kürzer und widerspruchsfrei. Der Satz „Der Alarm funktioniert auf allen Geräten“ entfällt über der Geräteliste
 - „Rückgängig“ im Dashboard nimmt nur noch die letzte Änderung der gewählten Gruppe bzw. des gewählten Alarm-Profils zurück; alle anderen bleiben, und der Verlauf unter „Änderungen“ zeigt Änderung und Rückgängig (#490)
 - Die Meldung „Aktualisiert“ nach einem Update bleibt nicht mehr aus, steht 10 Sekunden und setzt sich über andere Meldungen (#466)
 - „NEU“ steht in der Geräteliste nur noch an PCs, die noch nicht verifiziert sind (#476); „Über HälpMi“ zeigt ohne Kundennummer keine Zeile mehr (#467)

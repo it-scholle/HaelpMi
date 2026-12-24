@@ -64,7 +64,7 @@ Eine **Gruppe** ist eine Sammlung von PCs. Sie sparen sich damit Arbeit: Statt j
 4. Unter **„Enthaltene Geräte“** klicken Sie auf jeden PC, der dazugehören soll. Ein grüner PC ist Mitglied. Noch einmal klicken nimmt ihn wieder heraus.
 5. Darunter zeigt HälpMi als Hilfe, welche **Räume** und welche **Nutzer** in der Gruppe stecken. Dort ändern Sie nichts.
 
-**Löschen:** Mit **„Löschen“** entfernen Sie die ausgewählte Gruppe. HälpMi fragt vorher nicht nach, und **„Rückgängig“** holt eine gelöschte Gruppe nicht gezielt zurück. Prüfen Sie danach die Alarm-Profile, in denen die Gruppe Sender oder Empfänger war.
+**Löschen:** Mit **„Löschen“** entfernen Sie die ausgewählte Gruppe. HälpMi fragt vorher nach (Standard ist **„Abbrechen“**). **„Rückgängig“** holt eine gelöschte Gruppe nicht gezielt zurück. Prüfen Sie danach die Alarm-Profile, in denen die Gruppe Sender oder Empfänger war.
 
 **Rückgängig:** Wie bei den Alarm-Profilen (Abschnitt „Rückgängig“): Nur die ausgewählte Gruppe wird zurückgesetzt.
 
@@ -101,7 +101,7 @@ Ein **Alarm-Profil** ist ein Alarm mit eigenem Namen, Tastenkürzel und Text. Ih
    - **Anzeigetext:** Der Text, den die Empfänger beim Alarm sehen.
 4. Legen Sie fest, **wer** den Alarm bekommt (nächster Abschnitt).
 
-Mit dem **Minus-Symbol** löschen Sie das ausgewählte Profil. HälpMi fragt vorher nicht nach, und **„Rückgängig“** holt ein gelöschtes Profil nicht gezielt zurück.
+Mit dem **Minus-Symbol** löschen Sie das ausgewählte Profil. HälpMi fragt vorher nach (Standard ist **„Abbrechen“**). **„Rückgängig“** holt ein gelöschtes Profil nicht gezielt zurück.
 
 ### Rückgängig
 
@@ -141,7 +141,7 @@ Die neue Lizenz gilt in der Regel sofort. Ist sie kleiner als die laufende, merk
 **Weitere Knöpfe in der Liste:**
 
 - **Ein/Aus-Schalter** (Spalte „Aktiv“): Deaktivierte PCs belegen keinen Platz, und sie senden und empfangen keine Alarme. Schalten können Sie User-PCs und Ihren eigenen Admin-PC; einen anderen Admin-PC kann nur jemand an diesem PC selbst schalten. **Nutzen Sie einen Admin-PC nur zum Verwalten**, schalten Sie ihn dort in seiner eigenen Zeile aus: Dann belegt er keinen Platz, und das Dashboard bleibt nutzbar.
-- **X-Symbol („Gerät löschen“):** entfernt einen PC dauerhaft („Endgültig löschen“). **Ein Klick genügt: HälpMi fragt nicht nach, und Sie können das nicht zurücknehmen.** Der PC ist dann deaktiviert. Eine Neuinstallation darüber reicht nicht: Soll er wieder mitmachen, deinstallieren Sie HälpMi an diesem PC, antworten auf die Frage, ob auch die gespeicherten Einstellungen und die Geräteliste entfernt werden sollen, mit **„Ja“** und installieren HälpMi neu. Beim eigenen PC ist der Knopf ausgegraut.
+- **X-Symbol („Gerät löschen“):** entfernt einen PC dauerhaft („Endgültig löschen“). **HälpMi fragt vorher nach (Standard ist „Abbrechen“). Nach der Bestätigung können Sie das nicht zurücknehmen.** Der PC ist dann deaktiviert. Eine Neuinstallation darüber reicht nicht: Soll er wieder mitmachen, deinstallieren Sie HälpMi an diesem PC, antworten auf die Frage, ob auch die gespeicherten Einstellungen und die Geräteliste entfernt werden sollen, mit **„Ja“** und installieren HälpMi neu. Beim eigenen PC ist der Knopf ausgegraut.
 - **Power-Symbol:** markiert einen PC als deinstalliert (oder hebt die Markierung auf); beim eigenen PC ist es ebenfalls ausgegraut. Nötig nur, wenn sich ein deinstallierter PC nicht selbst abgemeldet hat. **Ein so markierter PC belegt weiter einen Platz**, außer er war vorher schon deaktiviert. Nutzen Sie ihn nicht mehr, machen Sie den Platz mit „Gerät löschen“ (X-Symbol, siehe oben) frei.
 - **Kleine Schilder** unter dem Namen: „NEU“ (neu gefunden und noch nicht verifiziert), „ADMIN“, „LIZENZ ÜBERSCHRITTEN“, „DEINSTALLIERT“.
 

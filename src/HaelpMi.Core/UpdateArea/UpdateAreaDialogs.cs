@@ -154,7 +154,6 @@ public static class UpdateAreaDialogs
                 row.Version is { } v ? T("Solution.Lead", v) : T("Solution.LeadUnknown"),
                 info.Summary,
                 UpdateTexts.NoOwnIt(s.SupportContact),
-                T("Solution.NotAgain"),
                 T("Solution.HowBack"),
             ],
             [Safe("Btn.Close", "cancel", isDefault: true)],

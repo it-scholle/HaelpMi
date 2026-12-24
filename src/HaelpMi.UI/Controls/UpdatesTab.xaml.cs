@@ -214,6 +214,8 @@ public partial class UpdatesTab : UserControl
 
         SetOptional(BannerBorder, BannerText, view.Banner);
         TaskText.Text = view.TaskText;
+        FailedText.Text = view.FailedText ?? "";
+        FailedPanel.Visibility = view.FailedText is null ? Visibility.Collapsed : Visibility.Visible;
         TaskButton.Visibility = view.ButtonId is null || !snapshot.CanAdminister ? Visibility.Collapsed : Visibility.Visible;
         TaskButton.Content = view.ButtonText;
         AutomationProperties.SetName(TaskButton, view.ButtonText ?? "");

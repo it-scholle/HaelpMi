@@ -215,6 +215,30 @@ public sealed class BereichTexteTests
         });
     }
 
+    [Theory]
+    [InlineData(0, null)]
+    [InlineData(1, "1 PC fehlgeschlagen")]
+    [InlineData(2, "2 PCs fehlgeschlagen")]
+    public void DieKarteNenntDieZahlDerFehlgeschlagenenPcs(int fehler, string? erwartet)
+    {
+        var rows = Enumerable.Range(0, 3)
+            .Select(i => new PcRow(Guid.NewGuid(), "PC-1", "Raum", "1.0.0", i < fehler ? PcState.Failed : PcState.Pending, i < fehler ? "PaketVeraendert" : null, null, false))
+            .ToArray();
+
+        Assert.Equal(erwartet, UpdateAreaView.Build(Snapshot(UpdateTask.Running) with { Rows = rows }).FailedText);
+    }
+
+    [Fact]
+    public void DerLoesungsdialog_WidersprichtSichNichtBeimNeustart()
+    {
+        var row = new PcRow(Guid.NewGuid(), "PC-1", "Raum", "1.0.0", PcState.Failed, "SelbsttestFehlgeschlagen", null, false);
+
+        var text = string.Join(" ", UpdateAreaDialogs.Solution(Snapshot(), row).Paragraphs);
+
+        Assert.DoesNotContain("Starten Sie", text, StringComparison.Ordinal);
+        Assert.Contains("Ein Neustart ändert daran nichts.", text, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void DerFehlergrundStehtInDerKurzhilfe()
     {
