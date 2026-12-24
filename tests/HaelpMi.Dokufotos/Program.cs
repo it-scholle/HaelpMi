@@ -28,7 +28,13 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        var agentOrdner = args.Length > 1 ? Path.GetFullPath(args[1]) : null;
         Foto.SetProcessDpiAwarenessContext(-4);
+        var deutsch = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = deutsch;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.CurrentUICulture = deutsch;
+        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
+            new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage("de-DE")));
         Foto.Ordner = Directory.CreateDirectory(args[0]).FullName;
         var daten = Directory.CreateTempSubdirectory("dokufotos").FullName;
         using var wurzel = AppPaths.UseRootForTests(daten);
@@ -55,6 +61,10 @@ internal static class Program
             await Szene("alarm", AlarmAsync);
             await Szene("ueber", UeberAsync);
             await Szene("konfiguration", KonfigurationAsync);
+            if (agentOrdner is not null)
+            {
+                await Szene("tray", () => Tray.FotografiereAsync(agentOrdner, hintergrund));
+            }
             app.Shutdown();
         };
         app.Run();
@@ -134,13 +144,13 @@ internal static class Program
         var profile = Foto.Finde<ComboBox>(fenster, "ProfileCombo");
         foreach (var (profil, sender, datei) in new[]
                  {
-                     (Demo.Hilfe, "Empfang", "02a-alarmprofil-hilfe-am-empfang"),
-                     (Demo.Stoerer, "Büro 2", "02b-alarmprofil-aufdringlicher-besucher"),
+                     (Demo.Hilfe, "empfang (", "02a-alarmprofil-hilfe-am-empfang"),
+                     (Demo.Stoerer, "buero2 (", "02b-alarmprofil-aufdringlicher-besucher"),
                  })
         {
             profile.SelectedItem = profile.Items.Cast<AlarmProfile>().First(p => p.Id == profil.Id);
             await Foto.Warte();
-            await KlickeEintrag(fenster, "SenderRoomsList", sender);
+            await KlickeEintrag(fenster, "SenderUsersList", sender);
             Foto.Fenster(fenster, datei);
         }
 
@@ -171,7 +181,7 @@ internal static class Program
         await Reiter(fenster, "Geräte / Updates");
         Foto.Fenster(fenster, "05a-verteilung-laeuft");
 
-        Klicke(Foto.Knopf(fenster, $"UpdateStateButton_{Demo.Besprechung.DeviceId}"));
+        Foto.Klick(Foto.Knopf(fenster, $"UpdateStateButton_{Demo.Besprechung.DeviceId}"));
         await Foto.Warte();
         Foto.Fenster(fenster, "05b-verteilung-tooltip-wartet");
 
@@ -182,7 +192,9 @@ internal static class Program
         var loesung = Application.Current.Windows.OfType<UpdateDialogWindow>().First(w => w.IsVisible);
         loesung.Topmost = true;
         await Foto.Warte();
-        Foto.Fenster(loesung, "05c-verteilung-fehler-loesung");
+        Foto.Parken();
+        await Foto.Warte();
+        Foto.Fenster(fenster, "05c-verteilung-fehler-loesung");
         loesung.Close();
         fenster.Close();
 

@@ -104,7 +104,7 @@ internal static class Demo
         return new AdminDashboardContext
         {
             LoadConfig = Konfiguration,
-            LoadDevices = () => [.. Fremde],
+            LoadDevices = () => [.. Fremde.Select(d => MitVersion(d, stand()))],
             LoadOwnDevice = () => Admin,
             Publish = (_, _, _, _, _, _) => Task.FromResult(Konfiguration()),
             Undo = (_, _) => Task.FromResult(false),
@@ -136,6 +136,13 @@ internal static class Demo
             LadeGesperrtenUnterzeichner = () => null,
             RequestSearchAgain = () => Task.FromResult(true),
         };
+    }
+
+    private static DeviceEntry MitVersion(DeviceEntry d, UpdateAreaSnapshot s)
+    {
+        var kopie = d.WithAddress(d.IpAddress, d.TcpPort);
+        kopie.ProgramVersion = s.Rows.FirstOrDefault(z => z.DeviceId == d.DeviceId)?.Version ?? Version;
+        return kopie;
     }
 
     private static PcRow Zeile(DeviceEntry d, string version, PcState zustand, string? fehler = null) =>
