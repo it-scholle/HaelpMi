@@ -55,7 +55,7 @@ jobs:
           "ISCC=$(Join-Path $ziel 'ISCC.exe')" >> $env:GITHUB_ENV
       - name: Testlizenz erzeugen
         id: lizenz
-        run: alt/ci/e2e/testlizenz-erzeugen.ps1 -Payload "$PWD/alt/installer/payload" -Ausgabe lizenz
+        run: alt/ci/e2e/testlizenz-erzeugen.ps1 -Payload "$PWD/alt/installer/payload" -Ausgabe lizenz/lizenz.json
       - name: Test-Anbieterschluessel erzeugen
         id: anbieter
         run: neu/ci/e2e/test-anbieterschluessel-erzeugen.ps1 -Quelle "$PWD/neu" -Ausgabe "$env:RUNNER_TEMP/testanbieter"
