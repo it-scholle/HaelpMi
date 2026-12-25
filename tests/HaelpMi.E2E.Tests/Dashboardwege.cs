@@ -106,7 +106,7 @@ internal static class Dashboardwege
         // Löschen. „Rückgängig“ nach dem Löschen prüft T35 nicht: danach ist ein anderes Profil gewählt (Produktbefund im PR).
         await seite.WaehleProfilAsync(ProfilName);
         seite.Element("DeleteProfileIconButton").AsButton().Invoke();
-        await BeantworteLoeschRueckfrageAsync(app, loeschen: false);
+        await BeantworteLoeschRueckfrageAsync(app, loeschen: false, foto: "t35-loeschrueckfrage-profil");
         Assert.Contains(LiesConfig()!.AlarmProfiles, p => p.Id == profil);
         seite.Element("DeleteProfileIconButton").AsButton().Invoke();
         await BeantworteLoeschRueckfrageAsync(app);
@@ -164,6 +164,7 @@ internal static class Dashboardwege
             () => $"„Rückgängig“ stellt den Namen der ersten Gruppe nicht wieder her (Status: „{seite.Statustext("GroupStatusText")}“).");
         Assert.Equal(neu2, LiesGruppenName(zwei));
         Assert.Equal(neuProfil, Profil(LiesConfig(), profil)?.Name);
+        await PruefeFeldNachRueckgaengigAsync(seite, "GroupNameBox", alt1, () => LiesGruppenName(eins));
 
         seite.WaehleTab("Alarm-Profile");
         await seite.WaehleProfilAsync(neuProfil);
@@ -172,6 +173,7 @@ internal static class Dashboardwege
             () => $"„Rückgängig“ stellt den Profilnamen nicht wieder her (Status: „{seite.Statustext()}“).");
         Assert.Equal(alt1, LiesGruppenName(eins));
         Assert.Equal(neu2, LiesGruppenName(zwei));
+        await PruefeFeldNachRueckgaengigAsync(seite, "ProfileNameBox", altProfil, () => Profil(LiesConfig(), profil)?.Name);
 
         // Aufräumen.
         await seite.WaehleProfilAsync(altProfil);
@@ -188,6 +190,18 @@ internal static class Dashboardwege
         }
 
         BeendeKonfiguration();
+    }
+
+    /// <summary>Das Feld zeigt den zurückgesetzten Stand, und Betreten und Verlassen speichert nichts Altes.</summary>
+    private static async Task PruefeFeldNachRueckgaengigAsync(DashboardSeite seite, string feldId, string erwartet, Func<string?> gespeichert)
+    {
+        await WarteBisAsync(() => DashboardSeite.Wert(seite.Element(feldId)) == erwartet, TimeSpan.FromSeconds(10),
+            () => $"{feldId} zeigt nach „Rückgängig“ '{DashboardSeite.Wert(seite.Element(feldId))}' statt '{erwartet}'.");
+        seite.Element(feldId).Focus();
+        Thread.Sleep(200);
+        Keyboard.Type(VirtualKeyShort.TAB);
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        Assert.Equal(erwartet, gespeichert());
     }
 
     private static string? LiesGruppenName(Guid id) => LiesConfig()?.DeviceGroups.FirstOrDefault(g => g.Id == id)?.Name;
@@ -440,11 +454,16 @@ internal static class Dashboardwege
         Rendezvous.Signal("t37-c-deinstalliert");
     }
 
-    private static async Task BeantworteLoeschRueckfrageAsync(HaelpMiApp app, bool loeschen = true)
+    private static async Task BeantworteLoeschRueckfrageAsync(HaelpMiApp app, bool loeschen = true, string? foto = null)
     {
         var knopfId = "UpdateDialogButton_" + (loeschen ? LoeschRueckfragen.LoeschenId : "cancel");
         Window? Rueckfrage() => app.FindeFensterMitKind(KonfigProzess, knopfId);
         await WarteBisAsync(() => Rueckfrage() is not null, TimeSpan.FromSeconds(10), "Die Rückfrage vor dem Löschen erscheint nicht.");
+        if (foto is not null)
+        {
+            Bildschirmfotos.Fenster(Rueckfrage()!, foto);
+        }
+
         Element(Rueckfrage()!, knopfId).AsButton().Invoke();
         await WarteBisAsync(() => Rueckfrage() is null, TimeSpan.FromSeconds(10), "Die Rückfrage vor dem Löschen schließt nicht.");
     }

@@ -1172,7 +1172,8 @@ public partial class AdminDashboardWindow : Window
             var ok = await _context.Undo(EditScopeKind.Group, _selectedGroup.Id);
             GroupStatusText.Text = ok ? "Letzte Änderung rückgängig gemacht." : "Keine Änderung zum Rückgängigmachen vorhanden.";
             ReloadAll();
-            UpdateGroupSummaries();
+            // Gleiche Auswahl: ReloadAll lädt die Felder nicht neu, das nächste LostFocus speicherte sonst den alten Stand.
+            LoadGroupDetail();
         }
         catch (Exception ex)
         {
@@ -1542,6 +1543,7 @@ public partial class AdminDashboardWindow : Window
             var ok = await _context.Undo(EditScopeKind.Profile, _selectedProfile.Id);
             ProfileStatusText.Text = ok ? "Letzte Änderung rückgängig gemacht." : "Keine Änderung zum Rückgängigmachen vorhanden.";
             ReloadAll();
+            LoadProfileDetail();
         }
         catch (Exception ex)
         {
