@@ -1,0 +1,105 @@
+name: Handtest Update-Weg
+
+# Nur fuer den Handtest: aeltere Test-Installer und ein Update-Paket, die demselben Wegwerf-Anbieterschluessel vertrauen.
+on:
+  push:
+    branches: ['handtest/*-update']
+
+permissions:
+  contents: read
+
+jobs:
+  bauen:
+    name: Alte Installer und Update-Paket (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      DOTNET_NOLOGO: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      INNO_VERSION: 7.1.1
+      INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.48.76
+          path: alt
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.48.78
+          path: neu
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Nutzlasten veroeffentlichen
+        run: |
+          foreach ($q in 'alt', 'neu') {
+              foreach ($p in 'HaelpMi.Agent', 'HaelpMi.Config', 'HaelpMi.Notify', 'HaelpMi.UpdateService') {
+                  dotnet publish "$q/src/$p/$p.csproj" -c Release -r win-x64 -p:Platform=x64 --self-contained true -p:PublishReadyToRun=true -o "$q/installer/payload"
+                  if ($LASTEXITCODE) { exit $LASTEXITCODE }
+              }
+          }
+      - name: Inno Setup installieren
+        run: |
+          $datei = "innosetup-$env:INNO_VERSION-x64.exe"
+          $tag = 'is-' + ($env:INNO_VERSION -replace '\.', '_')
+          $pfad = Join-Path $env:RUNNER_TEMP $datei
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/$tag/$datei" -OutFile $pfad
+          if ((Get-FileHash $pfad -Algorithm SHA256).Hash -ne $env:INNO_SHA256) { throw 'SHA256 von Inno Setup passt nicht.' }
+          $ziel = Join-Path $env:RUNNER_TEMP 'inno'
+          $p = Start-Process $pfad -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=`"$ziel`"" -PassThru
+          $p.WaitForExit()
+          if ($p.ExitCode) { throw "Inno-Setup-Installation endete mit $($p.ExitCode)" }
+          "ISCC=$(Join-Path $ziel 'ISCC.exe')" >> $env:GITHUB_ENV
+      - name: Testlizenz erzeugen
+        id: lizenz
+        run: alt/ci/e2e/testlizenz-erzeugen.ps1 -Payload "$PWD/alt/installer/payload" -Ausgabe lizenz
+      - name: Test-Anbieterschluessel erzeugen
+        id: anbieter
+        run: neu/ci/e2e/test-anbieterschluessel-erzeugen.ps1 -Quelle "$PWD/neu" -Ausgabe "$env:RUNNER_TEMP/testanbieter"
+      - name: Alte Installer kompilieren
+        env:
+          GRUPPE: ${{ steps.lizenz.outputs.customer_group_id }}
+          SCHLUESSEL: ${{ steps.lizenz.outputs.license_public_key_hex }}
+          ANBIETER: ${{ steps.anbieter.outputs.oeffentlich }}
+        run: |
+          $q = "$PWD/alt"
+          $gemeinsam = "/DCustomerGroupId=$env:GRUPPE", '/DIsTestInstaller=true', "/DLicensePublicKeyHex=$env:SCHLUESSEL", "/DTestProviderKeys=$env:ANBIETER"
+          $bau = Join-Path $env:RUNNER_TEMP 'bau'
+          dotnet build "$q/src/HaelpMi.InstallCreator" -c Release -o "$env:RUNNER_TEMP/installcreator"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$q/ci/testschluessel-erzeugen.ps1" -InstallCreator "$env:RUNNER_TEMP/installcreator/HaelpMi.InstallCreator.dll" -Gruppe ([guid]$env:GRUPPE) -Ausgabe $bau
+          & $env:ISCC @gemeinsam "/DBaudaten=$bau\user" "/O$q\installer\UserInstallerPayload" /FHaelpMi-User-Setup "$q\installer\HaelpMi.iss"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item "$q\installer\UserInstallerPayload\HaelpMi-User-Setup.exe" "$bau\admin"
+          New-Item -ItemType Directory -Force -Path aus/alt | Out-Null
+          & $env:ISCC @gemeinsam "/DBaudaten=$bau\admin" "/O$PWD\aus\alt" /FNUR-ZUM-TESTEN_HaelpMi-Admin-Setup-0.48.76_Testgruppe "$q\installer\HaelpMi-Admin.iss"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item "$q\installer\UserInstallerPayload\HaelpMi-User-Setup.exe" aus/alt/NUR-ZUM-TESTEN_HaelpMi-User-Setup-0.48.76_Testgruppe.exe
+          Copy-Item "$bau\admin\passwort.txt" aus/alt/admin-installer-passwort.txt
+          Copy-Item lizenz/lizenz.json aus/alt/
+      - name: Update-Paket 0.48.78 bauen, signieren, pruefen
+        run: |
+          New-Item -ItemType Directory -Force -Path aus/update | Out-Null
+          & $env:ISCC "/O$PWD\aus\update" "$PWD\neu\installer\HaelpMi-Update.iss"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = "aus/update/HaelpMi-Update-0.48.78.exe"
+          $manifest = "aus/update/HaelpMi-Update-0.48.78.manifest"
+          $k = "$env:RUNNER_TEMP/testanbieter"
+          dotnet "$k/signer/HaelpMi.UpdateSigner.dll" sign $exe $manifest 0.48.76 test "$k/anbieter1.privat"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet "$k/signer/HaelpMi.UpdateSigner.dll" check $manifest $exe "$k/anbieter1.oeffentlich"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Versionen und Pruefsummen
+        run: |
+          Get-ChildItem aus -Recurse -File -Filter *.exe | ForEach-Object { "$($_.Name) Version $($_.VersionInfo.ProductVersion)" }
+          Get-ChildItem aus -Recurse -File | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLower())  $($_.Name)" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: handtest-update
+          path: aus/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
