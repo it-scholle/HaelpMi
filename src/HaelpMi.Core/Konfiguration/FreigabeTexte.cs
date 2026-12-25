@@ -142,7 +142,7 @@ public static class FreigabeTexte
         _ => string.Empty,
     };
 
-    /// <summary>Hinweis über der Geräteliste; der erste Satz nennt immer die Auswirkung auf den Alarm. <c>null</c>, wenn nichts zu sagen ist.</summary>
+    /// <summary>Hinweis über der Geräteliste; eine Aussage zum Alarm nur, wo sie feststeht. <c>null</c>, wenn nichts zu sagen ist.</summary>
     public static FreigabeHinweis? Hinweis(int offen, int veraendert)
     {
         if (veraendert > 0)
@@ -158,7 +158,7 @@ public static class FreigabeTexte
             var geraete = offen == 1 ? "1 Gerät ist" : $"{offen} Geräte sind";
             return new FreigabeHinweis(
                 false,
-                $"Der Alarm funktioniert auf allen Geräten. {geraete} noch nicht verifiziert.");
+                $"{geraete} noch nicht verifiziert.");
         }
 
         return null;

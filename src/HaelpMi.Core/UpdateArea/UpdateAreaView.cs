@@ -16,7 +16,8 @@ public sealed record UpdateAreaViewModel(
     IReadOnlyList<PcRowView> Rows,
     bool ThisPcFailedHint,
     string? SecondaryButtonId = null,
-    string? SecondaryButtonText = null);
+    string? SecondaryButtonText = null,
+    string? FailedText = null);
 
 public static class UpdateAreaView
 {
@@ -35,12 +36,15 @@ public static class UpdateAreaView
         }
 
         var ownFailed = s.OwnFailedVersion is not null && s.OwnFailedVersion == s.NewestImported;
+        PcRowView[] rows = [.. s.Rows.Select(r => RowView(s, r, ownFailed))];
+        var failed = rows.Count(r => r.Row.State == PcState.Failed);
         return new UpdateAreaViewModel(
             taskText, buttonId, buttonText,
             Banner(s),
-            [.. s.Rows.Select(r => RowView(s, r, ownFailed))],
+            rows,
             ownFailed,
-            readMore ? "import" : null, readMore ? T("Btn.Import") : null);
+            readMore ? "import" : null, readMore ? T("Btn.Import") : null,
+            failed == 0 ? null : failed == 1 ? T("Overview.FailedOne") : T("Overview.FailedMany", failed));
     }
 
     /// <summary>Neue Update-Dateien lassen sich einlesen, auch wenn die Aufgabe gerade etwas anderes ist (laufende oder angehaltene Verteilung, Freigabe offen).</summary>
@@ -89,6 +93,7 @@ public static class UpdateAreaView
             PcState.Halted => ("Hourglass", T("State.HaltedName")),
             PcState.NotConfirmed => ("Hourglass", T("State.NotConfirmedName")),
             PcState.Failed => ("TriangleAlert", T("State.FailedName")),
+            PcState.NoResponse => ("TriangleAlert", T("State.NoResponseName")),
             _ => ("", ""),
         };
         var version = row.Version ?? T("Overview.UnknownVersion");
@@ -115,6 +120,7 @@ public static class UpdateAreaView
         PcState.Pending => T("State.PendingHelp"),
         PcState.Running => T("State.RunningHelp"),
         PcState.Failed => T("State.FailedHelp"),
+        PcState.NoResponse => T("State.NoResponseHelp"),
         _ => "",
     };
 }

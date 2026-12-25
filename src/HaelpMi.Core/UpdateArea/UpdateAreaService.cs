@@ -50,6 +50,9 @@ public sealed class UpdateAreaDeps
     public Func<string?> SupportContact { get; init; } = () => null;
     public TimeProvider Clock { get; init; } = TimeProvider.System;
 
+    /// <summary>So lange nach einer Beginn-Meldung ohne Ergebnis gilt ein PC als „wird installiert“, danach als ohne Rückmeldung.</summary>
+    public TimeSpan StartReportTimeout { get; init; } = TimeSpan.FromMinutes(5);
+
     /// <summary>Frist für die Abfrage des Update-Dienstes; danach gilt er als nicht erreichbar.</summary>
     public TimeSpan ServiceTimeout { get; init; } = TimeSpan.FromSeconds(5);
 
@@ -605,12 +608,32 @@ public sealed class UpdateAreaService
                 _ when halted || stopped => PcState.Halted,
                 _ => row.Device.Online ? PcState.Pending : PcState.Offline,
             };
+            state = WithOpenStart(row.Device, state, approval, now);
             rows.Add(new PcRow(
                 row.Device.Id, row.Device.Name, row.Device.Room, row.Device.ProgramVersion ?? report?.Report.Version, state, row.FailureCode,
                 null, row.Device.Id == _d.Self));
         }
 
         return [.. rows.OrderBy(r => !r.IsThisPc).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    // Eine offene Beginn-Meldung geht allem vor, bis Erfolg oder Fehler sie ablöst (auch der schon angekündigten neuen Version).
+    private PcState WithOpenStart(DeviceView device, PcState state, UpdateApproval? approval, DateTimeOffset now)
+    {
+        if (device.Id == _d.Self || _d.Reports.StartFor(device.Id) is not { } open
+            || approval?.Packages.Any(p => p.Version == open.Start.Version) != true)
+        {
+            return state;
+        }
+
+        if (now - open.ReceivedAt < _d.StartReportTimeout)
+        {
+            return PcState.Running;
+        }
+
+        // Nennt der PC inzwischen die neue Version, lebt er: Dann bleibt es bei „wird geprüft“, statt dauerhaft zu warnen.
+        var updated = device.ProgramVersion is { } version && VersionComparer.Instance.Compare(version, open.Start.Version) >= 0;
+        return updated ? state : PcState.NoResponse;
     }
 
     private List<string> TechnicalLines(StoredApproval? current, ServiceStatus? status)

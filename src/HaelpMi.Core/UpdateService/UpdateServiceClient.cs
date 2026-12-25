@@ -52,7 +52,7 @@ public sealed class UpdateServiceClient(string? pipeName = null, bool verifyServ
     /// </param>
     public async Task<ServiceReply> InstallAsync(
         ReadOnlyMemory<byte> manifest, ReadOnlyMemory<byte> approval, Stream package,
-        Func<byte[], CancellationToken, Task<byte[]>> requestFreshness, Func<bool> alarmBlocked, CancellationToken ct = default)
+        Func<byte[], CancellationToken, Task<byte[]>> requestFreshness, Func<Task<bool>> alarmBlocked, CancellationToken ct = default)
     {
         await using var connection = await ConnectAsync(ct);
         await Protocol.WriteAsync(connection, FrameType.Install, Protocol.Join(manifest, approval), ct);
@@ -85,7 +85,7 @@ public sealed class UpdateServiceClient(string? pipeName = null, bool verifyServ
             return ToReply(next);
         }
 
-        await Protocol.WriteAsync(connection, FrameType.AlarmAnswer, new byte[] { alarmBlocked() ? (byte)1 : (byte)0 }, ct);
+        await Protocol.WriteAsync(connection, FrameType.AlarmAnswer, new byte[] { await alarmBlocked() ? (byte)1 : (byte)0 }, ct);
         return await ReadReplyAsync(connection, ct);
     }
 

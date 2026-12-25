@@ -44,7 +44,13 @@ public partial class UpdateResultToastWindow : Window
     {
         var area = SystemParameters.WorkArea;
         Left = area.Right - Width - 16;
-        var target = area.Bottom - ActualHeight - 16;
+        // Andere Meldungen stehen an derselben Ecke; diese setzt sich darüber, statt sie zu verdecken oder verdeckt zu werden.
+        var bottom = Application.Current?.Windows.OfType<Window>()
+            .Where(w => w != this && w.IsVisible && w is LicenseReminderToastWindow or LicenseLimitToastWindow or DeviceRemovedToastWindow or UpdateResultToastWindow)
+            .Select(w => w.Top)
+            .DefaultIfEmpty(area.Bottom)
+            .Min() ?? area.Bottom;
+        var target = Math.Max(area.Top, bottom - ActualHeight - (bottom < area.Bottom ? 8 : 16));
         Top = target + 36;
         Opacity = 0;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };

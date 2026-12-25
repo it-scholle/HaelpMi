@@ -37,6 +37,10 @@
                             <StopStoryboard BeginStoryboardName="UpdateDrehung" />
                         </DataTrigger.ExitActions>
                     </DataTrigger>
+                    <!-- Fehler und „keine Rückmeldung“ (Warndreieck) fallen farblich auf; die Aussage steht zusätzlich in Form, Name und Kurzhilfe. -->
+                    <DataTrigger Binding="{Binding Update.Warnung}" Value="True">
+                        <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                    </DataTrigger>
                 </Style.Triggers>
             </Style>
 
@@ -133,6 +137,13 @@
                 <StackPanel>
                     <TextBlock x:Name="LicenseLimitBannerTitle" AutomationProperties.AutomationId="LicenseLimitBannerTitle"
                                Text="Lizenzkontingent überschritten" Foreground="White" FontWeight="Bold" FontSize="13" Margin="0,0,0,4" />
+                    <DockPanel LastChildFill="True" Margin="0,0,0,4">
+                        <Button DockPanel.Dock="Right" x:Name="ImportLicenseFromLimitBannerButton" Content="Lizenz einspielen"
+                                Padding="12,6" Background="White" BorderThickness="0" Margin="12,0,0,0" VerticalAlignment="Top"
+                                Click="ImportLicenseButton_Click" />
+                        <TextBlock x:Name="LicenseLimitBannerHint" AutomationProperties.AutomationId="LicenseLimitBannerHint"
+                                   Foreground="White" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
                     <ItemsControl x:Name="LicenseLimitDevicesList" AutomationProperties.Name="Geräte über dem Lizenzkontingent"
                                   ItemContainerStyle="{StaticResource DisplayNameItemContainerStyle}">
                         <ItemsControl.ItemTemplate>
@@ -202,10 +213,7 @@
                                 Click="NewProfileButton_Click" AutomationProperties.Name="Neues Alarm-Profil" ToolTip="Neues Alarm-Profil anlegen">
                             <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.Plus}" Width="16" Height="16" Foreground="{StaticResource TextPrimaryBrush}" />
                         </Button>
-                        <!-- Nutzerwunsch 04.08.2026: kein "Löschen"-Button mit hässlichem
-                             nativem Windows-Bestätigungsdialog mehr - stattdessen ein "-"
-                             direkt neben dem "+", löscht das aktuell gewählte Profil sofort
-                             (Rückgängig deckt ein Versehen ab, siehe UndoProfileButton).
+                        <!-- "-" direkt neben dem "+"; gelöscht wird erst nach der Rückfrage (LoeschRueckfragen).
                              Padding="0": gleicher Grund wie bei NewProfileButton oben. -->
                         <Button DockPanel.Dock="Right" x:Name="DeleteProfileIconButton" Width="32" Height="32" Margin="4,0,0,0" Padding="0"
                                 Click="DeleteProfileIconButton_Click" AutomationProperties.Name="Alarm-Profil löschen" ToolTip="Ausgewähltes Alarm-Profil löschen">

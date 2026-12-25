@@ -214,6 +214,8 @@ public partial class UpdatesTab : UserControl
 
         SetOptional(BannerBorder, BannerText, view.Banner);
         TaskText.Text = view.TaskText;
+        FailedText.Text = view.FailedText ?? "";
+        FailedPanel.Visibility = view.FailedText is null ? Visibility.Collapsed : Visibility.Visible;
         TaskButton.Visibility = view.ButtonId is null || !snapshot.CanAdminister ? Visibility.Collapsed : Visibility.Visible;
         TaskButton.Content = view.ButtonText;
         AutomationProperties.SetName(TaskButton, view.ButtonText ?? "");
@@ -394,7 +396,9 @@ public partial class UpdatesTab : UserControl
 
     private void UpdateWatch(UpdateAreaSnapshot snapshot)
     {
+        // „wird installiert“ läuft ohne Ereignis in „keine Rückmeldung“ über; auch das sieht nur ein erneutes Lesen.
         var active = IsVisible && (snapshot.OwnUpdateRunning || snapshot.Task == UpdateTask.Running
+            || snapshot.Rows.Any(r => r.State == PcState.Running)
             || (snapshot.Release is { AllDevices: true, Stopped: false } && snapshot.Rows.Any(r => r.State is PcState.Pending or PcState.Running or PcState.AwaitingReport)));
         if (!active)
         {

@@ -29,6 +29,12 @@
                             Visibility="Collapsed" Click="SecondaryTaskButton_Click" />
                     <TextBlock x:Name="TaskText" TextWrapping="Wrap" FontSize="14" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                 </DockPanel>
+                <DockPanel x:Name="FailedPanel" Margin="0,8,0,0" Visibility="Collapsed">
+                    <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.TriangleAlert}" Width="16" Height="16" Margin="0,2,8,0"
+                                    DockPanel.Dock="Left" VerticalAlignment="Top" Focusable="False" Foreground="{StaticResource DangerBrush}" />
+                    <TextBlock x:Name="FailedText" TextWrapping="Wrap" FontWeight="Bold" AutomationProperties.AutomationId="FailedText"
+                               AutomationProperties.LiveSetting="Polite" />
+                </DockPanel>
                 <ProgressBar x:Name="BusyBar" IsIndeterminate="True" Height="4" Margin="0,8,0,0" Visibility="Collapsed" />
                 <DockPanel x:Name="FeedbackPanel" Margin="0,8,0,0" Visibility="Collapsed">
                     <ContentControl x:Name="FeedbackIcon" Style="{StaticResource LucideIconStyle}" Width="16" Height="16" Margin="0,2,8,0"

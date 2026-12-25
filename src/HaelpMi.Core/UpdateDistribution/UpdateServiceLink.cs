@@ -10,7 +10,7 @@ public interface IUpdateServiceLink
 
     Task<ServiceReply> InstallAsync(
         ReadOnlyMemory<byte> manifest, ReadOnlyMemory<byte> approval, Stream package,
-        Func<byte[], CancellationToken, Task<byte[]>> requestFreshness, Func<bool> alarmBlocked, CancellationToken ct);
+        Func<byte[], CancellationToken, Task<byte[]>> requestFreshness, Func<Task<bool>> alarmBlocked, CancellationToken ct);
 
     /// <returns><c>true</c>, wenn der Dienst die Liste angenommen hat (neu oder schon bekannt).</returns>
     Task<bool> SubmitTrustListAsync(ReadOnlyMemory<byte> list, CancellationToken ct);
@@ -33,7 +33,7 @@ public sealed class UpdateServiceLink(UpdateServiceClient client) : IUpdateServi
 
     public Task<ServiceReply> InstallAsync(
         ReadOnlyMemory<byte> manifest, ReadOnlyMemory<byte> approval, Stream package,
-        Func<byte[], CancellationToken, Task<byte[]>> requestFreshness, Func<bool> alarmBlocked, CancellationToken ct) =>
+        Func<byte[], CancellationToken, Task<byte[]>> requestFreshness, Func<Task<bool>> alarmBlocked, CancellationToken ct) =>
         client.InstallAsync(manifest, approval, package, requestFreshness, alarmBlocked, ct);
 
     public async Task<bool> SubmitTrustListAsync(ReadOnlyMemory<byte> list, CancellationToken ct)

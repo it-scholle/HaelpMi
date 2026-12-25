@@ -90,7 +90,7 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 | D6 | Sender: Räume, Gruppen; Empfänger: Räume | T35 | Kundenweg |
 | D7 | Anzeige „Nutzer / Gerät / Beides“ | T35 | Kundenweg |
 | D8 | „Empfängerliste übertragen“ → „Auswahl übernehmen“ bzw. „Abbrechen“ | T35 | Kundenweg |
-| D9 | „Rückgängig“ nach einer Änderung; Alarm-Profil löschen | T35 | Kundenweg; „Rückgängig“ nach dem Löschen: Produktbefund, siehe unten |
+| D9 | „Rückgängig“ nach einer Änderung; Alarm-Profil löschen | T35, T66 | Kundenweg; „Rückgängig“ nach dem Löschen: Produktbefund, siehe unten |
 | D10 | Neue Gruppe, Name, Geräte | T6 | Kundenweg |
 | D11 | Gruppe löschen | T35 | Kundenweg; „Rückgängig“ nach dem Löschen: Produktbefund, siehe unten |
 | D12 | Gerät aktivieren/deaktivieren (Geräte / Updates); deaktiviert fehlt es in der Sender-, Empfänger- und Gruppenauswahl | T8, T15, T16 | Kundenweg |
@@ -130,11 +130,8 @@ Neue Kundenaktionen kommen in diese Tabelle, zusammen mit ihrem E2E-Fall.
 
 ## Produktbefunde aus dem Inventar
 
-- „Gerät löschen“ im Reiter „Geräte / Updates“ löscht sofort und endgültig, ohne Bestätigung (AGENTS.md Teil A, UI:
-  gefährliche Aktionen brauchen eine Bestätigung).
-- Alarm-Profil und Gruppe werden ohne Bestätigung gelöscht; laut Code deckt „Rückgängig“ ein Versehen ab. Nach dem
-  Löschen ist aber ein anderes Profil bzw. keine Gruppe gewählt, „Rückgängig“ wirkt dann auf das andere Profil bzw.
-  gar nicht. Das Löschen lässt sich so nicht zurücknehmen.
+- PC, Alarm-Profil und Gruppe werden erst nach einer Rückfrage gelöscht (T35, T37, T39, T66). Zurücknehmen lässt sich
+  das Löschen nicht: danach ist ein anderes Profil bzw. keine Gruppe gewählt, „Rückgängig“ trifft es nicht.
 - Ein vom System oder einem anderen Programm belegtes Tastenkürzel meldet der Agent nur im `audit.log` (F5).
 - Der Admin- und User-Installer zeigt bei `/VERYSILENT /SUPPRESSMSGBOXES` auf einem neuen Gerät die Meldung „nicht unbeaufsichtigt“ trotzdem (`MsgBox` statt `SuppressibleMsgBox`) und wartet auf „OK“; eine Softwareverteilung hängt dort (T28, Marke `[T28S]`). Behoben in #263 (#259 baut auf dessen Branch auf, T28 prüft den Fix).
 - „Erneut suchen“ im Einstellungsfenster gibt außer dem kurz gesperrten Knopf keine Rückmeldung.

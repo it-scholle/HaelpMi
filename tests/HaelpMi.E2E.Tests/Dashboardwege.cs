@@ -2,6 +2,7 @@ using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
+using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Licensing;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Storage;
@@ -105,6 +106,10 @@ internal static class Dashboardwege
         // Löschen. „Rückgängig“ nach dem Löschen prüft T35 nicht: danach ist ein anderes Profil gewählt (Produktbefund im PR).
         await seite.WaehleProfilAsync(ProfilName);
         seite.Element("DeleteProfileIconButton").AsButton().Invoke();
+        await BeantworteLoeschRueckfrageAsync(app, loeschen: false, foto: "t35-loeschrueckfrage-profil");
+        Assert.Contains(LiesConfig()!.AlarmProfiles, p => p.Id == profil);
+        seite.Element("DeleteProfileIconButton").AsButton().Invoke();
+        await BeantworteLoeschRueckfrageAsync(app);
         await WarteBisAsync(() => LiesConfig()?.AlarmProfiles.Any(p => p.Id == profil) == false, SpeicherTimeout, "Profil wurde nicht gelöscht.");
 
         seite.WaehleTab("Gruppen");
@@ -112,8 +117,103 @@ internal static class Dashboardwege
             () => DashboardSeite.Wert(seite.Element("GroupNameBox")) == GruppenName);
         await WarteBisAsync(() => seite.Element("DeleteGroupButton").IsEnabled, TimeSpan.FromSeconds(30), "„Löschen“ wird für die Gruppe nicht bedienbar (Edit-Lock?).");
         seite.Element("DeleteGroupButton").AsButton().Invoke();
+        await BeantworteLoeschRueckfrageAsync(app);
         await WarteBisAsync(() => LiesConfig()?.DeviceGroups.Any(g => g.Id == gruppe) == false, SpeicherTimeout, "Gruppe wurde nicht gelöscht.");
         BeendeKonfiguration();
+    }
+
+    /// <summary>
+    /// T66: Gruppe 1 ändern, danach Gruppe 2 und ein Alarm-Profil, dann bei Gruppe 1 „Rückgängig“: Nur Gruppe 1 geht zurück.
+    /// Ebenso „Rückgängig“ beim Profil: Gruppe 2 bleibt geändert. Läuft nur auf A.
+    /// </summary>
+    public static async Task RueckgaengigNurGewaehlterEintragAsync()
+    {
+        const string alt1 = "E2E-T66-Eins";
+        const string neu1 = "E2E-T66-Eins-neu";
+        const string alt2 = "E2E-T66-Zwei";
+        const string neu2 = "E2E-T66-Zwei-neu";
+        const string altProfil = "E2E-T66-Profil";
+        const string neuProfil = "E2E-T66-Profil-neu";
+
+        using var app = new HaelpMiApp();
+        await app.SchliesseSenderBannerAsync();
+        var seite = DashboardSeite.Oeffne(app);
+
+        seite.WaehleTab("Gruppen");
+        var eins = await seite.NeueGruppeAsync();
+        await SetzeGruppenNameAsync(seite, eins, alt1);
+        var zwei = await seite.NeueGruppeAsync();
+        await SetzeGruppenNameAsync(seite, zwei, alt2);
+        seite.WaehleTab("Alarm-Profile");
+        var profil = await seite.NeuesProfilAsync();
+        await seite.SetzeTextAsync("ProfileNameBox", altProfil, c => Profil(c, profil)?.Name == altProfil);
+
+        seite.WaehleTab("Gruppen");
+        await WaehleGruppeAsync(seite, alt1);
+        await SetzeGruppenNameAsync(seite, eins, neu1);
+        await WaehleGruppeAsync(seite, alt2);
+        await SetzeGruppenNameAsync(seite, zwei, neu2);
+        seite.WaehleTab("Alarm-Profile");
+        await seite.WaehleProfilAsync(altProfil);
+        await seite.SetzeTextAsync("ProfileNameBox", neuProfil, c => Profil(c, profil)?.Name == neuProfil);
+
+        seite.WaehleTab("Gruppen");
+        await WaehleGruppeAsync(seite, neu1);
+        seite.Element("UndoGroupButton").AsButton().Invoke();
+        await WarteBisAsync(() => LiesGruppenName(eins) == alt1, SpeicherTimeout,
+            () => $"„Rückgängig“ stellt den Namen der ersten Gruppe nicht wieder her (Status: „{seite.Statustext("GroupStatusText")}“).");
+        Assert.Equal(neu2, LiesGruppenName(zwei));
+        Assert.Equal(neuProfil, Profil(LiesConfig(), profil)?.Name);
+        await PruefeFeldNachRueckgaengigAsync(seite, "GroupNameBox", alt1, () => LiesGruppenName(eins));
+
+        seite.WaehleTab("Alarm-Profile");
+        await seite.WaehleProfilAsync(neuProfil);
+        seite.Element("UndoProfileButton").AsButton().Invoke();
+        await WarteBisAsync(() => Profil(LiesConfig(), profil)?.Name == altProfil, SpeicherTimeout,
+            () => $"„Rückgängig“ stellt den Profilnamen nicht wieder her (Status: „{seite.Statustext()}“).");
+        Assert.Equal(alt1, LiesGruppenName(eins));
+        Assert.Equal(neu2, LiesGruppenName(zwei));
+        await PruefeFeldNachRueckgaengigAsync(seite, "ProfileNameBox", altProfil, () => Profil(LiesConfig(), profil)?.Name);
+
+        // Aufräumen.
+        await seite.WaehleProfilAsync(altProfil);
+        seite.Element("DeleteProfileIconButton").AsButton().Invoke();
+        await BeantworteLoeschRueckfrageAsync(app);
+        await WarteBisAsync(() => LiesConfig()?.AlarmProfiles.Any(p => p.Id == profil) == false, SpeicherTimeout, "T66: Profil wurde nicht gelöscht.");
+        seite.WaehleTab("Gruppen");
+        foreach (var (id, name) in new[] { (eins, alt1), (zwei, neu2) })
+        {
+            await WaehleGruppeAsync(seite, name);
+            seite.Element("DeleteGroupButton").AsButton().Invoke();
+            await BeantworteLoeschRueckfrageAsync(app);
+            await WarteBisAsync(() => LiesConfig()?.DeviceGroups.Any(g => g.Id == id) == false, SpeicherTimeout, "T66: Gruppe wurde nicht gelöscht.");
+        }
+
+        BeendeKonfiguration();
+    }
+
+    /// <summary>Das Feld zeigt den zurückgesetzten Stand, und Betreten und Verlassen speichert nichts Altes.</summary>
+    private static async Task PruefeFeldNachRueckgaengigAsync(DashboardSeite seite, string feldId, string erwartet, Func<string?> gespeichert)
+    {
+        await WarteBisAsync(() => DashboardSeite.Wert(seite.Element(feldId)) == erwartet, TimeSpan.FromSeconds(10),
+            () => $"{feldId} zeigt nach „Rückgängig“ '{DashboardSeite.Wert(seite.Element(feldId))}' statt '{erwartet}'.");
+        seite.Element(feldId).Focus();
+        Thread.Sleep(200);
+        Keyboard.Type(VirtualKeyShort.TAB);
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        Assert.Equal(erwartet, gespeichert());
+    }
+
+    private static string? LiesGruppenName(Guid id) => LiesConfig()?.DeviceGroups.FirstOrDefault(g => g.Id == id)?.Name;
+
+    private static Task SetzeGruppenNameAsync(DashboardSeite seite, Guid gruppe, string name) =>
+        seite.SetzeTextAsync("GroupNameBox", name, c => c.DeviceGroups.Any(g => g.Id == gruppe && g.Name == name), "GroupStatusText");
+
+    private static async Task WaehleGruppeAsync(DashboardSeite seite, string name)
+    {
+        await seite.KlickeListenEintragAsync("GroupsList", n => n == name, $"Gruppe {name}",
+            () => DashboardSeite.Wert(seite.Element("GroupNameBox")) == name, wirkungPflicht: true);
+        await WarteBisAsync(() => seite.Element("GroupNameBox").IsEnabled, TimeSpan.FromSeconds(30), $"Gruppe {name} wird nicht bearbeitbar (Edit-Lock?).");
     }
 
     private static async Task PruefeAnzeigeModiAsync(DashboardSeite seite)
@@ -264,6 +364,7 @@ internal static class Dashboardwege
                 seite.WaehleTab("Alarm-Profile");
                 await seite.WaehleProfilAsync(name);
                 seite.Element("DeleteProfileIconButton").AsButton().Invoke();
+                await BeantworteLoeschRueckfrageAsync(app);
                 await WarteBisAsync(() => LiesConfig()?.AlarmProfiles.Any(p => p.Id == profil) == false, SpeicherTimeout, "T39: Profil wurde nicht gelöscht.");
                 BeendeKonfiguration();
             }
@@ -307,6 +408,7 @@ internal static class Dashboardwege
         await Rendezvous.WaitForAsync("t37-c-deinstalliert", TimeSpan.FromMinutes(10));
 
         await KlickeZeilenKnopfAsync(seite, c, "Gerät löschen");
+        await BeantworteLoeschRueckfrageAsync(app);
         await WarteBisAsync(() => LiesGeraete().All(d => d.DeviceId != c), SpeicherTimeout, "C steht nach „Gerät löschen“ noch in devices.json.");
         await WarteAufSigniertenStatusAsync(c, s => s.DeletedAtUtc is not null, "C gelöscht");
         // #351: „Gerät löschen“ steht im signierten Protokoll von Zulassen und Sperren.
@@ -350,6 +452,20 @@ internal static class Dashboardwege
         }
 
         Rendezvous.Signal("t37-c-deinstalliert");
+    }
+
+    private static async Task BeantworteLoeschRueckfrageAsync(HaelpMiApp app, bool loeschen = true, string? foto = null)
+    {
+        var knopfId = "UpdateDialogButton_" + (loeschen ? LoeschRueckfragen.LoeschenId : "cancel");
+        Window? Rueckfrage() => app.FindeFensterMitKind(KonfigProzess, knopfId);
+        await WarteBisAsync(() => Rueckfrage() is not null, TimeSpan.FromSeconds(10), "Die Rückfrage vor dem Löschen erscheint nicht.");
+        if (foto is not null)
+        {
+            Bildschirmfotos.Fenster(Rueckfrage()!, foto);
+        }
+
+        Element(Rueckfrage()!, knopfId).AsButton().Invoke();
+        await WarteBisAsync(() => Rueckfrage() is null, TimeSpan.FromSeconds(10), "Die Rückfrage vor dem Löschen schließt nicht.");
     }
 
     private static async Task KlickeZeilenKnopfAsync(DashboardSeite seite, Guid geraet, string name)

@@ -50,7 +50,7 @@ Den Punkt „Dashboard öffnen“ sehen nur Admins. Er geht nur an einem Admin-P
 | **Geräte / Updates** | Alle PCs mit Raum und Version, Lizenz, Updates, Verifizieren, Deaktivieren, Löschen. |
 | **Änderungen** | Änderungen nachsehen: was, wann, an welchem Admin-PC. |
 
-Über den Reitern steht immer der Knopf **„User-Installer exportieren“** (siehe „Einen neuen PC hinzufügen“). Fehlt die Lizenz, ist sie ungültig, abgelaufen oder läuft sie bald ab, steht darüber ein farbiger Hinweis mit dem Knopf **„Lizenz einspielen“**. Der rote Hinweis mit den PCs, die wegen der Lizenz gesperrt sind („Lizenzkontingent überschritten“ oder „Keine gültige Lizenz“), hat diesen Knopf nicht, sondern je PC nur **„Gelesen“**.
+Über den Reitern steht immer der Knopf **„User-Installer exportieren“** (siehe „Einen neuen PC hinzufügen“). Fehlt die Lizenz, ist sie ungültig, abgelaufen oder läuft sie bald ab, steht darüber ein farbiger Hinweis mit dem Knopf **„Lizenz einspielen“**. Der rote Hinweis mit den PCs, die wegen der Lizenz gesperrt sind („Lizenzkontingent überschritten“ oder „Keine gültige Lizenz“), nennt die Folge (diese PCs können weder alarmieren noch Alarme empfangen) und den Ausweg. Er hat ebenfalls den Knopf **„Lizenz einspielen“**, dazu je PC **„Gelesen“**.
 
 ## Gruppen einrichten und verwenden
 
@@ -64,9 +64,9 @@ Eine **Gruppe** ist eine Sammlung von PCs. Sie sparen sich damit Arbeit: Statt j
 4. Unter **„Enthaltene Geräte“** klicken Sie auf jeden PC, der dazugehören soll. Ein grüner PC ist Mitglied. Noch einmal klicken nimmt ihn wieder heraus.
 5. Darunter zeigt HälpMi als Hilfe, welche **Räume** und welche **Nutzer** in der Gruppe stecken. Dort ändern Sie nichts.
 
-**Löschen:** Mit **„Löschen“** entfernen Sie die ausgewählte Gruppe. HälpMi fragt vorher nicht nach, und **„Rückgängig“** holt eine gelöschte Gruppe nicht gezielt zurück. Prüfen Sie danach die Alarm-Profile, in denen die Gruppe Sender oder Empfänger war.
+**Löschen:** Mit **„Löschen“** entfernen Sie die ausgewählte Gruppe. HälpMi fragt vorher nach (Standard ist **„Abbrechen“**). Eine gelöschte Gruppe lässt sich nicht zurückholen, auch nicht mit „Rückgängig“. Prüfen Sie danach die Alarm-Profile, in denen die Gruppe Sender oder Empfänger war.
 
-**Rückgängig:** Lesen Sie vor dem Klicken die Warnung unter „Alarm-Profile“ (Abschnitt „Rückgängig“). Sie gilt auch für Gruppen.
+**Rückgängig:** Wie bei den Alarm-Profilen (Abschnitt „Rückgängig“): Nur die ausgewählte Gruppe wird zurückgesetzt.
 
 **Die Gruppe „Alle“:** Sie ist immer da. Sie enthält automatisch alle bekannten PCs. Sie lässt sich nicht umbenennen, ändern oder löschen.
 
@@ -101,11 +101,11 @@ Ein **Alarm-Profil** ist ein Alarm mit eigenem Namen, Tastenkürzel und Text. Ih
    - **Anzeigetext:** Der Text, den die Empfänger beim Alarm sehen.
 4. Legen Sie fest, **wer** den Alarm bekommt (nächster Abschnitt).
 
-Mit dem **Minus-Symbol** löschen Sie das ausgewählte Profil. HälpMi fragt vorher nicht nach, und **„Rückgängig“** holt ein gelöschtes Profil nicht gezielt zurück.
+Mit dem **Minus-Symbol** löschen Sie das ausgewählte Profil. HälpMi fragt vorher nach (Standard ist **„Abbrechen“**). Ein gelöschtes Profil lässt sich nicht zurückholen, auch nicht mit „Rückgängig“.
 
 ### Rückgängig
 
-**Achtung: „Rückgängig“ nimmt mehr zurück, als der Knopf vermuten lässt.** HälpMi stellt **alle** Gruppen und Alarm-Profile so wieder her, wie sie vor Ihrer letzten Änderung an der ausgewählten Gruppe oder dem ausgewählten Profil waren. Alles, was danach an **anderen** Gruppen und Profilen geändert, angelegt oder gelöscht wurde, geht dabei verloren, auch Änderungen anderer Admins. „Rückgängig“ kennt nur Änderungen, die an diesem Admin-PC gemacht wurden. Nutzen Sie den Knopf deshalb nur unmittelbar nach dem Versehen und prüfen Sie danach Gruppen und Profile.
+„Rückgängig“ nimmt die letzte Änderung an der ausgewählten Gruppe oder dem ausgewählten Profil zurück. Alle anderen Gruppen und Profile bleiben, wie sie sind. Noch einmal klicken geht einen Schritt weiter zurück. Ist dabei der Schritt erreicht, mit dem die Gruppe oder das Profil angelegt wurde, wird sie bzw. es ohne Rückfrage entfernt und lässt sich nicht zurückholen. Die ausgewählte Gruppe bzw. das Profil wird dabei als Ganzes auf den früheren Stand gesetzt, auch wenn inzwischen ein anderer Admin daran gearbeitet hat. „Rückgängig“ kennt nur Änderungen, die an diesem Admin-PC gemacht wurden.
 
 ### Sender und Empfänger ändern
 
@@ -121,6 +121,15 @@ Die Zuordnung hat zwei Teile: oben der **Sender** (wer löst aus), darunter die 
 **Beispiel „nur eine Etage“:** Legen Sie vorher eine Gruppe für die Etage an und wählen Sie diese als Empfänger.
 
 **Wichtig:** Hat ein PC in einem Profil weder selbst noch über seinen Raum oder eine Gruppe Empfänger zugeordnet, ist er dort kein Sender: Das Tastenkürzel tut nichts, und es erscheint **keine Meldung**. Sind Empfänger gewählt, aber keiner davon kommt in Frage (zum Beispiel alle deaktiviert, gesperrt, gelöscht oder deinstalliert, eine leere Gruppe oder nur der Sender selbst), zeigt HälpMi beim Auslösen „Kein Empfänger eingestellt!“. Ausgeschaltete PCs lösen diese Meldung nicht aus. Beides findet der Selbsttest nicht. Prüfen Sie neue Profile deshalb mit einem Probealarm per Tastenkürzel.
+
+## Was der Sender beim Alarm sieht
+
+Nach dem Tastenkürzel erscheint beim Sender unten rechts ein Fenster mit **„Alarm wird gesendet...“**, **„Empfangen: x von y“** und unter **„Auf dem Weg:“** den Kollegen, die kommen.
+
+- **„Abbrechen“** beendet den Alarm; das Fenster verschwindet sofort.
+- Das kleine **X** schließt nur die Anzeige. **Der Alarm läuft weiter.**
+- Ohne Abbrechen endet der Alarm, sobald so viele unterwegs sind, wie der Schwellwert verlangt, spätestens nach 5 Minuten. Dann steht dort **„Alarm beendet“**.
+- Steht dort **„Kein Empfänger eingestellt!“**, richten Sie Empfänger ein (siehe „Sender und Empfänger ändern“).
 
 ## Geräte und Updates
 
@@ -141,9 +150,9 @@ Die neue Lizenz gilt in der Regel sofort. Ist sie kleiner als die laufende, merk
 **Weitere Knöpfe in der Liste:**
 
 - **Ein/Aus-Schalter** (Spalte „Aktiv“): Deaktivierte PCs belegen keinen Platz, und sie senden und empfangen keine Alarme. Schalten können Sie User-PCs und Ihren eigenen Admin-PC; einen anderen Admin-PC kann nur jemand an diesem PC selbst schalten. **Nutzen Sie einen Admin-PC nur zum Verwalten**, schalten Sie ihn dort in seiner eigenen Zeile aus: Dann belegt er keinen Platz, und das Dashboard bleibt nutzbar.
-- **X-Symbol („Gerät löschen“):** entfernt einen PC dauerhaft („Endgültig löschen“). **Ein Klick genügt: HälpMi fragt nicht nach, und Sie können das nicht zurücknehmen.** Der PC ist dann deaktiviert. Eine Neuinstallation darüber reicht nicht: Soll er wieder mitmachen, deinstallieren Sie HälpMi an diesem PC, antworten auf die Frage, ob auch die gespeicherten Einstellungen und die Geräteliste entfernt werden sollen, mit **„Ja“** und installieren HälpMi neu. Beim eigenen PC ist der Knopf ausgegraut.
+- **X-Symbol („Gerät löschen“):** entfernt einen PC dauerhaft („Endgültig löschen“). **HälpMi fragt vorher nach (Standard ist „Abbrechen“). Nach der Bestätigung können Sie das nicht zurücknehmen.** Der PC ist dann deaktiviert. Eine Neuinstallation darüber reicht nicht: Soll er wieder mitmachen, deinstallieren Sie HälpMi an diesem PC, antworten auf die Frage, ob auch die gespeicherten Einstellungen und die Geräteliste entfernt werden sollen, mit **„Ja“** und installieren HälpMi neu. Beim eigenen PC ist der Knopf ausgegraut.
 - **Power-Symbol:** markiert einen PC als deinstalliert (oder hebt die Markierung auf); beim eigenen PC ist es ebenfalls ausgegraut. Nötig nur, wenn sich ein deinstallierter PC nicht selbst abgemeldet hat. **Ein so markierter PC belegt weiter einen Platz**, außer er war vorher schon deaktiviert. Nutzen Sie ihn nicht mehr, machen Sie den Platz mit „Gerät löschen“ (X-Symbol, siehe oben) frei.
-- **Kleine Schilder** unter dem Namen: „NEU“, „ADMIN“, „LIZENZ ÜBERSCHRITTEN“, „DEINSTALLIERT“.
+- **Kleine Schilder** unter dem Namen: „NEU“ (neu gefunden und noch nicht verifiziert), „ADMIN“, „LIZENZ ÜBERSCHRITTEN“, „DEINSTALLIERT“.
 
 ### Wenn die Lizenz abläuft
 
@@ -170,7 +179,11 @@ Alles dazu steht im Reiter **„Geräte / Updates“**. Neue HälpMi-Fassungen l
 - **„Aktualisieren“** (in der Spalte „Version“, nur in der Zeile Ihres eigenen PCs): aktualisiert zuerst nur Ihren Admin-PC. Das Einspielen dauert etwa eine halbe Minute; in dieser Zeit ist der PC nicht alarmbereit. Sagen Sie den Kollegen vorher Bescheid.
 - **„Alle aktualisieren“** (blau, im Kasten): gibt das Update für alle PCs frei, sobald Ihr eigener PC es erfolgreich hinter sich hat. Ist Ihr PC noch nicht aktuell, aktualisiert derselbe Knopf zuerst nur ihn; **drücken Sie ihn danach noch einmal.** Die anderen PCs holen sich das Update dann selbst, nach und nach.
 
-Hinter der Version jedes PCs zeigt ein Symbol den Stand: **Sanduhr** (wartet), **drehende Pfeile** (Ihr PC wird gerade aktualisiert), **Warnzeichen** (hat nicht geklappt; anklicken zeigt die Lösung). Ein PC ohne Symbol braucht gerade nichts; ob ein neues Update auf Ihren Klick wartet, steht im Kasten über der Liste. Warum ein PC wartet, sehen Sie, wenn Sie mit der Maus auf das Symbol zeigen oder es mit der Tabulator-Taste erreichen. Ist ein PC noch nicht verifiziert, verifizieren Sie ihn; sonst bekommt er das Update erst zuletzt. Sind alle PCs aktuell, fehlen beide Knöpfe.
+Hinter der Version jedes PCs zeigt ein Symbol den Stand: **Sanduhr** (wartet), **drehende Pfeile** (der PC wird gerade aktualisiert), **rotes Warnzeichen** (hat nicht geklappt, oder seit über 5 Minuten keine Rückmeldung). Ein PC ohne Symbol braucht gerade nichts; ob ein neues Update auf Ihren Klick wartet, steht im Kasten über der Liste. Warum ein PC wartet, sehen Sie, wenn Sie mit der Maus auf das Symbol zeigen oder es mit der Tabulator-Taste erreichen. Ist ein PC noch nicht verifiziert, verifizieren Sie ihn; sonst bekommt er das Update erst zuletzt. Sind alle PCs aktuell, fehlen beide Knöpfe. Ist das Update auf PCs fehlgeschlagen, nennt der Kasten die Zahl, zum Beispiel **„1 PC fehlgeschlagen“**.
+
+**Update hat nicht geklappt:** Der alte Zustand ist dann wieder da. Klicken Sie auf das rote Warnzeichen und folgen Sie dem Hinweis im Fenster, oder wenden Sie sich an Ihre IT. Der PC bekommt erst das **nächste** Update; ein Neustart ändert daran nichts.
+
+**Keine Rückmeldung:** Prüfen Sie, ob der PC eingeschaltet und im Netz ist. Vielleicht ist er schon fertig.
 
 Updates gehen nur am Admin-PC im Windows-Konto, das als Zugang zum Dashboard festgelegt ist.
 
@@ -194,7 +207,7 @@ Reicht die Lizenz nicht für einen weiteren PC, meldet das Dashboard „Lizenzko
 
 Im Reiter **„Änderungen“** stehen vor allem zwei Arten von Einträgen, jeweils mit Zeitpunkt und dem Namen des Admin-PCs:
 
-- **Änderungen an Gruppen und Alarm-Profilen:** nur die, die **an diesem Admin-PC** gemacht wurden. Hier steht zusätzlich das Windows-Konto, unter dem die Änderung gemacht wurde. Was andere Admins an ihren PCs geändert haben, sehen Sie hier nicht. Nehmen Sie eine Änderung mit „Rückgängig“ zurück, verschwindet ihr Eintrag aus der Liste; das Rückgängig selbst wird nicht aufgeführt.
+- **Änderungen an Gruppen und Alarm-Profilen:** nur die, die **an diesem Admin-PC** gemacht wurden. Hier steht zusätzlich das Windows-Konto, unter dem die Änderung gemacht wurde. Was andere Admins an ihren PCs geändert haben, sehen Sie hier nicht. Nehmen Sie eine Änderung mit „Rückgängig“ zurück, bleibt ihr Eintrag stehen, und das Rückgängig erscheint als eigener Eintrag.
 - **Verifizieren, Sperren und endgültiges Löschen von PCs:** von allen Admin-PCs. Ein Windows-Konto oder ein Personenname steht hier nicht.
 
 Das Deaktivieren eines PCs und das Einspielen einer Lizenz stehen dort nicht. Die Liste enthält Windows-Kontonamen, die Klarnamen sein können: Zeigen Sie sie nur Personen, die sie wirklich brauchen.

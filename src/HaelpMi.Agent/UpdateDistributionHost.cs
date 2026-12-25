@@ -86,7 +86,10 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         Packages = new PackageStore(Path.Combine(_folder, "packages"), providerKeys);
         var halt = new WaveHalt(Path.Combine(_folder, "halt.json"), audit);
         Confirmed = new ApprovedDevices(self, SignedConfiguration);
-        Reports = new ReportBook(Path.Combine(_folder, "reports.json"), Trust.CurrentList, Confirmed, () => SignedConfiguration()?.Verzeichnis);
+        Reports = new ReportBook(
+            Path.Combine(_folder, "reports.json"), Trust.CurrentList, Confirmed, () => SignedConfiguration()?.Verzeichnis,
+            startAllowed: start => Approvals.Current()?.Approval is { } approval && approval.Epoch == start.ApprovalEpoch
+                && approval.Packages.Any(p => p.Version == start.Version));
         var reportSigner = new ReportSigner(signer, Device);
         _client = new DistributionClient(() => (deps.Deployment.CustomerGroupId, self));
         var gate = new UpdateGate(deps.AlarmActive, TimeProvider.System, new UpdateGateOptions());
@@ -113,6 +116,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
             InstallStarting = _ => ShowStartToast(),
             InstallAborted = () => TryDelete(StartMarker),
             ResultAvailable = OnResult,
+            ResultExpected = () => File.Exists(StartMarker),
             ScheduleRecheck = ScheduleRecheck,
             Delay = Task.Delay,
             StateFile = Path.Combine(_folder, "state.json"),

@@ -203,8 +203,8 @@ public sealed class BereichTexteTests
 
         var view = UpdateAreaView.Build(Snapshot() with { Rows = rows });
 
-        // Reihenfolge wie PcState: aktuell, ausstehend, läuft, offline, Alarm, Fehler, wird geprüft, angehalten, nicht verifiziert.
-        Assert.Equal(["", "Hourglass", "RefreshCw", "Hourglass", "Hourglass", "TriangleAlert", "Hourglass", "Hourglass", "Hourglass"],
+        // Reihenfolge wie PcState: aktuell, ausstehend, läuft, offline, Alarm, Fehler, wird geprüft, angehalten, nicht verifiziert, keine Rückmeldung.
+        Assert.Equal(["", "Hourglass", "RefreshCw", "Hourglass", "Hourglass", "TriangleAlert", "Hourglass", "Hourglass", "Hourglass", "TriangleAlert"],
             view.Rows.Select(r => r.Symbol));
         Assert.All(view.Rows, r =>
         {
@@ -213,6 +213,30 @@ public sealed class BereichTexteTests
             Assert.Equal(r.Symbol.Length > 0, r.Help.Length > 0);
             Assert.Equal("v 1.0.0", r.VersionText);
         });
+    }
+
+    [Theory]
+    [InlineData(0, null)]
+    [InlineData(1, "1 PC fehlgeschlagen")]
+    [InlineData(2, "2 PCs fehlgeschlagen")]
+    public void DieKarteNenntDieZahlDerFehlgeschlagenenPcs(int fehler, string? erwartet)
+    {
+        var rows = Enumerable.Range(0, 3)
+            .Select(i => new PcRow(Guid.NewGuid(), "PC-1", "Raum", "1.0.0", i < fehler ? PcState.Failed : PcState.Pending, i < fehler ? "PaketVeraendert" : null, null, false))
+            .ToArray();
+
+        Assert.Equal(erwartet, UpdateAreaView.Build(Snapshot(UpdateTask.Running) with { Rows = rows }).FailedText);
+    }
+
+    [Fact]
+    public void DerLoesungsdialog_WidersprichtSichNichtBeimNeustart()
+    {
+        var row = new PcRow(Guid.NewGuid(), "PC-1", "Raum", "1.0.0", PcState.Failed, "SelbsttestFehlgeschlagen", null, false);
+
+        var text = string.Join(" ", UpdateAreaDialogs.Solution(Snapshot(), row).Paragraphs);
+
+        Assert.DoesNotContain("Starten Sie", text, StringComparison.Ordinal);
+        Assert.Contains("Ein Neustart ändert daran nichts.", text, StringComparison.Ordinal);
     }
 
     [Fact]
