@@ -47,9 +47,8 @@ public static class UpdateAreaView
             failed == 0 ? null : failed == 1 ? T("Overview.FailedOne") : T("Overview.FailedMany", failed));
     }
 
-    /// <summary>Neue Update-Dateien lassen sich einlesen, auch wenn die Aufgabe gerade etwas anderes ist (laufende oder angehaltene Verteilung, Freigabe offen).</summary>
-    private static bool CanReadMore(UpdateAreaSnapshot s) =>
-        s.CanAdminister && s.Task is UpdateTask.Running or UpdateTask.AutoHalted or UpdateTask.UpdateThisPc or UpdateTask.ApproveAll;
+    /// <summary>Einlesen ändert auf keinem PC etwas und geht deshalb bei jeder Aufgabe; bei <see cref="UpdateTask.ReadFiles"/> ist es schon der Hauptknopf.</summary>
+    private static bool CanReadMore(UpdateAreaSnapshot s) => s.CanAdminister && s.Task is not (UpdateTask.ReadFiles or UpdateTask.NoAdmin);
 
     private static (string Text, string? ButtonId, string? ButtonText) Task(UpdateAreaSnapshot s) => s.Task switch
     {

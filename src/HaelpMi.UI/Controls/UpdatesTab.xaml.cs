@@ -397,7 +397,8 @@ public partial class UpdatesTab : UserControl
     private void UpdateWatch(UpdateAreaSnapshot snapshot)
     {
         // „wird installiert“ läuft ohne Ereignis in „keine Rückmeldung“ über; auch das sieht nur ein erneutes Lesen.
-        var active = IsVisible && (snapshot.OwnUpdateRunning || snapshot.Task == UpdateTask.Running
+        // Der erste Abgleich endet ohne Ereignis für das Dashboard.
+        var active = IsVisible && (snapshot.OwnUpdateRunning || snapshot.Task is UpdateTask.Running or UpdateTask.Syncing
             || snapshot.Rows.Any(r => r.State == PcState.Running)
             || (snapshot.Release is { AllDevices: true, Stopped: false } && snapshot.Rows.Any(r => r.State is PcState.Pending or PcState.Running or PcState.AwaitingReport)));
         if (!active)

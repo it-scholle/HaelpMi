@@ -40,7 +40,7 @@ internal sealed class UpdateDistributionHostDeps
 /// <summary>
 /// Setzt die Update-Verteilung (AP 7) im Agent zusammen: Freigabe, Ablage, Meldungen, Abruf von Admin-PCs, Meldungen unten rechts und den
 /// Dienst für den Reiter „Updates“. Läuft nur in Installationen mit Kundenwurzel; ohne sie gibt es keine Freigaben, und alles
-/// bleibt beim manuellen Update. Hängt an Ereignissen (Start, Boot-Call eines Peers, Ende eines Alarms), nie an einem Takt.
+/// bleibt beim manuellen Update. Hängt an Ereignissen (Start, Boot-Call eines Peers, Ende eines Alarms). Einzige Ausnahme: Ein Admin-PC, der noch keinen anderen erreicht hat, fragt in festem Abstand nach.
 /// </summary>
 internal sealed class UpdateDistributionHost : IAsyncDisposable
 {
@@ -51,7 +51,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly ReconcileState _sync = new();
     private readonly UpdateDistributionServer _server;
-    private readonly ApprovalReconciler _reconciler;
+    private readonly ReconcileTrigger _reconcile;
     private readonly DistributionClient _client;
     private System.Threading.Timer? _recheck;
     private readonly object _toastLock = new();
@@ -124,7 +124,9 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
             Audit = audit,
         });
         Gate = gate;
-        _reconciler = new ApprovalReconciler(_client, Approvals, _sync, audit);
+        var reconciler = new ApprovalReconciler(_client, Approvals, _sync, audit);
+        _reconcile = new ReconcileTrigger(
+            _sync, ct => reconciler.ReconcileAsync([.. AdminPeers().Select(p => p.Endpoint)], ct), TimeProvider.System, ReconcileUserInterval);
         _server = new UpdateDistributionServer(new DistributionServerOptions
         {
             CustomerGroup = deps.Deployment.CustomerGroupId,
@@ -163,7 +165,14 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
             StartOwnUpdate = StartOwnUpdateAsync,
             Announce = deps.Announce,
             AdminPcCount = () => isAdminPc ? 1 + AdminPeers().Count : 0,
-            Synced = () => _sync.IsSynced || !isAdminPc,
+            Synced = () => _sync.MayConfirm || !isAdminPc,
+            SnapshotRequested = () =>
+            {
+                if (isAdminPc)
+                {
+                    _ = ReconcileQuietlyAsync(_reconcile.OnUserActivityAsync);
+                }
+            },
             SupportContact = deps.SupportContact,
         });
     }
@@ -197,6 +206,9 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
 
     // ------------------------------------------------------------------ Start und Ereignisse
 
+    private static readonly TimeSpan ReconcileUserInterval = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan ReconcileRetryInterval = TimeSpan.FromSeconds(45);
+
     /// <summary>Beim Start: Port öffnen (nur Admin-PCs), mit den anderen Admin-PCs abgleichen, dann prüfen, ob ein Update ansteht.</summary>
     public async Task StartAsync()
     {
@@ -204,8 +216,19 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         {
             if (_d.Deployment.Role == Role.Admin)
             {
-                _server.Start(AppConstants.UpdatePackageTcpPort);
-                await ReconcileAsync();
+                try
+                {
+                    _server.Start(AppConstants.UpdatePackageTcpPort);
+                    // Der erste Boot-Call ging raus, bevor der Port offen war: Erst jetzt können andere Admin-PCs hier abgleichen.
+                    _d.Announce();
+                }
+                catch (System.Net.Sockets.SocketException ex)
+                {
+                    BetriebsLog.Fehler("Update", $"Port {AppConstants.UpdatePackageTcpPort} ist belegt: Dieser PC verteilt keine Updates, bis er neu gestartet wird.", ex);
+                }
+
+                _ = ReconcileQuietlyAsync(ct => _reconcile.RetryUntilSyncedAsync(ReconcileRetryInterval, ct));
+                await _reconcile.StartupAsync(_cts.Token);
             }
 
             await Coordinator.StartAsync(_cts.Token);
@@ -213,6 +236,33 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         catch (Exception ex)
         {
             BetriebsLog.Fehler("Update", "Start der Update-Verteilung fehlgeschlagen. Der Alarm ist nicht betroffen.", ex);
+        }
+    }
+
+    /// <summary>Lebenszeichen eines anderen PCs: Ist es ein Admin-PC und steht der Abgleich noch aus, wird er nachgeholt.</summary>
+    public Task OnDeviceSeenAsync(DeviceEntry device) =>
+        device.Role == Role.Admin && !device.Removed && device.DeviceId != _d.Settings().DeviceId && _d.Deployment.Role == Role.Admin
+            ? ReconcileQuietlyAsync(_reconcile.OnAdminSeenAsync)
+            : Task.CompletedTask;
+
+    // Nach dem Start: Ein übernommener Stand (höhere Freigabe oder Stopp) wird angewendet und weitergegeben.
+    private async Task ReconcileQuietlyAsync(Func<CancellationToken, Task<ReconcileSummary?>> reconcile)
+    {
+        try
+        {
+            if (await reconcile(_cts.Token) is { Adopted: > 0 })
+            {
+                _d.Announce();
+                await Coordinator.RunAsync(_cts.Token);
+            }
+        }
+        catch (Exception ex) when (!_cts.IsCancellationRequested)
+        {
+            BetriebsLog.Fehler("Update", "Abgleich mit den anderen Admin-PCs fehlgeschlagen. Er wird beim nächsten Lebenszeichen wiederholt.", ex);
+        }
+        catch (OperationCanceledException)
+        {
+            // Der Agent wird beendet.
         }
     }
 
@@ -251,12 +301,6 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         return highest is null && list is null
             ? null
             : new UpdateAnnouncement(highest?.Epoche ?? 0, highest?.Nummer ?? 0, highest?.Gestoppt ?? false, list?.Nummer ?? 0);
-    }
-
-    private async Task ReconcileAsync()
-    {
-        var endpoints = AdminPeers().Select(p => p.Endpoint).ToList();
-        await _reconciler.ReconcileAsync(endpoints, _cts.Token);
     }
 
     // ------------------------------------------------------------------ Geräte

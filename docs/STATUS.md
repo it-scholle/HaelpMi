@@ -4,6 +4,7 @@ Stand: 2026-12-10
 
 ## Aktueller Stand
 
+- Admin-PC allein (#510, 0.48.79): Antwortet kein anderer Admin-PC, kann dieser PC nach dem ersten Versuch trotzdem einlesen, freigeben und verteilen; er fragt bei jedem Lebenszeichen eines Admin-PCs und alle 45 s nach, bis einer antwortet (Ausnahme von „kein Polling im Leerlauf“, Auftrag 27.12.2026). „Update-Dateien einlesen“ ist auch während des Abgleichs da. Keine neuen Texte. **Restrisiko, offen für Hannes:** Ein Stopp oder eine höhere Freigabe eines ausgeschalteten Admin-PCs ist unbekannt. Gibt der PC allein mit höherer Nummer frei, hebt das den Stopp auf; bei gleicher oder kleinerer Nummer lehnen Geräte, die den anderen Stand kennen, die Freigabe ab. Eine neue Epoche der Sicherheitsliste macht alte Freigaben ungültig. Offen: E2E-Fall „zweiter Admin-PC offline“; `Overview.SyncingAdmin` rät noch, einen weiteren Admin-PC einzuschalten.
 - Zwischenschritt (#458, vor dem Update-Container aus #443): „Update einlesen“ verlangt nur eine Datei (`.exe` oder `.manifest`) und findet die Schwesterdatei im selben Ordner selbst; der Agent prüft unverändert beide Dateien. Fehlt die Schwesterdatei, nennt die Meldung ihren Namen. Entfällt mit #443.
 - Release-Kandidat **0.48.21** (Owner-Entscheidung 32 in #204: zuerst 0.48.0, nach Handtest und
   Freigabe des Repo-Owners Umstellung auf 1.0.0, seit dem Beschluss vom 2026-12-07 erst nach #331; seit 0.48.0 kamen die Änderungen #254, #263, #267,

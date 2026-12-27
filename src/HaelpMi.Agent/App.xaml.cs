@@ -923,6 +923,7 @@ public partial class App : System.Windows.Application
         if (_updateHost is not null)
         {
             _discovery.PeerUpdateAnnouncementObserved += (_, info) => _ = _updateHost.OnAnnouncementAsync(info);
+            _discovery.DeviceUpdated += (_, device) => _ = _updateHost.OnDeviceSeenAsync(device);
             _coordinator.AlarmEnded += (_, _) => _ = _updateHost.OnAlarmEndedAsync();
         }
 
