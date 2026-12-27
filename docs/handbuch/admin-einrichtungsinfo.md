@@ -13,13 +13,13 @@ siehe_auch: [admin-kurzanleitung]
 
 Nur am Admin-PC, mit dem bei der Installation bestätigten Windows-Konto.
 
-![HälpMi-Symbol unten rechts neben der Uhr: Rechtsklick, dann „Dashboard öffnen“](bilder/admin/einrichtung/1-dashboard-oeffnen.svg)
+![HälpMi-Symbol unten rechts neben der Uhr: Rechtsklick (eventuell hinter dem Pfeil), dann „Dashboard öffnen“](bilder/admin/einrichtung/1-dashboard-oeffnen.svg)
 
 ## Alarm-Profile
 
 Jeder Alarm: eigenes Tastenkürzel, eigene Sender, eigene Empfänger.
 
-![Reiter Alarm-Profile: beliebig viele Profile, Tastenkürzel, wer sendet, wer empfängt](bilder/admin/einrichtung/2-alarm-profile.svg)
+![Reiter Alarm-Profile: beliebig viele Profile, Tastenkürzel, erst Sender, dann Empfänger anklicken](bilder/admin/einrichtung/2-alarm-profile.svg)
 
 ## Gruppen
 
@@ -29,6 +29,6 @@ PCs zusammenfassen und gemeinsam als Sender oder Empfänger wählen.
 
 ## Geräte / Updates
 
-Ist dieser PC aktualisiert, „Alle aktualisieren“ erneut klicken.
+Erster Klick aktualisiert diesen PC, ein zweiter später alle anderen.
 
-![Reiter Geräte / Updates: Lizenz einspielen, Update-Dateien einlesen, Alle aktualisieren, Installer für neue PCs](bilder/admin/einrichtung/4-geraete-updates.svg)
+![Reiter Geräte / Updates: Lizenz einspielen, Installer für neue PCs, neuen PC verifizieren, Update-Dateien einlesen, Alle aktualisieren](bilder/admin/einrichtung/4-geraete-updates.svg)
