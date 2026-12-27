@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<base href="{{BASIS}}">
+<title>{{KOPF}}</title>
+<style>
+@page {
+  size: A4 landscape; margin: 12mm 12mm 12mm;
+  @top-left { content: "{{KOPF}}"; font: 9pt "Segoe UI"; color: {{TEXT_LEISE}}; }
+  @bottom-left { content: "{{STAND}}"; font: 9pt "Segoe UI"; color: {{TEXT_LEISE}}; }
+  @bottom-center { content: "{{HINWEIS}}"; font: 9pt "Segoe UI"; color: {{TEXT_LEISE}}; }
+  @bottom-right { content: "Seite " counter(page) " von " counter(pages); font: 9pt "Segoe UI"; color: {{TEXT_LEISE}}; }
+}
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font: 16pt/1.35 "Segoe UI", sans-serif; color: {{TEXT}}; }
+section + section { break-before: page; }
+h2 { font-size: 30pt; line-height: 1.2; margin: 0 0 1mm; color: {{AKZENT}}; }
+p { margin: 0 0 6mm; }
+img { display: block; width: 100%; height: 145mm; object-fit: contain; object-position: center top; }
+p:has(> img) { margin: 0; }
+</style>
+</head>
+<body>
+{{INHALT}}
+</body>
+</html>
