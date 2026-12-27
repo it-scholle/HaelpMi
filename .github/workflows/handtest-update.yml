@@ -1,0 +1,77 @@
+name: Handtest Update-Weg
+
+# Nur fuer den Handtest: Update-Pakete dieses Stands mit einem Wegwerf-Anbieterschluessel. Ohne VMs.
+on:
+  push:
+    branches: ['handtest/*-update']
+
+permissions:
+  contents: read
+
+jobs:
+  bauen:
+    name: Update-Pakete (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      DOTNET_NOLOGO: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      INNO_VERSION: 7.1.1
+      INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Inno Setup installieren
+        run: |
+          $datei = "innosetup-$env:INNO_VERSION-x64.exe"
+          $tag = 'is-' + ($env:INNO_VERSION -replace '\.', '_')
+          $pfad = Join-Path $env:RUNNER_TEMP $datei
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/$tag/$datei" -OutFile $pfad
+          if ((Get-FileHash $pfad -Algorithm SHA256).Hash -ne $env:INNO_SHA256) { throw 'SHA256 von Inno Setup passt nicht.' }
+          $ziel = Join-Path $env:RUNNER_TEMP 'inno'
+          $p = Start-Process $pfad -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=`"$ziel`"" -PassThru
+          $p.WaitForExit()
+          if ($p.ExitCode) { throw "Inno-Setup-Installation endete mit $($p.ExitCode)" }
+          "ISCC=$(Join-Path $ziel 'ISCC.exe')" >> $env:GITHUB_ENV
+      - name: Test-Anbieterschluessel erzeugen
+        id: anbieter
+        run: ci/e2e/test-anbieterschluessel-erzeugen.ps1 -Quelle "$PWD" -Ausgabe "$env:RUNNER_TEMP/testanbieter"
+      - name: Pakete bauen, signieren, pruefen
+        run: |
+          $k = "$env:RUNNER_TEMP/testanbieter"
+          New-Item -ItemType Directory -Force -Path aus | Out-Null
+          $payload = "$PWD/installer/payload"
+          foreach ($v in '0.48.79', '0.48.80') {
+              Remove-Item -Recurse -Force $payload -ErrorAction SilentlyContinue
+              foreach ($p in 'HaelpMi.Agent', 'HaelpMi.Config', 'HaelpMi.Notify', 'HaelpMi.UpdateService') {
+                  dotnet publish "src/$p/$p.csproj" -c Release -r win-x64 -p:Platform=x64 -p:Version=$v --self-contained true -p:PublishReadyToRun=true -o $payload
+                  if ($LASTEXITCODE) { exit $LASTEXITCODE }
+              }
+              $agent = (Get-Item "$payload/HaelpMi.Agent.exe").VersionInfo.ProductVersion
+              if ($agent -notlike "$v*") { throw "Agent hat Version $agent statt $v" }
+              & $env:ISCC "/DTestVersion=$v" "/O$PWD\aus" "$PWD\installer\HaelpMi-Update.iss"
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+              $exe = "aus/HaelpMi-Update-$v.exe"
+              $manifest = "aus/HaelpMi-Update-$v.manifest"
+              dotnet "$k/signer/HaelpMi.UpdateSigner.dll" sign $exe $manifest 0.48.78 test "$k/anbieter1.privat"
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+              dotnet "$k/signer/HaelpMi.UpdateSigner.dll" check $manifest $exe "$k/anbieter1.oeffentlich"
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+              "Agent $v ProductVersion $agent, Paket ProductVersion $((Get-Item $exe).VersionInfo.ProductVersion)" | Tee-Object -Append aus/versionspruefung.txt
+          }
+          Copy-Item "$k/anbieter1.oeffentlich" aus/test-anbieterschluessel-oeffentlich.txt
+          Get-ChildItem aus -File | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLower())  $($_.Name)" } | Set-Content "$env:RUNNER_TEMP/SHA256SUMS.txt" -Encoding ascii
+          Copy-Item "$env:RUNNER_TEMP/SHA256SUMS.txt" aus/
+          Get-Content aus/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: handtest-update
+          path: aus/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
