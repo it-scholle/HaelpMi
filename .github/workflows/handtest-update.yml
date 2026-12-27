@@ -46,7 +46,7 @@ jobs:
           $k = "$env:RUNNER_TEMP/testanbieter"
           New-Item -ItemType Directory -Force -Path aus | Out-Null
           $payload = "$PWD/installer/payload"
-          foreach ($v in '0.48.79', '0.48.80') {
+          foreach ($v in '0.48.80', '0.48.81') {
               Remove-Item -Recurse -Force $payload -ErrorAction SilentlyContinue
               foreach ($p in 'HaelpMi.Agent', 'HaelpMi.Config', 'HaelpMi.Notify', 'HaelpMi.UpdateService') {
                   dotnet publish "src/$p/$p.csproj" -c Release -r win-x64 -p:Platform=x64 -p:Version=$v --self-contained true -p:PublishReadyToRun=true -o $payload
@@ -58,7 +58,7 @@ jobs:
               if ($LASTEXITCODE) { exit $LASTEXITCODE }
               $exe = "aus/HaelpMi-Update-$v.exe"
               $manifest = "aus/HaelpMi-Update-$v.manifest"
-              dotnet "$k/signer/HaelpMi.UpdateSigner.dll" sign $exe $manifest 0.48.78 test "$k/anbieter1.privat"
+              dotnet "$k/signer/HaelpMi.UpdateSigner.dll" sign $exe $manifest 0.48.79 test "$k/anbieter1.privat"
               if ($LASTEXITCODE) { exit $LASTEXITCODE }
               dotnet "$k/signer/HaelpMi.UpdateSigner.dll" check $manifest $exe "$k/anbieter1.oeffentlich"
               if ($LASTEXITCODE) { exit $LASTEXITCODE }
