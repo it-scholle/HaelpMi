@@ -44,7 +44,7 @@
       {"nr": 1, "text": ["Lizenz einspielen"], "rahmen": [422, 222, 550, 254], "schild": [525, 148]},
       {"nr": 4, "text": ["Update-Dateien einlesen"], "rahmen": [1076, 281, 1256, 314], "schild": [500, 30]},
       {"nr": 5, "text": ["Alle aktualisieren"], "rahmen": [1266, 281, 1401, 314], "schild": [930, 30]},
-      {"nr": 2, "text": ["Für neue PCs:", "dort starten"], "rahmen": [12, 43, 187, 77], "schild": [0, 4]},
+      {"nr": 2, "text": ["Export: auf neuem", "PC starten"], "rahmen": [12, 43, 187, 77], "schild": [0, 4]},
       {"nr": 3, "text": ["Neuen PC verifizieren"], "rahmen": [1109, 428, 1197, 452], "schild": [700, 465]}
     ]
   }

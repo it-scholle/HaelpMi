@@ -27,7 +27,7 @@ jobs:
           -Dokument docs/handbuch/admin-einrichtungsinfo.md -Name admin-einrichtungsinfo
           -Vorlage vorlage-info.html -Abschnitte
           -Kopf 'HälpMi – Einrichtung für Administratoren'
-          -Hinweis 'HälpMi ist kein Notrufsystem. Fragen: Ihr Installationspartner.'
+          -Hinweis 'Nach dem Einrichten: Probealarm auslösen. HälpMi ist kein Notrufsystem.'
       - name: Seiten als Bild rendern (Sichtprüfung)
         # Windows PowerShell 5.1: nur dort sind die WinRT-Typen für PDF ohne Zusatzpaket ladbar.
         shell: powershell
