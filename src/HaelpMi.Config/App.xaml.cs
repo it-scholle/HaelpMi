@@ -15,6 +15,7 @@ using HaelpMi.Core.Models;
 using HaelpMi.Core.Networking;
 using HaelpMi.Core.Runtime;
 using HaelpMi.Core.Storage;
+using HaelpMi.Core.UpdateDistribution;
 using HaelpMi.UI.ViewModels;
 using HaelpMi.UI.Windows;
 
@@ -227,6 +228,11 @@ public partial class App : System.Windows.Application
 
             if (opened)
             {
+                if (e.Args.Contains(UpdateFollowUp.TabArgument))
+                {
+                    _dashboardWindow?.ShowDevicesUpdatesTab();
+                }
+
                 return;
             }
         }

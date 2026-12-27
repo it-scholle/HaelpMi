@@ -47,6 +47,9 @@ public sealed class UpdateAreaDeps
 
     public required Func<int> AdminPcCount { get; init; }
     public required Func<bool> Synced { get; init; }
+
+    /// <summary>Das Dashboard liest den Stand; darf nicht blockieren.</summary>
+    public Action SnapshotRequested { get; init; } = () => { };
     public Func<string?> SupportContact { get; init; } = () => null;
     public TimeProvider Clock { get; init; } = TimeProvider.System;
 
@@ -82,6 +85,7 @@ public sealed class UpdateAreaService
         switch (request.Action)
         {
             case UpdateAreaAction.GetSnapshot:
+                _d.SnapshotRequested();
                 return await GetSnapshotReplyAsync(ct);
             case UpdateAreaAction.CheckFiles:
                 return CheckFiles(request);

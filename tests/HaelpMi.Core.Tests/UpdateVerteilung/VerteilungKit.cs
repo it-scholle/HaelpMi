@@ -128,7 +128,11 @@ internal sealed class VerteilungKit : IDisposable
 
     public List<Node> Nodes { get; } = [];
 
-    public Node AdminNode(string? name = null) => Add(Trust.Geraet(Role.User), Trust.Geraet(Role.Admin), name);
+    public Node AdminNode(string? name = null)
+    {
+        var device = Trust.Geraet(Role.User);
+        return Add(device, Trust.Geraet(Role.Admin, device.Id), name);
+    }
 
     public Node UserNode(string? name = null) => Add(Trust.Geraet(Role.User), null, name);
 
@@ -273,6 +277,7 @@ internal sealed class Node : IDisposable
             Reports = Reports,
             Halt = Halt,
             TrustList = TrustSync.CurrentBytes,
+            AdminPass = () => AdminKey?.Ausweis,
             Audit = Audit,
             MaxParallelPackages = maxParallelPackages,
         });

@@ -9,8 +9,8 @@ public sealed record ReconcileSummary(int Asked, int Reached, int Adopted, bool 
 /// <summary>
 /// Gleicht den Freigabestand mit den anderen Admin-PCs ab, bevor dieser PC Aktualität bestätigt. Ein Ersatz-Admin-PC übernimmt so
 /// die höchste bekannte Nummer und gibt danach mit einer höheren neu frei. Als abgeglichen gilt der PC, wenn kein anderer Admin-PC
-/// bekannt ist oder mindestens einer geantwortet hat. Ist jemand bekannt, aber keiner erreichbar, bleibt er ungeglichen und
-/// bestätigt nichts; der nächste Boot-Call eines Admin-PCs stößt den Abgleich erneut an.
+/// bekannt ist oder mindestens einer geantwortet hat. Ist jemand bekannt, aber keiner erreichbar, arbeitet er allein weiter
+/// (meist ist nur ein Admin-PC an) und gleicht beim nächsten Anlass erneut ab (<see cref="ReconcileTrigger"/>).
 /// </summary>
 public sealed class ApprovalReconciler(DistributionClient client, ApprovalStore approvals, ReconcileState state, IUpdateAudit audit)
 {
@@ -18,9 +18,10 @@ public sealed class ApprovalReconciler(DistributionClient client, ApprovalStore 
     {
         var reached = 0;
         var adopted = 0;
-        foreach (var peer in otherAdmins)
+        // Gleichzeitig: Mehrere ausgeschaltete Admin-PCs kosten so nur einmal die Wartezeit.
+        var replies = await Task.WhenAll(otherAdmins.Select(peer => client.GetApprovalAsync(peer, ct)));
+        foreach (var reply in replies)
         {
-            var reply = await client.GetApprovalAsync(peer, ct);
             if (reply.Ok)
             {
                 reached++;
@@ -41,6 +42,10 @@ public sealed class ApprovalReconciler(DistributionClient client, ApprovalStore 
         if (synced)
         {
             state.MarkSynced();
+        }
+        else
+        {
+            state.MarkAlone();
         }
 
         audit.Record("update.approval.reconciled", "-", $"asked={otherAdmins.Count} reached={reached} adopted={adopted}");

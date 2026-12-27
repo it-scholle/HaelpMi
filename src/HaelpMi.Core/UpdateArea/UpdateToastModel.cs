@@ -1,3 +1,6 @@
+using System.Globalization;
+using HaelpMi.Core.UpdateDistribution;
+
 namespace HaelpMi.Core.UpdateArea;
 
 public enum UpdateToastKind
@@ -8,7 +11,7 @@ public enum UpdateToastKind
     /// <summary>Nach dem Neustart mit der neuen Version.</summary>
     Done,
 
-    /// <summary>Nur, wenn der Nutzer die Startmeldung gesehen hat und das Update nicht geklappt hat.</summary>
+    /// <summary>Das Update hat nicht geklappt oder sich nicht zurückgemeldet. Die Meldung bleibt stehen, bis man sie schließt.</summary>
     Failed,
 }
 
@@ -21,4 +24,15 @@ public static class UpdateToastModel
         UpdateToastKind.Done => "Toast.Done",
         _ => "Toast.Failed",
     });
+
+    /// <param name="version">Die Version, die eingespielt werden sollte.</param>
+    /// <param name="code">Fehlercode des Update-Dienstes; <c>null</c>, wenn keine Rückmeldung kam.</param>
+    public static string FailureDetails(string version, DateTimeOffset time, string? code, string? contact)
+    {
+        var reason = code is null ? UpdateTexts.Get("Toast.NoAnswer")
+            : code.Contains("RueckwegGescheitert", StringComparison.Ordinal) ? UpdateTexts.Get("Toast.RollbackFailed")
+            : UpdateFailureAdvice.For(code).Summary;
+        return UpdateTexts.Get(
+            "Toast.FailedDetails", version, time.ToLocalTime().ToString("dd.MM. HH:mm", CultureInfo.InvariantCulture), reason, UpdateTexts.NoOwnIt(contact));
+    }
 }
