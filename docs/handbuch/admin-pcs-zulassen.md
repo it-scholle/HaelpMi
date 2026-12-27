@@ -12,14 +12,14 @@ siehe_auch: [admin-updates, admin-installer-passwort, entwickler-alpha-testplan]
 # PCs verifizieren und sperren
 
 Im Dashboard unter „Geräte / Updates“ steht bei jedem PC in der Spalte „Verifiziert“, ob er verifiziert ist. Das „?“ neben der Spaltenüberschrift erklärt, was das heißt (auch per Tastatur erreichbar). Der Alarm funktioniert auch auf
-PCs, die noch nicht verifiziert sind. Die Verifizierung entscheidet nur, ob ein PC bei Updates mitzählt und sich bei der Deinstallation selbst
-abmelden kann. Verifizieren und Sperren geht nur an einem PC mit Admin-Rechten.
+PCs, die noch nicht verifiziert sind. Die Verifizierung entscheidet nur, ob ein PC bei Updates mitzählt, sich bei der Deinstallation selbst
+abmelden kann und, bei einem Admin-PC, beim Verteilen eines Updates einspringen darf. Verifizieren und Sperren geht nur an einem PC mit Admin-Rechten.
 
 ## Welche PCs es betrifft
 
 - **User-PCs** verifizieren Sie, nachdem Sie die Prüfwörter verglichen haben (unten).
-- **Admin-PCs:** Als Admin-PC gilt in der Liste nur der PC, an dem Sie gerade arbeiten. Ein anderer PC, der sich als Admin meldet, steht als „noch nicht verifiziert“,
-  weil sich die Rolle eines fremden PCs im Dashboard noch nicht prüfen lässt. Das ist gewollt vorsichtig. Auf dem Alarm und auf die Einstellungen hat es keine Wirkung; ein richtiger Admin-PC bleibt in dieser Spalte unbestätigt, bis die Prüfung der Admin-Rolle fertig ist.
+- **Weitere Admin-PCs** verifizieren Sie genauso wie User-PCs. Erst dann kann ein zweiter Admin-PC beim Update einspringen. Ob ein fremder PC wirklich Admin ist, kann das Dashboard
+  nicht prüfen; das Schild „ADMIN“ ist eine Angabe des PCs selbst. Der PC, an dem Sie gerade arbeiten, braucht keine Verifizierung.
 - Ein PC kann sich nicht selbst verifizieren oder sperren.
 
 ## Vorhandene Einstellungen nach dem Umstieg auf 1.0

@@ -58,4 +58,5 @@ Programm-Updates sind davon unabhängig durch den Schlüssel des Anbieters und d
 ## Rückweg auf 0.46.1
 
 Es gibt keinen direkten Weg zurück: Deinstallieren (Frage nach dem Entfernen der Einstellungen mit „Nein“ beantworten), den alten Installer
-ausführen und die vorher gesicherte Einstellungsdatei `shared-config.json` aus der Zeit vor 1.0 zurückspielen. Die signierte Datei `shared-config.signiert` kennt 0.46.1 nicht. Bei einer stillen Deinstallation gehen die Einstellungen immer verloren.
+ausführen und Gruppen, Alarm-Profile und Lizenz im Dashboard mit Ihrer Sicherung vergleichen; Abweichungen stellen Sie im Dashboard von Hand richtig. Kopieren Sie die alte
+`shared-config.json` **nicht** zurück: Sie trägt eine ältere Versionsnummer, die anderen PCs würden sie und spätere Änderungen ohne Meldung ignorieren. Muss ein Admin-PC zurück, müssen alle PCs zurück, die Admin-PCs zuerst. Bei einer stillen Deinstallation gehen die Einstellungen immer verloren.
