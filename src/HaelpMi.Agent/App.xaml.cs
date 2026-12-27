@@ -10,6 +10,7 @@ using HaelpMi.Core.Interop;
 using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Ipc;
 using HaelpMi.Core.UpdateArea;
+using HaelpMi.Core.UpdateDistribution;
 using HaelpMi.Core.Licensing;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Networking;
@@ -919,6 +920,8 @@ public partial class App : System.Windows.Application
             InstalledVersion = () => LiveIdentityFactory.CurrentProgramVersion,
             Announce = () => _ = _discovery!.AnnounceAsync(),
             RunOnUi = action => Dispatcher.BeginInvoke(action),
+            DashboardOpen = IsDashboardOpen,
+            OpenDashboard = OpenDashboardAfterUpdate,
         });
         if (_updateHost is not null)
         {
@@ -980,6 +983,41 @@ public partial class App : System.Windows.Application
         catch (Exception ex)
         {
             BetriebsLog.Fehler("Update", "Meldung an den Update-Dienst abgebrochen.", ex);
+        }
+    }
+
+    private static bool IsDashboardOpen()
+    {
+        using var self = Process.GetCurrentProcess();
+        var open = false;
+        foreach (var process in Process.GetProcessesByName("HaelpMi.Config"))
+        {
+            using (process)
+            {
+                open |= process.SessionId == self.SessionId && process.MainWindowTitle.Contains("Admin-Dashboard", StringComparison.Ordinal);
+            }
+        }
+
+        return open;
+    }
+
+    // Niemand hat gerade geklickt: kein Fehlerfenster, wenn das Öffnen scheitert. Nie über einen Alarm.
+    private void OpenDashboardAfterUpdate()
+    {
+        if (_coordinator!.IsAlarmActive || !DashboardAccessGuard.CurrentUserMayOpenDashboard(_deployment))
+        {
+            return;
+        }
+
+        try
+        {
+            var configExePath = Path.Combine(AppContext.BaseDirectory, "HaelpMi.Config.exe");
+            using var process = Process.Start(new ProcessStartInfo(configExePath, $"--open-dashboard {UpdateFollowUp.TabArgument}") { UseShellExecute = true });
+            BetriebsLog.Info("Update", "Dashboard nach dem Update wieder geöffnet.");
+        }
+        catch (Exception ex)
+        {
+            BetriebsLog.Fehler("Update", "Das Dashboard ließ sich nach dem Update nicht öffnen. Es lässt sich über das Startmenü öffnen.", ex);
         }
     }
 

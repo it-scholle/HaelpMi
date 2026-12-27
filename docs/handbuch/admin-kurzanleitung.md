@@ -176,14 +176,16 @@ Oben im Dashboard steht dann ein roter Hinweis, dass die Lizenz abgelaufen ist. 
 
 Alles dazu steht im Reiter **„Geräte / Updates“**. Neue HälpMi-Fassungen lesen Sie im Kasten über der Liste mit **„Update-Dateien einlesen“** ein (die Dateien bekommen Sie von Ihrem Installationspartner). Danach gibt es zwei Knöpfe; die genauen Schritte stehen unter [Updates verteilen](admin-updates.md).
 
-- **„Aktualisieren“** (in der Spalte „Version“, nur in der Zeile Ihres eigenen PCs): aktualisiert zuerst nur Ihren Admin-PC. Das Einspielen dauert etwa eine halbe Minute; in dieser Zeit ist der PC nicht alarmbereit. Sagen Sie den Kollegen vorher Bescheid.
+- **„Aktualisieren“** (in der Spalte „Version“, nur in der Zeile Ihres eigenen PCs): aktualisiert zuerst nur Ihren Admin-PC. Das Einspielen dauert etwa eine halbe Minute; in dieser Zeit ist der PC nicht alarmbereit. Sagen Sie den Kollegen vorher Bescheid. Das Dashboard schließt sich dabei und öffnet sich danach von selbst wieder im Reiter „Geräte / Updates“.
 - **„Alle aktualisieren“** (blau, im Kasten): gibt das Update für alle PCs frei, sobald Ihr eigener PC es erfolgreich hinter sich hat. Ist Ihr PC noch nicht aktuell, aktualisiert derselbe Knopf zuerst nur ihn; **drücken Sie ihn danach noch einmal.** Die anderen PCs holen sich das Update dann selbst, nach und nach.
 
 Hinter der Version jedes PCs zeigt ein Symbol den Stand: **Sanduhr** (wartet), **drehende Pfeile** (der PC wird gerade aktualisiert), **rotes Warnzeichen** (hat nicht geklappt, oder seit über 5 Minuten keine Rückmeldung). Ein PC ohne Symbol braucht gerade nichts; ob ein neues Update auf Ihren Klick wartet, steht im Kasten über der Liste. Warum ein PC wartet, sehen Sie, wenn Sie mit der Maus auf das Symbol zeigen oder es mit der Tabulator-Taste erreichen. Ist ein PC noch nicht verifiziert, verifizieren Sie ihn; sonst bekommt er das Update erst zuletzt. Sind alle PCs aktuell, fehlen beide Knöpfe. Ist das Update auf PCs fehlgeschlagen, nennt der Kasten die Zahl, zum Beispiel **„1 PC fehlgeschlagen“**.
 
-**Update hat nicht geklappt:** Der alte Zustand ist dann wieder da. Klicken Sie auf das rote Warnzeichen und folgen Sie dem Hinweis im Fenster, oder wenden Sie sich an Ihre IT. Der PC bekommt erst das **nächste** Update; ein Neustart ändert daran nichts.
+**Update hat nicht geklappt:** Der alte Zustand ist dann wieder da. Unten rechts am PC bleibt eine Meldung mit Version, Uhrzeit und Grund stehen, und das Dashboard öffnet sich wieder, wenn es beim Start offen war. Klicken Sie auf das rote Warnzeichen und folgen Sie dem Hinweis im Fenster, oder wenden Sie sich an Ihre IT. Der PC bekommt erst das **nächste** Update; ein Neustart ändert daran nichts.
 
 **Keine Rückmeldung:** Prüfen Sie, ob der PC eingeschaltet und im Netz ist. Vielleicht ist er schon fertig.
+
+**Zweiter Admin-PC:** Ist der Admin-PC aus, der das Update freigegeben hat, springt ein anderer verifizierter Admin-PC ein, der eingeschaltet und angemeldet ist.
 
 Updates gehen nur am Admin-PC im Windows-Konto, das als Zugang zum Dashboard festgelegt ist.
 

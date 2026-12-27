@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Net;
@@ -35,6 +37,12 @@ internal sealed class UpdateDistributionHostDeps
 
     /// <summary>Der Kontakt des Installationspartners, falls hinterlegt.</summary>
     public Func<string?> SupportContact { get; init; } = () => null;
+
+    /// <summary>Ist in dieser Sitzung das Dashboard offen?</summary>
+    public required Func<bool> DashboardOpen { get; init; }
+
+    /// <summary>Öffnet das Dashboard mit dem Reiter „Geräte / Updates“, sofern dieses Konto das darf und kein Alarm läuft.</summary>
+    public required Action OpenDashboard { get; init; }
 }
 
 /// <summary>
@@ -53,9 +61,10 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
     private readonly UpdateDistributionServer _server;
     private readonly ReconcileTrigger _reconcile;
     private readonly DistributionClient _client;
+    private readonly AdminPassBook _adminPasses;
     private System.Threading.Timer? _recheck;
     private readonly object _toastLock = new();
-    private (UpdateToastKind Kind, DateTimeOffset At)? _heldToast;
+    private (UpdateToastKind Kind, string? Details, DateTimeOffset At)? _heldToast;
 
     public UpdateCoordinator Coordinator { get; }
 
@@ -92,6 +101,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
                 && approval.Packages.Any(p => p.Version == start.Version));
         var reportSigner = new ReportSigner(signer, Device);
         _client = new DistributionClient(() => (deps.Deployment.CustomerGroupId, self));
+        _adminPasses = new AdminPassBook(Path.Combine(_folder, "admins.json"), Trust.CurrentList);
         var gate = new UpdateGate(deps.AlarmActive, TimeProvider.System, new UpdateGateOptions());
         var isAdminPc = deps.Deployment.Role == Role.Admin;
         var answerer = new FreshnessAnswerer(signer, Device, () => Device() is { } passport ? AusweisAuskunft.Fingerabdruck(passport, anchor) : null, Approvals, _sync, halt, audit);
@@ -113,8 +123,8 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
             Gate = gate,
             Service = service,
             LocalAnswerer = isAdminPc ? answerer : null,
-            InstallStarting = _ => ShowStartToast(),
-            InstallAborted = () => TryDelete(StartMarker),
+            InstallStarting = ShowStartToast,
+            InstallAborted = WithdrawStartToast,
             ResultAvailable = OnResult,
             ResultExpected = () => File.Exists(StartMarker),
             ScheduleRecheck = ScheduleRecheck,
@@ -138,6 +148,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
             Halt = halt,
             TrustList = Trust.CurrentBytes,
             Audit = audit,
+            AdminPass = () => ausweise.Lade(Schluesselzweck.Admin),
         });
 
         var issuer = new ApprovalIssuer(
@@ -161,7 +172,9 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
             OwnRoom = () => deps.Settings().RoomName,
             InstalledVersion = deps.InstalledVersion,
             OwnRun = BuildOwnRun,
-            Distributors = () => Device() is { } passport && AusweisAuskunft.Fingerabdruck(passport, anchor) is { } print ? [print] : [],
+            Distributors = () => Device() is { } passport && AusweisAuskunft.Fingerabdruck(passport, anchor) is { } print
+                ? AdminPassBook.Distributors(print, self, _adminPasses.AdminDevices(), SignedConfiguration())
+                : [],
             StartOwnUpdate = StartOwnUpdateAsync,
             Announce = deps.Announce,
             AdminPcCount = () => isAdminPc ? 1 + AdminPeers().Count : 0,
@@ -171,6 +184,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
                 if (isAdminPc)
                 {
                     _ = ReconcileQuietlyAsync(_reconcile.OnUserActivityAsync);
+                    _ = LearnAdminPassesAsync(AdminPeers());
                 }
             },
             SupportContact = deps.SupportContact,
@@ -227,11 +241,13 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
                     BetriebsLog.Fehler("Update", $"Port {AppConstants.UpdatePackageTcpPort} ist belegt: Dieser PC verteilt keine Updates, bis er neu gestartet wird.", ex);
                 }
 
+                _ = LearnAdminPassesAsync(AdminPeers());
                 _ = ReconcileQuietlyAsync(ct => _reconcile.RetryUntilSyncedAsync(ReconcileRetryInterval, ct));
                 await _reconcile.StartupAsync(_cts.Token);
             }
 
             await Coordinator.StartAsync(_cts.Token);
+            _ = WatchForSilentFailureAsync();
         }
         catch (Exception ex)
         {
@@ -242,8 +258,34 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
     /// <summary>Lebenszeichen eines anderen PCs: Ist es ein Admin-PC und steht der Abgleich noch aus, wird er nachgeholt.</summary>
     public Task OnDeviceSeenAsync(DeviceEntry device) =>
         device.Role == Role.Admin && !device.Removed && device.DeviceId != _d.Settings().DeviceId && _d.Deployment.Role == Role.Admin
-            ? ReconcileQuietlyAsync(_reconcile.OnAdminSeenAsync)
+            ? Task.WhenAll(
+                ReconcileQuietlyAsync(_reconcile.OnAdminSeenAsync),
+                LearnAdminPassesAsync([.. AdminPeers().Where(p => p.DeviceId == device.DeviceId)]))
             : Task.CompletedTask;
+
+    // Für die Verteiler der nächsten Freigabe; der andere Admin-PC kann dann schon aus sein.
+    private async Task LearnAdminPassesAsync(IReadOnlyList<PeerCandidate> peers)
+    {
+        try
+        {
+            var known = _adminPasses.AdminDevices();
+            foreach (var peer in peers.Where(p => !known.Contains(p.DeviceId)))
+            {
+                if (await _client.GetAdminPassAsync(peer.Endpoint, _cts.Token) is { } pass)
+                {
+                    _adminPasses.Accept(pass);
+                }
+            }
+        }
+        catch (Exception ex) when (!_cts.IsCancellationRequested)
+        {
+            BetriebsLog.Warnung("Update", "Ein Admin-Ausweis konnte nicht übernommen werden. Das wird beim nächsten Lebenszeichen wiederholt.", ex);
+        }
+        catch (OperationCanceledException)
+        {
+            // Der Agent wird beendet.
+        }
+    }
 
     // Nach dem Start: Ein übernommener Stand (höhere Freigabe oder Stopp) wird angewendet und weitergegeben.
     private async Task ReconcileQuietlyAsync(Func<CancellationToken, Task<ReconcileSummary?>> reconcile)
@@ -354,7 +396,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
 
     private string ToastKeyFile => Path.Combine(_folder, "result-toast.json");
 
-    private void ShowStartToast()
+    private void ShowStartToast(string version)
     {
         if (_d.AlarmActive())
         {
@@ -363,7 +405,8 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
 
         try
         {
-            File.WriteAllText(StartMarker, "{}");
+            var marker = new UpdateStartMarker(version, DateTimeOffset.UtcNow, _d.DashboardOpen(), CurrentSession());
+            File.WriteAllText(StartMarker, JsonSerializer.Serialize(marker));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -373,8 +416,32 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
         ShowToast(UpdateToastKind.Starting);
     }
 
-    // Ein Fehler-Toast kommt nur, wenn der Nutzer auch die Startmeldung gesehen hat; sonst reicht der Eintrag im Log und im Dashboard.
-    private void OnResult(bool success, string version, string key)
+    private void WithdrawStartToast()
+    {
+        TryDelete(StartMarker);
+        _d.RunOnUi(() => UpdateResultToastWindow.CloseStarting());
+    }
+
+    private static int CurrentSession()
+    {
+        using var process = Process.GetCurrentProcess();
+        return process.SessionId;
+    }
+
+    private UpdateStartMarker? ReadStartMarker()
+    {
+        try
+        {
+            return File.Exists(StartMarker) ? JsonSerializer.Deserialize<UpdateStartMarker>(File.ReadAllText(StartMarker)) : null;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            BetriebsLog.Warnung("Update", "Die Markierung zum Update-Beginn ist nicht lesbar.", ex);
+            return null;
+        }
+    }
+
+    private void OnResult(UpdateResult result, string key)
     {
         if (ReadToastKey() == key)
         {
@@ -390,17 +457,73 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
             BetriebsLog.Warnung("Update", "Der Stand der Update-Meldung konnte nicht gespeichert werden.", ex);
         }
 
-        var seenStart = File.Exists(StartMarker);
+        var marker = ReadStartMarker();
         TryDelete(StartMarker);
-        BetriebsLog.Info("Update", $"Ergebnis des Updates auf {version}: {(success ? "Erfolg" : "Fehlschlag, alter Stand")}.");
-        if (success)
+        BetriebsLog.Info("Update", $"Ergebnis des Updates auf {result.Version}: {(result.Success ? "Erfolg" : "Fehlschlag, alter Stand")}.");
+        if (result.Success)
         {
             ShowToast(UpdateToastKind.Done);
         }
-        else if (seenStart)
+        else if (UpdateFollowUp.ShouldReportFailure(result, _d.InstalledVersion(), DateTimeOffset.UtcNow))
         {
-            ShowToast(UpdateToastKind.Failed);
+            ShowToast(UpdateToastKind.Failed, UpdateToastModel.FailureDetails(result.Version, result.Time, result.Code, _d.SupportContact()));
         }
+        else
+        {
+            return;
+        }
+
+        ReopenDashboard(marker, result.Version);
+    }
+
+    // Helfer hängt oder ist gescheitert, ohne ein Ergebnis festzuhalten: einmal nach der Frist nachsehen, kein Takt.
+    private async Task WatchForSilentFailureAsync()
+    {
+        try
+        {
+            if (ReadStartMarker() is not { Version: { } version, At: { } at } marker)
+            {
+                return;
+            }
+
+            var wait = at + UpdateFollowUp.SilenceLimit - DateTimeOffset.UtcNow;
+            if (wait > TimeSpan.Zero)
+            {
+                await Task.Delay(wait, _cts.Token);
+            }
+
+            var status = await new UpdateServiceLink(new UpdateServiceClient()).GetStatusAsync(_cts.Token);
+            if (ReadStartMarker() != marker
+                || !UpdateFollowUp.IsSilentFailure(marker, status?.LastResult, _d.InstalledVersion(), DateTimeOffset.UtcNow))
+            {
+                return;
+            }
+
+            TryDelete(StartMarker);
+            BetriebsLog.Warnung("Update", $"Keine Rückmeldung zum Update auf {version}.");
+            ShowToast(UpdateToastKind.Failed, UpdateToastModel.FailureDetails(version, at, code: null, _d.SupportContact()));
+            ReopenDashboard(marker, version);
+        }
+        catch (OperationCanceledException)
+        {
+            // Der Agent wird beendet.
+        }
+        catch (Exception ex)
+        {
+            BetriebsLog.Fehler("Update", "Die Prüfung auf ein Update ohne Rückmeldung ist gescheitert.", ex);
+        }
+    }
+
+    private void ReopenDashboard(UpdateStartMarker? marker, string version)
+    {
+        if (!DashboardMayAdminister()
+            || !UpdateFollowUp.DashboardWasOpen(
+                marker, Approvals.Current()?.Approval, _d.Settings().DeviceId, version, CurrentSession(), DateTimeOffset.UtcNow))
+        {
+            return;
+        }
+
+        _d.RunOnUi(_d.OpenDashboard);
     }
 
     private string? ReadToastKey()
@@ -434,13 +557,13 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
     }
 
     /// <summary>Nie über einem Alarm: Während eines Alarms wird die Meldung zurückgehalten und danach einmal gezeigt, wenn sie noch frisch ist.</summary>
-    private void ShowToast(UpdateToastKind kind)
+    private void ShowToast(UpdateToastKind kind, string? details = null)
     {
         if (_d.AlarmActive())
         {
             lock (_toastLock)
             {
-                _heldToast = (kind, DateTimeOffset.UtcNow);
+                _heldToast = (kind, details, DateTimeOffset.UtcNow);
             }
 
             return;
@@ -454,13 +577,13 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
                 {
                     lock (_toastLock)
                     {
-                        _heldToast = (kind, DateTimeOffset.UtcNow);
+                        _heldToast = (kind, details, DateTimeOffset.UtcNow);
                     }
 
                     return;
                 }
 
-                new UpdateResultToastWindow(kind).Show();
+                new UpdateResultToastWindow(kind, details).Show();
             }
             catch (Exception ex)
             {
@@ -471,7 +594,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
 
     private void ShowHeldToast()
     {
-        (UpdateToastKind Kind, DateTimeOffset At)? held;
+        (UpdateToastKind Kind, string? Details, DateTimeOffset At)? held;
         lock (_toastLock)
         {
             held = _heldToast;
@@ -480,7 +603,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
 
         if (held is { } toast && DateTimeOffset.UtcNow - toast.At < HeldToastMaxAge)
         {
-            ShowToast(toast.Kind);
+            ShowToast(toast.Kind, toast.Details);
         }
     }
 

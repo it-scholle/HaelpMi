@@ -13,6 +13,9 @@ public enum PeerFrame : ushort
     GetReports = 6,
     PostReport = 7,
 
+    /// <summary>Der Admin-Ausweis des befragten PCs; ältere Versionen kennen die Anfrage nicht und schließen die Verbindung.</summary>
+    GetAdminPass = 8,
+
     Ok = 100,
     Rejected = 101,
     Chunk = 110,
