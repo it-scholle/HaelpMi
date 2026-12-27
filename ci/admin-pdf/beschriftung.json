@@ -14,12 +14,13 @@
     "spalten_weg": [[860, 952], [1215, 1336]],
     "zeilen_weg": [[232, 251], [318, 362]],
     "rand": [290, 70, 0, 0],
-    "einschuebe": [{"bild": "02c-alarmprofile-auswahlliste", "ausschnitt": [25, 131, 330, 229], "bei": [8, 106], "zoom": 0.89}],
+    "einschuebe": [{"bild": "02c-alarmprofile-auswahlliste", "ausschnitt": [25, 131, 330, 229], "bei": [8, 130], "zoom": 0.89}],
     "marken": [
-      {"nr": 1, "text": ["Beliebig viele Profile"], "rahmen": [1341, 130, 1416, 163], "schild": [900, 4]},
-      {"nr": 2, "text": ["Tastenkürzel"], "rahmen": [670, 173, 857, 230], "schild": [560, 4]},
-      {"nr": 3, "text": ["Wer sendet"], "rahmen": [22, 388, 482, 582], "schild": [20, 420]},
-      {"nr": 4, "text": ["Wer empfängt"], "rahmen": [22, 592, 482, 775], "schild": [20, 590]}
+      {"nr": 1, "text": ["Beliebig viele", "Profile"], "einschub": 0, "schild": [8, 4]},
+      {"nr": 2, "text": ["Neues Profil: Plus"], "rahmen": [1341, 130, 1416, 163], "schild": [900, 4]},
+      {"nr": 3, "text": ["Tastenkürzel"], "rahmen": [664, 173, 857, 230], "schild": [560, 4]},
+      {"nr": 4, "text": ["Wer sendet"], "rahmen": [22, 378, 482, 582], "schild": [20, 420]},
+      {"nr": 5, "text": ["Wer empfängt"], "rahmen": [22, 586, 482, 775], "schild": [20, 590]}
     ]
   },
   {
@@ -40,7 +41,7 @@
     "zeilen_weg": [[127, 209]],
     "rand": [0, 90, 100, 0],
     "marken": [
-      {"nr": 1, "text": ["Lizenz einspielen"], "rahmen": [422, 222, 550, 254], "schild": [560, 212]},
+      {"nr": 1, "text": ["Lizenz einspielen"], "rahmen": [422, 222, 550, 254], "schild": [570, 128]},
       {"nr": 2, "text": ["Update-Dateien einlesen"], "rahmen": [1076, 281, 1256, 314], "schild": [500, 14]},
       {"nr": 3, "text": ["Alle aktualisieren"], "rahmen": [1266, 281, 1401, 314], "schild": [930, 14]},
       {"nr": 4, "text": ["Installer für neue PCs"], "rahmen": [12, 43, 187, 77], "schild": [0, 14]}

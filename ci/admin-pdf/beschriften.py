@@ -4,6 +4,7 @@ Aufruf aus dem Repo-Wurzelordner: python3 ci/admin-pdf/beschriften.py
 Positionen stehen in beschriftung.json. „ausschnitt“, „spalten_weg“, „zeilen_weg“ und „rahmen“ sind Koordinaten
 im Originalbild (links, oben, rechts, unten); „schild“ ist die linke obere Ecke auf der Zeichenfläche,
 also Ausschnitt nach dem Entfernen der Streifen plus „rand“ (links, oben, rechts, unten).
+Statt „rahmen“ kann eine Marke mit „einschub“ (Nummer ab 0) auf ein eingesetztes Teilbild zeigen.
 """
 
 import base64
@@ -72,17 +73,23 @@ def zeichne(seite: dict, akzent: str, linie: str) -> str:
     groesse = seite["schrift"]
     teile = [bild.svg(links, oben, 1, linie)]
 
+    einschuebe = []
     for einschub in seite.get("einschuebe", []):
-        teile.append(Ausschnitt(einschub).svg(*einschub["bei"], einschub["zoom"], linie))
+        stueck, (ex, ey), zoom = Ausschnitt(einschub), einschub["bei"], einschub["zoom"]
+        teile.append(stueck.svg(ex, ey, zoom, linie))
+        einschuebe.append((ex, ey, ex + stueck.breite * zoom, ey + stueck.hoehe * zoom))
 
     for marke in seite["marken"]:
         sx, sy = marke["schild"]
         sw, sh = schildmasse(marke, groesse)
         if sx < 0 or sy < 0 or sx + sw > breite or sy + sh > hoehe:
             raise ValueError(f"{seite['name']}: Schild „{marke['text'][0]}“ ragt aus der Zeichenfläche")
-        x1, y1 = bild.punkt(*marke["rahmen"][:2])
-        x2, y2 = bild.punkt(*marke["rahmen"][2:])
-        x1, x2, y1, y2 = x1 + links, x2 + links, y1 + oben, y2 + oben
+        if "einschub" in marke:
+            x1, y1, x2, y2 = einschuebe[marke["einschub"]]
+        else:
+            x1, y1 = bild.punkt(*marke["rahmen"][:2])
+            x2, y2 = bild.punkt(*marke["rahmen"][2:])
+            x1, x2, y1, y2 = x1 + links, x2 + links, y1 + oben, y2 + oben
         # Pfeil von der Schildkante zum nächstgelegenen Punkt des Rahmens
         mx, my = sx + sw / 2, sy + sh / 2
         zx, zy = min(max(mx, x1), x2), min(max(my, y1), y2)
