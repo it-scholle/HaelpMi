@@ -185,7 +185,9 @@ Hinter der Version jedes PCs zeigt ein Symbol den Stand: **Sanduhr** (wartet), *
 
 **Keine Rückmeldung:** Prüfen Sie, ob der PC eingeschaltet und im Netz ist. Vielleicht ist er schon fertig.
 
-**Zweiter Admin-PC:** Ist der Admin-PC aus, der das Update freigegeben hat, springt ein anderer verifizierter Admin-PC ein, der eingeschaltet und angemeldet ist.
+**Zweiter Admin-PC:** Ist der Admin-PC aus, der das Update freigegeben hat, springt ein anderer verifizierter Admin-PC ein, der eingeschaltet und angemeldet ist. Dafür müssen beide vor der Freigabe einmal gleichzeitig eingeschaltet gewesen sein.
+
+**Nur ein Admin-PC an:** Auch wenn kurz „Stand wird abgeglichen …“ erscheint und kein anderer Admin-PC antwortet, können Sie einlesen, freigeben und verteilen.
 
 Updates gehen nur am Admin-PC im Windows-Konto, das als Zugang zum Dashboard festgelegt ist.
 

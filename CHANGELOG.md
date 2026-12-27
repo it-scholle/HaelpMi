@@ -4,29 +4,30 @@ Alle relevanten Änderungen, für Menschen lesbar. Versionen nach SemVer.
 Einträge vor v0.47.4 sind aus den Git-Tags dieser Versionslinie erzeugt (Titel des getaggten Commits);
 Details stehen in der Git-Historie. Ab 0.48.0 nennt jeder Abschnitt nur Änderungen, die Anwender und Administratoren betreffen. Der eingefrorene Stand `legacy/main-0.39.x` ist hier nicht aufgeführt.
 
-## [Unreleased] – Weg zu 1.0
-Noch nicht freigegeben; der Umfang ist in `docs/release-notes/1.0.0.md` beschrieben. Aufgeführt ist, was sich gegenüber 0.48.21 für Anwender und Administratoren ändert.
+## [1.0.0] – Entwurf, noch nicht freigegeben (vorläufig 2026-12-28)
+Erste freigegebene Version. Aufgeführt ist, was sich gegenüber 0.48.21 für Anwender und Administratoren ändert; die Änderungen seit 0.46.x stehen zusätzlich im Abschnitt 0.48.21. Versionshinweise mit den bekannten Einschränkungen: `docs/release-notes/1.0.0.md`.
 ### Neu
-- Handbuch: neue „Kurzanleitung für Administratoren“ (Dashboard-Reiter, Gruppen, Räume, Alarm-Profile, Lizenz, neuer PC) (#473)
-- Updates über das Dashboard: Der Admin liest ein Update ein, aktualisiert zuerst seinen PC und gibt es dann für alle frei; die PCs holen es sich selbst, nacheinander und nie mitten im Alarm. Ein neuer Update-Dienst installiert mit Selbsttest und stellt bei einem Fehler den alten Zustand wieder her (#322, #323, #324, #346)
-- Einstellungen, Gerätestatus und das Geräteverzeichnis gelten nur noch mit der Signatur eines Admin-PCs dieses Kunden; PCs lassen sich anhand von Prüfwörtern zulassen oder sperren (#321)
+- Updates über das Dashboard: Der Admin liest ein Update ein, aktualisiert zuerst seinen PC und gibt es dann für alle frei; die PCs holen es sich selbst, nacheinander. Ein neuer Update-Dienst installiert mit Selbsttest und stellt bei einem Fehler den alten Zustand wieder her (#322, #323, #324, #346)
+- Das Update läuft still, ohne Dialog und ohne Aufschub; unten rechts stehen nur kurze Meldungen. Während eines Alarms und 2 Minuten danach beginnt es nicht (#445)
+- Reiter „Geräte / Updates“ mit Version und Stand je PC: wartet, wird aktualisiert, keine Rückmeldung nach 5 Minuten, fehlgeschlagen (#437, #456, #479)
+- War das Dashboard offen, öffnet es sich nach Erfolg oder Fehlschlag wieder; ein Fehlschlag bleibt am PC als Meldung mit Version, Zeit und Grund stehen
+- Ein Admin-PC kann auch allein einlesen, freigeben und verteilen; ist der freigebende Admin-PC aus, springt ein anderer verifizierter Admin-PC ein (#510, #512)
+- Einstellungen, Gerätestatus und das Geräteverzeichnis gelten nur noch mit der Signatur eines Admin-PCs dieses Kunden; PCs lassen sich anhand von Prüfwörtern verifizieren oder sperren (#321)
 - Der Admin-Installer ist mit einem Passwort verschlüsselt und legt das Windows-Konto fest, das das Dashboard öffnen darf; jeder PC bekommt einen eigenen Schlüssel und Ausweis (#319, #320)
+- Handbuch: Kurzanleitungen für Mitarbeiter und Administratoren, Seiten zu Umstellung, Updates, Verifizieren und „Wann bekomme ich keinen Alarm?“
 ### Verbessert
-- Löschen von PC, Gruppe und Alarm-Profil fragt jetzt nach; „Abbrechen“ ist der Standard. Das Lizenzbanner nennt Folge und Ausweg, die Updatekarte die Zahl fehlgeschlagener PCs, der Fehlerdialog ist kürzer und widerspruchsfrei. Der Satz „Der Alarm funktioniert auf allen Geräten“ entfällt über der Geräteliste
-- „Rückgängig“ im Dashboard nimmt nur noch die letzte Änderung der gewählten Gruppe bzw. des gewählten Alarm-Profils zurück; alle anderen bleiben, und der Verlauf unter „Änderungen“ zeigt Änderung und Rückgängig (#490)
-- Die Meldung „Aktualisiert“ nach einem Update bleibt nicht mehr aus, steht 10 Sekunden und setzt sich über andere Meldungen (#466)
-- „NEU“ steht in der Geräteliste nur noch an PCs, die noch nicht verifiziert sind (#476); „Über HälpMi“ zeigt ohne Kundennummer keine Zeile mehr (#467)
-- Updates: Unter „Geräte / Updates“ zeigt jetzt jeder PC ohne Klick, dass er gerade aktualisiert wird (drehende Pfeile), nicht mehr nur der eigene. Kommt 5 Minuten lang weder Erfolg noch Fehler, steht dort „keine Rückmeldung“. Gilt ab dem Update, das auf einen PC mit dieser Version folgt (#456)
-- Die Reiter „Geräte / Lizenz“ und „Updates“ sind jetzt ein Reiter „Geräte / Updates“ mit einer Liste und Spaltenüberschriften; hinter der Version zeigt nur ein Symbol, ob ein PC noch wartet (Sanduhr), gerade aktualisiert wird (drehend) oder ein Fehler vorliegt (Warnzeichen), der Grund steht als Kurzhilfe daran (#479)
-- Der Reiter „Updates“ zeigt je PC die zuletzt gemeldete Version, auch nachdem der Admin-PC neu gestartet wurde; „aktuell“ hat einen gut erkennbaren Haken (#477)
-- Updates: Die Versionsliste im Reiter „Updates“ fragt beim Öffnen und beim Aktualisieren die Geräte und zeigt so wieder den aktuellen Stand; die Ausklappfelder sind entfernt, die Spalte heißt „Version“. Im Reiter „Geräte / Lizenz“ steht je Gerät die Version, dazu die Knöpfe „Aktualisieren“ (je Gerät) und „Alle aktualisieren“, solange ein Update vorliegt (#437)
-- Die Installer legen die Lizenztexte der eingebundenen Fremdsoftware (`THIRD-PARTY-NOTICES.txt` und die Hinweisdatei der .NET-Laufzeit) in den Ordner `Lizenzen` im Programmordner; die Deinstallation entfernt sie (#396)
+- Löschen von PC, Gruppe und Alarm-Profil fragt nach; „Abbrechen“ ist der Standard
+- Das Lizenzbanner nennt Folge und Ausweg; der Fehlerdialog ist kürzer und widerspruchsfrei
+- „Rückgängig“ nimmt nur noch die letzte Änderung der gewählten Gruppe bzw. des gewählten Alarm-Profils zurück (#490)
+- „NEU“ steht nur noch an PCs, die noch nicht verifiziert sind (#476); „Über HälpMi“ zeigt den Gerätenamen und ohne Kundennummer keine leere Zeile (#467); der Menüpunkt „Info“ entfällt (#451)
 - HälpMi wird immer nach `C:\Program Files\HaelpMi` installiert (#320)
-- Der Installer hängt am Ende nicht mehr gelegentlich bei „Installation wird beendet“: Das Aufräumen alter Firewall-Block-Regeln läuft ohne PowerShell, und jeder Hilfsaufruf des Installers (außer den eigenen Programmen) hat eine Frist
-- Antwortet die Windows-Firewall bei der Installation nicht, wartet der Installer nur einmal 60 Sekunden, überspringt dann die Firewall-Schritte und weist im Setup-Log und auf der Abschlussseite darauf hin; ein erneuter Lauf (Reparatur) legt die Regeln an (#387)
-- Bei einem Update über eine Zwischenversion wartet ein weiterer PC nicht mehr unnötig, wenn andere PCs die Zwischenversion schon durchlaufen haben und inzwischen auf der neueren Version sind; die Verteilung geht dann ohne Pause weiter (#399)
+- Die Installer legen die Lizenztexte der Fremdsoftware in den Ordner `Lizenzen` im Programmordner (#396)
+- Jeder Hilfsaufruf des Installers hat eine Frist; antwortet die Windows-Firewall nicht, werden die Firewall-Schritte mit Hinweis übersprungen (#387)
+### Behoben
+- Der Installer hängt am Ende nicht mehr gelegentlich bei „Installation wird beendet“ (#384)
+- Das Ablaufdatum der Lizenz ist der letzte gültige Tag (#444)
 ### Bekannte Einschränkungen
-- Alarme, Quittungen und Rückmeldungen sind noch nicht signiert (1.1); Sperren verlorener Admin-PCs sind noch nicht möglich (1.1)
+- Alarme, Quittungen und Rückmeldungen sind noch nicht signiert (1.1); Sperren verlorener Admin-PCs sind noch nicht möglich (1.1); ein Teil der Bildschirmtexte ist noch nicht abgenommen
 
 ## [0.48.21] – Release-Kandidat
 Release-Kandidat für die erste freigegebene Version; wird nach Freigabe als 1.0.0 veröffentlicht. Aufgeführt ist, was sich gegenüber den Vorversionen 0.46.x für Anwender und Administratoren ändert. Änderungen an Entwicklungswerkzeugen, automatischen Tests und Arbeitsabläufen stehen nur in der Git-Historie.
