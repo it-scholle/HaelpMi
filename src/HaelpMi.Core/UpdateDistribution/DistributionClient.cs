@@ -34,6 +34,13 @@ public sealed class DistributionClient(Func<(Guid Group, Guid Device)> identity,
 
     public Task<PeerReply> GetTrustListAsync(PeerEndpoint peer, CancellationToken ct) => CallAsync(peer, PeerFrame.GetTrustList, [], ct);
 
+    /// <returns>Ungeprüft; <c>null</c> bei Fehler oder älterer Gegenstelle.</returns>
+    public async Task<Vertrauen.Ausweis?> GetAdminPassAsync(PeerEndpoint peer, CancellationToken ct)
+    {
+        var reply = await CallAsync(peer, PeerFrame.GetAdminPass, [], ct);
+        return reply.Ok && PeerWire.UnpackList(reply.Payload) is [var certificate, var issuer] ? new Vertrauen.Ausweis(certificate, issuer) : null;
+    }
+
     public Task<PeerReply> GetManifestAsync(PeerEndpoint peer, string version, CancellationToken ct) =>
         CallAsync(peer, PeerFrame.GetManifest, [Encoding.ASCII.GetBytes(version)], ct);
 

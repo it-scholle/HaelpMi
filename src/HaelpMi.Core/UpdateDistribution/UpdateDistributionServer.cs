@@ -30,6 +30,9 @@ public sealed class DistributionServerOptions
 
     public IUpdateAudit Audit { get; init; } = NullUpdateAudit.Instance;
 
+    /// <summary>Der eigene Admin-Ausweis (öffentlich, ohne Schlüssel).</summary>
+    public Func<Vertrauen.Ausweis?> AdminPass { get; init; } = () => null;
+
     /// <summary>Höchstens so viele PCs laden gleichzeitig ein Paket; weitere bekommen „besetzt“ und versuchen es später.</summary>
     public int MaxParallelPackages { get; init; } = 3;
 
@@ -132,7 +135,7 @@ public sealed class UpdateDistributionServer(DistributionServerOptions options) 
 
         var argCount = frame.Type switch
         {
-            PeerFrame.GetApproval or PeerFrame.GetTrustList or PeerFrame.GetReports => 0,
+            PeerFrame.GetApproval or PeerFrame.GetTrustList or PeerFrame.GetReports or PeerFrame.GetAdminPass => 0,
             PeerFrame.GetManifest or PeerFrame.PostReport => 1,
             PeerFrame.GetPackage or PeerFrame.Freshness => 2,
             _ => -1,
@@ -164,6 +167,9 @@ public sealed class UpdateDistributionServer(DistributionServerOptions options) 
         {
             case PeerFrame.GetApproval:
                 await ReplyAsync(stream, options.Approvals.Current()?.Envelope, ct);
+                break;
+            case PeerFrame.GetAdminPass:
+                await ReplyAsync(stream, options.AdminPass() is { } pass ? PeerWire.PackList([pass.Geraet.ToArray(), pass.Zwischenstelle.ToArray()]) : null, ct);
                 break;
             case PeerFrame.GetTrustList:
                 await ReplyAsync(stream, options.TrustList(), ct);

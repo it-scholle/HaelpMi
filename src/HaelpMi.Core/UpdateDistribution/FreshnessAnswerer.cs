@@ -26,7 +26,7 @@ public sealed record FreshnessAnswer(byte[]? Envelope, AnswerRefusal? Refusal)
 /// <summary>
 /// Bestätigt als Admin-PC, dass eine Freigabe jetzt noch gilt (Aktualitätsprüfung). Signiert wird mit dem Geräteschlüssel, nie mit
 /// dem Admin-Schlüssel; deshalb geht das auch, wenn der berechtigte Nutzer abgemeldet ist. Es wird nie bestätigt, solange der
-/// Abgleich mit den anderen Admin-PCs aussteht, die Verteilung angehalten ist oder die Freigabe gestoppt wurde.
+/// erste Abgleich mit den anderen Admin-PCs läuft, die Verteilung angehalten ist oder die Freigabe gestoppt wurde.
 /// </summary>
 public sealed class FreshnessAnswerer(
     UmschlagErsteller signer,
@@ -43,7 +43,7 @@ public sealed class FreshnessAnswerer(
     /// <param name="approvalSha256">SHA-256 über den Inhalt der Freigabe, die der Anfragende prüfen will.</param>
     public FreshnessAnswer Answer(ReadOnlySpan<byte> challenge, Guid requester, string approvalSha256)
     {
-        if (!sync.IsSynced)
+        if (!sync.MayConfirm)
         {
             return Refuse(AnswerRefusal.NotSynced);
         }
@@ -104,16 +104,28 @@ public sealed class FreshnessAnswerer(
 }
 
 /// <summary>
-/// Ob dieser Admin-PC seinen Freigabestand schon mit den anderen Admin-PCs abgeglichen hat. Vorher bestätigt er keine Aktualität,
-/// sonst könnte er nach einem Neustart eine inzwischen gestoppte Freigabe noch für gültig halten.
+/// Stand des Abgleichs mit den anderen Admin-PCs. Solange der erste Versuch läuft, bestätigt der PC keine Aktualität, sonst könnte
+/// er nach einem Neustart eine gestoppte Freigabe bestätigen, obwohl der Stopp gerade abrufbar ist. Antwortet niemand, arbeitet er
+/// allein. Restrisiko: Er kennt dann den Stopp eines ausgeschalteten Admin-PCs nicht.
 /// </summary>
 public sealed class ReconcileState
 {
     private volatile bool _synced;
+    private volatile bool _alone;
 
+    /// <summary>Mindestens ein anderer Admin-PC hat geantwortet, oder es gibt keinen.</summary>
     public bool IsSynced => _synced;
+
+    /// <summary>Ein Versuch ist abgeschlossen (mit oder ohne Antwort).</summary>
+    public bool MayConfirm => _synced || _alone;
 
     public void MarkSynced() => _synced = true;
 
-    public void Reset() => _synced = false;
+    public void MarkAlone() => _alone = true;
+
+    public void Reset()
+    {
+        _synced = false;
+        _alone = false;
+    }
 }

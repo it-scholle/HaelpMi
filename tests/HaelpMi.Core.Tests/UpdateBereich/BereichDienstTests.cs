@@ -196,6 +196,17 @@ public sealed class BereichDienstTests : IDisposable
     }
 
     [Fact]
+    public async Task WaehrendDesAbgleichs_BleibtDasEinlesenMoeglich()
+    {
+        _k.Synced = false;
+
+        var view = UpdateAreaView.Build(await _k.Snapshot());
+
+        Assert.Equal("import", view.SecondaryButtonId);
+        await Import();
+    }
+
+    [Fact]
     public async Task EinFehlgeschlagenesUpdateAufDiesemPc_VerlangtNeueDateien()
     {
         await Import();
