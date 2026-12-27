@@ -4,7 +4,7 @@ titel: Update am PC
 kapitel: Alltag
 reihenfolge: 40
 zielgruppe: nutzer
-ab_version: 1.0.3
+ab_version: 1.0.0
 schlagworte: [update, hinweis, neustart, alarm]
 siehe_auch: [admin-updates]
 ---
@@ -20,5 +20,3 @@ Ihr Admin gibt von Zeit zu Zeit ein Update für HälpMi frei. Es läuft still im
 - Die PCs derselben Gruppe werden nacheinander aktualisiert, nie alle gleichzeitig.
 - Läuft das Update nicht durch, stellt HälpMi den alten Zustand selbst wieder her; Ihr Admin sieht das. Ist HälpMi danach nicht mehr da, rufen Sie Ihren Admin an.
 - Gesperrter oder abgemeldeter PC, kein Netz: Dann kommt der Alarm bei Ihnen nicht an ([Wann bekomme ich keinen Alarm?](nutzer-kein-alarm.md)).
-
-Sehen Sie stattdessen ein Fenster „HälpMi wird aktualisiert“ mit Knöpfen, wählen Sie „Jetzt aktualisieren“. Das gibt es nur bei älteren Programmständen.

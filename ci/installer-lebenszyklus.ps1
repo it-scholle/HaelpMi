@@ -228,7 +228,7 @@ Pruefe ((AlsNutzer 'hm-dashboard' $adminName) -eq 0) 'das bestätigte Konto kann
 Pruefe ((AlsNutzer 'hm-größe' $adminName) -eq 3) 'ein anderer Standardnutzer kann den Admin-Schlüssel nicht nutzen'
 KeineBeitrittsschluessel
 $dienstProzess2 = PruefeDienst '02-admin'
-Pruefe ($dienstProzess2 -ne $dienstProzess1) 'Upgrade über eine 0.48.x-Installation: Dienst wurde gestoppt, ersetzt und neu gestartet'
+Pruefe ($dienstProzess2 -ne $dienstProzess1) 'Upgrade über die vorhandene Installation: Dienst wurde gestoppt, ersetzt und neu gestartet'
 PruefeUpdateOrdner '02-admin'
 PruefeLizenzen '02-admin'
 Pruefe ((Get-FileHash "$updateOrdner\bestand.txt").Hash -eq $updateBestand) 'Upgrade behält den Inhalt von HaelpMi-Update'
