@@ -48,6 +48,9 @@
   <data name="Toast.Starting" xml:space="preserve"><value>Neue Version wird eingespielt</value></data>
   <data name="Toast.Done" xml:space="preserve"><value>Aktualisiert</value></data>
   <data name="Toast.Failed" xml:space="preserve"><value>Update nicht möglich. HälpMi läuft wie bisher.</value></data>
+  <data name="Toast.FailedDetails" xml:space="preserve"><value>Version {0}, {1} Uhr. {2} Bitte melden Sie das. {3}</value></data>
+  <data name="Toast.NoAnswer" xml:space="preserve"><value>Das Update hat sich nicht zurückgemeldet.</value></data>
+  <data name="Toast.RollbackFailed" xml:space="preserve"><value>Der alte Stand ließ sich nicht sicher wiederherstellen. Prüfen Sie, ob HälpMi läuft.</value></data>
   <data name="Btn.Close" xml:space="preserve"><value>Schließen</value></data>
   <data name="Btn.Choose" xml:space="preserve"><value>Auswählen</value></data>
   <data name="Btn.ViewFailed" xml:space="preserve"><value>Fehlgeschlagene PCs ansehen</value></data>
@@ -82,9 +85,9 @@
   <data name="State.AwaitingReportName" xml:space="preserve"><value>wird geprüft: Der PC nennt die neue Version, seine Erfolgsmeldung ist noch nicht da.</value></data>
   <data name="State.AwaitingReportHelp" xml:space="preserve"><value>Der PC nennt die neue Version, aber seine Erfolgsmeldung ist noch nicht angekommen. Sie kommt von selbst, sobald der PC und ein Admin-PC erreichbar sind. Hier ist nichts zu tun.</value></data>
   <data name="State.CurrentName" xml:space="preserve"><value>aktuell: Der PC hat das freigegebene Update.</value></data>
-  <data name="State.PendingName" xml:space="preserve"><value>ausstehend: Der PC ist erreichbar und bekommt das Update als Nächster.</value></data>
+  <data name="State.PendingName" xml:space="preserve"><value>ausstehend: Holt das Update selbst, sobald er an der Reihe ist. Ein verifizierter Admin-PC muss an sein.</value></data>
   <data name="State.RunningName" xml:space="preserve"><value>wird installiert: Das Update läuft gerade auf dem PC.</value></data>
-  <data name="State.OfflineName" xml:space="preserve"><value>wartet auf Erreichbarkeit: Der PC ist ausgeschaltet oder nicht im Netz und aktualisiert sich bei der nächsten Anmeldung.</value></data>
+  <data name="State.OfflineName" xml:space="preserve"><value>wartet auf den PC: Er ist aus oder nicht angemeldet und wird beim Start aktualisiert.</value></data>
   <data name="State.AlarmRunningName" xml:space="preserve"><value>Alarm läuft, später: Das Update beginnt nach dem Alarm.</value></data>
   <data name="State.NoResponseName" xml:space="preserve"><value>keine Rückmeldung: Der PC hat das Update begonnen, aber noch kein Ergebnis gemeldet.</value></data>
   <data name="State.NoResponseHelp" xml:space="preserve"><value>Der PC hat vor einigen Minuten mit dem Update begonnen und noch kein Ergebnis gemeldet. Vielleicht ist er trotzdem schon fertig. Was Sie tun: prüfen, ob der PC eingeschaltet und im Netz ist. Die Meldung kommt dann meist von selbst.</value></data>
@@ -92,10 +95,10 @@
   <data name="State.HaltedName" xml:space="preserve"><value>angehalten: Dieser PC bekommt das Update nicht mehr.</value></data>
   <data name="State.NotConfirmedName" xml:space="preserve"><value>nicht verifiziert: Der PC bekommt das Update zuletzt.</value></data>
   <data name="State.CurrentHelp" xml:space="preserve"><value>Der PC hat das freigegebene Update.</value></data>
-  <data name="State.PendingHelp" xml:space="preserve"><value>Der PC ist erreichbar und bekommt das Update als Nächster.</value></data>
+  <data name="State.PendingHelp" xml:space="preserve"><value>Der PC holt das Update selbst, sobald er an der Reihe ist. Dafür muss ein verifizierter Admin-PC an sein, nicht unbedingt der freigebende. Passiert nichts, melden Sie sich an dem PC ab und wieder an.</value></data>
   <data name="State.RunningHelp" xml:space="preserve"><value>Das Update läuft gerade auf dem PC.</value></data>
   <data name="State.FailedHelp" xml:space="preserve"><value>Das Update hat auf diesem PC nicht geklappt.</value></data>
-  <data name="State.OfflineHelp" xml:space="preserve"><value>Der PC hat sich seit der Freigabe nicht gemeldet. Er aktualisiert sich von selbst bei der nächsten Anmeldung; er hält die Verteilung nicht auf und muss nicht eingeschaltet werden.</value></data>
+  <data name="State.OfflineHelp" xml:space="preserve"><value>PC aus oder nicht angemeldet: Er wird beim Start von selbst aktualisiert, dafür muss ein verifizierter Admin-PC an sein. Er hält die Verteilung nicht auf.</value></data>
   <data name="State.AlarmHelp" xml:space="preserve"><value>Auf dem PC läuft gerade ein Alarm. Das Update beginnt danach von selbst. Hier ist nichts zu tun.</value></data>
   <data name="State.NotConfirmedHelp" xml:space="preserve"><value>Der Admin hat diesen PC noch nicht verifiziert. Er bekommt das Update zuletzt. Was Sie tun: den PC in der Spalte „Verifiziert“ verifizieren.</value></data>
   <data name="State.HaltedHelp" xml:space="preserve"><value>Die Verteilung ist angehalten, dieser PC bekommt das Update nicht mehr. Weiter geht es erst mit einer neuen Freigabe.</value></data>

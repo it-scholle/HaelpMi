@@ -23,6 +23,9 @@ public sealed class UpdateCoordinatorOptions
     /// <summary>So lange darf die Beginn-Meldung die Übergabe an den Dienst höchstens aufhalten.</summary>
     public TimeSpan StartSendTimeout { get; init; } = TimeSpan.FromSeconds(3);
 
+    /// <summary>So lange bleibt die Meldung „wird eingespielt“ mindestens sichtbar, bevor der Dienst den Agent beendet.</summary>
+    public TimeSpan StartNoticeTime { get; init; } = TimeSpan.FromSeconds(5);
+
     /// <summary>Abstand zwischen zwei Zustellversuchen der Beginn-Meldung innerhalb dieser Frist.</summary>
     public TimeSpan StartSendRetryAfter { get; init; } = TimeSpan.FromMilliseconds(500);
 }
@@ -68,8 +71,8 @@ public sealed class UpdateCoordinatorDeps
     /// <summary>Der Dienst hat nach der Beginn-Meldung doch abgelehnt (z. B. beschäftigt): Die Markierung für die Fehlermeldung entfällt.</summary>
     public Action? InstallAborted { get; init; }
 
-    /// <summary>Meldet ein neues Ergebnis des Dienstes (Erfolg, Version, eindeutiger Schlüssel); kann bei erneutem Versuch zu derselben Meldung mehrfach kommen.</summary>
-    public Action<bool, string, string>? ResultAvailable { get; init; }
+    /// <summary>Meldet ein neues Ergebnis des Dienstes samt eindeutigem Schlüssel; kann bei erneutem Versuch zu derselben Meldung mehrfach kommen.</summary>
+    public Action<UpdateResult, string>? ResultAvailable { get; init; }
 
     /// <summary>Ob noch ein Update-Ergebnis aussteht: Der Start wurde gemeldet, das Ende noch nicht.</summary>
     public Func<bool>? ResultExpected { get; init; }
@@ -324,6 +327,8 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
         {
             _startAnnounced = true;
             d.InstallStarting?.Invoke(version);
+            await d.Delay(d.Options.StartNoticeTime, CancellationToken.None);
+            blocked = d.Gate.AlarmBlocked();
         }
 
         return blocked;
@@ -703,7 +708,7 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
             return;
         }
 
-        d.ResultAvailable?.Invoke(result.Success, result.Version, key);
+        d.ResultAvailable?.Invoke(result, key);
 
         var highest = d.Approvals.Highest;
         var report = new UpdateReport(

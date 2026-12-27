@@ -170,6 +170,8 @@ public partial class AdminDashboardWindow : Window
         };
     }
 
+    public void ShowDevicesUpdatesTab() => MainTabControl.SelectedItem = DevicesTabItem;
+
     /// <summary>Auswahl in „Alarm-Profile“ und „Gruppen“: nur Geräte, die ein Alarm erreicht. Alle Geräte zeigt nur „Geräte / Lizenz“.</summary>
     private List<DeviceEntry> LoadActiveDevices() =>
         RecipientResolver.OnlyActive(_context.LoadDevices().Append(_context.LoadOwnDevice()), _context.GetDisabledDeviceIds());
