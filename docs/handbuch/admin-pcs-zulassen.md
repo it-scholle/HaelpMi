@@ -12,8 +12,8 @@ siehe_auch: [admin-updates, admin-installer-passwort, entwickler-alpha-testplan]
 # PCs verifizieren und sperren
 
 Im Dashboard unter „Geräte / Updates“ steht bei jedem PC in der Spalte „Verifiziert“, ob er verifiziert ist. Das „?“ neben der Spaltenüberschrift erklärt, was das heißt (auch per Tastatur erreichbar). Der Alarm funktioniert auch auf
-PCs, die noch nicht verifiziert sind. Die Verifizierung entscheidet nur, ob ein PC bei Updates mitzählt und sich bei der Deinstallation selbst
-abmelden kann. Verifizieren und Sperren geht nur an einem PC mit Admin-Rechten.
+PCs, die noch nicht verifiziert sind. Die Verifizierung entscheidet nur, ob ein PC bei Updates mitzählt, sich bei der Deinstallation selbst
+abmelden kann und, bei einem Admin-PC, beim Verteilen eines Updates einspringen darf. Verifizieren und Sperren geht nur an einem PC mit Admin-Rechten.
 
 ## Welche PCs es betrifft
 
