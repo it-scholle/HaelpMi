@@ -25,8 +25,9 @@ unverändert, auch zwischen PCs mit alter und neuer Version.
 
 1. **Admin-PC zuerst.** Starten Sie den Admin-Installer 1.0 über die vorhandene Installation und geben Sie das Passwort ein. Geräte-ID, Lizenz und
    Einstellungen bleiben erhalten. Bestätigen Sie auf der Seite „Zugang zum Dashboard“ das Windows-Konto, das HälpMi verwalten darf.
-2. **Dashboard öffnen.** Beim ersten Speichern fragt HälpMi einmalig, ob die vorhandenen Einstellungen in Ordnung sind (Gruppen, Alarmarten, Zuordnungen und Geräte). Der Grund:
-   Unter 0.46.1 war nichts davor geschützt, verändert zu werden. Erst nach Ihrer Bestätigung signiert Ihr PC die Einstellungen. Wenn Ihnen etwas nicht bekannt vorkommt, wählen Sie „Nichts ändern“ und fragen Sie Ihre IT.
+2. **Dashboard öffnen.** Prüfen Sie Gruppen, Alarmarten, Zuordnungen und Geräte. Eine Rückfrage dazu gibt es nicht: Beim ersten Speichern unterschreibt
+   Ihr Admin-PC die vorhandenen Einstellungen still und vermerkt das im Reiter „Änderungen“. Unter 0.46.1 war nichts davor geschützt, verändert zu werden;
+   sehen Sie deshalb vor dem ersten Speichern genau hin und fragen Sie im Zweifel Ihre IT.
 3. **Weitere Admin-PCs** mit demselben Admin-Installer, dann alle anderen PCs mit dem **User-Installer**. Den User-Installer exportieren Sie im Dashboard.
 4. **PCs verifizieren.** Neue Geräte stehen im Dashboard unter „Geräte / Updates“ als „noch nicht verifiziert“ (siehe „PCs verifizieren und sperren“). Der Alarm funktioniert auch ohne Verifizieren.
 

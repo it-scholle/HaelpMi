@@ -5,7 +5,7 @@ kapitel: Verwaltung
 reihenfolge: 20
 zielgruppe: admin
 ab_version: 1.0.0
-schlagworte: [verifizieren, zulassen, sperren, prüfwörter, erstbestätigung, gerät verändert, admin-pc]
+schlagworte: [verifizieren, zulassen, sperren, prüfwörter, gerät verändert, admin-pc]
 siehe_auch: [admin-updates, admin-installer-passwort, entwickler-alpha-testplan]
 ---
 
@@ -22,11 +22,10 @@ abmelden kann. Verifizieren und Sperren geht nur an einem PC mit Admin-Rechten.
   weil sich die Rolle eines fremden PCs im Dashboard noch nicht prüfen lässt. Das ist gewollt vorsichtig. Auf dem Alarm und auf die Einstellungen hat es keine Wirkung; ein richtiger Admin-PC bleibt in dieser Spalte unbestätigt, bis die Prüfung der Admin-Rolle fertig ist.
 - Ein PC kann sich nicht selbst verifizieren oder sperren.
 
-## Einstellungen zum ersten Mal bestätigen
+## Vorhandene Einstellungen nach dem Umstieg auf 1.0
 
-Beim ersten Speichern nach dem Update auf 1.0 fragt HälpMi einmalig, ob die vorhandenen Einstellungen in Ordnung sind. Klappen Sie jede der
-fünf Listen einmal auf und prüfen Sie die Namen. „Diese Einstellungen übernehmen“ wird erst danach bedienbar. Wenn Ihnen etwas nicht bekannt
-vorkommt, wählen Sie „Nichts ändern“ und fragen Ihre IT.
+HälpMi fragt nicht nach. Beim ersten Speichern unterschreibt der Admin-PC die vorhandenen Einstellungen still und vermerkt das im Reiter „Änderungen“.
+Prüfen Sie Gruppen, Alarm-Profile und Geräte vorher; wenn Ihnen etwas nicht bekannt vorkommt, ändern Sie nichts und fragen Ihre IT.
 
 ## Einen PC verifizieren
 
