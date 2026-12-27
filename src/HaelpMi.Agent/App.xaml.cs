@@ -994,7 +994,14 @@ public partial class App : System.Windows.Application
         {
             using (process)
             {
-                open |= process.SessionId == self.SessionId && process.MainWindowTitle.Contains("Admin-Dashboard", StringComparison.Ordinal);
+                try
+                {
+                    open |= process.SessionId == self.SessionId && process.MainWindowTitle.Contains("Admin-Dashboard", StringComparison.Ordinal);
+                }
+                catch (InvalidOperationException)
+                {
+                    // Der Prozess hat sich gerade beendet; das darf das Update nicht abbrechen.
+                }
             }
         }
 

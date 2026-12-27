@@ -85,7 +85,7 @@ public sealed class AdminPassBook(string file, Func<Vertrauensliste?> trustList)
         {
             return JsonFileStore.Load<Dictionary<Guid, Entry>>(file) ?? [];
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
             return [];
         }

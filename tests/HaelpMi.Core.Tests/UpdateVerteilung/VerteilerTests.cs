@@ -59,8 +59,11 @@ public sealed class VerteilerTests : IDisposable
     {
         var files = _kit.PackageFiles("1.0.1");
         Assert.True(_book.Accept((await _issuer.Client.GetAdminPassAsync(_other.Endpoint, Ct))!));
-        var envelope = _issuer.Issuer!.Issue(
-            new ApprovalRequest(ApprovalScope.AllDevices, null, [files.Approved], Distributors(Directory()))).Envelope!;
+        _issuer.InstalledVersion = "1.0.1";
+        var issued = _issuer.Issuer!.Issue(
+            new ApprovalRequest(ApprovalScope.AllDevices, null, [files.Approved], Distributors(Directory())));
+        Assert.True(issued.Success, issued.Failure?.ToString());
+        var envelope = issued.Envelope!;
         // Ab hier ist der freigebende PC aus: Nur der andere Admin-PC bedient den User-PC.
         Assert.True(_other.Approvals.Offer(envelope).Ok);
         Assert.True(_user.Approvals.Offer(envelope).Ok);
