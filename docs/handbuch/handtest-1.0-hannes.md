@@ -82,7 +82,7 @@ Schritt 3: Verwaltungs-PC zuerst
 - Erwartung: Das Dashboard öffnet sich, Gruppen und Profile sind noch da. Ein Alarm von A erreicht B und C.
 
 Schritt 4: Geräte verifizieren (B und C sind hier noch auf 0.46.1; erscheinen sie nicht, nach Schritt 5 wiederholen und das notieren)
-- [ ] Im Dashboard auf A, Reiter „Geräte / Lizenz“: „Alle angezeigten verifizieren“ wählen. Zeigen A und B bzw. C dabei Prüfwörter an (kurze Wörter zur Kontrolle), müssen sie auf beiden Geräten gleich sein.
+- [ ] Im Dashboard auf A, Reiter „Geräte / Updates“: „Alle angezeigten verifizieren“ wählen. Zeigen A und B bzw. C dabei Prüfwörter an (kurze Wörter zur Kontrolle), müssen sie auf beiden Geräten gleich sein.
 - Erwartung: B und C stehen als „verifiziert“ da.
 
 Schritt 5: Arbeitsplätze auf 1.0.0
@@ -106,11 +106,11 @@ Im Creator gibt es dafür keine Schaltfläche. Das Update-Paket baut und signier
 - Das Paket hat den Kanal „produktiv“; das nehmen Geräte mit Test-Installer und Kunden-Installer gleichermaßen an. Zeigt „Update-Dateien einlesen“ später „Testpaket“ oder „falscher Kanal“, notieren.
 
 Schritt 8: Verwaltungs-PC auf 1.0.1
-- [ ] Im Dashboard auf A, Reiter „Updates“: „Update-Dateien einlesen“ wählen und die beiden Dateien aus Schritt 7 (Ordner `C:\Handtest\update-paket-1.0.1`) auswählen. Dann „Nur diesen PC aktualisieren“.
+- [ ] Im Dashboard auf A, Reiter „Geräte / Updates“: „Update-Dateien einlesen“ wählen und die beiden Dateien aus Schritt 7 (Ordner `C:\Handtest\update-paket-1.0.1`) auswählen. Dann in der Zeile von A „Aktualisieren“.
 - Erwartung: A aktualisiert sich (einige Minuten), das Dashboard öffnet wieder.
 
 Schritt 9: Für alle freigeben
-- [ ] Im selben Reiter „Für alle PCs freigeben“.
+- [ ] Im selben Reiter „Alle aktualisieren“.
 - Erwartung: Erst ein PC, dann der andere; der Reiter zeigt den Stand je PC.
 
 Schritt 10: Warten
