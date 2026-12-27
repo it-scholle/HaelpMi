@@ -35,19 +35,25 @@ Wer: Sie mit der Person, die beim Kunden das Dashboard öffnet.
 2. Version je PC: C:\Program Files\HaelpMi\HaelpMi.Agent.exe, Rechtsklick, Eigenschaften, Details. Erwartet: 0.46.1. Liegt HälpMi in einem anderen Ordner, bricht das neue Setup mit einer Anleitung ab.
 3. Auf einem PC die Datei C:\Program Files\HaelpMi\deployment.json mit dem Editor öffnen und CustomerGroupId und CustomerNumber notieren. Damit prüfen Sie in Schritt 1, dass Sie für den richtigen Kunden bauen.
 4. Im Dashboard: alle Gruppen und alle Alarm-Profile mit Name, Tastenkürzel, Sender, Empfängern, Schwellwert und Text.
-5. Im Dashboard: Lizenz (Paket, freie Plätze, Ablaufdatum). Jeder Admin-PC belegt auch einen Platz. Ist die Lizenz abgelaufen oder knapp: im Creator, Reiter „Lizenzen“, eine neue erstellen, den Schlüssel kopieren und beim Kunden im Dashboard über „Lizenz einspielen“ einfügen.
-6. Im Dashboard „User-Installer exportieren“ und die Datei aus dem Downloads-Ordner aufheben. Das ist das User-Setup 0.46.1 für den Rückweg.
+5. Im Dashboard: Lizenz (Paket, freie Plätze, Ablaufdatum) nur notieren. Jeder Admin-PC belegt auch einen Platz. Ist sie abgelaufen oder knapp, erstellen Sie die neue erst in Schritt 0 B Punkt 7.
+6. Im Dashboard „User-Installer exportieren“. Die Datei im Downloads-Ordner sofort in HaelpMi-User-Setup-0.46.1.exe umbenennen und auf den USB-Stick legen. Das neue User-Setup aus Schritt 3 heißt sonst genauso. Das ist Ihr User-Setup für den Rückweg.
 7. Auf jedem Admin-PC die Daten sichern (PowerShell, eine Zeile, Ziel ist der USB-Stick E:): `Copy-Item -Recurse C:\ProgramData\HaelpMi E:\HaelpMi-Sicherung-$env:COMPUTERNAME`
+   Erfolg: Im neuen Ordner auf dem Stick liegt shared-config.json. Bei einer Wiederholung vorher den alten Ordner umbenennen.
 8. Mit dem Kunden Abschnitt 9 (Einschränkungen) besprechen.
 
 ### 0 B) Am Bau-PC
 
 1. Vorhanden sein müssen: das HälpMi-Repo, .NET SDK 10, Bitwarden-CLI, Internet, Zugang zu Ihrem Vaultwarden, verschlüsseltes Laufwerk (BitLocker). Inno Setup lädt der Creator bei Bedarf selbst.
 2. In Vaultwarden muss eine aktuelle Sicherung da sein, Datenbank und Ordner attachments.
-3. Für den Rückweg: das alte Admin-Setup 0.46.1 dieses Kunden und sein Passwort heraussuchen. Das Passwort haben Sie damals beim Bauen vergeben. Ohne beides gibt es keinen Rückweg.
-4. Den Stand holen. PowerShell im Repo-Ordner, drei Zeilen nacheinander: `git checkout develop` dann `git pull` dann `git rev-parse --short HEAD`. Die letzte Ausgabe muss zu dem Stand passen, den die Projektleitung mit der Freigabe nennt. Nennt sie einen anderen Zweig oder eine Marke, nehmen Sie diese.
+3. Für den Rückweg: das alte Admin-Setup 0.46.1 dieses Kunden und sein Passwort heraussuchen. Das Passwort haben Sie damals beim Bauen vergeben. Fehlt eines davon, gibt es für Admin-PCs keinen Rückweg. Dann nur umstellen, wenn der Kunde das weiß und zustimmt.
+4. Den Stand holen. PowerShell im Repo-Ordner. Jede Zeile einzeln eingeben, bei einer Fehlermeldung von git stoppen:
+   `git checkout develop`
+   `git pull`
+   `git rev-parse --short HEAD`
+   Die letzte Ausgabe muss zu dem Stand passen, den die Projektleitung mit der Freigabe nennt. Nennt sie einen anderen Zweig oder eine Marke, nehmen Sie diese.
 5. Den Creator starten: tools\InstallCreator\Start.cmd doppelklicken, bei Vaultwarden anmelden.
 6. Reiter „Lizenzen“: Steht der Kunde mit seiner Kundennummer in der Liste? Notieren Sie den Kundennamen genau so. Wenn er fehlt: nicht bauen. Zuerst Reiter „Kundendaten“, „Alte Daten übernehmen …“ (Anleitung: docs\handbuch\entwickler-kundendaten-vaultwarden.md). Sonst entsteht unbemerkt ein neuer Kunde, und die neuen Setups passen nicht zu den PCs.
+7. Nur falls nötig und erst jetzt: Reiter „Lizenzen“, für diesen Kunden die neue Lizenz erstellen und den Schlüssel kopieren. Beim Termin im Dashboard über „Lizenz einspielen“ einfügen.
 
 ### 0 C) Termin
 
@@ -175,7 +181,7 @@ Wie viele PCs müssen zurück:
 So geht es je PC:
 
 1. HälpMi deinstallieren (Windows-Einstellungen, Apps). Die Frage, ob auch Einstellungen und Geräteliste entfernt werden sollen, mit „Nein“ beantworten. Niemals still deinstallieren, dann ist alles weg.
-2. Das alte Setup 0.46.1 ausführen: auf Admin-PCs das Admin-Setup mit dem alten Passwort, auf User-PCs das aufgehobene User-Setup.
+2. Das alte Setup 0.46.1 ausführen: auf Admin-PCs das Admin-Setup mit dem alten Passwort, auf User-PCs HaelpMi-User-Setup-0.46.1.exe.
 3. Am Admin-PC Gruppen, Profile und Lizenz mit den Notizen vergleichen. Stimmen Gruppen oder Profile nicht, beenden Sie zuerst im Task-Manager (als Administrator) HaelpMi.Agent.exe und HaelpMi.Config.exe. Dann shared-config.json aus Ihrer Sicherung nach C:\ProgramData\HaelpMi kopieren und den PC neu starten. Fehlt die Lizenz, den Schlüssel erneut einspielen.
 4. Testalarm wie in Schritt 5.
 
