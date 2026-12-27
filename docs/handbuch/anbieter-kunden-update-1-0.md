@@ -31,7 +31,7 @@ Reihenfolge: zuerst ein Vorbesuch oder eine Fernabfrage beim Kunden, dann der Ba
 
 Wer: Sie mit der Person, die beim Kunden das Dashboard öffnet.
 
-1. Jeder PC: Name, Raum, Raumnummer, Admin-PC oder User-PC. Admin-PC ist, wo im Menü des HälpMi-Symbols „Dashboard öffnen“ steht.
+1. Jeder PC: Name, Raum, Raumnummer, Admin-PC oder User-PC. Admin-PC ist, wo in der Datei C:\Program Files\HaelpMi\deployment.json `"Role": 1` steht. Nicht allein nach dem Menü des HälpMi-Symbols gehen: „Dashboard öffnen“ sieht nur das Windows-Konto, das HälpMi installiert hat.
 2. Version je PC: C:\Program Files\HaelpMi\HaelpMi.Agent.exe, Rechtsklick, Eigenschaften, Details. Erwartet: 0.46.1. Liegt HälpMi in einem anderen Ordner, bricht das neue Setup mit einer Anleitung ab.
 3. Auf einem PC die Datei C:\Program Files\HaelpMi\deployment.json mit dem Editor öffnen und CustomerGroupId und CustomerNumber notieren. Damit prüfen Sie in Schritt 1, dass Sie für den richtigen Kunden bauen.
 4. Im Dashboard: alle Gruppen und alle Alarm-Profile mit Name, Tastenkürzel, Sender, Empfängern, Schwellwert und Text.
@@ -166,8 +166,8 @@ Bei dieser Umstellung: Schritt 2 oder 3 am PC wiederholen. Die folgenden Punkte 
 2. Sanduhr: PC einschalten und anmelden. Ein verifizierter Admin-PC muss an und angemeldet sein. Läuft ein Alarm, beginnt es danach.
 3. Passiert nichts: am PC ab- und wieder anmelden oder neu starten.
 4. Ist der freigebende Admin-PC aus und kein anderer springt ein: ihn einschalten. Geht das nicht, am anderen Admin-PC „Verteilung anhalten“, dann „Alle aktualisieren“. Diese Umgehung ist nur aus dem Programm abgeleitet, nicht erprobt. Der Neustart der Verteilung kann etwa 15 Minuten plus eine halbe Minute je PC dauern.
-5. Rotes Warnzeichen: anklicken und dem Lösungsweg folgen. Der alte Stand ist wieder da. Dasselbe Update versucht der PC nicht noch einmal, er braucht ein Update mit höherer Version.
-6. Meldet der Bereich „Rückweg gescheitert“: an dem PC das Setup erneut ausführen (Reparatur).
+5. Rotes Warnzeichen: anklicken und dem Lösungsweg folgen. In der Regel ist der alte Stand wieder da (Ausnahme: Punkt 6). Dasselbe Update versucht der PC nicht noch einmal, er braucht ein Update mit höherer Version.
+6. Steht unter „Technische Details“ ein Fehlercode mit RueckwegGescheitert, oder meldet der PC „Der alte Stand ließ sich nicht sicher wiederherstellen“: an dem PC das Setup erneut ausführen (Reparatur). Das gilt auch, wenn das Dashboard „Der alte Stand ist wieder da“ anzeigt.
 
 ## 7) Rückweg auf 0.46.1
 
@@ -182,10 +182,10 @@ So geht es je PC:
 
 1. HälpMi deinstallieren (Windows-Einstellungen, Apps). Die Frage, ob auch Einstellungen und Geräteliste entfernt werden sollen, mit „Nein“ beantworten. Niemals still deinstallieren, dann ist alles weg.
 2. Das alte Setup 0.46.1 ausführen: auf Admin-PCs das Admin-Setup mit dem alten Passwort, auf User-PCs HaelpMi-User-Setup-0.46.1.exe.
-3. Am Admin-PC Gruppen, Profile und Lizenz mit den Notizen vergleichen. Stimmen Gruppen oder Profile nicht, beenden Sie zuerst im Task-Manager (als Administrator) HaelpMi.Agent.exe und HaelpMi.Config.exe. Dann shared-config.json aus Ihrer Sicherung nach C:\ProgramData\HaelpMi kopieren und den PC neu starten. Fehlt die Lizenz, den Schlüssel erneut einspielen.
+3. Am Admin-PC Gruppen, Profile und Lizenz mit den Notizen vergleichen. Stimmen Gruppen oder Profile nicht, im Dashboard von Hand richtigstellen; die Sicherung dient dabei nur zum Nachschlagen. Die alte shared-config.json nicht zurückkopieren: Sie trägt eine ältere Versionsnummer, die anderen PCs würden sie und spätere Änderungen ohne Meldung ignorieren. Fehlt die Lizenz, den Schlüssel erneut einspielen.
 4. Testalarm wie in Schritt 5.
 
-Was verloren geht: alles, was nur 1.0 kann (Verifizierungen, Updates aus dem Dashboard), und beim Zurückspielen alle Änderungen an Gruppen und Profilen seit der Sicherung. Steht ein PC bei anderen als „DEINSTALLIERT“: im Dashboard das Power-Symbol in seiner Zeile drücken.
+Was verloren geht: alles, was nur 1.0 kann (Verifizierungen, Updates aus dem Dashboard). Steht ein PC bei anderen als „DEINSTALLIERT“: im Dashboard das Power-Symbol in seiner Zeile drücken.
 
 ## 8) Spätere Updates
 
@@ -193,7 +193,7 @@ Wer: Sie bauen, der Admin des Kunden verteilt.
 
 Am Bau-PC, Creator, Reiter „Update-Paket“:
 
-1. Die neue Version muss höher sein als die beim Kunden und im Repo stehen; das Feld „Version“ zeigt sie.
+1. Das Paket trägt immer die Version aus dem Repo (Feld „Version“). Sie muss höher sein als die beim Kunden; sonst zuerst den freigegebenen neueren Stand holen und den Creator neu starten.
 2. Häkchen „Testkanal“ entfernen (es ist voreingestellt gesetzt).
 3. „Kleinste Ausgangsversion“: die älteste Version, die beim Kunden läuft, zum Beispiel 1.0.0.
 4. „Update-Paket erstellen“, dann „Ordner anzeigen“. Zwei Dateien: HaelpMi-Update-Version.exe und die dazugehörige .manifest. Beide zum Kunden.
