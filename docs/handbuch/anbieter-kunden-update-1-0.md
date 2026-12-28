@@ -46,10 +46,10 @@ Wer: Sie mit der Person, die beim Kunden das Dashboard öffnet.
 3. Für den Rückweg: das alte Admin-Setup 0.46.1 dieses Kunden und sein Passwort heraussuchen. Das Passwort haben Sie damals beim Bauen vergeben. Fehlt eines davon, gibt es für Admin-PCs keinen Rückweg. Dann nur umstellen, wenn der Kunde das weiß und zustimmt.
 4. Den Stand holen. PowerShell im Repo-Ordner. Jede Zeile einzeln eingeben, bei einer Fehlermeldung von git stoppen:
    `git fetch origin --tags`
-   `git checkout v1.0.0`
+   `git checkout -B kunde-1.0.0 v1.0.0`
    `git describe --tags --exact-match`
-   Die letzte Ausgabe muss `v1.0.0` sein. Git meldet beim Checkout „detached HEAD“, das ist hier richtig. Kein `git pull`.
-5. Den Creator starten: tools\InstallCreator\Start.cmd doppelklicken, bei Vaultwarden anmelden.
+   Die letzte Ausgabe muss `v1.0.0` sein. Der eigene Zweig `kunde-1.0.0` ist wichtig: Ohne ihn zieht der Creator beim Start selbst auf den neuesten Entwicklungsstand vor. Kein `git pull`.
+5. Den Creator starten: tools\InstallCreator\Start.cmd doppelklicken, bei Vaultwarden anmelden. Der Hinweis „automatischer git pull nicht möglich … baue mit dem lokalen Stand weiter“ ist hier richtig.
 6. Reiter „Lizenzen“: Steht der Kunde mit seiner Kundennummer in der Liste? Notieren Sie den Kundennamen genau so. Wenn er fehlt: nicht bauen. Zuerst Reiter „Kundendaten“, „Alte Daten übernehmen …“ (Anleitung: docs\handbuch\entwickler-kundendaten-vaultwarden.md). Sonst entsteht unbemerkt ein neuer Kunde, und die neuen Setups passen nicht zu den PCs.
 7. Nur falls nötig und erst jetzt: Reiter „Lizenzen“, für diesen Kunden die neue Lizenz erstellen und den Schlüssel kopieren. Beim Termin im Dashboard über „Lizenz einspielen“ einfügen.
 

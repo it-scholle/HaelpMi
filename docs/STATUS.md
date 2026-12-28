@@ -48,10 +48,10 @@ Stand: 2026-12-28
 - Beschlossen am 2026-12-07: Auto-Update und signierte Konfiguration (#15) kommen in 1.0
   (`docs/entscheidungen/0012-auto-update-und-vertrauensmodell.md`, Abweichungen und Festlegungen der Umsetzung: `0013-umsetzung-1-0-abweichungen-vom-plan.md`, Plan `docs/plan/sicherheit-update-1.0.md`,
   Sammel-Ticket #331). **Umgesetzt (AP 1 bis 7 und Doku AP 9):** Vertrauenskern, Schlüssel und Ausweise, signierte Konfiguration mit Geräteverzeichnis, Anbieter-Signatur, Update-Dienst, Freigabe, Verteilung und Wellen; Handbuch,
-  Betrieb, Architektur und Entwurf der Versionshinweise `docs/release-notes/1.0.0.md` (#326). **Noch offen für 1.0:** AP 8 (#325: E2E-Angriffsfälle, Generalprobe 0.46.1 → 1.0.0 → 1.0.1, Handtest), Bestätigung der Offline-Sicherung des Reserveschlüssels und Übung seiner Wiederherstellung (echte öffentliche Schlüssel sind seit 13.12.2026 eingetragen, #362),
+  Betrieb, Architektur und Versionshinweise `docs/release-notes/1.0.0.md` (#326). **Noch offen (ohne Nachweis im Repo):** AP 8 (#325: Generalprobe 0.46.1 → 1.0.0 → 1.0.1, Handtest), Bestätigung der Offline-Sicherung des Reserveschlüssels und Übung seiner Wiederherstellung (echte öffentliche Schlüssel sind seit 13.12.2026 eingetragen, #362),
   die Audit-Ereignisse aus `AGENTS.md` Teil B (Freigabe, Stopp, Installation, Rückweg, Sperre, abgelehnte Signatur) schreiben der Update-Dienst (`audit.log` mit Hash-Kette) und der Agent (Zeilen im bestehenden `audit.log`, weiter ohne Hash-Kette und Aufbewahrung, siehe „Bekannte Abweichungen“); Freigabe der Prüfwörter-Liste.
   Konfiguration, Gerätestatus, Abmeldung und Update-Freigabe prüfen die Ausweise; **Alarme, Quittungen, Rückmeldungen, Boot-Calls und Adressangaben noch nicht** (AP 10 und 11, 1.1), dort ist die Rolle eine Selbstauskunft des Geräts. **Sperren** kann der Anbieter noch nicht erstellen (AP 12, 1.1).
-  Der Termin 08.01.2027 ist laut Plan damit nicht haltbar.
+  
 - Machbarkeit unter Windows geprüft (#317, AP 0): keine Grundannahme widerlegt, neun Planänderungen eingearbeitet,
   vier Punkte offen (in #320, #323 und #325). Bericht: `docs/plan/ap0-machbarkeit.md`.
 - Vertrauenskern für Auto-Update und signierte Konfiguration (#318, AP 1): Umschlag, Ausweise, Rollen,
@@ -100,7 +100,7 @@ Stand: 2026-12-28
 
 ## Texte zur Freigabe 1.0.6
 **Freigegeben von Hannes 27.12.2026** (Textliste mit 60 sichtbaren Texten; wo die Tabelle unten ältere Wortlaute nennt, gilt das Programm). Nicht Teil der Liste: reine Vorlesetexte für Bildschirmleser und der Install-Creator.
-Alle neuen Platzhaltertexte dieses Stands (Handtest 1.0.6-d) in einer Liste; Wortlaut bis zur Abnahme durch Hannes vorläufig. Zustände, die zusammenpassen: ausstehend, wartet auf Erreichbarkeit, wird installiert, Fehler, aktuell, wird geprüft (plus angehalten, Alarm läuft, nicht verifiziert). „Warte auf Bestätigung“ und „Bestätigung steht aus“ gibt es nicht mehr.
+Alle neuen Platzhaltertexte dieses Stands (Handtest 1.0.6-d) in einer Liste; Zustände, die zusammenpassen: ausstehend, wartet auf Erreichbarkeit, wird installiert, Fehler, aktuell, wird geprüft (plus angehalten, Alarm läuft, nicht verifiziert). „Warte auf Bestätigung“ und „Bestätigung steht aus“ gibt es nicht mehr.
 
 | Text | Ort | Wofür |
 |---|---|---|
@@ -220,17 +220,12 @@ Bei #151 aufgefallen, nicht Teil des Tickets, jeweils als eigenes Issue angelegt
 
 ## Nächste Schritte
 
-- 1.0-Auto-Update (#331): AP 8 (#325) mit E2E-Angriffsfällen, Generalprobe und Handtest; danach Umstellung auf 1.0.0 (Versionshinweise `docs/release-notes/1.0.0.md` vom Entwurf zur Endfassung, CHANGELOG, Version).
+- 1.0-Auto-Update (#331): aus AP 8 (#325) Generalprobe und Handtest nachholen bzw. ihren Nachweis ablegen.
 - Offene Folgetickets zu #326 (Vorschlag, noch nicht angelegt): Swap-Code entfernen (siehe oben); Prüfung der Rolle anderer Admin-PCs (Admin-Ausweis) in der Spalte „Zulassung“.
 
 - Volle E2E-Suite (`a,b,c`, ohne Filter) grün auf dem Stand, der nach `main` geht
   (`AGENTS.md` Teil B „E2E-Tests“, Release nur mit grünem Lauf).
-- Handtest des Repo-Owners nach `docs/handbuch/handtest-0.48.21.md`.
-- Falls der Repo-Owner 0.48.21 als Zwischenstand freigibt: Release-PR `develop` → `main` (normaler Merge oder Fast-Forward, kein Squash) durch den
-  Repo-Owner; Kundeninstaller baut der Repo-Owner.
-- Nach Abschluss von #331 mit Generalprobe und Handtest: Umstellung auf 1.0.0 (eigener kleiner PR: Version, CHANGELOG, Versionshinweise,
-  Datum), Tag `v1.0.0` durch den Repo-Owner. Der Handtest wurde für 0.48.21 bereits umbenannt
-  (`handtest-0.48.21.md`); seine Handbuch-`id` bleibt `handtest-0-48-0`.
+- Release 1.0.0: Release-PR `develop` → `main` (normaler Merge oder Fast-Forward, kein Squash), Tag `v1.0.0` und GitHub-Release nach Freigabe durch den Repo-Owner; Kundeninstaller baut der Repo-Owner.
 - Release-Weg klären: `AGENTS.md` Teil B (Ausnahme „Release-Stabilisierung“) sieht
   `develop` → `release-X.Y` → `main` vor, #204 DoD 5 einen Release-PR `develop` → `main`; dazu
   Konflikte mit drei älteren Lizenz-Commits auf `main` (README, THIRD-PARTY-NOTICES) und die
