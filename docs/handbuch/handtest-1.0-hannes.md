@@ -14,7 +14,7 @@ siehe_auch: [entwickler-generalprobe-1-0, nutzer-kurzanleitung]
 **Wer nutzt das wofür?** Eine einzelne Person prüft von Hand, ob der Weg eines Kunden funktioniert: alte Version einrichten, mit dem Install-Creator 1.0 selbst bauen, zwei Arbeitsplätze auf 1.0.0 bringen, das Update 1.0.1 bauen und verteilen, und dabei kommen Alarme immer an. Fachwissen über den Programmcode ist nicht nötig. Vorbereitet sind nur die beiden Install-Creator-Pakete (plus der Quellstand 1.0.1 für Schritt 7, nur auf A) und ein aktuelles Windows; auf A sind zusätzlich .NET SDK, Inno Setup und Bitwarden-CLI vorinstalliert. Alles andere erledigen Sie selbst, wie ein Kunde oder dessen Betreuer: es sind keine fertigen Installer vorbereitet.
 
 Begriffe:
-- **Handgriff**: jede Bedienung an B oder C außer dem Schließen von Alarm-Fenstern und dem Klick auf „Jetzt aktualisieren“ im Update-Hinweis (der Klick wird mitgezählt, ist aber erlaubt).
+- **Handgriff**: jede Bedienung an B oder C außer dem Schließen von Alarm-Fenstern.
 - **Test-Installer**: Häkchen im Creator; der Installer trägt dann eine Test-Kennzeichnung und eine eigene Test-Kundennummer. Er verhält sich sonst wie ein Kunden-Installer. **Kundennummer** ist die Nummer, die Sie im Creator sehen; die interne Kundengruppe (lange Kennung) gehört dazu und wird automatisch vergeben, Sie müssen sie nie eintragen.
 - **Räume**: A heißt Raum „Empfang“ (Nr. 1), B „Bürgerbüro 1“ (Nr. 2), C „Besprechung“ (Nr. 3). Der Installer fragt beim Einrichten nach Raumbezeichnung und Raumnummer: so eintragen.
 - **Projektleitung melden**: Sie melden Funde in Ihrem Protokoll an Hannes bzw. der Projektleitung, die Sie beauftragt hat (nicht von den VMs aus).
@@ -26,7 +26,7 @@ Begriffe:
 
 Dauer: mehrere Stunden, das meiste ist Bauen und Warten. Jeder Zusatzlauf etwa 30 bis 60 Minuten.
 
-Regel für den Update-Ablauf (Schritt 8 bis 10): B und C bedienen Sie nicht. Erlaubt ist nur der Klick auf „Jetzt aktualisieren“ im Hinweis „HälpMi wird aktualisiert“ und das Schließen von Alarm-Fenstern; jeden Klick auf „Jetzt aktualisieren“ zählen Sie als Handgriff. Ab Schritt 11 dürfen Sie B und C zum Auslösen von Alarmen und zum Nachsehen (Version, Logs) benutzen; das zählt nicht. Jeder andere Eingriff in den Update-Ablauf macht den Lauf ungültig: aufschreiben, stoppen, Projektleitung melden (`leitstand report frieda`).
+Regel für den Update-Ablauf (Schritt 8 bis 10): B und C bedienen Sie nicht; erlaubt ist nur das Schließen von Alarm-Fenstern. Beim Update gibt es dort nichts anzuklicken: Unten rechts erscheinen nur die Meldungen „Neue Version wird eingespielt“ und „Aktualisiert“. Ab Schritt 11 dürfen Sie B und C zum Auslösen von Alarmen und zum Nachsehen (Version, Logs) benutzen; das zählt nicht. Jeder andere Eingriff in den Update-Ablauf macht den Lauf ungültig: aufschreiben, stoppen, Projektleitung melden (`leitstand report frieda`).
 
 ## Voraussetzungen (nur auf A, bereits installiert)
 
@@ -114,7 +114,7 @@ Schritt 9: Für alle freigeben
 - Erwartung: Erst ein PC, dann der andere; der Reiter zeigt den Stand je PC.
 
 Schritt 10: Warten
-- [ ] Warten, bis B und C „aktuell“ melden; Uhrzeit notieren. Auf B und C erscheint vorher „HälpMi wird aktualisiert“: dort „Jetzt aktualisieren“ klicken, sonst nichts.
+- [ ] Warten, bis B und C „aktuell“ melden; Uhrzeit notieren. Auf B und C nichts anklicken: Unten rechts erscheinen nur die Meldungen „Neue Version wird eingespielt“ und „Aktualisiert“.
 - Erwartung: Nach spätestens 60 Minuten sind beide aktuell. Dauert es länger oder erscheint eine Fehlermeldung: Wortlaut notieren, Schritt als ❌ markieren, mit Schritt 11 trotzdem weitermachen und melden.
 
 Schritt 11: Alarme in alle Richtungen
