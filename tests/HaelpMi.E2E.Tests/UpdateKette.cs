@@ -5,6 +5,7 @@ using FlaUI.Core.WindowsAPI;
 using System.IO.Pipes;
 using HaelpMi.Core.Ipc;
 using HaelpMi.Core.UpdateArea;
+using HaelpMi.Core.UpdateDistribution;
 using HaelpMi.Core.UpdateService;
 using Xunit;
 using static HaelpMi.E2E.Tests.HaelpMiApp;
@@ -192,6 +193,14 @@ internal static class UpdateKette
         await Task.Delay(TimeSpan.FromMilliseconds(500));
     }
 
+    /// <summary>Nach „Aktualisieren“ zeigt der Reiter sofort, dass das Update läuft bzw. auf das Ende eines Alarms wartet.</summary>
+    private static async Task WarteAufLaufZustandAsync(DashboardSeite seite)
+    {
+        var erwartet = new[] { UpdateTexts.Get("Task.Running.Text"), UpdateTexts.Get("Task.ThisPcWaiting.Text") };
+        await WarteBisAsync(() => erwartet.Any(t => seite.Element("TaskText").Name.Contains(t, StringComparison.Ordinal)), TimeSpan.FromSeconds(20),
+            () => $"Nach „Aktualisieren“ zeigt der Reiter weder Lauf noch Wartezustand, sondern „{seite.Element("TaskText").Name}“.");
+    }
+
     /// <summary>
     /// Wartet bis zur Frist auf die Update-Meldung unten rechts (Fenster des Agents) und legt beim ersten Sehen ein Bildschirmfoto ab.
     /// Das Ergebnis steht in <c>toast-beobachtung.txt</c>: Die Meldung lebt im Agent und verschwindet beim Neustart, ein Foto
@@ -338,12 +347,16 @@ internal static class UpdateKette
             await Task.Delay(TimeSpan.FromSeconds(2));
             Bildschirmfotos.Fenster(seite.Fenster, "u3-updates-eingelesen-aktualisieren");
             await AktualisiereDiesenPcAsync(seite);
-            var beginn = BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Starting), "u4b-bildschirm-toast-beginn", TimeSpan.FromMinutes(2));
-            await WarteAufLaufMeldungFuerFotoAsync(seite);
+            // Nach einem Alarm früherer Fälle beginnt das Update erst nach der Sperrzeit.
+            var beginn = BeobachteToastAsync(app, UpdateToastModel.TextFor(UpdateToastKind.Starting), "u4b-bildschirm-toast-beginn",
+                new UpdateGateOptions().QuietAfterAlarm + TimeSpan.FromMinutes(3));
+            await WarteAufLaufZustandAsync(seite);
             Bildschirmfotos.Fenster(seite.Fenster, "u4-updates-waehrend-update");
-            await beginn;
+            var beginnGesehen = await beginn is not null;
             // Die Ende-Meldung steht nur 10 s und kann schon kommen, während noch auf die Version gewartet wird: nebenher beobachten.
-            endeMeldung = Task.Run(() => PruefeEndeMeldungAsync(EigenesUpdate + TimeSpan.FromMinutes(6)));
+            var ende = Task.Run(() => PruefeEndeMeldungAsync(EigenesUpdate + TimeSpan.FromMinutes(6)));
+            endeMeldung = beginnGesehen ? ende : ende.ContinueWith(t =>
+                $"Die Meldung „{UpdateToastModel.TextFor(UpdateToastKind.Starting)}“ ist nach „Aktualisieren“ nicht erschienen. {t.Result}");
         }
 
         await WarteAufVersionAsync(paket.Version, EigenesUpdate, "A");

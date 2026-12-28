@@ -133,7 +133,7 @@
                  pro Gerät per "Gelesen" einzeln ausblendbar (DeviceEntry.LicenseLimitWarningAcknowledged),
                  taucht bei einem GENUIN neuen Fall wieder auf. Standard Collapsed. -->
             <Border x:Name="LicenseLimitBanner" Visibility="Collapsed" Margin="0,0,0,10"
-                    Padding="12,8" CornerRadius="4" Background="{StaticResource DangerBrush}">
+                    Padding="12,8" CornerRadius="4" Background="{StaticResource DangerStrongBrush}">
                 <StackPanel>
                     <TextBlock x:Name="LicenseLimitBannerTitle" AutomationProperties.AutomationId="LicenseLimitBannerTitle"
                                Text="Lizenzkontingent überschritten" Foreground="White" FontWeight="Bold" FontSize="13" Margin="0,0,0,4" />
@@ -555,7 +555,7 @@
                                                         Visibility="{Binding IsAdmin, Converter={x:Static conv:BoolToVisibilityConverter.Instance}}">
                                                     <TextBlock Text="ADMIN" FontSize="9" FontWeight="Bold" Foreground="{StaticResource AccentPressedBrush}" />
                                                 </Border>
-                                                <Border Background="{StaticResource DangerBrush}" CornerRadius="3" Padding="4,1" Margin="0,2,4,0" VerticalAlignment="Center"
+                                                <Border Background="{StaticResource DangerStrongBrush}" CornerRadius="3" Padding="4,1" Margin="0,2,4,0" VerticalAlignment="Center"
                                                         Visibility="{Binding IsLicenseExceeded, Converter={x:Static conv:BoolToVisibilityConverter.Instance}}">
                                                     <TextBlock Text="LIZENZ ÜBERSCHRITTEN" Foreground="White" FontSize="9" FontWeight="Bold" />
                                                 </Border>

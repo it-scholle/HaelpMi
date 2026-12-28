@@ -31,7 +31,7 @@ public static class LoeschRueckfragen
         hinweis is null ? [] : [hinweis],
         [
             new DialogButton("cancel", "Abbrechen", IsAction: false, IsDefault: true),
-            new DialogButton(LoeschenId, loeschen, IsAction: true, IsDefault: false),
+            new DialogButton(LoeschenId, loeschen, IsAction: true, IsDefault: false, IsDestructive: true),
         ],
         Warning: folge);
 }

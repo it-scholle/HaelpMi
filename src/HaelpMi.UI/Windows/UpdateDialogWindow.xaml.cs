@@ -82,7 +82,7 @@ public partial class UpdateDialogWindow : Window
             if (button.IsAction)
             {
                 control.Margin = new Thickness(8, 0, 0, 0);
-                control.Style = (Style)FindResource("AccentButtonStyle");
+                control.Style = (Style)FindResource(button.IsDestructive ? "DangerButtonStyle" : "AccentButtonStyle");
                 RightButtons.Children.Add(control);
             }
             else

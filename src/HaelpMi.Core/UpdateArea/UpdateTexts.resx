@@ -73,6 +73,8 @@
   <data name="Overview.ServiceNote" xml:space="preserve"><value>Der Update-Dienst (das Hintergrundprogramm, das Updates einspielt) antwortet nicht. Der Alarm funktioniert unverändert. Wenden Sie sich an Ihre IT.</value></data>
   <data name="Task.Import.Text" xml:space="preserve"><value>Neues Update einlesen</value></data>
   <data name="Task.Running.Text" xml:space="preserve"><value>Update läuft.</value></data>
+  <!-- PLATZHALTER: Wortlaut gibt Hannes frei (docs/STATUS.md). -->
+  <data name="Task.ThisPcWaiting.Text" xml:space="preserve"><value>Das Update wartet wegen eines Alarms. Es beginnt etwa 2 Minuten nach dessen Ende von selbst.</value></data>
   <data name="Task.AutoHalted.Text" xml:space="preserve"><value>Die Verteilung wurde von selbst angehalten. Bitte bestätigen Sie das Anhalten.</value></data>
   <data name="Task.Resign.Text" xml:space="preserve"><value>Bitte geben Sie das Update erneut frei (Sicherheitsliste geändert).</value></data>
   <data name="Task.NoAdmin.Text" xml:space="preserve"><value>Nur am Admin-PC möglich.</value></data>

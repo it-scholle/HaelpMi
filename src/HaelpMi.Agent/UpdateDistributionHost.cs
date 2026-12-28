@@ -176,6 +176,7 @@ internal sealed class UpdateDistributionHost : IAsyncDisposable
                 ? AdminPassBook.Distributors(print, self, _adminPasses.AdminDevices(), SignedConfiguration())
                 : [],
             StartOwnUpdate = StartOwnUpdateAsync,
+            OwnUpdateWaiting = () => Coordinator.WaitingForAlarmEnd,
             Announce = deps.Announce,
             AdminPcCount = () => isAdminPc ? 1 + AdminPeers().Count : 0,
             Synced = () => _sync.MayConfirm || !isAdminPc,

@@ -39,6 +39,10 @@ public partial class GeraetATests
     public Task T66_Dashboard_RueckgaengigNurGewaehlterEintrag() =>
         Artefakte.SichereAsync(nameof(T66_Dashboard_RueckgaengigNurGewaehlterEintrag), Dashboardwege.RueckgaengigNurGewaehlterEintragAsync);
 
+    [Fact, TestPriority(167), Trait("Bereich", "Bedienung")]
+    public Task T67_Dashboard_RueckgaengigNachNeuanlage() =>
+        Artefakte.SichereAsync(nameof(T67_Dashboard_RueckgaengigNachNeuanlage), Dashboardwege.RueckgaengigNachNeuanlageAsync);
+
     /// <summary>Nach den Update-Fällen T49 bis T51 (C braucht sie als Gegenstelle): C wird dabei deinstalliert und gelöscht.</summary>
     [Fact, TestPriority(299), Trait("Teil", DreiGeraete.Teil), Trait("Bereich", "Bedienung")]
     public Task T37_Geraet_MarkierenUndLoeschen() =>

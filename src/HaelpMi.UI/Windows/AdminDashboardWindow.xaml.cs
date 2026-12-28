@@ -112,6 +112,9 @@ public partial class AdminDashboardWindow : Window
     private Guid? _heldGroupLockId;
     private Guid? _heldProfileLockId;
 
+    // Die Sperre des Nachrückers kommt erst später; ohne das Merken überschriebe sie die Rückmeldung der Aktion davor.
+    private string _profileStatusAfterLock = string.Empty;
+
     // Unterdrückt die Auto-Speichern-Handler unten, während LoadGroupDetail/
     // LoadProfileDetail selbst Felder befüllen (z. B. GroupNameBox.Text setzen löst sonst
     // GroupNameBox_LostFocus aus, obwohl der Nutzer nichts geändert hat). GroupDevicesList
@@ -265,6 +268,8 @@ public partial class AdminDashboardWindow : Window
             .OrderBy(d => d.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
+        VerwerfeEntfernteAuswahl();
+
         var groupSelectionId = _selectedGroup?.Id;
         var profileSelectionId = _selectedProfile?.Id;
 
@@ -304,6 +309,29 @@ public partial class AdminDashboardWindow : Window
         if (_selectedGroup is not null)
         {
             UpdateGroupSummaries();
+        }
+    }
+
+    // Danach gilt die Auswahl als neu: Der Nachrücker läuft durch den normalen Auswahlweg und holt sich seine eigene Sperre.
+    private void VerwerfeEntfernteAuswahl()
+    {
+        if (EntfernteAuswahl.Verwerfen(_selectedGroup?.Id, ref _heldGroupLockId, _config.DeviceGroups.Select(g => g.Id),
+                id => _context.ReleaseLock(EditScopeKind.Group, id)))
+        {
+            _selectedGroup = null;
+            GroupDetailPanel.IsEnabled = false;
+            LoadGroupDetail();
+        }
+
+        if (EntfernteAuswahl.Verwerfen(_selectedProfile?.Id, ref _heldProfileLockId, _config.AlarmProfiles.Select(p => p.Id),
+                id => _context.ReleaseLock(EditScopeKind.Profile, id)))
+        {
+            _selectedProfile = null;
+            _selectedSenderRef = null;
+            ExitTransferModeSilently();
+            ProfileFieldsPanel.IsEnabled = false;
+            SenderRecipientPanel.IsEnabled = false;
+            LoadProfileDetail();
         }
     }
 
@@ -375,8 +403,8 @@ public partial class AdminDashboardWindow : Window
         }
 
         LicenseWarningBanner.Background = warning.Level == LicenseWarningLevel.ExpiringSoon
-            ? (Brush)FindResource("WarningBrush")
-            : (Brush)FindResource("DangerBrush");
+            ? (Brush)FindResource("WarningStrongBrush")
+            : (Brush)FindResource("DangerStrongBrush");
         LicenseWarningText.Text = LicenseWarningTextFormatter.Format(warning);
         LicenseWarningBanner.Visibility = Visibility.Visible;
     }
@@ -1263,7 +1291,8 @@ public partial class AdminDashboardWindow : Window
             }
 
             _heldProfileLockId = profileId;
-            ProfileStatusText.Text = string.Empty;
+            ProfileStatusText.Text = _profileStatusAfterLock;
+            _profileStatusAfterLock = string.Empty;
             LoadProfileDetail();
             ProfileFieldsPanel.IsEnabled = true;
             SenderRecipientPanel.IsEnabled = true;
@@ -1542,8 +1571,10 @@ public partial class AdminDashboardWindow : Window
 
         try
         {
-            var ok = await _context.Undo(EditScopeKind.Profile, _selectedProfile.Id);
+            var profileId = _selectedProfile.Id;
+            var ok = await _context.Undo(EditScopeKind.Profile, profileId);
             ProfileStatusText.Text = ok ? "Letzte Änderung rückgängig gemacht." : "Keine Änderung zum Rückgängigmachen vorhanden.";
+            _profileStatusAfterLock = ok && _context.LoadConfig().AlarmProfiles.All(p => p.Id != profileId) ? ProfileStatusText.Text : string.Empty;
             ReloadAll();
             LoadProfileDetail();
         }

@@ -271,9 +271,11 @@ public sealed class KoordinatorTests : IDisposable
         Assert.Equal(RunStep.WaitingForAlarmEnd, blocked.Step);
         Assert.Empty(_user.Service.Installed);
         Assert.Contains(_rechecks, t => t > TimeSpan.FromMinutes(1) && t <= TimeSpan.FromMinutes(3));
+        Assert.True(coordinator.WaitingForAlarmEnd);
 
         _kit.Clock.Advance(TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(1));
         Assert.Equal(RunStep.HandedToService, (await coordinator.RunAsync(Ct)).Step);
+        Assert.False(coordinator.WaitingForAlarmEnd);
     }
 
     [Fact]

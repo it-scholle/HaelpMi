@@ -87,7 +87,10 @@ Jede Farbe gibt es als `…Color` (für `Color`-Eigenschaften) und als `…Brush
 | `Danger` | `#FF3B30` | Fehler, abgelaufen, ungültig |
 | `Success` | `#34C759` | Erfolg |
 | `SuccessLight` | `#D6F5DD` | ganze Zeile „aktiv/zugeordnet“ |
-| `Warning` | `#FF9500` | „läuft bald ab“ |
+| `Warning` | `#FF9500` | „läuft bald ab“ (Rahmen, Symbole) |
+| `DangerStrong` | `#C4261D` | Fläche mit weißer Schrift: Lizenzbanner „abgelaufen“ und „Kontingent“, Löschen-Knopf |
+| `DangerPressed` | `#9F1F17` | Löschen-Knopf unter der Maus und gedrückt |
+| `WarningStrong` | `#9C5700` | Fläche mit weißer Schrift: Lizenzbanner „läuft bald ab“ |
 | `Alarm` | `#C0392B` | Alarm-Popup (Rahmen, Kopf), Abbrechen, Badge „Neu“ |
 | `AlarmHeaderSubtext` | `#F5B7B1` | Untertitel im roten Alarm-Kopf |
 | `OnMyWayButton` | `#27AE60` | Button „Bin unterwegs“ |
