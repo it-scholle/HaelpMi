@@ -48,6 +48,36 @@ public class StorageTests
     }
 
     [Fact]
+    public void SettingsStore_Load_StampsFirstSeenUtc_WhenMissing()
+    {
+        // Issue #59/#60: der Installer setzt FirstSeenUtc nie (settings.json entsteht als
+        // reines Pascal-Script) - Load() muss die Lücke selbst schließen, statt dauerhaft
+        // bei default(DateTimeOffset) zu bleiben (das würde jedes so betroffene Gerät für
+        // immer als "ältestes" einstufen).
+        using var scope = new TestAppDataScope();
+        var store = new SettingsStore();
+        store.Save(new OwnSettings { DeviceId = Guid.NewGuid() });
+
+        var before = DateTimeOffset.UtcNow;
+        var loaded = store.Load();
+        var after = DateTimeOffset.UtcNow;
+
+        Assert.InRange(loaded.FirstSeenUtc, before, after);
+        Assert.Equal(loaded.FirstSeenUtc, store.Load().FirstSeenUtc); // wurde tatsächlich zurückgeschrieben, nicht nur im Rückgabewert gesetzt
+    }
+
+    [Fact]
+    public void SettingsStore_Load_KeepsExistingFirstSeenUtc()
+    {
+        using var scope = new TestAppDataScope();
+        var store = new SettingsStore();
+        var firstSeen = DateTimeOffset.UtcNow.AddDays(-90);
+        store.Save(new OwnSettings { DeviceId = Guid.NewGuid(), FirstSeenUtc = firstSeen });
+
+        Assert.Equal(firstSeen, store.Load().FirstSeenUtc);
+    }
+
+    [Fact]
     public void DeviceStore_RoundTrips_DeviceList()
     {
         using var scope = new TestAppDataScope();
@@ -80,7 +110,30 @@ public class StorageTests
     }
 
     private static DeviceUpsertInfo MakeInfo(string computerName, string user, string roomName, string roomNumber, string ip) =>
-        new(computerName, user, roomName, roomNumber, Role.User, false, ip, AppConstants.AlarmTcpPort);
+        new(computerName, user, roomName, roomNumber, Role.User, false, ip, AppConstants.AlarmTcpPort, null);
+
+    [Fact]
+    public void Upsert_NurVomHoerensagen_LaesstZuletztGesehenUnveraendert()
+    {
+        var devices = new List<DeviceEntry>();
+        var deviceId = Guid.NewGuid();
+        var gesehen = DateTimeOffset.UtcNow.AddHours(-3);
+        DeviceStore.Upsert(devices, deviceId, MakeInfo("PC-217", "Herr Novak", "Zimmer", "108", "192.168.1.50"), gesehen);
+
+        DeviceStore.Upsert(devices, deviceId, MakeInfo("PC-217", "Herr Novak", "Zimmer", "108", "192.168.1.50"), DateTimeOffset.UtcNow, heardOnly: true);
+
+        Assert.Equal(gesehen, devices[0].LastSeenUtc);
+    }
+
+    [Fact]
+    public void Upsert_NeuesGeraetNurVomHoerensagen_HatKeinZuletztGesehen()
+    {
+        var devices = new List<DeviceEntry>();
+
+        DeviceStore.Upsert(devices, Guid.NewGuid(), MakeInfo("PC-217", "Herr Novak", "Zimmer", "108", "192.168.1.50"), DateTimeOffset.UtcNow, heardOnly: true);
+
+        Assert.Equal(default, devices[0].LastSeenUtc);
+    }
 
     [Fact]
     public void Upsert_AddsNewDevice_MarkedAsNew()
@@ -119,6 +172,51 @@ public class StorageTests
     }
 
     [Fact]
+    public void Upsert_NewDevice_FallsBackToLocalReceiveTime_WhenNoFirstSeenUtcReported()
+    {
+        var devices = new List<DeviceEntry>();
+        var seenAt = DateTimeOffset.UtcNow;
+
+        DeviceStore.Upsert(devices, Guid.NewGuid(), MakeInfo("PC-217", "Herr Novak", "Zimmer", "108", "192.168.1.50"), seenAt);
+
+        Assert.Equal(seenAt, devices[0].FirstSeenUtc);
+    }
+
+    [Fact]
+    public void Upsert_NewDevice_UsesReportedFirstSeenUtc_WhenGiven()
+    {
+        var devices = new List<DeviceEntry>();
+        var reportedFirstSeen = DateTimeOffset.UtcNow.AddDays(-30);
+        var info = new DeviceUpsertInfo("PC-217", "Herr Novak", "Zimmer", "108", Role.User, false, "192.168.1.50", AppConstants.AlarmTcpPort, reportedFirstSeen);
+
+        DeviceStore.Upsert(devices, Guid.NewGuid(), info, DateTimeOffset.UtcNow);
+
+        Assert.Equal(reportedFirstSeen, devices[0].FirstSeenUtc);
+    }
+
+    [Fact]
+    public void Upsert_ExistingDevice_CorrectsFirstSeenUtc_OnlyDownward()
+    {
+        var deviceId = Guid.NewGuid();
+        var originalFirstSeen = DateTimeOffset.UtcNow.AddDays(-10);
+        var devices = new List<DeviceEntry> { new() { DeviceId = deviceId, FirstSeenUtc = originalFirstSeen } };
+
+        // Ein späterer (unplausibler, "neuerer") gemeldeter Wert darf FirstSeenUtc nie
+        // erhöhen - Fairness-Grundlage für LicenseLimitEvaluator (Issue #59/#60): ein
+        // länger laufendes Gerät darf durch einen erneuten Kontakt nie "jünger" werden.
+        var laterInfo = new DeviceUpsertInfo("PC", "U", "R", "1", Role.User, false, "1.2.3.4", AppConstants.AlarmTcpPort, DateTimeOffset.UtcNow);
+        DeviceStore.Upsert(devices, deviceId, laterInfo, DateTimeOffset.UtcNow);
+        Assert.Equal(originalFirstSeen, devices[0].FirstSeenUtc);
+
+        // Ein per Gossip nachgelieferter, tatsächlich früherer Zeitpunkt (Drittwissen) DARF
+        // die bisherige Schätzung nach unten korrigieren.
+        var earlierFirstSeen = originalFirstSeen.AddDays(-5);
+        var earlierInfo = new DeviceUpsertInfo("PC", "U", "R", "1", Role.User, false, "1.2.3.4", AppConstants.AlarmTcpPort, earlierFirstSeen);
+        DeviceStore.Upsert(devices, deviceId, earlierInfo, DateTimeOffset.UtcNow);
+        Assert.Equal(earlierFirstSeen, devices[0].FirstSeenUtc);
+    }
+
+    [Fact]
     public void Upsert_OfDifferentDeviceId_AtSameIp_CreatesSeparateEntry()
     {
         // Two different devices could share an IP over time (address reassigned by DHCP);
@@ -151,6 +249,236 @@ public class StorageTests
         DeviceStore.Upsert(devices, deviceId, MakeInfo("Name", "User", "Room", "1", "192.168.1.30"), DateTimeOffset.UtcNow);
 
         Assert.False(devices[0].IsNew); // a later re-announce must not re-highlight an already-acknowledged device
+    }
+
+    // --- Issue #61: LicenseOverride-Gossip-Merge ("neuester Zeitstempel gewinnt") ---
+
+    [Fact]
+    public void Upsert_SelfReport_NeverTouchesExistingLicenseOverride()
+    {
+        var deviceId = Guid.NewGuid();
+        var setAt = DateTimeOffset.UtcNow;
+        var devices = new List<DeviceEntry>
+        {
+            new() { DeviceId = deviceId, ComputerName = "PC", LicenseOverride = LicenseOverride.ForceDisabled, LicenseOverrideSetAtUtc = setAt },
+        };
+
+        // Ein Selbstbericht (Override == null, wie bei einem direkten Boot-Call-Announce) darf
+        // eine bereits bekannte Fremdmeinung nie überschreiben - ein Gerät kennt seine eigene
+        // Override-Entscheidung nicht.
+        DeviceStore.Upsert(devices, deviceId, MakeInfo("PC", "U", "R", "1", "1.2.3.4"), DateTimeOffset.UtcNow);
+
+        Assert.Equal(LicenseOverride.ForceDisabled, devices[0].LicenseOverride);
+        Assert.Equal(setAt, devices[0].LicenseOverrideSetAtUtc);
+    }
+
+    [Fact]
+    public void Upsert_GossipOverride_AppliesWhenNewerThanLocal()
+    {
+        var deviceId = Guid.NewGuid();
+        var devices = new List<DeviceEntry>
+        {
+            new() { DeviceId = deviceId, LicenseOverride = LicenseOverride.None, LicenseOverrideSetAtUtc = null },
+        };
+
+        var newerInfo = new DeviceUpsertInfo("PC", "U", "R", "1", Role.User, false, "1.2.3.4", AppConstants.AlarmTcpPort,
+            null, LicenseOverride.ForceDisabled, DateTimeOffset.UtcNow);
+        DeviceStore.Upsert(devices, deviceId, newerInfo, DateTimeOffset.UtcNow);
+
+        Assert.Equal(LicenseOverride.ForceDisabled, devices[0].LicenseOverride);
+    }
+
+    [Fact]
+    public void Upsert_GossipOverride_IgnoredWhenOlderThanLocal()
+    {
+        var deviceId = Guid.NewGuid();
+        var localSetAt = DateTimeOffset.UtcNow;
+        var devices = new List<DeviceEntry>
+        {
+            new() { DeviceId = deviceId, LicenseOverride = LicenseOverride.ForceEnabled, LicenseOverrideSetAtUtc = localSetAt },
+        };
+
+        var staleInfo = new DeviceUpsertInfo("PC", "U", "R", "1", Role.User, false, "1.2.3.4", AppConstants.AlarmTcpPort,
+            null, LicenseOverride.ForceDisabled, localSetAt.AddMinutes(-5));
+        DeviceStore.Upsert(devices, deviceId, staleInfo, DateTimeOffset.UtcNow);
+
+        Assert.Equal(LicenseOverride.ForceEnabled, devices[0].LicenseOverride); // ein älterer Gossip-Stand darf eine neuere lokale Entscheidung nicht zurückdrehen
+    }
+
+    // --- Issue #61-Nachtrag 08.09.2026 ("Deinstalliert" statt Verstecken): dieselbe
+    // "neuester Zeitstempel gewinnt"-Fremdmeinungs-Regel wie beim Override oben, plus die
+    // neue LastInstalledAtUtc-Selbstbericht-Regel, die eine Removed-Markierung aufheben
+    // kann ("Neuinstallation entfernt den Delete-Tag"). ---
+
+    [Fact]
+    public void Upsert_SelfReport_NeverTouchesExistingRemoved()
+    {
+        var deviceId = Guid.NewGuid();
+        var setAt = DateTimeOffset.UtcNow;
+        var devices = new List<DeviceEntry>
+        {
+            new() { DeviceId = deviceId, ComputerName = "PC", Removed = true, RemovedSetAtUtc = setAt },
+        };
+
+        // Ein normaler Selbstbericht (Removed == null, LastInstalledAtUtc == null) darf
+        // eine bereits bekannte Fremdmeinung nie anfassen - ein Gerät kennt die über sich
+        // selbst getroffene Entscheidung nicht.
+        DeviceStore.Upsert(devices, deviceId, MakeInfo("PC", "U", "R", "1", "1.2.3.4"), DateTimeOffset.UtcNow);
+
+        Assert.True(devices[0].Removed);
+        Assert.Equal(setAt, devices[0].RemovedSetAtUtc);
+    }
+
+    [Fact]
+    public void Upsert_GossipRemoved_AppliesWhenNewerThanLocal()
+    {
+        var deviceId = Guid.NewGuid();
+        var devices = new List<DeviceEntry> { new() { DeviceId = deviceId } };
+
+        var newerInfo = new DeviceUpsertInfo("PC", "U", "R", "1", Role.User, false, "1.2.3.4", AppConstants.AlarmTcpPort,
+            null, Removed: true, RemovedSetAtUtc: DateTimeOffset.UtcNow);
+        DeviceStore.Upsert(devices, deviceId, newerInfo, DateTimeOffset.UtcNow);
+
+        Assert.True(devices[0].Removed);
+    }
+
+    [Fact]
+    public void Upsert_GossipRemoved_IgnoredWhenOlderThanLocal()
+    {
+        var deviceId = Guid.NewGuid();
+        var localSetAt = DateTimeOffset.UtcNow;
+        var devices = new List<DeviceEntry> { new() { DeviceId = deviceId, Removed = true, RemovedSetAtUtc = localSetAt } };
+
+        var staleInfo = new DeviceUpsertInfo("PC", "U", "R", "1", Role.User, false, "1.2.3.4", AppConstants.AlarmTcpPort,
+            null, Removed: false, RemovedSetAtUtc: localSetAt.AddMinutes(-5));
+        DeviceStore.Upsert(devices, deviceId, staleInfo, DateTimeOffset.UtcNow);
+
+        Assert.True(devices[0].Removed); // eine ältere Gossip-Meldung darf eine neuere lokale Entscheidung nicht zurückdrehen
+    }
+
+    [Fact]
+    public void Upsert_GossipRemoved_CanClearAnExistingMarking_WhenNewerThanLocal()
+    {
+        var deviceId = Guid.NewGuid();
+        var localSetAt = DateTimeOffset.UtcNow.AddDays(-1);
+        var devices = new List<DeviceEntry> { new() { DeviceId = deviceId, Removed = true, RemovedSetAtUtc = localSetAt } };
+
+        // Ein Dritter, der die Neuinstallation bereits selbst mitbekommen hat, gibt die
+        // Aufhebung (Removed:false) mit neuerem Zeitstempel weiter - Removed ist seit der
+        // "Deinstalliert"-Neufassung keine Einbahnstraße mehr.
+        var clearingInfo = new DeviceUpsertInfo("PC", "U", "R", "1", Role.User, false, "1.2.3.4", AppConstants.AlarmTcpPort,
+            null, Removed: false, RemovedSetAtUtc: DateTimeOffset.UtcNow);
+        DeviceStore.Upsert(devices, deviceId, clearingInfo, DateTimeOffset.UtcNow);
+
+        Assert.False(devices[0].Removed);
+    }
+
+    [Fact]
+    public void Upsert_SelfReport_WithNewerLastInstalledAtUtc_ClearsRemoved()
+    {
+        var deviceId = Guid.NewGuid();
+        var removedAt = DateTimeOffset.UtcNow.AddDays(-1);
+        var devices = new List<DeviceEntry> { new() { DeviceId = deviceId, Removed = true, RemovedSetAtUtc = removedAt } };
+
+        var selfReportAfterReinstall = new DeviceUpsertInfo("PC", "U", "R", "1", Role.User, false, "1.2.3.4", AppConstants.AlarmTcpPort,
+            null, LastInstalledAtUtc: DateTimeOffset.UtcNow);
+        DeviceStore.Upsert(devices, deviceId, selfReportAfterReinstall, DateTimeOffset.UtcNow);
+
+        Assert.False(devices[0].Removed);
+        Assert.Null(devices[0].RemovedSetAtUtc);
+    }
+
+    [Fact]
+    public void Upsert_SelfReport_WithOlderLastInstalledAtUtc_KeepsRemoved()
+    {
+        var deviceId = Guid.NewGuid();
+        var removedAt = DateTimeOffset.UtcNow;
+        var devices = new List<DeviceEntry> { new() { DeviceId = deviceId, Removed = true, RemovedSetAtUtc = removedAt } };
+
+        // Ein verspätet eintreffender, ÄLTERER Selbstbericht (z. B. ein Announce, das vor
+        // der Löschung abgeschickt, aber erst danach zugestellt wurde) darf die Markierung
+        // nicht aufheben.
+        var staleSelfReport = new DeviceUpsertInfo("PC", "U", "R", "1", Role.User, false, "1.2.3.4", AppConstants.AlarmTcpPort,
+            null, LastInstalledAtUtc: removedAt.AddMinutes(-5));
+        DeviceStore.Upsert(devices, deviceId, staleSelfReport, DateTimeOffset.UtcNow);
+
+        Assert.True(devices[0].Removed);
+        Assert.Equal(removedAt, devices[0].RemovedSetAtUtc);
+    }
+
+    [Fact]
+    public void SetLicenseOverride_SetsValueAndTimestamp_UnconditionallyLocal()
+    {
+        var deviceId = Guid.NewGuid();
+        var devices = new List<DeviceEntry> { new() { DeviceId = deviceId } };
+        var setAt = DateTimeOffset.UtcNow;
+
+        DeviceStore.SetLicenseOverride(devices, deviceId, LicenseOverride.ForceDisabled, setAt);
+
+        Assert.Equal(LicenseOverride.ForceDisabled, devices[0].LicenseOverride);
+        Assert.Equal(setAt, devices[0].LicenseOverrideSetAtUtc);
+    }
+
+    [Fact]
+    public void Remove_DeletesOnlyTheMatchingDevice()
+    {
+        var keepId = Guid.NewGuid();
+        var removeId = Guid.NewGuid();
+        var devices = new List<DeviceEntry> { new() { DeviceId = keepId }, new() { DeviceId = removeId } };
+
+        DeviceStore.Remove(devices, removeId);
+
+        Assert.Single(devices);
+        Assert.Equal(keepId, devices[0].DeviceId);
+    }
+
+    // --- Issue #61-Nachtrag (Fehlerbericht "Löschen deaktiviert nicht wirklich"): Remove()
+    // oben entfernt ein Gerät nur aus der lokalen Übersicht - RemovedDeviceStore ist der
+    // separate Tombstone, der verhindert, dass es per erneutem Boot-Call/Gossip wieder
+    // auflebt (siehe DiscoveryService). ---
+
+    [Fact]
+    public void RemovedDeviceStore_Add_ThenContains_FindsIt()
+    {
+        var deviceId = Guid.NewGuid();
+        var entries = new List<RemovedDeviceEntry>();
+
+        RemovedDeviceStore.Add(entries, deviceId, DateTimeOffset.UtcNow);
+
+        Assert.True(RemovedDeviceStore.Contains(entries, deviceId));
+        Assert.False(RemovedDeviceStore.Contains(entries, Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void RemovedDeviceStore_Add_IsIdempotent_KeepsOriginalTimestamp()
+    {
+        var deviceId = Guid.NewGuid();
+        var firstRemovedAt = DateTimeOffset.UtcNow.AddMinutes(-5);
+        var entries = new List<RemovedDeviceEntry>();
+
+        RemovedDeviceStore.Add(entries, deviceId, firstRemovedAt);
+        RemovedDeviceStore.Add(entries, deviceId, DateTimeOffset.UtcNow); // späterer, abweichender Zeitstempel - darf den ersten nicht überschreiben
+
+        var entry = Assert.Single(entries);
+        Assert.Equal(firstRemovedAt, entry.RemovedAtUtc);
+    }
+
+    [Fact]
+    public void RemovedDeviceStore_RoundTrips_ThroughDisk()
+    {
+        using var scope = new TestAppDataScope();
+        var deviceId = Guid.NewGuid();
+        var removedAt = DateTimeOffset.UtcNow;
+        var store = new RemovedDeviceStore();
+
+        var entries = store.Load();
+        RemovedDeviceStore.Add(entries, deviceId, removedAt);
+        store.Save(entries);
+
+        var reloaded = new RemovedDeviceStore().Load();
+        var entry = Assert.Single(reloaded);
+        Assert.Equal(deviceId, entry.DeviceId);
+        Assert.Equal(removedAt, entry.RemovedAtUtc);
     }
 
     [Fact]

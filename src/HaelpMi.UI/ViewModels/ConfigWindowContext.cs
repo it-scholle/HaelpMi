@@ -1,4 +1,5 @@
 using System.Windows;
+using HaelpMi.Core.Ipc;
 using HaelpMi.Core.Models;
 
 namespace HaelpMi.UI.ViewModels;
@@ -13,7 +14,6 @@ public sealed class ConfigWindowContext
     public required Func<OwnSettings> LoadSettings { get; init; }
     public required Action<OwnSettings> SaveSettings { get; init; }
     public required Func<List<DeviceEntry>> LoadDevices { get; init; }
-    public required Action<List<DeviceEntry>> SaveDevices { get; init; }
 
     /// <summary>
     /// Bugfix 08.08.2026: LoadDevices enthält nur über Boot-Call entdeckte PEERS, nie das
@@ -32,6 +32,9 @@ public sealed class ConfigWindowContext
     /// </summary>
     public required Func<SharedConfig> LoadConfig { get; init; }
 
+    /// <summary>Gesperrte Geräte, „Meine Alarme“ nennt sie nicht als Empfänger (siehe LicenseLimitGuard.GetDisabledDeviceIds).</summary>
+    public required Func<IReadOnlySet<Guid>> GetDisabledDeviceIds { get; init; }
+
     /// <summary>Tell the always-running Agent that "Allgemein" changed, so it re-broadcasts identity and re-registers the hotkey (FR-17).</summary>
     public required Func<Task<bool>> RequestRebroadcast { get; init; }
 
@@ -41,9 +44,9 @@ public sealed class ConfigWindowContext
     /// <summary>
     /// "Testalarm an mich selbst senden" (FR-27). The Agent performs the full loopback
     /// send/receive itself and shows its own popup + receipt banner - this only reports
-    /// whether the Agent accepted the request, so ConfigWindow doesn't duplicate that UI.
+    /// whether the Agent accepted the request (with its reason if not), so ConfigWindow doesn't duplicate that UI.
     /// </summary>
-    public required Func<Task<bool>> RequestSelfTest { get; init; }
+    public required Func<Task<IpcResponse>> RequestSelfTest { get; init; }
 
     /// <summary>
     /// Opens the Admin-Dashboard (FR-33: nur für Role.Admin relevant). Null on a User-role

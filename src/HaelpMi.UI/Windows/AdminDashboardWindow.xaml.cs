@@ -1,12 +1,17 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using HaelpMi.Core.Konfiguration;
+using HaelpMi.Core.Licensing;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Networking;
 using HaelpMi.Core.Runtime;
 using HaelpMi.Core.Storage;
+using HaelpMi.Core.UpdateArea;
 using HaelpMi.UI.Helpers;
 using HaelpMi.UI.ViewModels;
 
@@ -52,13 +57,44 @@ public partial class AdminDashboardWindow : Window
     // Auswahl mehr, die verloren gehen könnte.
     private sealed record GroupDeviceChoice(Guid DeviceId, string DisplayName, bool IsAssigned);
 
+    /// <summary>Eine Zeile im Lizenzlimit-Banner (Issue #60) - siehe RefreshLicenseLimitBanner.</summary>
+    private sealed record LicenseLimitDeviceRow(Guid DeviceId, string DisplayName);
+
+    /// <summary>
+    /// Eine Zeile im Geräte-Tab (Issue #61) - siehe RefreshDevicesTab.
+    /// <paramref name="IsUninstalled"/>/<paramref name="UninstalledSinceDisplay"/> (Issue
+    /// #61-Nachtrag 08.09.2026 "Deinstalliert" statt Verstecken): anders als eine reine
+    /// Lizenz-Deaktivierung bleibt das Gerät sichtbar, aber deutlich gekennzeichnet - eine
+    /// spätere Neuinstallation hebt das automatisch wieder auf (siehe DeviceEntry.Removed).
+    /// </summary>
+    private sealed record DeviceRow(
+        Guid DeviceId, string ComputerName, string RoomDisplay, string User, string Note,
+        bool IsNew, bool IsAdmin, bool IsActive, bool IsLicenseExceeded, bool CanToggle, bool CanDelete, string ToggleTooltip,
+        bool IsUninstalled, string UninstalledSinceDisplay,
+        FreigabeSpalte Freigabe, string VersionText, bool ShowUpdateButton, UpdateSymbol Update);
+
+    /// <param name="Name">Vollständige Ansage für Screenreader (Gerät, Raum, Version, Zustand).</param>
+    /// <param name="Grund">Kurzhilfe: worauf gewartet wird oder was fehlschlug.</param>
+    private sealed record UpdateSymbol(Geometry? Form, string Name, string Grund, bool Sichtbar, bool Dreht, bool Loesbar = false, bool Warnung = false)
+    {
+        public static readonly UpdateSymbol Keins = new(null, string.Empty, string.Empty, Sichtbar: false, Dreht: false);
+    }
+
+    /// <summary>Einheitliche Schreibweise der Version in allen Listen („v 1.0.6“; unbekannt als „–“).</summary>
+    private static string VersionAnzeige(string? version) =>
+        string.IsNullOrWhiteSpace(version) ? UpdateTexts.Get("Overview.UnknownVersion") : "v " + version;
+
     private readonly AdminDashboardContext _context;
+    private UpdateAreaSnapshot? _updateSnapshot;
+    private readonly ObservableCollection<DeviceRow> _deviceRows = new();
     private SharedConfig _config = null!;
     private List<DeviceChoice> _deviceChoices = new();
 
     private DeviceGroup? _selectedGroup;
     private AlarmProfile? _selectedProfile;
     private HotkeyDefinition? _capturedProfileHotkey;
+    private Key _lastHotkeyInputKey;
+    private readonly HotkeyCaptureGuard _hotkeyCaptureGuard;
 
     // Welcher Sender (Gerät/Raum/Gruppe) gerade in der rechten Spalte bearbeitet wird -
     // unabhängig davon, ob er schon Empfänger hat oder gerade zum ersten Mal konfiguriert wird.
@@ -75,11 +111,6 @@ public partial class AdminDashboardWindow : Window
     // gesperrt werden können (siehe Klassenkommentar).
     private Guid? _heldGroupLockId;
     private Guid? _heldProfileLockId;
-
-    // Updates-Tab (Nutzerwunsch 09.08.2026): ein einziger, fest verdrahteter Datensatz
-    // (AppConstants.UpdateRolloutScopeId) statt echter Datensatz-Ids wie bei Gruppe/Profil -
-    // deshalb reicht hier ein bool statt eines Guid?, ob der Lock gerade gehalten wird.
-    private bool _heldUpdateRolloutLock;
 
     // Unterdrückt die Auto-Speichern-Handler unten, während LoadGroupDetail/
     // LoadProfileDetail selbst Felder befüllen (z. B. GroupNameBox.Text setzen löst sonst
@@ -99,19 +130,51 @@ public partial class AdminDashboardWindow : Window
     {
         InitializeComponent();
         _context = context;
+        _hotkeyCaptureGuard = new HotkeyCaptureGuard(context.SuspendAlarmHotkeys);
 
-        VersionText.Text = $"v{LiveIdentityFactory.CurrentProgramVersion}";
+        VersionText.Text = $"v {LiveIdentityFactory.CurrentProgramVersion}";
 
+        UpdatesTabContent.Initialize(_context.SendUpdateArea, _context.GetSupportContact, this, _context.RequestSearchAgain);
+        DevicesList.ItemsSource = _deviceRows;
+        UpdatesTabContent.SnapshotLoaded += (_, snapshot) =>
+        {
+            _updateSnapshot = snapshot;
+            RefreshDevicesTab();
+        };
+        UpdatesTabContent.FailedPcRequested += (_, deviceId) => ShowDeviceState(deviceId);
         UpdateUserLabelModeButtons();
         ReloadAll();
+        RefreshLicenseBanner();
+        RefreshLicenseLimitBanner();
+        // Nutzerwunsch 08.09.2026: bereits beim Öffnen des Dashboards aktiv nachfragen statt
+        // nur den zuletzt lokal gespeicherten Stand zu zeigen - siehe RefreshDevicesTabWithSearchAsync.
+        _ = RefreshDevicesTabWithSearchAsync();
 
-        _deviceFileWatcher.Changed += (_, _) => RefreshDeviceDerivedViews();
+        _deviceFileWatcher.Changed += async (_, _) =>
+        {
+            RefreshDeviceDerivedViews();
+            try
+            {
+                await UpdatesTabContent.ReloadAsync();
+            }
+            catch (Exception ex)
+            {
+                ActionErrorHandler.Show(this, "Updates.Geräteliste", ex);
+            }
+        };
         Closed += (_, _) =>
         {
+            _hotkeyCaptureGuard.Stop();
             ReleaseAllLocks();
             _deviceFileWatcher.Dispose();
         };
     }
+
+    public void ShowDevicesUpdatesTab() => MainTabControl.SelectedItem = DevicesTabItem;
+
+    /// <summary>Auswahl in „Alarm-Profile“ und „Gruppen“: nur Geräte, die ein Alarm erreicht. Alle Geräte zeigt nur „Geräte / Lizenz“.</summary>
+    private List<DeviceEntry> LoadActiveDevices() =>
+        RecipientResolver.OnlyActive(_context.LoadDevices().Append(_context.LoadOwnDevice()), _context.GetDisabledDeviceIds());
 
     // Nur die Geräte-abgeleiteten Anzeigen auffrischen (Gruppen-Geräteliste inkl.
     // Zusammenfassung, Sender-/Empfänger-Spalten) - Gruppen-/Profil-AUSWAHL und deren Locks
@@ -125,6 +188,8 @@ public partial class AdminDashboardWindow : Window
             .OrderBy(d => d.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
+        RefreshLicenseLimitBanner();
+        RefreshDevicesTab();
         RebuildGroupDevicesPanel();
 
         if (_selectedGroup is not null)
@@ -153,7 +218,18 @@ public partial class AdminDashboardWindow : Window
     // tunneln von der Wurzel nach unten, laufen also VOR der eigentlichen Klick-Behandlung
     // ab) - falls das tatsächliche Ziel selbst fokussierbar ist (TextBox, ComboBox, ...),
     // übernimmt die normale WPF-Klick-Logik direkt danach ohnehin wieder dessen Fokus.
-    private void Window_PreviewMouseDown(object sender, MouseButtonEventArgs e) => Keyboard.Focus(this);
+    // Nutzer-Repro 25.08.2026 (Issue #1): ein Klick, der die ComboBox öffnet, feuert dieses
+    // Handler ebenfalls - Keyboard.Focus(this) mitten im Öffnen des Popups riss der ComboBox
+    // dabei den Fokus weg, wodurch der anschließende Klick auf ein Popup-Element nicht mehr
+    // als Auswahl zählte, sondern wie ein Klick außerhalb des Popups behandelt wurde.
+    private void Window_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source && WindowFocusHelper.IsWithinComboBox(source))
+        {
+            return;
+        }
+        Keyboard.Focus(this);
+    }
 
     // Bugfix 07.08.2026 (Fehlerbericht "Sender deselektiert sich, wenn ich einen Empfänger
     // auswähle"): GroupsList/ProfileCombo setzen ihr ItemsSource bei jedem Reload auf null
@@ -266,11 +342,508 @@ public partial class AdminDashboardWindow : Window
             _context.ReleaseLock(EditScopeKind.Profile, profileId);
             _heldProfileLockId = null;
         }
+    }
 
-        if (_heldUpdateRolloutLock)
+    // --------------------------------------------------- Lizenz (Issue #19/#20/#51) ---
+
+    // Live neu ausgewertet statt einmalig beim Öffnen gecacht (siehe Kommentar an
+    // AdminDashboardContext.GetLicenseStatus) - ein Import muss sofort sichtbar werden.
+    private void RefreshLicenseBanner()
+    {
+        LicenseCheckResult checkResult;
+        try
         {
-            _context.ReleaseLock(EditScopeKind.UpdateRollout, AppConstants.UpdateRolloutScopeId);
-            _heldUpdateRolloutLock = false;
+            checkResult = _context.GetLicenseStatus();
+        }
+        catch (Exception ex)
+        {
+            // Gleiche Begründung wie beim Fang in LicenseKeyImportWindow.ImportButton_Click -
+            // ein Fehler hier lief bisher am Fenster-Konstruktor vorbei bis zum globalen
+            // UI-Handler durch, ohne dass das Dashboard je sichtbar wurde.
+            ActionErrorHandler.Show(this, "Lizenzstatus prüfen", ex);
+            LicenseWarningBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var warning = LicenseWarningEvaluator.Evaluate(checkResult, DateTime.UtcNow);
+        ApplyLicenseEditLock(warning);
+
+        if (warning.Level == LicenseWarningLevel.None)
+        {
+            LicenseWarningBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        LicenseWarningBanner.Background = warning.Level == LicenseWarningLevel.ExpiringSoon
+            ? (Brush)FindResource("WarningBrush")
+            : (Brush)FindResource("DangerBrush");
+        LicenseWarningText.Text = LicenseWarningTextFormatter.Format(warning);
+        LicenseWarningBanner.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>
+    /// Issue #77: ohne gültige Lizenz bleibt die laufende Konfiguration unverändert aktiv
+    /// (CLAUDE.md "Soft-Expiry, kein Hard-Lock" gilt für den Betrieb) - die Bearbeitung hier
+    /// im Dashboard wird aber komplett gesperrt. Issue #84-Nacharbeit (Nutzerkorrektur
+    /// 08.09.2026): die Sperre saß ursprünglich am MainTabControl selbst - das deaktivierte
+    /// auch das bloße Umschalten zwischen den Reitern, die sollen aber immer erreichbar
+    /// bleiben ("alles muss sichtbar sein"). Greift jetzt eine Ebene tiefer, am
+    /// Inhaltsbereich jedes betroffenen Reiters (ProfileTabContent/GroupsTabContent) -
+    /// dasselbe IsEnabled-Kaskadenprinzip wie beim exklusiven Edit-Lock (GroupDetailPanel/
+    /// ProfileFieldsPanel/SenderRecipientPanel darunter): ein enthaltenes Panel, das gerade
+    /// selbst IsEnabled=true gesetzt hat, bleibt trotzdem effektiv deaktiviert, solange sein
+    /// jeweiliger Vorfahre hier deaktiviert ist. Das Lizenz-Banner selbst (Grid.Row 0) hängt
+    /// unter keinem der beiden und bleibt dadurch immer bedienbar - sonst gäbe es keinen
+    /// Ausweg aus der Sperre. Geräte-Tab (#61) bewusst nicht betroffen - dort regelt
+    /// DeviceActivationGate das Lizenzkontingent bereits eigenständig.
+    /// </summary>
+    private void ApplyLicenseEditLock(LicenseWarning warning)
+    {
+        var isEnabled = !LicenseEditLockEvaluator.IsEditingLocked(warning.Level);
+        ProfileTabContent.IsEnabled = isEnabled;
+        GroupsTabContent.IsEnabled = isEnabled;
+    }
+
+    // Issue #51 (Lizenz-Import im Admin-Dashboard), verdrahtet direkt im #20-Banner: baut
+    // auf #19 auf (LicenseImporter prüft über LicenseReader, bevor irgendetwas übernommen
+    // wird - eine ungültige Auswahl überschreibt eine bestehende gültige Lizenz nie).
+    //
+    // Issue #54-Nacharbeit (01.09.2026): Lizenz kommt als eingefügter Text statt als
+    // Datei-Auswahl - kein Datei-Dialog mehr an dieser Stelle nötig (löst das dortige
+    // "Zuletzt verwendet"-Problem an der Wurzel, statt es nur per NoRecentFileDialog
+    // abzufangen).
+    private async void ImportLicenseButton_Click(object sender, RoutedEventArgs e) => await ShowLicenseImportDialogAsync();
+
+    // Issue #94: eigenständiger Button in der Lizenzinfo-Zeile für einen frühzeitigen
+    // Paketwechsel - ruft denselben Dialog/Import-Weg wie ImportLicenseButton_Click im
+    // #20-Warnbanner auf, nur unabhängig davon, ob gerade überhaupt eine Warnung angezeigt
+    // wird (die Infozeile ist immer sichtbar).
+    private async void ImportLicenseFromDevicesTabButton_Click(object sender, RoutedEventArgs e) => await ShowLicenseImportDialogAsync();
+
+    private async Task ShowLicenseImportDialogAsync()
+    {
+        var dialog = new LicenseKeyImportWindow(_context.ImportLicenseKeyText) { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            RefreshLicenseBanner();
+
+            // Nutzerwunsch 07.09.2026: bisher fehlte dieser Aufruf hier komplett - eine
+            // frisch importierte, jetzt ausreichende Lizenz ließ das Lizenzlimit-Banner
+            // unverändert bis zur nächsten Geräteliste-Änderung stehen, obwohl
+            // GetDisabledDeviceIds() (rein aus der eigenen Lizenz + bekannten Peers
+            // berechnet) sofort ein anderes Ergebnis geliefert hätte. Dasselbe gilt für die
+            // Sender-, Empfänger- und Gruppenlisten, die gesperrte Geräte ausblenden.
+            RefreshDeviceDerivedViews();
+
+            // Nutzerwunsch 08.09.2026: dasselbe gilt für den x/y-Zähler und die Ein/Aus-
+            // Schalter im Geräte-Tab - eine neue Lizenz ändert sofort, wie viele Geräte
+            // lizenziert sind. Der Announce sorgt zusätzlich dafür, dass Peers die neue
+            // Lizenz per Gossip übernehmen (siehe BootCallMessage.LicenseKeyText), statt
+            // erst auf deren eigenen nächsten Boot-Call zu warten.
+            await RefreshDevicesTabWithSearchAsync();
+
+            // Nutzerbericht 03.09.2026: ein noch offenes Systemstart-Erinnerungs-Popup
+            // (anderer Prozess, siehe HaelpMi.Agent) blieb bisher veraltet stehen.
+            _context.NotifyLicenseRenewed();
+        }
+    }
+
+    // ----------------------------------------------------- Lizenzlimit-Banner (Issue #60) ---
+
+    // Zeigt jedes bekannte Peer-Gerät, das laut LicenseLimitGuard gerade das
+    // Lizenzkontingent überschreitet und dessen Hinweis noch nicht per "Gelesen"
+    // bestätigt wurde - live neu ausgewertet bei jeder Geräteliste-Änderung (siehe
+    // RefreshDeviceDerivedViews/_deviceFileWatcher), nicht nur beim Öffnen.
+    private void RefreshLicenseLimitBanner()
+    {
+        var reasons = _context.GetBlockReasons();
+        var blocked = _context.LoadDevices()
+            .Where(d => !d.Removed && !d.LicenseLimitWarningAcknowledged
+                && reasons.TryGetValue(d.DeviceId, out var reason) && reason != LicenseBlockReason.ManuallyDisabled)
+            .ToList();
+        var rows = blocked
+            .Select(d => new LicenseLimitDeviceRow(d.DeviceId, BuildDeviceDisplayName(d, isOwnDevice: false)))
+            .OrderBy(r => r.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        var bannerReason = blocked.Any(d => reasons[d.DeviceId] == LicenseBlockReason.NoLicense) ? LicenseBlockReason.NoLicense : LicenseBlockReason.LimitExceeded;
+        LicenseLimitBannerTitle.Text = LicenseBlockTexts.DashboardBannerTitle(bannerReason);
+        LicenseLimitBannerHint.Text = LicenseBlockTexts.DashboardBannerHint(bannerReason, blocked.Count);
+        LicenseLimitDevicesList.ItemsSource = rows;
+        LicenseLimitBanner.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void AcknowledgeLicenseLimitDevice_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: Guid deviceId })
+        {
+            _context.AcknowledgeLicenseLimitWarning(deviceId);
+            RefreshLicenseLimitBanner();
+        }
+    }
+
+    // --------------------------------------------------------------------- Geräte-Tab (#61) ---
+
+    private void RefreshDevicesTab()
+    {
+        _freigabeKonfiguration = _context.LoadConfig();
+        var ownDevice = _context.LoadOwnDevice();
+        var devices = _context.LoadDevices().Append(ownDevice).ToList();
+        var disabledDeviceIds = _context.GetDisabledDeviceIds();
+
+        // Issue #61-Nacharbeit (Nutzerbericht 08.09.2026, "ich kann auf 3/2 Lizenzen gehen"):
+        // ein Klick durfte ein Gerät bisher auch dann aktivieren, wenn das Kontingent schon
+        // ausgeschöpft war. Vorab
+        // berechnet, damit alle Zeilen denselben Kontingent-Stand sehen, unabhängig von der
+        // Reihenfolge, in der sie unten aufgebaut werden - Entscheidung selbst in
+        // DeviceActivationGate (testbar ohne WPF).
+        var activeCount = devices.Count(d => !disabledDeviceIds.Contains(d.DeviceId));
+        var seatLimit = _context.GetLicenseSeatLimit();
+
+        var updateRows = _updateSnapshot is null
+            ? []
+            : UpdateAreaView.Build(_updateSnapshot).Rows.ToDictionary(r => r.Row.DeviceId);
+        var rows = devices
+            .Select(d =>
+            {
+                var isOwnDevice = d.DeviceId == ownDevice.DeviceId;
+                var isActive = !disabledDeviceIds.Contains(d.DeviceId) && !d.Removed;
+                // Issue #113: ein Admin darf ausschließlich sich selbst (de-)aktivieren, nie
+                // ein fremdes Admin-Gerät - umgekehrt darf ein Nicht-Admin-Gerät (praktisch
+                // nie das eigene, da nur ein Admin dieses Fenster überhaupt öffnen kann,
+                // siehe DashboardAccessGuard) wie bisher nicht sich selbst toggeln.
+                // Issue #61-Nachtrag: der Aktivieren/Deaktivieren-Toggle ist wirkungslos,
+                // solange ein Gerät als deinstalliert markiert ist (Removed sperrt
+                // unabhängig vom LicenseOverride, siehe AlarmFlowCoordinator) - deshalb
+                // hier zusätzlich gesperrt, statt einen Klick anzubieten, der nichts ändert.
+                var canToggle = (d.Role == Role.Admin ? isOwnDevice : !isOwnDevice) && !d.Removed
+                    && DeviceActivationGate.CanToggle(isActive, activeCount, seatLimit);
+                var toggleTooltip = d.Removed
+                    ? "Als deinstalliert markiert - erst die Markierung aufheben."
+                    : isOwnDevice
+                        ? isActive
+                            ? "Aktiv - anklicken, um dieses Gerät vom Senden/Empfangen abzumelden (Dashboard bleibt nutzbar)."
+                            : "Vom Senden/Empfangen abgemeldet, Dashboard bleibt nutzbar - anklicken zum Aktivieren."
+                        : d.Role == Role.Admin
+                            ? "Ein Admin-Gerät kann nur von sich selbst deaktiviert werden."
+                            : isActive
+                                ? "Aktiv - anklicken zum Deaktivieren."
+                                : canToggle
+                                    ? "Deaktiviert - anklicken zum Aktivieren."
+                                    : "Lizenzkontingent ausgeschöpft - erst ein anderes Gerät deaktivieren.";
+
+                var freigabe = FreigabeSpalteFuer(d, isOwnDevice);
+                // „NEU“ heißt neu entdeckt und noch nicht geprüft; mit dem Verifizieren ist es erledigt.
+                var isNew = d.IsNew && _freigabeZustaende.GetValueOrDefault(d.DeviceId, FreigabeZustand.AdminGeraet) == FreigabeZustand.NochNichtZugelassen;
+
+                return new DeviceRow(
+                    d.DeviceId, d.ComputerName,
+                    string.IsNullOrWhiteSpace(d.RoomName) ? "kein Raum" : $"{d.RoomName} ({d.RoomNumber})",
+                    d.User, d.Note, isNew, d.Role == Role.Admin, isActive,
+                    IsLicenseExceeded: !isActive && !d.Removed && d.LicenseOverride == LicenseOverride.None,
+                    CanToggle: canToggle, CanDelete: !isOwnDevice, ToggleTooltip: toggleTooltip,
+                    IsUninstalled: d.Removed,
+                    UninstalledSinceDisplay: d.RemovedSetAtUtc is { } removedAt ? $"Deinstalliert seit {removedAt.ToLocalTime():dd.MM.yyyy HH:mm}" : "Deinstalliert",
+                    Freigabe: freigabe,
+                    VersionText: VersionAnzeige(isOwnDevice ? LiveIdentityFactory.CurrentProgramVersion : d.ProgramVersion),
+                    ShowUpdateButton: DeviceUpdateOffer.ShowDeviceButton(_updateSnapshot, d.DeviceId),
+                    Update: d.Removed ? UpdateSymbol.Keins : UpdateSymbolFuer(updateRows.GetValueOrDefault(d.DeviceId)));
+            })
+            .OrderByDescending(r => r.IsNew)
+            .ThenBy(r => r.ComputerName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        ShowDeviceRows(rows);
+
+        RefreshFreigabeHinweise(devices, ownDevice);
+        RefreshLicenseInfoRow(activeCount);
+    }
+
+    /// <summary>
+    /// Issue #94: Lizenzinfo-Zeile ganz oben im "Geräte / Lizenz"-Tab (Paketgröße/freie
+    /// Lizenzen/Ablaufdatum). Bei einer noch nicht wirksamen Downgrade-Vormerkung (siehe
+    /// PendingLicenseSwitch) stehen die neuen Werte in Klammern hinter den aktuellen, mit
+    /// einer Info-Zeile zum Wechseldatum darüber - <paramref name="activeCount"/> kommt aus
+    /// RefreshDevicesTab, damit hier nicht nochmal dieselbe Geräteliste ausgewertet wird.
+    /// </summary>
+    private void RefreshLicenseInfoRow(int activeCount)
+    {
+        var checkResult = _context.GetLicenseStatus();
+        if (checkResult.License is null)
+        {
+            LicenseInfoRowText.Text = "Keine gültige Lizenz eingespielt.";
+            PendingLicenseInfoText.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var current = checkResult.License;
+        var packageSegment = FormatPackage(current);
+        var freeSegment = $"{FormatFreeSeats(current.UserLimit, activeCount)} verfügbar";
+        var expirySegment = $"Ablauf {LicenseExpiry.ToLastValidDay(current.ExpiryDateUtc):d}";
+
+        var pending = _context.GetPendingLicense();
+        if (pending is not null)
+        {
+            packageSegment += $" ({FormatPackage(pending)})";
+            freeSegment += $" ({FormatFreeSeats(pending.UserLimit, activeCount)} verfügbar)";
+            expirySegment += $" (Ablauf {LicenseExpiry.ToLastValidDay(pending.ExpiryDateUtc):d})";
+
+            PendingLicenseInfoText.Text = $"Die neue Lizenz (Werte in Klammer) ist gültig ab {LicenseExpiry.ToLastValidDay(current.ExpiryDateUtc).AddDays(1):d}.";
+            PendingLicenseInfoText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            PendingLicenseInfoText.Visibility = Visibility.Collapsed;
+        }
+
+        LicenseInfoRowText.Text = $"{packageSegment} · {freeSegment} · {expirySegment}";
+    }
+
+    private static string FormatPackage(License license) =>
+        license.UserLimit is { } limit ? $"{license.Tier} ({limit} Geräte)" : $"{license.Tier} (unbegrenzt)";
+
+    private static string FormatFreeSeats(int? seatLimit, int activeCount) =>
+        seatLimit is { } limit ? Math.Max(0, limit - activeCount).ToString() : "unbegrenzt";
+
+    private void DeviceActiveToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton { Tag: Guid deviceId } toggle)
+        {
+            return;
+        }
+
+        // IsChecked spiegelt bereits den neuen (vom Nutzer gewünschten) Zustand wider, bevor
+        // Click feuert (Standardverhalten von ToggleButton) - RefreshDeviceDerivedViews() unten baut
+        // die Liste ohnehin komplett aus dem tatsächlich gespeicherten Stand neu auf.
+        // Nie ForceEnabled, auch nicht für das eigene Admin-Gerät (Missbrauchsschutz, siehe
+        // DiscoveryService.AnnounceSelfLicenseOverrideAsync).
+        var newOverride = DeviceActivationGate.OverrideAfterToggle(activate: toggle.IsChecked == true);
+        if (deviceId == _context.LoadOwnDevice().DeviceId)
+        {
+            _context.SetOwnLicenseOverride(newOverride);
+        }
+        else
+        {
+            _context.SetDeviceLicenseOverride(deviceId, newOverride);
+        }
+
+        // Das eigene Gerät steht nicht in devices.json, der Datei-Wächter meldet seine Änderung nicht.
+        RefreshDeviceDerivedViews();
+        // Bleibt die Zeile gleich (nichts geändert), zeigt der Schalter sonst den angeklickten statt den gespeicherten Stand.
+        toggle.GetBindingExpression(ToggleButton.IsCheckedProperty)?.UpdateTarget();
+    }
+
+    private async void DeviceUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await UpdatesTabContent.OfferToThisPcAsync();
+        }
+        catch (Exception ex)
+        {
+            ActionErrorHandler.Show(this, "Gerät aktualisieren", ex);
+        }
+    }
+
+    private UpdateSymbol UpdateSymbolFuer(PcRowView? row) =>
+        row is null || row.Symbol.Length == 0
+            ? UpdateSymbol.Keins
+            : new UpdateSymbol(
+                Symbolform(row.Symbol), row.ScreenReader, row.Help, Sichtbar: true,
+                Dreht: row.Row.State == PcState.Running && SystemParameters.ClientAreaAnimation, Loesbar: row.HasSolution,
+                Warnung: row.Symbol == "TriangleAlert");
+
+    // Nur geänderte Zeilen ersetzen: Während einer Verteilung wird alle paar Sekunden neu geladen; ein Neuaufbau der ganzen
+    // Liste würde Fokus und Eingabe (Notiz) verlieren.
+    private void ShowDeviceRows(List<DeviceRow> rows)
+    {
+        if (!rows.Select(r => r.DeviceId).SequenceEqual(_deviceRows.Select(r => r.DeviceId)))
+        {
+            _deviceRows.Clear();
+            rows.ForEach(_deviceRows.Add);
+            return;
+        }
+
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (_deviceRows[i] != rows[i])
+            {
+                ReplaceDeviceRow(i, rows[i]);
+            }
+        }
+    }
+
+    // Eine neue Zeile ersetzt ihre Bedienelemente: Eine laufende Eingabe bleibt stehen (nach dem Speichern wird neu geladen),
+    // ein fokussierter Knopf bekommt den Fokus zurück.
+    private void ReplaceDeviceRow(int index, DeviceRow row)
+    {
+        var alt = DevicesList.ItemContainerGenerator.ContainerFromItem(_deviceRows[index]) as FrameworkElement;
+        var fokus = alt is { IsKeyboardFocusWithin: true } ? Keyboard.FocusedElement as FrameworkElement : null;
+        if (fokus is TextBox)
+        {
+            return;
+        }
+
+        var id = fokus is null ? null : System.Windows.Automation.AutomationProperties.GetAutomationId(fokus);
+        _deviceRows[index] = row;
+        if (string.IsNullOrEmpty(id))
+        {
+            return;
+        }
+
+        DevicesList.UpdateLayout();
+        if (DevicesList.ItemContainerGenerator.ContainerFromItem(row) is FrameworkElement neu)
+        {
+            FindeKind(neu, id)?.Focus();
+        }
+    }
+
+    private static void ZeigeGrund(Button knopf, string grund)
+    {
+        var tip = new ToolTip { Content = grund, PlacementTarget = knopf, IsOpen = true };
+        void Schliessen()
+        {
+            tip.IsOpen = false;
+            knopf.LostKeyboardFocus -= BeiFokusverlust;
+            knopf.PreviewKeyDown -= BeiTaste;
+        }
+
+        void BeiFokusverlust(object sender, KeyboardFocusChangedEventArgs e) => Schliessen();
+
+        void BeiTaste(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape)
+            {
+                Schliessen();
+                e.Handled = true;
+            }
+        }
+
+        knopf.LostKeyboardFocus += BeiFokusverlust;
+        knopf.PreviewKeyDown += BeiTaste;
+        knopf.Focus();
+    }
+
+    private async void UpdateStateButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (sender is not Button { Tag: Guid deviceId } knopf)
+            {
+                return;
+            }
+
+            if (_deviceRows.FirstOrDefault(r => r.DeviceId == deviceId)?.Update.Loesbar == true)
+            {
+                await UpdatesTabContent.ShowSolutionAsync(deviceId);
+            }
+            else if (knopf.ToolTip is string grund)
+            {
+                ZeigeGrund(knopf, grund);
+            }
+        }
+        catch (Exception ex)
+        {
+            ActionErrorHandler.Show(this, "Lösung anzeigen", ex);
+        }
+    }
+
+    private void ShowDeviceState(Guid deviceId)
+    {
+        if (_deviceRows.FirstOrDefault(r => r.DeviceId == deviceId) is { } row
+            && DevicesList.ItemContainerGenerator.ContainerFromItem(row) is FrameworkElement container)
+        {
+            container.BringIntoView();
+            FindeKind(container, $"UpdateStateButton_{deviceId}")?.Focus();
+        }
+    }
+
+    private static FrameworkElement? FindeKind(DependencyObject wurzel, string automationId)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(wurzel); i++)
+        {
+            var kind = System.Windows.Media.VisualTreeHelper.GetChild(wurzel, i);
+            if (kind is FrameworkElement f && System.Windows.Automation.AutomationProperties.GetAutomationId(f) == automationId)
+            {
+                return f;
+            }
+
+            if (FindeKind(kind, automationId) is { } treffer)
+            {
+                return treffer;
+            }
+        }
+
+        return null;
+    }
+
+    private void DeleteDeviceButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: Guid deviceId }
+            && _deviceRows.FirstOrDefault(r => r.DeviceId == deviceId) is { } row
+            && LoeschenBestaetigt(LoeschRueckfragen.Geraet(row.ComputerName)))
+        {
+            _context.DeleteDevice(deviceId);
+            RefreshDevicesTab();
+        }
+    }
+
+    private bool LoeschenBestaetigt(UpdateDialog rueckfrage)
+    {
+        var fenster = new UpdateDialogWindow(rueckfrage) { Owner = this };
+        fenster.ShowDialog();
+        return fenster.ResultId == LoeschRueckfragen.LoeschenId;
+    }
+
+    /// <summary>
+    /// "Als deinstalliert markieren"/"Markierung aufheben" (Issue #61-Nachtrag) - manuelle
+    /// Rückfallebene, siehe AdminDashboardContext.SetDeviceRemoved. Der Normalfall ist die
+    /// automatische Meldung durch den Uninstaller selbst; dieser Button greift nur, wenn
+    /// die niemanden erreicht hat.
+    /// </summary>
+    private void MarkDeviceUninstalledButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: Guid deviceId } button)
+        {
+            var currentlyUninstalled = (DevicesList.ItemsSource as IEnumerable<DeviceRow>)
+                ?.FirstOrDefault(r => r.DeviceId == deviceId)?.IsUninstalled ?? false;
+            _context.SetDeviceRemoved(deviceId, !currentlyUninstalled);
+            RefreshDevicesTab();
+        }
+    }
+
+    private void DeviceNoteBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox { Tag: Guid deviceId } textBox)
+        {
+            _context.SetDeviceNote(deviceId, textBox.Text);
+        }
+    }
+
+    // Nutzerwunsch 08.09.2026: kein manueller "Erneut suchen"-Button mehr im Geräte-Tab -
+    // ein Klick, den man erst noch verstehen/finden muss, ist schlechter als ein Tab, das
+    // von sich aus immer aktuell ist. RefreshDevicesTab() zeigt zuerst sofort den lokal
+    // bekannten Stand (kein Warten auf das Netzwerk), danach läuft ein Announce im
+    // Hintergrund - Antworten/Gossip treffen ohnehin schon über den bestehenden
+    // _deviceFileWatcher automatisch ein, dieser Extra-Refresh nach kurzer Gnadenfrist
+    // fängt nur den Fall ab, dass die erste Antwort schneller da ist als der Datei-Watcher
+    // reagiert. Aufgerufen bei App-Start (Konstruktor), Tab-Wechsel auf "Geräte" und nach
+    // erfolgreichem Lizenz-Import - spätestens beim Anklicken des Tabs sind die
+    // Informationen also aktuell, nicht erst nach einem eigenen Klick.
+    private async Task RefreshDevicesTabWithSearchAsync()
+    {
+        RefreshDevicesTab();
+        try
+        {
+            await _context.RequestSearchAgain();
+            await Task.Delay(500);
+            RefreshDevicesTab();
+            await AktualisiereGemeldeteAsync();
+            await UpdatesTabContent.ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            ActionErrorHandler.Show(this, "Geräteliste aktualisieren", ex);
         }
     }
 
@@ -428,7 +1001,9 @@ public partial class AdminDashboardWindow : Window
         }
 
         var isBuiltInAll = _selectedGroup.IsBuiltInAllDevicesGroup;
+        var activeIds = LoadActiveDevices().Select(d => d.DeviceId).ToHashSet();
         GroupDevicesList.ItemsSource = _deviceChoices
+            .Where(d => activeIds.Contains(d.DeviceId))
             .Select(d => new GroupDeviceChoice(d.DeviceId, d.DisplayName, isBuiltInAll || _selectedGroup.DeviceIds.Contains(d.DeviceId)))
             .ToList();
     }
@@ -442,16 +1017,16 @@ public partial class AdminDashboardWindow : Window
             return;
         }
 
-        var members = _selectedGroup.IsBuiltInAllDevicesGroup
-            ? _context.LoadDevices().Append(_context.LoadOwnDevice()).ToList()
-            : _context.LoadDevices().Where(d => _selectedGroup.DeviceIds.Contains(d.DeviceId)).ToList();
+        var members = LoadActiveDevices()
+            .Where(d => _selectedGroup.IsBuiltInAllDevicesGroup || _selectedGroup.DeviceIds.Contains(d.DeviceId))
+            .ToList();
         var rooms = members.Select(d => string.IsNullOrWhiteSpace(d.RoomName) ? "kein Raum" : d.RoomName)
             .Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(r => r, StringComparer.CurrentCultureIgnoreCase).ToList();
         var users = members.Select(d => d.User).Where(u => !string.IsNullOrWhiteSpace(u))
             .Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(u => u, StringComparer.CurrentCultureIgnoreCase).ToList();
 
-        GroupRoomsSummaryText.Text = rooms.Count > 0 ? string.Join(", ", rooms) : "(keine Geräte in dieser Gruppe)";
-        GroupUsersSummaryText.Text = users.Count > 0 ? string.Join(", ", users) : "(keine Geräte in dieser Gruppe)";
+        GroupRoomsSummaryText.Text = rooms.Count > 0 ? string.Join(", ", rooms) : "(keine aktiven Geräte in dieser Gruppe)";
+        GroupUsersSummaryText.Text = users.Count > 0 ? string.Join(", ", users) : "(keine aktiven Geräte in dieser Gruppe)";
     }
 
     private async void NewGroupButton_Click(object sender, RoutedEventArgs e)
@@ -562,12 +1137,16 @@ public partial class AdminDashboardWindow : Window
             return; // "Alle" (Nutzerwunsch 09.08.2026): nicht löschbar, Button ist dafür bereits deaktiviert (LoadGroupDetail)
         }
 
-        // Nutzerwunsch 04.08.2026: kein natives MessageBox-Bestätigungsfenster mehr ("noch
-        // hässlich alt Windows") - Rückgängig deckt ein Versehen ab.
         try
         {
+            // Vor der Rückfrage merken: Während sie offen ist, kann ein Config-Sync die Auswahl neu laden.
             var groupId = _selectedGroup.Id;
             var name = _selectedGroup.Name;
+            if (!LoeschenBestaetigt(LoeschRueckfragen.Gruppe(name)))
+            {
+                return;
+            }
+
             await PublishAsync(cfg => { cfg.DeviceGroups.RemoveAll(g => g.Id == groupId); return cfg; }, EditScopeKind.Group, groupId, "Gruppe gelöscht", name, null);
             _selectedGroup = null;
             if (_heldGroupLockId == groupId)
@@ -595,7 +1174,8 @@ public partial class AdminDashboardWindow : Window
             var ok = await _context.Undo(EditScopeKind.Group, _selectedGroup.Id);
             GroupStatusText.Text = ok ? "Letzte Änderung rückgängig gemacht." : "Keine Änderung zum Rückgängigmachen vorhanden.";
             ReloadAll();
-            UpdateGroupSummaries();
+            // Gleiche Auswahl: ReloadAll lädt die Felder nicht neu, das nächste LostFocus speicherte sonst den alten Stand.
+            LoadGroupDetail();
         }
         catch (Exception ex)
         {
@@ -726,17 +1306,32 @@ public partial class AdminDashboardWindow : Window
         }
     }
 
+    // Der Tastaturfokus geht auch verloren, wenn ein anderes Fenster nach vorne kommt; der Alarm ist dann wieder scharf.
+    private void ProfileHotkeyBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => _hotkeyCaptureGuard.Start();
+
+    private void ProfileHotkeyBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => _hotkeyCaptureGuard.Stop();
+
     // Escape löste bisher "Tastenkürzel löschen" aus - das verhindert, Escape selbst als
     // Hotkey zu benutzen. Entf/Rücktaste übernehmen jetzt das Löschen, Escape ist ein
     // normal erfassbarer Key wie jeder andere (Nutzerwunsch 04.08.2026).
     private void ProfileHotkeyBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (HotkeyInputHelper.IsFocusNavigation(e.Key, Keyboard.Modifiers))
+        {
+            return;
+        }
+
         e.Handled = true;
+        if (e.IsRepeat)
+        {
+            return; // Wer Strg/Alt zuerst loslässt, bekäme sonst durch die Tastenwiederholung die Taste allein als Kürzel.
+        }
+
         if (e.Key is Key.Delete or Key.Back)
         {
             _capturedProfileHotkey = null;
             ProfileHotkeyBox.Text = "Kein Tastenkürzel";
-            SaveProfileHotkeyAsync();
+            AcceptHotkeyInput(e.Key);
             return;
         }
 
@@ -748,7 +1343,29 @@ public partial class AdminDashboardWindow : Window
 
         _capturedProfileHotkey = hotkey;
         ProfileHotkeyBox.Text = hotkey.Format();
+        AcceptHotkeyInput(KeyInterop.KeyFromVirtualKey(hotkey.VirtualKeyCode));
+    }
+
+    private void AcceptHotkeyInput(Key key)
+    {
+        _lastHotkeyInputKey = key;
+        _hotkeyCaptureGuard.Accept();
         SaveProfileHotkeyAsync();
+    }
+
+    private void ProfileHotkeyBox_PreviewKeyUp(object sender, KeyEventArgs e)
+    {
+        // Key.None (noch keine Eingabe, oder Taste ohne WPF-Entsprechung) lehnt IsKeyDown mit einer Ausnahme ab.
+        var keysStillDown = Keyboard.Modifiers != ModifierKeys.None
+            || (_lastHotkeyInputKey != Key.None && Keyboard.IsKeyDown(_lastHotkeyInputKey));
+        if (_hotkeyCaptureGuard.ShouldLeave(keysStillDown))
+        {
+            // Nicht ins nächste Eingabefeld: Weitere Tasten (z. B. Entf zum Löschen) würden dort den Schwellwert ändern.
+            if (!ProfileHotkeyHint.Focus())
+            {
+                Keyboard.ClearFocus();
+            }
+        }
     }
 
     private async void NewProfileButton_Click(object sender, RoutedEventArgs e)
@@ -848,13 +1465,13 @@ public partial class AdminDashboardWindow : Window
             return;
         }
 
-        var oldFormat = _selectedProfile.Hotkey?.Format() ?? "keins";
-        var newFormat = _capturedProfileHotkey?.Format() ?? "keins";
-        if (oldFormat == newFormat)
+        if (_selectedProfile.Hotkey == _capturedProfileHotkey)
         {
             return;
         }
 
+        var oldFormat = _selectedProfile.Hotkey?.Format() ?? "keins";
+        var newFormat = _capturedProfileHotkey?.Format() ?? "keins";
         var capturedHotkey = _capturedProfileHotkey;
         await SaveProfileFieldAsyncCore("Tastenkürzel", oldFormat, newFormat, cfg =>
         {
@@ -885,9 +1502,6 @@ public partial class AdminDashboardWindow : Window
         }
     }
 
-    // Nutzerwunsch 04.08.2026: kein natives MessageBox-Bestätigungsfenster mehr ("noch
-    // hässlich alt Windows") - stattdessen ein "-" direkt neben dem "+" im Dropdown, löscht
-    // sofort; Rückgängig deckt ein Versehen ab (siehe UndoProfileButton_Click).
     private async void DeleteProfileIconButton_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedProfile is null)
@@ -899,6 +1513,11 @@ public partial class AdminDashboardWindow : Window
         {
             var profileId = _selectedProfile.Id;
             var name = _selectedProfile.Name;
+            if (!LoeschenBestaetigt(LoeschRueckfragen.Profil(name)))
+            {
+                return;
+            }
+
             await PublishAsync(cfg => { cfg.AlarmProfiles.RemoveAll(p => p.Id == profileId); return cfg; }, EditScopeKind.Profile, profileId, "Alarm-Profil gelöscht", name, null);
             _selectedProfile = null;
             if (_heldProfileLockId == profileId)
@@ -926,6 +1545,7 @@ public partial class AdminDashboardWindow : Window
             var ok = await _context.Undo(EditScopeKind.Profile, _selectedProfile.Id);
             ProfileStatusText.Text = ok ? "Letzte Änderung rückgängig gemacht." : "Keine Änderung zum Rückgängigmachen vorhanden.";
             ReloadAll();
+            LoadProfileDetail();
         }
         catch (Exception ex)
         {
@@ -953,9 +1573,27 @@ public partial class AdminDashboardWindow : Window
         }
 
         var ownDevice = _context.LoadOwnDevice();
-        var devices = _context.LoadDevices().Append(ownDevice).ToList();
+        var devices = LoadActiveDevices();
         var groups = _config.DeviceGroups;
         var assignments = _selectedProfile.RecipientAssignments;
+
+        // Ein ausgeblendeter Sender (inzwischen deaktiviert) darf nicht unsichtbar weiter bearbeitet werden.
+        bool IsListed(EntityRef entityRef) => entityRef.Kind switch
+        {
+            EntityKind.Device => devices.Any(d => d.DeviceId == entityRef.Id),
+            EntityKind.Room => devices.Any(d => EntityRef.RoomId(d.RoomNumber) == entityRef.Id),
+            _ => true,
+        };
+        if (_selectedSenderRef is { } selected && !IsListed(selected))
+        {
+            _selectedSenderRef = null;
+        }
+        _transferTargets.RemoveWhere(target => !IsListed(target));
+        if (_isTransferMode && _transferSourceSenderRef is { } source && !IsListed(source))
+        {
+            ExitTransferModeSilently();
+            ProfileStatusText.Text = "Übertragen abgebrochen: Der gewählte Sender ist nicht mehr aktiv.";
+        }
 
         SenderChoice Build(EntityRef entityRef, string displayName)
         {
@@ -1000,7 +1638,7 @@ public partial class AdminDashboardWindow : Window
 
         var assigned = _selectedProfile.RecipientAssignments.FirstOrDefault(a => a.Sender == senderRef)?.Recipients ?? new List<EntityRef>();
         var ownDevice = _context.LoadOwnDevice();
-        var devices = _context.LoadDevices().Append(ownDevice).ToList();
+        var devices = LoadActiveDevices();
         var groups = _config.DeviceGroups;
 
         RecipientUsersList.ItemsSource = devices
@@ -1295,206 +1933,46 @@ public partial class AdminDashboardWindow : Window
     private Task<SharedConfig> PublishAsync(Func<SharedConfig, SharedConfig> mutate, EditScopeKind scopeKind, Guid scopeId, string fieldPath, string? oldValue, string? newValue) =>
         _context.Publish(mutate, scopeKind, scopeId, fieldPath, oldValue, newValue);
 
+    // Erst der bekannte Stand, dann einmal nachfragen: Die Updatekarte sucht die Geräte selbst und meldet den neuen Stand an die Liste.
+    private async Task ShowDevicesTabAsync()
+    {
+        RefreshDevicesTab();
+        try
+        {
+            var gemeldete = AktualisiereGemeldeteAsync();
+            await UpdatesTabContent.ShowAsync();
+            RefreshDevicesTab();
+            await gemeldete;
+        }
+        catch (Exception ex)
+        {
+            ActionErrorHandler.Show(this, "Geräteliste aktualisieren", ex);
+        }
+    }
+
     // --------------------------------------------------------------------- Updates ---
-    // Nutzerwunsch 09.08.2026: gleiches Lock-bei-Auswahl-Prinzip wie Gruppe/Alarm-Profil
-    // (CLAUDE.md, Abschnitt 5), nur pro Tab statt pro Listenzeile - es gibt hier immer genau
-    // einen Datensatz (AppConstants.UpdateRolloutScopeId).
+    // Die Updatekarte steht in Controls/UpdatesTab; sie braucht keinen Edit-Lock, weil er nichts in der gemeinsamen
+    // Konfiguration ändert: Freigaben signiert der Agent und gleicht sie unter den Admin-PCs selbst ab.
     //
-    // TabControl.SelectionChanged ist ein bubbelndes RoutedEvent (Selector-Basisklasse) -
-    // GroupsList/ProfileCombo lösen ihr eigenes SelectionChanged aus, das bis hierher
-    // durchreicht. e.Source zeigt dabei weiterhin auf das ursprünglich auslösende Element,
-    // nicht auf MainTabControl - ohne diese Prüfung würde jede Gruppen-/Profilauswahl
-    // fälschlich als "Updates-Tab verlassen" interpretiert und den Lock unnötig freigeben.
+    // TabControl.SelectionChanged ist ein bubbelndes RoutedEvent - GroupsList/ProfileCombo lösen ihr eigenes SelectionChanged aus,
+    // das bis hierher durchreicht; e.Source zeigt auf das ursprünglich auslösende Element, nicht auf MainTabControl.
     private async void MainTabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        // Absicherung gegen die automatische "erster Tab ausgewählt"-Auslösung während
-        // InitializeComponent() selbst (anders als GroupsList/ProfileCombo bekommt
-        // MainTabControl seine TabItems direkt aus der XAML, nicht erst später per
-        // ItemsSource in ReloadAll() - ein Auto-Select kann daher schon VOR der
-        // _context-Zuweisung im Konstruktor feuern).
+        // Während InitializeComponent() kann schon ein Auto-Select feuern, bevor _context gesetzt ist.
         if (_context is null || e.Source != MainTabControl)
         {
             return;
         }
 
-        var isUpdatesTabNow = ReferenceEquals(MainTabControl.SelectedItem, UpdatesTabItem);
-        if (_heldUpdateRolloutLock && !isUpdatesTabNow)
+        if (ReferenceEquals(MainTabControl.SelectedItem, AenderungenTabItem))
         {
-            _context.ReleaseLock(EditScopeKind.UpdateRollout, AppConstants.UpdateRolloutScopeId);
-            _heldUpdateRolloutLock = false;
-        }
-
-        if (!isUpdatesTabNow)
-        {
+            RefreshAenderungen();
             return;
         }
 
-        UpdatesPanel.IsEnabled = false;
-        UpdatesStatusText.Text = "Wird zur Bearbeitung reserviert...";
-        try
+        if (ReferenceEquals(MainTabControl.SelectedItem, DevicesTabItem))
         {
-            var result = await _context.AcquireLock(EditScopeKind.UpdateRollout, AppConstants.UpdateRolloutScopeId);
-            if (!ReferenceEquals(MainTabControl.SelectedItem, UpdatesTabItem))
-            {
-                // Tab schon wieder gewechselt, während die Netzwerk-Anfrage lief - Lock
-                // (falls doch noch gewährt) sofort wieder freigeben, nichts anzeigen.
-                if (result.Outcome == EditLockAcquireOutcome.Granted)
-                {
-                    _context.ReleaseLock(EditScopeKind.UpdateRollout, AppConstants.UpdateRolloutScopeId);
-                }
-                return;
-            }
-
-            if (result.Outcome != EditLockAcquireOutcome.Granted)
-            {
-                UpdatesStatusText.Text = result.Outcome == EditLockAcquireOutcome.DeniedByHolder
-                    ? $"Wird gerade von {result.HolderComputerName} ({result.HolderUser}) bearbeitet - nur Ansicht."
-                    : "Konnte nicht exklusiv reserviert werden - bitte Tab erneut wählen.";
-                LoadUpdatesTab();
-                return;
-            }
-
-            _heldUpdateRolloutLock = true;
-            UpdatesStatusText.Text = string.Empty;
-            LoadUpdatesTab();
-            UpdatesPanel.IsEnabled = true;
-        }
-        catch (Exception ex)
-        {
-            UpdatesStatusText.Text = "Reservierung fehlgeschlagen - siehe Fehlermeldung.";
-            ActionErrorHandler.Show(this, "Updates-Tab zur Bearbeitung reservieren", ex);
-        }
-    }
-
-    private void LoadUpdatesTab()
-    {
-        _isLoadingDetail = true;
-        try
-        {
-            OwnVersionText.Text = $"v{LiveIdentityFactory.CurrentProgramVersion}";
-
-            var available = _context.ListAvailableUpdateVersions().OrderByDescending(v => v).ToList();
-            AvailableVersionsText.Text = available.Count > 0
-                ? string.Join(", ", available)
-                : "(keine Version im Cache - siehe BUILD-UND-INSTALLATION.md, Schritt 1b, oder wartet auf einen ersten P2P-Pull)";
-            AvailableVersionsCombo.ItemsSource = available;
-            AvailableVersionsCombo.SelectedItem = available.FirstOrDefault();
-
-            var rollout = _config.UpdateRollout;
-            ApprovedVersionText.Text = string.IsNullOrWhiteSpace(rollout.ApprovedVersion)
-                ? "Kein aktiver Rollout."
-                : $"Version {rollout.ApprovedVersion}, freigegeben für {rollout.ApprovedDeviceQuota} von {_deviceChoices.Count} Geräten.";
-            QuotaBox.Text = rollout.ApprovedDeviceQuota.ToString();
-        }
-        finally
-        {
-            _isLoadingDetail = false;
-        }
-    }
-
-    private async void ReleaseVersionButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (AvailableVersionsCombo.SelectedItem is not string version || string.IsNullOrWhiteSpace(version))
-        {
-            UpdatesStatusText.Text = "Bitte zuerst eine Version aus dem Cache auswählen.";
-            return;
-        }
-
-        await SaveUpdateRolloutFieldAsync("Version freigegeben (Stufe 1)", _config.UpdateRollout.ApprovedVersion, version, cfg =>
-        {
-            cfg.UpdateRollout.ApprovedVersion = version;
-            cfg.UpdateRollout.ApprovedDeviceQuota = 1;
-        });
-    }
-
-    private void QuotaBox_LostFocus(object sender, RoutedEventArgs e)
-    {
-        if (_isLoadingDetail)
-        {
-            return;
-        }
-
-        if (!int.TryParse(QuotaBox.Text.Trim(), out var newQuota) || newQuota < 0)
-        {
-            UpdatesStatusText.Text = "Kontingent muss eine ganze Zahl ≥ 0 sein - nicht gespeichert.";
-            return;
-        }
-
-        if (newQuota == _config.UpdateRollout.ApprovedDeviceQuota)
-        {
-            return;
-        }
-
-        _ = SaveUpdateRolloutFieldAsync("Freigabekontingent", _config.UpdateRollout.ApprovedDeviceQuota.ToString(), newQuota.ToString(), cfg =>
-        {
-            cfg.UpdateRollout.ApprovedDeviceQuota = newQuota;
-        });
-    }
-
-    // Nutzerwunsch: "Admin gibt Freigabestufen frei (z. B. 1 -> 2 -> 4 -> 8 Geräte)"
-    // (Anweisungen/claude-code-prompt-teil2-admin-update.md, Abschnitt 11) - Verdopplung
-    // gedeckelt auf die Gesamtzahl bekannter Geräte, ein größeres Kontingent hätte ohnehin
-    // keine zusätzliche Wirkung (UpdateOrchestrator.IsMyTurn).
-    private async void NextStageButton_Click(object sender, RoutedEventArgs e)
-    {
-        var current = _config.UpdateRollout.ApprovedDeviceQuota;
-        var deviceCount = Math.Max(1, _deviceChoices.Count);
-        var next = Math.Min(current <= 0 ? 1 : current * 2, deviceCount);
-        if (next == current)
-        {
-            return;
-        }
-
-        await SaveUpdateRolloutFieldAsync("Freigabekontingent - nächste Stufe", current.ToString(), next.ToString(), cfg =>
-        {
-            cfg.UpdateRollout.ApprovedDeviceQuota = next;
-        });
-    }
-
-    private async void StopRolloutButton_Click(object sender, RoutedEventArgs e)
-    {
-        var oldVersion = _config.UpdateRollout.ApprovedVersion;
-        if (string.IsNullOrWhiteSpace(oldVersion))
-        {
-            return; // schon kein aktiver Rollout
-        }
-
-        await SaveUpdateRolloutFieldAsync("Rollout gestoppt", oldVersion, null, cfg =>
-        {
-            cfg.UpdateRollout.ApprovedVersion = null;
-            cfg.UpdateRollout.ApprovedDeviceQuota = 0;
-        });
-    }
-
-    private async Task SaveUpdateRolloutFieldAsync(string fieldName, string? oldValue, string? newValue, Action<SharedConfig> mutate)
-    {
-        try
-        {
-            await PublishAsync(cfg => { mutate(cfg); return cfg; }, EditScopeKind.UpdateRollout, AppConstants.UpdateRolloutScopeId, $"Update-Rollout - {fieldName}", oldValue, newValue);
-            ReloadAll();
-            LoadUpdatesTab();
-            UpdatesStatusText.Text = "Gespeichert und an alle Geräte verteilt.";
-        }
-        catch (Exception ex)
-        {
-            UpdatesStatusText.Text = "Fehlgeschlagen - siehe Fehlermeldung.";
-            ActionErrorHandler.Show(this, $"Update-Rollout - {fieldName} speichern", ex);
-        }
-    }
-
-    private async void UndoUpdatesButton_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var ok = await _context.Undo(EditScopeKind.UpdateRollout, AppConstants.UpdateRolloutScopeId);
-            UpdatesStatusText.Text = ok ? "Letzte Änderung rückgängig gemacht." : "Keine Änderung zum Rückgängigmachen vorhanden.";
-            ReloadAll();
-            LoadUpdatesTab();
-        }
-        catch (Exception ex)
-        {
-            UpdatesStatusText.Text = "Fehlgeschlagen - siehe Fehlermeldung.";
-            ActionErrorHandler.Show(this, "Update-Rollout-Änderung rückgängig machen", ex);
+            await ShowDevicesTabAsync();
         }
     }
 }

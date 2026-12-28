@@ -1,5 +1,6 @@
 using HaelpMi.Core.Audio;
 using HaelpMi.Core.Models;
+using NAudio.Wave;
 using Xunit;
 
 namespace HaelpMi.Core.Tests;
@@ -46,5 +47,59 @@ public class AudioTests
         // Testlauf (siehe Klassenkommentar) - dann steht hier genau die eine erwartete
         // Meldung und sonst keine Fehlschlag-Meldung.
         Assert.DoesNotContain(messages, m => m.Contains("fehlgeschlagen", StringComparison.Ordinal) || m.Contains("abgebrochen", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// WasapiOut meldet einen Wiedergabefehler auf seinem eigenen Wiedergabe-Thread, und sein Dispose wartet auf
+    /// genau diesen Thread. Läuft Dispose dort, hängt es endlos; Stummschaltung und Lautstärke blieben verstellt.
+    /// </summary>
+    [Fact]
+    public async Task PlayToEndAsync_PlaybackFails_DisposesOutsideOfPlaybackThread()
+    {
+        var output = new FehlschlagenderPlayer();
+        var provider = new SilenceProvider(AlarmToneGenerator.Format);
+
+        // Task.Run wie beim Alarmempfang: ohne SynchronizationContext, der die Fortsetzung sonst umleiten würde.
+        var wiedergabe = Task.Run(() => MultiDeviceAlarmPlayer.PlayToEndAsync(output, provider, CancellationToken.None));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => wiedergabe.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.NotNull(output.DisposeThread);
+        Assert.NotSame(output.WiedergabeThread, output.DisposeThread);
+    }
+
+    private sealed class FehlschlagenderPlayer : IWavePlayer
+    {
+        public Thread? WiedergabeThread { get; private set; }
+        public Thread? DisposeThread { get; private set; }
+
+        public float Volume { get; set; }
+        public PlaybackState PlaybackState => PlaybackState.Stopped;
+        public WaveFormat OutputWaveFormat => AlarmToneGenerator.Format;
+        public event EventHandler<StoppedEventArgs>? PlaybackStopped;
+
+        public void Init(IWaveProvider waveProvider)
+        {
+        }
+
+        public void Play()
+        {
+            WiedergabeThread = new Thread(() =>
+            {
+                // Erst melden, wenn PlayToEndAsync sicher schon auf das Ende wartet.
+                Thread.Sleep(300);
+                PlaybackStopped?.Invoke(this, new StoppedEventArgs(new InvalidOperationException("Gerät weg")));
+            }) { IsBackground = true };
+            WiedergabeThread.Start();
+        }
+
+        public void Pause()
+        {
+        }
+
+        public void Stop()
+        {
+        }
+
+        public void Dispose() => DisposeThread = Thread.CurrentThread;
     }
 }

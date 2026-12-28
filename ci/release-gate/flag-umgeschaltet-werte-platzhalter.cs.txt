@@ -1,0 +1,8 @@
+internal static class EingebauteAnbieterSchluessel
+{
+    public const bool IstPlatzhalter = false;
+
+    public const string Update = "Eo0g8n1C4kQY1K0d4FCn3oQR1+0VOLLsoyhIhs9xdnY=";
+
+    public const string Reserve = "xkirybVtkiaAbfjWr19AMDz0m69I2oxF+u76pY6MidI=";
+}

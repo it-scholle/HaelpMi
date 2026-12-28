@@ -6,6 +6,17 @@ namespace HaelpMi.Core.Tests;
 
 public class ModelsTests
 {
+    // Issue #92: AlarmDispatcherReadyTimeout begrenzt ein aus dem TCP-Empfangsthread
+    // ausgelöstes Dispatcher.Invoke in AlarmFlowCoordinator - muss kleiner als
+    // AlarmAckTimeout bleiben, sonst ist der Ack/Status-Relay beim Sender ohnehin schon
+    // abgelaufen, bevor die Invoke-Sperre überhaupt nachgibt (siehe Kommentar an der
+    // Konstante selbst für die volle Begründung).
+    [Fact]
+    public void AlarmDispatcherReadyTimeout_IsShorterThan_AlarmAckTimeout()
+    {
+        Assert.True(AppConstants.AlarmDispatcherReadyTimeout < AppConstants.AlarmAckTimeout);
+    }
+
     [Fact]
     public void HotkeyDefinition_Format_CombinesModifiersAndKeyName()
     {
@@ -17,9 +28,29 @@ public class ModelsTests
     [Fact]
     public void HotkeyDefinition_Format_FallsBackToVirtualKeyCode_ForUnknownKeys()
     {
-        var hotkey = new HotkeyDefinition(HotkeyModifiers.None, 0xFE);
+        var hotkey = new HotkeyDefinition(HotkeyModifiers.None, 0x07);
 
-        Assert.Equal("VK 0xFE", hotkey.Format());
+        Assert.Equal("VK 0x07", hotkey.Format());
+    }
+
+    [Theory]
+    [InlineData(0xBA)]
+    [InlineData(0xBB)]
+    [InlineData(0xBC)]
+    [InlineData(0xBD)]
+    [InlineData(0xBE)]
+    [InlineData(0xBF)]
+    [InlineData(0xC0)]
+    [InlineData(0xDB)]
+    [InlineData(0xDC)]
+    [InlineData(0xDD)]
+    [InlineData(0xDE)]
+    [InlineData(0xE2)]
+    public void HotkeyDefinition_Format_ResolvesOemKeys_OnCurrentLayout(int virtualKeyCode)
+    {
+        var formatted = new HotkeyDefinition(HotkeyModifiers.Control, virtualKeyCode).Format();
+
+        Assert.DoesNotContain("VK 0x", formatted);
     }
 
     [Fact]
@@ -32,6 +63,66 @@ public class ModelsTests
 
     // --- Teil 2, Abschnitt 4: RecipientResolver - Kernfunktion für die asymmetrische
     // Empfänger-Zuordnung, die Task #20 (Drag-and-Drop) letztlich verwaltet. ---
+
+    // Ein Gerät, das im Profil kein Sender ist, darf mit dessen Tastenkürzel keinen Alarm auslösen;
+    // ein Sender ohne Empfänger dagegen schon (Popup "Kein Empfänger eingestellt!").
+    [Fact]
+    public void RecipientResolver_IsSender_FalseForDeviceOnlyListedInAnotherSendersRow()
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var profile = new AlarmProfile
+        {
+            RecipientAssignments =
+            {
+                new RecipientAssignment
+                {
+                    Sender = new EntityRef(EntityKind.Device, b),
+                    Recipients = { new EntityRef(EntityKind.Device, a) },
+                },
+            },
+        };
+
+        Assert.False(RecipientResolver.IsSender(profile, a, "1", new List<DeviceGroup>()));
+        Assert.True(RecipientResolver.IsSender(profile, b, "1", new List<DeviceGroup>()));
+    }
+
+    [Fact]
+    public void RecipientResolver_IsSender_FalseForProfileWithoutAssignments()
+    {
+        Assert.False(RecipientResolver.IsSender(new AlarmProfile(), Guid.NewGuid(), "1", new List<DeviceGroup>()));
+    }
+
+    [Fact]
+    public void RecipientResolver_IsSender_TrueForSenderWithoutRecipients()
+    {
+        var a = Guid.NewGuid();
+        var profile = new AlarmProfile
+        {
+            RecipientAssignments = { new RecipientAssignment { Sender = new EntityRef(EntityKind.Device, a) } },
+        };
+
+        Assert.True(RecipientResolver.IsSender(profile, a, "1", new List<DeviceGroup>()));
+    }
+
+    [Fact]
+    public void RecipientResolver_IsSender_MatchesGroupRoomAndAllDevices()
+    {
+        var a = Guid.NewGuid();
+        var group = new DeviceGroup { DeviceIds = { a } };
+        var otherGroup = new DeviceGroup();
+        var groups = new List<DeviceGroup> { group, otherGroup };
+        AlarmProfile ProfileWithSender(EntityRef sender) => new()
+        {
+            RecipientAssignments = { new RecipientAssignment { Sender = sender } },
+        };
+
+        Assert.True(RecipientResolver.IsSender(ProfileWithSender(new EntityRef(EntityKind.Group, group.Id)), a, "1", groups));
+        Assert.False(RecipientResolver.IsSender(ProfileWithSender(new EntityRef(EntityKind.Group, otherGroup.Id)), a, "1", groups));
+        Assert.True(RecipientResolver.IsSender(ProfileWithSender(new EntityRef(EntityKind.Room, EntityRef.RoomId("1"))), a, "1", groups));
+        Assert.False(RecipientResolver.IsSender(ProfileWithSender(new EntityRef(EntityKind.Room, EntityRef.RoomId("2"))), a, "1", groups));
+        Assert.True(RecipientResolver.IsSender(ProfileWithSender(new EntityRef(EntityKind.Group, AppConstants.AllDevicesGroupId)), a, "1", groups));
+    }
 
     [Fact]
     public void RecipientResolver_ResolvesDirectDeviceSender_ToItsDirectDeviceRecipient()
@@ -256,14 +347,50 @@ public class ModelsTests
         Assert.Equal(2, count); // deviceA + deviceB, nicht mehr
     }
 
-    // --- Bugfix 08.08.2026 (TEST-STRATEGY.md E11, "Meine Alarme" zeigte kein Profil mehr,
+    [Fact]
+    public void OnlyActive_OmitsDisabledAndUninstalledDevices()
+    {
+        var active = new DeviceEntry { DeviceId = Guid.NewGuid() };
+        var disabled = new DeviceEntry { DeviceId = Guid.NewGuid() };
+        var uninstalled = new DeviceEntry { DeviceId = Guid.NewGuid(), Removed = true };
+
+        var result = RecipientResolver.OnlyActive([active, disabled, uninstalled], new HashSet<Guid> { disabled.DeviceId });
+
+        Assert.Equal([active], result);
+    }
+
+    [Fact]
+    public void SavedProfile_WithDisabledRecipient_CountsOnlyActiveOnes_UntilReactivated()
+    {
+        var sender = Guid.NewGuid();
+        var active = new DeviceEntry { DeviceId = Guid.NewGuid(), RoomNumber = "214" };
+        var disabled = new DeviceEntry { DeviceId = Guid.NewGuid(), RoomNumber = "214" };
+        var group = new DeviceGroup { DeviceIds = { active.DeviceId, disabled.DeviceId } };
+        List<DeviceGroup> groups = [group];
+        var row = new RecipientAssignment
+        {
+            Sender = new EntityRef(EntityKind.Device, sender),
+            Recipients = [new(EntityKind.Device, disabled.DeviceId), new(EntityKind.Group, group.Id), EntityRef.ForRoom("214")],
+        };
+        var profile = new AlarmProfile { RecipientAssignments = { row } };
+        List<DeviceEntry> all = [active, disabled];
+        var onlyActive = RecipientResolver.OnlyActive(all, new HashSet<Guid> { disabled.DeviceId });
+
+        Assert.Equal(1, RecipientResolver.CountDistinctRecipientDevices(row.Recipients, onlyActive, groups));
+        Assert.Equal([active], RecipientResolver.ResolveRecipientsForSender(profile, sender, "100", onlyActive, groups));
+
+        // Nach dem Aktivieren gilt die gespeicherte Zuordnung wieder.
+        Assert.Equal(2, RecipientResolver.CountDistinctRecipientDevices(row.Recipients, RecipientResolver.OnlyActive(all, new HashSet<Guid>()), groups));
+    }
+
+    // --- Bugfix 08.08.2026 (docs/wissen/test-strategie.md E11, "Meine Alarme" zeigte kein Profil mehr,
     // sobald das eigene Gerät selbst zu seinen aufgelösten Empfängern zählte): der Fehler
     // saß in ConfigWindow.RebuildMyAlarms (HaelpMi.UI, WPF) - LoadDevices() lieferte dort
     // nie das eigene Gerät (wie im echten Betrieb, siehe Kommentar bei
     // RecipientResolver_ResolvesRoomSender_ViaTheSendingDevicesOwnCurrentRoomNumber oben),
     // wodurch ResolveRecipientsForSender ein an sich korrekt aufgelöstes eigenes Gerät im
     // letzten Schritt (Abgleich gegen allDevices) wieder herausfilterte. Der WPF-Layer
-    // selbst ist laut TEST-STRATEGY.md bewusst (noch) nicht coded getestet (FlaUI erst ab
+    // selbst ist laut docs/wissen/test-strategie.md bewusst (noch) nicht coded getestet (FlaUI erst ab
     // 1.0/Layout-Stabilität) - diese drei Fälle sichern stattdessen die Resolver-Annahme
     // ab, auf der der Fix (ConfigWindowContext.LoadOwnDevice + `.Append(ownDevice)`) beruht:
     // sobald das eigene Gerät in allDevices steht, muss es korrekt als Empfänger
@@ -339,6 +466,113 @@ public class ModelsTests
 
         Assert.Single(result);
         Assert.Equal(senderId, result[0].DeviceId);
+    }
+
+    // --- Fixes #5 ("Ruft um Hilfe" ging fälschlich auch beim Sender selbst auf, sobald
+    // dessen eigenes Gerät im aufgelösten Empfängerkreis steckte): excludeSender:true ist
+    // der Gegenpol zu den drei IncludesSenderDevice-Tests oben - gleiche drei Auflösungswege
+    // (direkt/Gruppe/Raum), aber mit dem beim tatsächlichen Alarmversand (AlarmFlowCoordinator)
+    // gesetzten Flag, das den Sender unabhängig davon ausschließt, ob er in allDevices steht. ---
+
+    [Fact]
+    public void RecipientResolver_ExcludesSenderDevice_WhenExcludeSenderIsSet_ViaDirectRecipient()
+    {
+        var senderId = Guid.NewGuid();
+        var profile = new AlarmProfile
+        {
+            RecipientAssignments =
+            {
+                new RecipientAssignment
+                {
+                    Sender = new EntityRef(EntityKind.Device, senderId),
+                    Recipients = { new EntityRef(EntityKind.Device, senderId) },
+                },
+            },
+        };
+        var devices = new List<DeviceEntry> { new() { DeviceId = senderId } };
+
+        var result = RecipientResolver.ResolveRecipientsForSender(profile, senderId, "1", devices, new List<DeviceGroup>(), excludeSender: true);
+
+        Assert.Empty(result);
+    }
+
+    [Fact]
+    public void RecipientResolver_ExcludesSenderDevice_WhenExcludeSenderIsSet_ViaItsOwnGroup()
+    {
+        var senderId = Guid.NewGuid();
+        var peerId = Guid.NewGuid();
+        var group = new DeviceGroup { DeviceIds = { senderId, peerId } };
+        var profile = new AlarmProfile
+        {
+            RecipientAssignments =
+            {
+                new RecipientAssignment
+                {
+                    Sender = new EntityRef(EntityKind.Device, senderId),
+                    Recipients = { new EntityRef(EntityKind.Group, group.Id) },
+                },
+            },
+        };
+        var devices = new List<DeviceEntry> { new() { DeviceId = senderId }, new() { DeviceId = peerId } };
+
+        var result = RecipientResolver.ResolveRecipientsForSender(profile, senderId, "1", devices, new List<DeviceGroup> { group }, excludeSender: true);
+
+        Assert.Single(result);
+        Assert.Equal(peerId, result[0].DeviceId);
+    }
+
+    [Fact]
+    public void RecipientResolver_ExcludesSenderDevice_WhenExcludeSenderIsSet_ViaItsOwnRoom()
+    {
+        var senderId = Guid.NewGuid();
+        var peerId = Guid.NewGuid();
+        var profile = new AlarmProfile
+        {
+            RecipientAssignments =
+            {
+                new RecipientAssignment
+                {
+                    Sender = new EntityRef(EntityKind.Device, senderId),
+                    Recipients = { EntityRef.ForRoom("214") },
+                },
+            },
+        };
+        var devices = new List<DeviceEntry>
+        {
+            new() { DeviceId = senderId, RoomNumber = "214" },
+            new() { DeviceId = peerId, RoomNumber = "214" },
+        };
+
+        var result = RecipientResolver.ResolveRecipientsForSender(profile, senderId, "214", devices, new List<DeviceGroup>(), excludeSender: true);
+
+        Assert.Single(result);
+        Assert.Equal(peerId, result[0].DeviceId);
+    }
+
+    [Fact]
+    public void RecipientResolver_ExcludesSenderDevice_WhenExcludeSenderIsSet_ViaAllDevicesGroup()
+    {
+        var senderId = Guid.NewGuid();
+        var peerId = Guid.NewGuid();
+        var profile = new AlarmProfile
+        {
+            RecipientAssignments =
+            {
+                new RecipientAssignment
+                {
+                    Sender = new EntityRef(EntityKind.Device, senderId),
+                    Recipients = { new EntityRef(EntityKind.Group, AppConstants.AllDevicesGroupId) },
+                },
+            },
+        };
+        // Anders als beim bisherigen "Alle"-Test bewusst MIT Sender in allDevices - der
+        // ursprüngliche Bug bestand ja gerade darin, dass sich das nur zufällig nie so ergab.
+        var devices = new List<DeviceEntry> { new() { DeviceId = senderId }, new() { DeviceId = peerId } };
+
+        var result = RecipientResolver.ResolveRecipientsForSender(profile, senderId, "1", devices, new List<DeviceGroup>(), excludeSender: true);
+
+        Assert.Single(result);
+        Assert.Equal(peerId, result[0].DeviceId);
     }
 
     // --- Nutzerwunsch 09.08.2026: eingebaute "Alle"-Gruppe (AppConstants.AllDevicesGroupId) -

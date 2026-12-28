@@ -89,9 +89,17 @@ public sealed class EditLockService : IAsyncDisposable
             _cts = new CancellationTokenSource();
             _acceptLoop = AcceptLoopAsync(_listener, _cts.Token);
         }
-        catch (SocketException)
+        catch (SocketException ex)
         {
             _listener = null;
+            if (PortBindung.AntwortetLokal(port, TimeSpan.FromMilliseconds(500)))
+            {
+                PortBindung.MeldeBelegtMitPrimary("Bearbeitungssperre", port, ex.SocketErrorCode);
+            }
+            else
+            {
+                PortBindung.MeldeBelegtOhneAntwort("Bearbeitungssperre", port, ex.SocketErrorCode, 1);
+            }
         }
     }
 
@@ -268,7 +276,7 @@ public sealed class EditLockService : IAsyncDisposable
             }
 
             var identity = _identityProvider();
-            if (!CustomerGroupFilter.Matches(request.CustomerGroupId, identity.CustomerGroupId))
+            if (!CustomerGroupFilter.Matches(request.CustomerGroupId, identity.CustomerGroupId, "Edit-Lock", request.RequesterDeviceId))
             {
                 return; // Teil 2, Abschnitt 6
             }

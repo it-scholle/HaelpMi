@@ -26,5 +26,10 @@ public static class LiveIdentityFactory
         deployment.Role,
         RemoteSessionDetector.IsCurrentSessionRemote(),
         CurrentProgramVersion,
-        settings.AppliedConfigVersion);
+        settings.AppliedConfigVersion,
+        settings.FirstSeenUtc,
+        settings.LicenseOverride,
+        settings.LicenseOverrideSetAtUtc,
+        settings.LastInstalledAtUtc,
+        ConfigEpoche: settings.AppliedConfigEpoche);
 }

@@ -1,0 +1,60 @@
+<UserControl x:Class="HaelpMi.InstallCreator.ImportAnsicht"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Styles/ModernStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <DockPanel>
+        <TextBlock x:Name="SchrittText" DockPanel.Dock="Top" FontSize="19" FontWeight="Bold" Margin="0,0,0,12"
+                   AutomationProperties.LiveSetting="Polite" />
+
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <ProgressBar x:Name="Fortschritt" IsIndeterminate="True" Height="4" Margin="0,0,0,8" Visibility="Collapsed"
+                         AutomationProperties.Name="Import läuft" />
+            <TextBlock x:Name="StatusText" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,12" AutomationProperties.LiveSetting="Assertive" />
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="ZurueckButton" Content="Zurück" Padding="18,9" Margin="0,0,8,0" Click="ZurueckButton_Click" />
+                <Button x:Name="WeiterButton" Style="{StaticResource AccentButtonStyle}" Padding="18,9" Margin="0,0,8,0" Click="WeiterButton_Click" />
+                <Button x:Name="SchliessenButton" Content="Schließen" IsCancel="True" Padding="18,9" Click="SchliessenButton_Click" />
+            </StackPanel>
+        </StackPanel>
+
+        <Grid>
+            <StackPanel x:Name="OrdnerPanel">
+                <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,12"
+                           Text="Der alte InstallCreator hat Kunden, Lizenzen und Schlüssel in einem Ordner auf seinem Rechner gespeichert. Die Dateien werden dort nur gelesen und direkt in Vaultwarden gespeichert, ohne Kopie auf diesem Rechner." />
+                <TextBlock Text="Ordner mit den alten Dateien" FontWeight="SemiBold" FontSize="12" />
+                <TextBox x:Name="OrdnerBox" Margin="0,6,0,8" AutomationProperties.Name="Ordner mit den alten Dateien" />
+                <Button x:Name="OrdnerWaehlenButton" Content="Anderen Ordner wählen …" HorizontalAlignment="Left" Click="OrdnerWaehlenButton_Click" />
+            </StackPanel>
+
+            <DockPanel x:Name="VorschauPanel" Visibility="Collapsed">
+                <TextBlock x:Name="ZahlenText" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,12" />
+                <StackPanel x:Name="WarnungenKopf" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                    <ContentControl Style="{StaticResource LucideIconStyle}" Tag="{StaticResource Icon.TriangleAlert}"
+                                    Foreground="{StaticResource WarningBrush}" Margin="0,0,8,0" />
+                    <TextBlock x:Name="WarnungenTitel" FontWeight="SemiBold" />
+                </StackPanel>
+                <ListBox x:Name="WarnungenListe" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Hinweise zum Import">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Margin="0,3" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <StackPanel x:Name="LoeschenPanel" Visibility="Collapsed">
+                <Border x:Name="PruefungRahmen" CornerRadius="12" Padding="16" Margin="0,0,0,16">
+                    <TextBlock x:Name="PruefungText" TextWrapping="Wrap" />
+                </Border>
+                <TextBlock x:Name="LoeschHinweisText" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,12" />
+                <Button x:Name="LoeschenButton" Content="Alte Dateien sicher löschen …" HorizontalAlignment="Left" Click="LoeschenButton_Click" />
+            </StackPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

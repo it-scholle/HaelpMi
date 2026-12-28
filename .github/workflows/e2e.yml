@@ -1,0 +1,717 @@
+name: E2E
+# Negativtest im Namen sichtbar, damit ein erwartetes Ergebnis nie mit einem Gate-Lauf verwechselt wird.
+# Beim Label-Lauf steht ERWARTUNG in ci/e2e/lauf.env und ist hier noch nicht lesbar; dort kennzeichnen Job-Namen und Summary.
+run-name: "${{ github.event_name == 'workflow_dispatch' && inputs.erwartung == 'negativ' && format('Negativtest (erwartet: Fehler {0}) – PRODUKT_REF={1}', inputs.erwartet_rot, inputs.produkt_ref) || (github.event_name == 'workflow_dispatch' && format('E2E {0}', inputs.produkt_ref || github.ref_name) || github.event.pull_request.title) }}"
+
+# Läuft auf Self-Hosted-Runnern im Heimnetz (#163). Fork-Schutz deshalb in JEDEM Job:
+# nur workflow_dispatch oder ein Label "e2e" an einem PR aus diesem Repo, nie aus einem Fork.
+# Kein schedule (Entscheidung E6 in #163).
+on:
+  workflow_dispatch:
+    inputs:
+      vms:
+        description: 'Test-VMs, kommagetrennt, Geräte aus ci/e2e/geraete.json (z. B. a,b oder a,b,c). T4–T10 brauchen a und b, T11/T12 a, b und c.'
+        type: string
+        default: 'a,b,c'
+      produkt_ref:
+        description: 'Tag oder voller Commit-SHA, aus dem Agent, Konfiguration und Installer gebaut werden (leer = dieser Stand). Die Tests kommen immer von diesem Stand.'
+        type: string
+        default: ''
+      filter:
+        description: 'Zusätzlicher dotnet-test-Filter, angehängt als &(…), z. B. Bereich=Basis|Bereich=R136'
+        type: string
+        default: ''
+      zyklen:
+        description: 'Zyklen für T10 (Regression #136), 1 bis 100'
+        type: string
+        default: '25'
+      erwartung:
+        description: 'positiv = normaler Lauf (grün, wenn alle Tests bestehen); negativ = Negativtest gegen den Stand vor dem Fix (nur mit produkt_ref und erwartet_rot): grün, wenn genau die erwarteten Tests fehlschlagen'
+        type: choice
+        options: [positiv, negativ]
+        default: positiv
+      erwartet_rot:
+        description: 'Nur mit erwartung=negativ (dort Pflicht): T-Kürzel der erwarteten Fehlschläge, kommagetrennt, z. B. T6,T10W'
+        type: string
+        default: ''
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+# Eine Umgebung auf dem Test-Host pve-nzxt, ein Lauf zur Zeit; ein laufender Lauf wird nie abgebrochen,
+# sonst bleiben die VMs an. Nur echte E2E-Läufe teilen sich die Gruppe: jedes andere Label
+# erzeugt einen Lauf ohne Jobs, der sonst einen wartenden echten Lauf aus der Warteschlange verdrängt.
+concurrency:
+  group: ${{ (github.event_name == 'workflow_dispatch' || github.event.label.name == 'e2e') && 'e2e-pve-nzxt' || format('e2e-noop-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  # Geräteauswahl aus dem Input vms bzw. beim Label-Lauf aus VMS= in ci/e2e/lauf.env, leer = alle Geräte
+  # aus ci/e2e/geraete.json. Einzige Stelle, an der die Auswahl geprüft und in die Matrix übersetzt wird.
+  plan:
+    name: Lauf planen
+    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'e2e' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      vms: ${{ steps.geraete.outputs.vms }}
+      matrix: ${{ steps.geraete.outputs.matrix }}
+      relay: ${{ steps.geraete.outputs.relay }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Geräte
+        id: geraete
+        env:
+          EREIGNIS: ${{ github.event_name }}
+          IN_VMS: ${{ inputs.vms }}
+        run: |
+          auswahl="$IN_VMS"
+          if [[ "$EREIGNIS" != workflow_dispatch ]]; then
+              auswahl="$(sed -n 's/^VMS=//p' ci/e2e/lauf.env | tail -n 1 | tr -d '\r')"
+          fi
+          vms="$(ci/e2e/geraete.sh pruefen "$auswahl")"
+          matrix="$(ci/e2e/geraete.sh matrix "$vms")"
+          anzahl="$(jq length <<< "$matrix")"
+          {
+              echo "vms=$vms"
+              echo "matrix=$matrix"
+              if (( anzahl >= 2 )); then echo relay=true; else echo relay=false; fi
+          } >> "$GITHUB_OUTPUT"
+          printf '### E2E-Geräte\n\n- vms: %s\n- VMIDs: %s\n' "$vms" "$(ci/e2e/geraete.sh vmids "$vms")" >> "$GITHUB_STEP_SUMMARY"
+
+  reset:
+    name: VMs zurücksetzen
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'e2e' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, pve-orchestrator]
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Snapshot clean-base, Start, Runner online
+        env:
+          VMS: ${{ needs.plan.outputs.vms }}
+        run: |
+          vmids="$(ci/e2e/geraete.sh vmids "$VMS")"
+          read -ra ids <<< "$vmids"
+          ci/e2e/pve-reset.sh "${ids[@]}"
+
+  build:
+    name: Installer und Tests bauen
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'e2e' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      DOTNET_NOLOGO: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      INNO_VERSION: 7.1.1
+      # innosetup-7.1.1-x64.exe, Digest laut GitHub-Release is-7_1_1 (jrsoftware/issrc).
+      INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+      # Kundenstand für den Update-Test T30 auf C. Mit Inno Setup vor 7.1 gebaut wie beim Kunden: mit 7.1 stürzt
+      # dieser Stand bei der Erstinstallation ab. Digest von innosetup-7.0.2-x64.exe laut GitHub-Release is-7_0_2.
+      KUNDENSTAND_REF: v0.46.1
+      KUNDENSTAND_VERSION: 0.46.1
+      KUNDENSTAND_INNO_VERSION: 7.0.2
+      KUNDENSTAND_INNO_SHA256: 5ad54ca3def786f8f4212552e54cc6d8d61329e2d24a1cfee0571d42c2684ff1
+    defaults:
+      run:
+        shell: pwsh
+    outputs:
+      produkt_ref: ${{ steps.lauf.outputs.produkt_ref }}
+      filter: ${{ steps.lauf.outputs.filter }}
+      zyklen: ${{ steps.lauf.outputs.zyklen }}
+      erwartung: ${{ steps.lauf.outputs.erwartung }}
+      erwartet_rot: ${{ steps.lauf.outputs.erwartet_rot }}
+      firewall_umgehung: ${{ steps.firewall.outputs.umgehung }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Werte nur über env und erst nach der Prüfung verwenden (Script-Injection). Beim Label-Lauf aus
+      # ci/e2e/lauf.env: workflow_dispatch startet nur Workflows, die auf dem Default-Branch liegen.
+      - name: Laufparameter
+        id: lauf
+        env:
+          EREIGNIS: ${{ github.event_name }}
+          IN_PRODUKT_REF: ${{ inputs.produkt_ref }}
+          IN_FILTER: ${{ inputs.filter }}
+          IN_ZYKLEN: ${{ inputs.zyklen }}
+          IN_ERWARTUNG: ${{ inputs.erwartung }}
+          IN_ERWARTET_ROT: ${{ inputs.erwartet_rot }}
+        run: |
+          $werte = @{ PRODUKT_REF = "$env:IN_PRODUKT_REF"; FILTER = "$env:IN_FILTER"; ZYKLEN = "$env:IN_ZYKLEN"; ERWARTUNG = "$env:IN_ERWARTUNG"; ERWARTET_ROT = "$env:IN_ERWARTET_ROT" }
+          if ($env:EREIGNIS -ne 'workflow_dispatch') {
+              $werte = @{ PRODUKT_REF = ''; FILTER = ''; ZYKLEN = ''; ERWARTUNG = ''; ERWARTET_ROT = '' }
+              foreach ($zeile in Get-Content -LiteralPath ci/e2e/lauf.env) {
+                  if ($zeile -match '^\s*(#|$)') { continue }
+                  if ($zeile -cnotmatch '^(PRODUKT_REF|FILTER|ZYKLEN|VMS|ERWARTUNG|ERWARTET_ROT)=(.*)$') { throw 'ci/e2e/lauf.env: nur PRODUKT_REF=, FILTER=, ZYKLEN=, VMS=, ERWARTUNG= und ERWARTET_ROT= sind erlaubt.' }
+                  # VMS wertet der Job plan aus.
+                  if ($Matches[1] -ne 'VMS') { $werte[$Matches[1]] = $Matches[2].Trim() }
+              }
+          }
+          if ($werte.PRODUKT_REF -cnotmatch '^[A-Za-z0-9._/-]*$' -or $werte.PRODUKT_REF.StartsWith('-')) { throw 'produkt_ref: nur A-Z, a-z, 0-9, ".", "_", "/" und "-" erlaubt.' }
+          if ($werte.FILTER -cnotmatch '^[A-Za-z0-9=!&|()_.~-]*$') { throw 'filter: nur A-Z, a-z, 0-9 und =!&|()_.~- erlaubt.' }
+          if (-not $werte.ZYKLEN) { $werte.ZYKLEN = '25' }
+          if ($werte.ZYKLEN -cnotmatch '^[0-9]{1,3}$' -or [int]$werte.ZYKLEN -lt 1 -or [int]$werte.ZYKLEN -gt 100) { throw 'zyklen: ganze Zahl von 1 bis 100.' }
+          if (-not $werte.ERWARTUNG) { $werte.ERWARTUNG = 'positiv' }
+          if ($werte.ERWARTUNG -cnotin 'positiv', 'negativ') { throw 'erwartung: nur positiv oder negativ (leer = positiv).' }
+          $werte.ERWARTET_ROT = $werte.ERWARTET_ROT -replace ' ', ''
+          if ($werte.ERWARTET_ROT -cnotmatch '\A(T[1-9][0-9]{0,2}[A-Z]?(,T[1-9][0-9]{0,2}[A-Z]?)*)?\z') { throw 'erwartet_rot: T-Kürzel, kommagetrennt, z. B. T6,T10W (T, Testnummer ohne führende Null, optional ein Großbuchstabe für das Fehlerbild).' }
+          # Ein Negativtest dreht das Urteil um; auf dem aktuellen Stand würde er echte Fehler als Erfolg melden.
+          if ($werte.ERWARTUNG -eq 'negativ' -and -not $werte.PRODUKT_REF) { throw 'erwartung=negativ (Negativtest) nur zusammen mit produkt_ref: er läuft gegen den Stand vor dem Fix. produkt_ref (bzw. PRODUKT_REF= in ci/e2e/lauf.env) setzen oder erwartung=positiv wählen.' }
+          if ($werte.ERWARTUNG -eq 'negativ' -and -not $werte.ERWARTET_ROT) { throw 'erwartung=negativ braucht erwartet_rot: die T-Kürzel der Tests, die auf dem Altstand fehlschlagen müssen, z. B. T22 oder T6,T10W.' }
+          if ($werte.ERWARTET_ROT -and $werte.ERWARTUNG -ne 'negativ') { throw 'erwartet_rot wirkt nur mit erwartung=negativ: erwartung=negativ setzen oder erwartet_rot leeren.' }
+          "produkt_ref=$($werte.PRODUKT_REF)" >> $env:GITHUB_OUTPUT
+          "filter=$($werte.FILTER)" >> $env:GITHUB_OUTPUT
+          "zyklen=$($werte.ZYKLEN)" >> $env:GITHUB_OUTPUT
+          "erwartung=$($werte.ERWARTUNG)" >> $env:GITHUB_OUTPUT
+          "erwartet_rot=$($werte.ERWARTET_ROT)" >> $env:GITHUB_OUTPUT
+          $quelle = if ($werte.PRODUKT_REF) { Join-Path $PWD 'produkt' } else { "$PWD" }
+          "QUELLE=$quelle" >> $env:GITHUB_ENV
+          $produkt = if ($werte.PRODUKT_REF) { $werte.PRODUKT_REF } else { '(dieser Stand)' }
+          if ($werte.ERWARTUNG -eq 'negativ') { "## Negativtest (erwartet: Fehler $($werte.ERWARTET_ROT)) – PRODUKT_REF=$($werte.PRODUKT_REF)`n`nGrün heißt: genau die erwarteten Tests schlagen fehl, alle anderen bestehen (Job 'Negativtest auswerten'). Zählt nie als E2E-Gate.`n" >> $env:GITHUB_STEP_SUMMARY }
+          "### E2E-Laufparameter`n`n- produkt_ref: $produkt`n- filter: $($werte.FILTER)`n- zyklen: $($werte.ZYKLEN)`n- erwartung: $($werte.ERWARTUNG)`n- erwartet_rot: $($werte.ERWARTET_ROT)" >> $env:GITHUB_STEP_SUMMARY
+
+      # Agent, Konfiguration und Installer aus einem anderen Stand (Negativtest auf dem Stand vor dem Fix, z. B. v0.46.1 für #136).
+      - name: Produktstand auschecken
+        if: steps.lauf.outputs.produkt_ref != ''
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.lauf.outputs.produkt_ref }}
+          path: produkt
+
+      # Installer vor #150 (v0.47.26) legen keine Firewall-Programmregeln an. Ohne Freigabe blockiert die
+      # Windows-Abfrage Discovery und Alarm, jeder Lauf gegen so einen Altstand wäre rot (T4, T5, T10 …).
+      # Erkannt am Installer-Quelltext und zusätzlich an der Version: Die Umgehung greift nur, wenn beides auf einen
+      # Stand vor #150 zeigt. So verdeckt sie keinen Produktfehler, falls der Installer die Regeln später anders anlegt.
+      - name: Firewall-Programmregeln im Produktstand erkennen
+        id: firewall
+        if: steps.lauf.outputs.produkt_ref != ''
+        run: |
+          $eigene = Select-String -Path 'produkt/installer/*.iss', 'produkt/installer/*.inc' -Pattern 'advfirewall firewall add rule.*program=' -Quiet
+          $props = Get-Content -Raw -LiteralPath 'produkt/Directory.Build.props'
+          if ($props -notmatch '<Version>(\d+)\.(\d+)\.(\d+)') { throw 'produkt/Directory.Build.props: <Version> nicht lesbar, Firewall-Umgehung nicht entscheidbar.' }
+          $alt = [version]"$($Matches[1]).$($Matches[2]).$($Matches[3])" -lt [version]'0.47.26'
+          if ($eigene -or -not $alt) {
+              'umgehung=nein' >> $env:GITHUB_OUTPUT
+          } else {
+              'umgehung=ja' >> $env:GITHUB_OUTPUT
+              "::notice::Produktstand ohne eigene Firewall-Programmregeln: die Test-VMs bekommen die Testvorbereitung 'Firewall-Freigabe (Umgehung für Altstände)'."
+              "`n- Firewall-Freigabe (Umgehung für Altstände): ja, der Installer dieses Produktstands legt keine Programmregeln an" >> $env:GITHUB_STEP_SUMMARY
+          }
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # Befehle wie in docs/handbuch/entwickler-bauen-und-installieren.md.
+      - name: Nutzlast veröffentlichen
+        run: |
+          foreach ($p in 'HaelpMi.Agent', 'HaelpMi.Config', 'HaelpMi.Notify', 'HaelpMi.UpdateService') {
+              dotnet publish "$env:QUELLE/src/$p/$p.csproj" -c Release -r win-x64 -p:Platform=x64 --self-contained true -p:PublishReadyToRun=true -o "$env:QUELLE/installer/payload"
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+      - name: Inno Setup installieren (Prüfsumme wird verifiziert)
+        run: |
+          $datei = "innosetup-$env:INNO_VERSION-x64.exe"
+          $tag = 'is-' + ($env:INNO_VERSION -replace '\.', '_')
+          $pfad = Join-Path $env:RUNNER_TEMP $datei
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/$tag/$datei" -OutFile $pfad
+          $ist = (Get-FileHash $pfad -Algorithm SHA256).Hash
+          if ($ist -ne $env:INNO_SHA256) { throw "SHA256 von $datei ist $ist, erwartet $env:INNO_SHA256" }
+          $ziel = Join-Path $env:RUNNER_TEMP 'inno'
+          # Kein -Wait: in PowerShell 7 wartet es auf den ganzen Prozessbaum und kann hängen bleiben.
+          $p = Start-Process $pfad -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=`"$ziel`"" -PassThru
+          $p.WaitForExit()
+          if ($p.ExitCode) { throw "Inno-Setup-Installation endete mit $($p.ExitCode)" }
+          $iscc = Join-Path $ziel 'ISCC.exe'
+          if (-not (Test-Path $iscc)) { throw "$iscc fehlt" }
+          "ISCC=$iscc" >> $env:GITHUB_ENV
+
+      # Eigene Test-Kundengruppe pro Lauf mit Lizenz, siehe Kopf von testlizenz-erzeugen.ps1.
+      - name: Testlizenz erzeugen
+        id: lizenz
+        run: ci/e2e/testlizenz-erzeugen.ps1 -Payload "$env:QUELLE/installer/payload" -Ausgabe e2e-installer/lizenz.json
+
+      # Zwei Wegwerf-Anbieterschlüssel pro Lauf (nur öffentliche Teile gehen in Test-Installer, die geheimen bleiben auf diesem
+      # Runner). Ein Kunden-Installer vertraut ihnen nie; kein Secret nötig. Ohne produkt_ref (Altstände kennen sie nicht).
+      - name: Test-Anbieterschlüssel erzeugen
+        id: anbieter
+        if: steps.lauf.outputs.produkt_ref == ''
+        run: ci/e2e/test-anbieterschluessel-erzeugen.ps1 -Quelle "$env:QUELLE" -Ausgabe "$env:RUNNER_TEMP/testanbieter"
+
+      # User vor Admin: der Admin-Installer bettet installer/UserInstallerPayload/HaelpMi-User-Setup.exe ein.
+      # Gruppe aus der Testlizenz: ohne /DCustomerGroupId bekäme der Installer eine eigene Zufallsgruppe, zu der die Lizenz nicht passt.
+      - name: Installer kompilieren
+        env:
+          GRUPPE: ${{ steps.lizenz.outputs.customer_group_id }}
+          SCHLUESSEL: ${{ steps.lizenz.outputs.license_public_key_hex }}
+          ANBIETER_OEFFENTLICH: ${{ steps.anbieter.outputs.oeffentlich }}
+        run: |
+          $g = [guid]::Empty
+          if (-not [guid]::TryParse($env:GRUPPE, [ref]$g) -or $g -eq [guid]::Empty) { throw "Keine gültige CustomerGroupId aus der Testlizenz: '$env:GRUPPE'" }
+          if ($env:SCHLUESSEL -notmatch '^[0-9A-Fa-f]{64}$') { throw 'Kein gültiger Lizenzschlüssel aus der Testlizenz.' }
+          $gemeinsam = "/DCustomerGroupId=$env:GRUPPE", '/DIsTestInstaller=true', "/DLicensePublicKeyHex=$env:SCHLUESSEL"
+          if ($env:ANBIETER_OEFFENTLICH) { $gemeinsam += "/DTestProviderKeys=$env:ANBIETER_OEFFENTLICH" }
+          $q = $env:QUELLE
+          # Stände vor der Einrichtung der Ausweise (produkt_ref): Installer ohne Schlüssel und Passwort wie bisher.
+          $mitAusweisen = Test-Path "$q\installer\HaelpMiAusweise.iss.inc"
+          $user = @(); $admin = @()
+          if ($mitAusweisen) {
+              $bau = Join-Path $env:RUNNER_TEMP 'bau'
+              dotnet build "$q/src/HaelpMi.InstallCreator" -c Release -o "$env:RUNNER_TEMP/installcreator"
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+              ci/testschluessel-erzeugen.ps1 -InstallCreator "$env:RUNNER_TEMP/installcreator/HaelpMi.InstallCreator.dll" -Gruppe $g -Ausgabe $bau
+              $user = "/DBaudaten=$bau\user"; $admin = "/DBaudaten=$bau\admin"
+          } elseif (Test-Path "$q\installer\HaelpMiBaudaten.iss.inc") {
+              $admin = '/DTestOhnePasswort'
+          }
+          & $env:ISCC @gemeinsam $user "/O$q\installer\UserInstallerPayload" /FHaelpMi-User-Setup "$q\installer\HaelpMi.iss"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (-not (Test-Path "$q\installer\UserInstallerPayload\HaelpMi-User-Setup.exe")) { throw 'User-Installer fehlt in installer\UserInstallerPayload, der Admin-Installer würde ohne ihn scheitern.' }
+          if ($mitAusweisen) { Copy-Item "$q\installer\UserInstallerPayload\HaelpMi-User-Setup.exe" "$bau\admin" }
+          & $env:ISCC @gemeinsam $admin "/O$PWD\e2e-installer\admin" /FHaelpMi-Admin-Setup "$q\installer\HaelpMi-Admin.iss"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Wegwerfpasswort dieses Laufs, nur für den Admin-Installer der Testgruppe.
+          if ($mitAusweisen) { Copy-Item "$bau\admin\passwort.txt" e2e-installer/admin/ }
+          New-Item -ItemType Directory -Force -Path e2e-installer/user | Out-Null
+          Copy-Item "$q\installer\UserInstallerPayload\HaelpMi-User-Setup.exe" e2e-installer/user/
+          foreach ($datei in 'lizenz.json', 'lizenz-bald.json', 'lizenz-abgelaufen.json', 'lizenz-abgelaufen-neuer.json') {
+              Copy-Item "e2e-installer/$datei" e2e-installer/admin/
+              Copy-Item "e2e-installer/$datei" e2e-installer/user/
+          }
+          Copy-Item e2e-installer/lizenz-kurz -Destination e2e-installer/admin/ -Recurse
+          Copy-Item e2e-installer/lizenz-kurz -Destination e2e-installer/user/ -Recurse
+
+      # T30 (Update vom Kundenstand, C) und T42 (Migration, A und B) laufen nur ohne produkt_ref; sonst entfällt dieser Teil.
+      - name: Kundenstand auschecken
+        if: steps.lauf.outputs.produkt_ref == ''
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.KUNDENSTAND_REF }}
+          path: kundenstand
+
+      # Gleiche Kundengruppe und gleicher Lizenzschlüssel wie die aktuellen Installer, sonst wäre es kein Update
+      # derselben Installation. Nutzlast wie PayloadProjects im Install-Creator dieses Stands (Agent, Konfiguration).
+      - name: Kundenstand-Installer bauen
+        if: steps.lauf.outputs.produkt_ref == ''
+        env:
+          GRUPPE: ${{ steps.lizenz.outputs.customer_group_id }}
+          SCHLUESSEL: ${{ steps.lizenz.outputs.license_public_key_hex }}
+        run: |
+          $props = Get-Content -Raw -LiteralPath 'kundenstand/Directory.Build.props'
+          if ($props -notmatch '<Version>(\d+\.\d+\.\d+)</Version>' -or $Matches[1] -ne $env:KUNDENSTAND_VERSION) { throw "kundenstand ($env:KUNDENSTAND_REF) ist nicht Version $env:KUNDENSTAND_VERSION." }
+          foreach ($p in 'HaelpMi.Agent', 'HaelpMi.Config') {
+              dotnet publish "kundenstand/src/$p/$p.csproj" -c Release -r win-x64 -p:Platform=x64 --self-contained true -p:PublishReadyToRun=true -o kundenstand/installer/payload
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          $datei = "innosetup-$env:KUNDENSTAND_INNO_VERSION-x64.exe"
+          $tag = 'is-' + ($env:KUNDENSTAND_INNO_VERSION -replace '\.', '_')
+          $pfad = Join-Path $env:RUNNER_TEMP $datei
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/$tag/$datei" -OutFile $pfad
+          $ist = (Get-FileHash $pfad -Algorithm SHA256).Hash
+          if ($ist -ne $env:KUNDENSTAND_INNO_SHA256) { throw "SHA256 von $datei ist $ist, erwartet $env:KUNDENSTAND_INNO_SHA256" }
+          $ziel = Join-Path $env:RUNNER_TEMP 'inno-kundenstand'
+          $p = Start-Process $pfad -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=`"$ziel`"" -PassThru
+          $p.WaitForExit()
+          if ($p.ExitCode) { throw "Inno-Setup-Installation ($env:KUNDENSTAND_INNO_VERSION) endete mit $($p.ExitCode)" }
+          $gemeinsam = "/DCustomerGroupId=$env:GRUPPE", '/DIsTestInstaller=true', "/DLicensePublicKeyHex=$env:SCHLUESSEL"
+          $ausgabe = & (Join-Path $ziel 'ISCC.exe') @gemeinsam "/O$PWD\e2e-installer\kundenstand-user" "/FHaelpMi-User-Setup-$env:KUNDENSTAND_VERSION" "$PWD\kundenstand\installer\HaelpMi.iss" 2>&1 | ForEach-Object { "$_" }
+          $code = $LASTEXITCODE
+          $ausgabe | Write-Host
+          if ($code) { exit $code }
+          if (-not ($ausgabe -match "^Compiler engine version: Inno Setup $([regex]::Escape($env:KUNDENSTAND_INNO_VERSION))\b")) { throw "ISCC meldet nicht Inno Setup $env:KUNDENSTAND_INNO_VERSION." }
+          "`n- Kundenstand-Installer: $env:KUNDENSTAND_REF mit Inno Setup $env:KUNDENSTAND_INNO_VERSION (T30, T42)" >> $env:GITHUB_STEP_SUMMARY
+          New-Item -ItemType Directory -Force -Path kundenstand/installer/UserInstallerPayload | Out-Null
+          Copy-Item "e2e-installer/kundenstand-user/HaelpMi-User-Setup-$env:KUNDENSTAND_VERSION.exe" kundenstand/installer/UserInstallerPayload/HaelpMi-User-Setup.exe
+          & (Join-Path $ziel 'ISCC.exe') /Q @gemeinsam "/O$PWD\e2e-installer\kundenstand-admin" "/FHaelpMi-Admin-Setup-$env:KUNDENSTAND_VERSION" "$PWD\kundenstand\installer\HaelpMi-Admin.iss"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      # Signierte Test-Update-Pakete (T49 ff.): gut, defekt, Sprung, fremd signiert. Nur auf dem aktuellen Stand.
+      - name: Update-Pakete bauen und signieren
+        if: steps.lauf.outputs.produkt_ref == ''
+        run: ci/e2e/pakete-bauen.ps1 -Quelle "$env:QUELLE" -Schluesselordner "$env:RUNNER_TEMP/testanbieter" -Iscc $env:ISCC -Ausgabe e2e-installer/pakete
+
+      - name: E2E-Tests bauen
+        run: dotnet build tests/HaelpMi.E2E.Tests -c Release
+
+      # Je Rolle ein eigenes Artefakt: die VMs laden mit wenigen hundert KB/s, der Admin-Installer
+      # enthält den User-Installer schon, das Admin-Gerät braucht ihn nicht ein zweites Mal.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-admin
+          path: e2e-installer/admin/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-user
+          path: e2e-installer/user/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        if: steps.lauf.outputs.produkt_ref == ''
+        with:
+          name: installer-kundenstand-user
+          path: e2e-installer/kundenstand-user/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        if: steps.lauf.outputs.produkt_ref == ''
+        with:
+          name: installer-kundenstand-admin
+          path: e2e-installer/kundenstand-admin/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      # Die Test-VMs haben kein Checkout; die Diagnose-Skripte reisen mit den Tests.
+      - name: VM-Diagnose-Skripte beilegen
+        run: |
+          $ziel = 'tests/HaelpMi.E2E.Tests/bin/Release/net10.0-windows/vm-skripte'
+          New-Item -ItemType Directory -Force -Path $ziel | Out-Null
+          Copy-Item ci/e2e/vm-health-check.ps1, ci/e2e/install-watchdog.ps1, ci/e2e/vm-quiet-gate.ps1, ci/e2e/vm-updates-pause.ps1, ci/e2e/vm-boot-line.ps1, ci/e2e/vm-restart-events.ps1 $ziel
+      - uses: actions/upload-artifact@v4
+        if: steps.lauf.outputs.produkt_ref == ''
+        with:
+          name: update-pakete
+          path: e2e-installer/pakete/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-tests
+          path: tests/HaelpMi.E2E.Tests/bin/Release/net10.0-windows/
+          if-no-files-found: error
+          retention-days: 3
+
+  # Ein Job je gewähltem Gerät (Matrix aus plan). Runner-Label vm-<gerät>, Rolle und Raumnummer aus ci/e2e/geraete.json.
+  test:
+    name: Tests auf VM ${{ matrix.name }}${{ needs.build.outputs.erwartung == 'negativ' && ' (Negativtest)' || '' }}
+    needs: [plan, reset, build]
+    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'e2e' && github.event.pull_request.head.repo.full_name == github.repository)
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: [self-hosted, haelpmi-e2e, 'vm-${{ matrix.geraet }}']
+    timeout-minutes: 250
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      HAELPMI_E2E_DIR: C:\haelpmi-e2e
+      HAELPMI_E2E_INSTALLER: C:\haelpmi-e2e\installer\${{ matrix.rolle == 'admin' && 'HaelpMi-Admin-Setup.exe' || 'HaelpMi-User-Setup.exe' }}
+      HAELPMI_E2E_LIZENZ: C:\haelpmi-e2e\installer\lizenz.json
+      # Ordner mit genau einem Installer des Kundenstands; leer = T30 und T42 entfallen (mit produkt_ref).
+      HAELPMI_E2E_KUNDENSTAND: ${{ needs.build.outputs.produkt_ref == '' && 'C:\haelpmi-e2e\installer-kundenstand' || '' }}
+      # Ordner mit den signierten Test-Update-Paketen und pakete.json; leer = T49 ff. entfallen (mit produkt_ref, und auf B und C).
+      HAELPMI_E2E_PAKETE: ${{ needs.build.outputs.produkt_ref == '' && matrix.rolle == 'admin' && 'C:\haelpmi-e2e\pakete' || '' }}
+      HAELPMI_E2E_RAUM: E2E-${{ matrix.name }}
+      HAELPMI_E2E_RAUMNUMMER: ${{ matrix.raumnummer }}
+      HAELPMI_E2E_GERAETE: ${{ needs.plan.outputs.vms }}
+      HAELPMI_E2E_PRODUKT_REF: ${{ needs.build.outputs.produkt_ref }}
+      HAELPMI_E2E_ZYKLEN: ${{ needs.build.outputs.zyklen }}
+      E2E_FILTER: ${{ needs.build.outputs.filter }}
+      E2E_ERWARTUNG: ${{ needs.build.outputs.erwartung }}
+      HAELPMI_E2E_ERWARTET_ROT: ${{ needs.build.outputs.erwartet_rot }}
+      GERAET: ${{ matrix.name }}
+    steps:
+      # Nur lesen: Boot-Zeit und Uptime zu Beginn des Jobs. Die Skripte liegen erst nach dem Download von e2e-tests auf der VM,
+      # deshalb hier eine kleine Inline-Fassung; alle späteren Zeilen schreibt ci/e2e/vm-boot-line.ps1 im selben Format.
+      - name: Boot-Zeit erfassen (nur lesen)
+        continue-on-error: true
+        run: |
+          $out = Join-Path $env:HAELPMI_E2E_DIR 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $uptime = [TimeSpan]::FromMilliseconds([Environment]::TickCount64)
+          $bootTick = [DateTime]::Now.Subtract($uptime)
+          $bootCim = $null
+          $job = Start-Job -ScriptBlock { (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToString('o') }
+          if (Wait-Job $job -Timeout 20) { $wert = Receive-Job $job -ErrorAction SilentlyContinue; if ($wert) { $bootCim = [DateTime]::Parse($wert) } }
+          Remove-Job $job -Force -ErrorAction SilentlyContinue
+          $boot = if ($bootCim) { $bootCim } else { $bootTick }
+          $cimText = if ($bootCim) { $bootCim.ToString('o') } else { 'no answer within 20 s' }
+          $zeile = "BOOT [job start] {0:o}: boot (CIM LastBootUpTime) {1}; boot (tick count) {2:o}; uptime {3:d\.hh\:mm\:ss}; reference-boot={4:o}" -f (Get-Date), $cimText, $bootTick, $uptime, $boot
+          Write-Host $zeile
+          Add-Content -LiteralPath (Join-Path $out "boot-monitor-$($env:GERAET.ToLower()).txt") -Value $zeile -Encoding utf8
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer-${{ matrix.rolle }}
+          path: C:\haelpmi-e2e\installer
+      - uses: actions/download-artifact@v4
+        if: needs.build.outputs.produkt_ref == ''
+        with:
+          name: installer-kundenstand-${{ matrix.rolle }}
+          path: C:\haelpmi-e2e\installer-kundenstand
+      # Nur das Admin-Gerät liest die Pakete ein; B und C bekommen sie über die Verteilung.
+      - uses: actions/download-artifact@v4
+        if: needs.build.outputs.produkt_ref == '' && matrix.rolle == 'admin'
+        with:
+          name: update-pakete
+          path: C:\haelpmi-e2e\pakete
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2e-tests
+          path: C:\haelpmi-e2e\tests
+      # Nur bei produkt_ref auf einem Stand vor #150: Umgehung wie vor #150, damit die Windows-Firewall-Abfrage
+      # das Alarmfenster nicht verdeckt und Discovery/Alarm ankommen. Eigene Regelnamen, die T1 nicht als
+      # Produktregel zählt; die Regeln leben nur bis zum nächsten Reset auf clean-base.
+      - name: Testvorbereitung – Firewall-Freigabe (Umgehung für Altstände)
+        if: needs.build.outputs.firewall_umgehung == 'ja'
+        run: |
+          foreach ($p in 'Agent', 'Config') {
+              $name = "HaelpMi E2E $p (Testvorbereitung)"
+              Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+              New-NetFirewallRule -DisplayName $name -Direction Inbound -Action Allow -Profile Any `
+                  -Program (Join-Path $env:ProgramFiles "HaelpMi\HaelpMi.$p.exe") | Out-Null
+          }
+          "### Testvorbereitung`n`n- Firewall-Freigabe (Umgehung für Altstände) für Agent und Konfiguration angelegt" >> $env:GITHUB_STEP_SUMMARY
+      # Updates-Ruhe (#325, Entscheidung des Auftraggebers): hält auf der Wegwerf-VM Windows Update und die automatischen Store-App-Updates an
+      # (Dienste wuauserv/UsoSvc/WaaSMedicSvc, geplante Aufgaben WindowsUpdate/UpdateOrchestrator, Richtlinien). Defender bleibt unberührt.
+      # Wirkt nur auf diese VM im laufenden Lauf; der Reset zu Beginn jedes Laufs macht alles rückgängig. Fail-open, Protokoll: vm-updates-ruhe-<gerät>.txt.
+      - name: Updates-Ruhe (Windows Update und Store-Updates anhalten)
+        timeout-minutes: 8
+        continue-on-error: true
+        run: |
+          $out = Join-Path $env:HAELPMI_E2E_DIR 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          pwsh -NoProfile -File "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-updates-pause.ps1" -OutFile (Join-Path $out "vm-updates-ruhe-$($env:GERAET.ToLower()).txt")
+      # Ruhe-Gate (nur lesen und warten): nach dem Reset sind die VMs oft ~10 min durch Windows-Hintergrundarbeit überlastet
+      # (MsMpEng, CompatTelRunner, TrustedInstaller, Store-Updates). Wartet höchstens 20 min auf Ruhe und fährt danach mit einer Warnung fort.
+      # Messwerte: vm-ruhe-<gerät>.txt im Artefakt e2e-<gerät>. Ändert selbst nichts; die Einstellungen setzt der Schritt davor. Ruhig heißt zusätzlich: 2 min am Stück kein Windows-Update- und kein Store-Installationsprozess.
+      - name: Ruhe-Gate (nur lesen, wartet bis zu 20 min)
+        timeout-minutes: 25
+        continue-on-error: true
+        run: |
+          $out = Join-Path $env:HAELPMI_E2E_DIR 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $log = Join-Path $out "boot-monitor-$($env:GERAET.ToLower()).txt"
+          & "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-boot-line.ps1" -LogFile $log -Label 'before gate'
+          pwsh -NoProfile -File "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-quiet-gate.ps1" -OutFile (Join-Path $out "vm-ruhe-$($env:GERAET.ToLower()).txt")
+          & "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-boot-line.ps1" -LogFile $log -Label 'after gate'
+      # Nur lesen: Zustand der VM vor dem ersten Installer (Firewall-Dienste, Zeitmessung, Ereignisse); ändert keine Einstellung.
+      - name: VM-Gesundheits-Check (nur lesen)
+        continue-on-error: true
+        run: |
+          $out = Join-Path $env:HAELPMI_E2E_DIR 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-health-check.ps1" -OutFile (Join-Path $out "vm-gesundheit-$($env:GERAET.ToLower()).txt")
+      # Tests mit Trait Teil laufen nur, wenn alle beteiligten Geräte im Lauf sind.
+      # Negativtest: Testfehler beenden den Job nicht, das Urteil fällt der Job auswertung aus trx und Exit-Code.
+      - name: E2E-Tests
+        run: |
+          $filter = "Category=E2E&Geraet=$env:GERAET"
+          $imLauf = ",$env:HAELPMI_E2E_GERAETE,"
+          $ab = $imLauf -like '*,a,*' -and $imLauf -like '*,b,*'
+          if (-not $ab) { $filter += '&Teil!=ZweiGeraete' }
+          if (-not ($ab -and $imLauf -like '*,c,*')) { $filter += '&Teil!=DreiGeraete' }
+          if ($env:E2E_FILTER) {
+              if ($env:E2E_FILTER -cnotmatch '^[A-Za-z0-9=!&|()_.~-]*$') { throw 'Ungültiger Filter aus dem Build-Job.' }
+              $filter += "&($env:E2E_FILTER)"
+          }
+          "Filter: $filter"
+          # Wächter (nur lesen): sichert Prozessbaum, Log-Ende und Ereignisse, wenn ein Installer nach 3 min noch läuft.
+          $out = Join-Path $env:HAELPMI_E2E_DIR 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $stop = Join-Path $out 'watchdog.stop'
+          Remove-Item -LiteralPath $stop -Force -ErrorAction SilentlyContinue
+          $wd = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$env:HAELPMI_E2E_DIR\tests\vm-skripte\install-watchdog.ps1`"", '-OutDir', "`"$out`"", '-StopFile', "`"$stop`""
+          # dotnet test läuft als Kindprozess mit derselben Ausgabe; die Schleife schreibt alle 5 min Boot-Zeit und Uptime ins Job-Log
+          # (ein Windows-Neustart zeigt sich als geänderte Boot-Zeit, "RESTART DETECTED").
+          $bootLog = Join-Path $out "boot-monitor-$($env:GERAET.ToLower()).txt"
+          $bootLine = "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-boot-line.ps1"
+          $dn = Start-Process dotnet -NoNewWindow -PassThru -ArgumentList 'test', "`"$env:HAELPMI_E2E_DIR\tests\HaelpMi.E2E.Tests.dll`"", '--filter', "`"$filter`"",
+              '--logger', "`"trx;LogFileName=e2e-$env:GERAET.trx`"", '--results-directory', "`"$env:HAELPMI_E2E_DIR\out\trx`""
+          $null = $dn.Handle
+          while (-not $dn.WaitForExit(300000)) {
+              try { & $bootLine -LogFile $bootLog -Label 'during tests' } catch { Write-Host "Boot-Zeit nicht lesbar: $($_.Exception.Message)" }
+          }
+          $dn.WaitForExit()
+          $code = $dn.ExitCode
+          try { & $bootLine -LogFile $bootLog -Label 'after tests' } catch { Write-Host "Boot-Zeit nicht lesbar: $($_.Exception.Message)" }
+          Set-Content -LiteralPath $stop -Value ''
+          $wd | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path "$env:HAELPMI_E2E_DIR\out" | Out-Null
+          Set-Content -LiteralPath "$env:HAELPMI_E2E_DIR\out\dotnet-test-exitcode.txt" -Value $code
+          if ($env:E2E_ERWARTUNG -eq 'negativ') {
+              if ($code) { "::notice::Negativtest: dotnet test endete mit $code, Urteil im Job 'Negativtest auswerten'." }
+              exit 0
+          }
+          if ($code) { exit $code }
+      # Nur lesen: Neustart-Ereignisse (1074, 6005, 6006, 6008, 41, 109, Windows Update 19, 20, 43) ins Job-Log. Bewusst Job-Log statt
+      # Artefakt: nach einem Abbruch des Jobs (z. B. Runner-Verbindung weg) scheitert der Artefakt-Upload, die Ausgabe hier nicht immer.
+      - name: Neustart-Ereignisse sichern (nur lesen, bei Fehler)
+        if: failure() || cancelled()
+        continue-on-error: true
+        run: |
+          $out = Join-Path $env:HAELPMI_E2E_DIR 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $log = Join-Path $out "boot-monitor-$($env:GERAET.ToLower()).txt"
+          & "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-boot-line.ps1" -LogFile $log -Label 'after failure'
+          & "$env:HAELPMI_E2E_DIR\tests\vm-skripte\vm-restart-events.ps1" -OutFile (Join-Path $out "neustart-ereignisse-$($env:GERAET.ToLower()).txt")
+      # Nur lesen (#352): Sammelt, was zum Fehler 1053 des Update-Dienstes nötig ist. Ändert weder Dienst noch Defender-Einstellungen.
+      - name: Dienst-Diagnose (nur lesen)
+        if: always()
+        continue-on-error: true
+        run: |
+          $out = Join-Path $env:HAELPMI_E2E_DIR 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $datei = Join-Path $out 'dienst-diagnose.txt'
+          $name = 'HaelpMiUpdateService'
+          & {
+              "== sc query";     sc.exe query $name
+              "== sc qc";        sc.exe qc $name
+              "== sc qfailure";  sc.exe qfailure $name
+              "== Prozess (Startzeit)"
+              Get-CimInstance Win32_Process -Filter "Name='HaelpMi.UpdateService.exe'" | Select-Object ProcessId, CreationDate, ExecutablePath | Format-List | Out-String
+              "== Ereignisprotokoll System/Application (Dienst, SCM, Defender-Bezug)"
+              Get-WinEvent -FilterHashtable @{ LogName = 'System', 'Application'; StartTime = (Get-Date).AddHours(-3) } -ErrorAction SilentlyContinue |
+                  Where-Object { $_.Message -match 'HaelpMi' -or ($_.ProviderName -eq 'Service Control Manager' -and $_.Id -in 7000, 7009, 7011, 7022, 7023, 7024, 7031, 7034, 7036) } |
+                  Sort-Object TimeCreated | ForEach-Object { '{0:o} {1} {2}: {3}' -f $_.TimeCreated, $_.ProviderName, $_.Id, ($_.Message -replace '\s+', ' ') }
+              "== Defender: Betriebsprotokoll (Erkennungen, Scans, Cloud) – nur lesen"
+              Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; StartTime = (Get-Date).AddHours(-3) } -ErrorAction SilentlyContinue |
+                  Sort-Object TimeCreated | Select-Object -First 80 | ForEach-Object { '{0:o} {1}: {2}' -f $_.TimeCreated, $_.Id, (($_.Message -replace '\s+', ' ') -replace '^(.{300}).*$', '$1') }
+              "== Get-MpComputerStatus (nur lesen)"
+              Get-MpComputerStatus -ErrorAction SilentlyContinue | Select-Object RealTimeProtectionEnabled, AMServiceEnabled, AntivirusEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated, BehaviorMonitorEnabled, IoavProtectionEnabled, OnAccessProtectionEnabled, NISEnabled | Format-List | Out-String
+              "== Get-MpPreference Cloud (nur lesen)"
+              Get-MpPreference -ErrorAction SilentlyContinue | Select-Object MAPSReporting, CloudBlockLevel, CloudExtendedTimeout, SubmitSamplesConsent | Format-List | Out-String
+              "== Get-MpThreatDetection (nur lesen)"
+              Get-MpThreatDetection -ErrorAction SilentlyContinue | Format-List | Out-String
+              "== Signatur und Herkunftsmarke der Dienst-Datei"
+              $exe = Join-Path $env:ProgramFiles 'HaelpMi\HaelpMi.UpdateService.exe'
+              Get-AuthenticodeSignature -LiteralPath $exe -ErrorAction SilentlyContinue | Select-Object Status, StatusMessage | Format-List | Out-String
+              Get-Item -LiteralPath $exe -Stream * -ErrorAction SilentlyContinue | Select-Object Stream, Length | Format-Table | Out-String
+              "== Internetzugang (Namensauflösung, Zeit)"
+              Measure-Command { Resolve-DnsName 'www.microsoft.com' -ErrorAction SilentlyContinue | Out-Null } | Select-Object TotalSeconds | Format-List | Out-String
+              "== Dienst-Log (HaelpMi-Update)"
+              Get-Content -LiteralPath (Join-Path $env:ProgramFiles 'HaelpMi-Update\service.log') -ErrorAction SilentlyContinue
+              "== crash.log (HaelpMi-Update)"
+              Get-Content -LiteralPath (Join-Path $env:ProgramFiles 'HaelpMi-Update\crash.log') -ErrorAction SilentlyContinue
+          } *>&1 | Out-File -LiteralPath $datei -Encoding utf8 -Width 4096
+          # Zusätzlich ins Job-Log und mit Netzwerk-Ereignissen: Bricht der Runner mitten im Lauf weg, geht der Artefakt-Upload nicht mehr (403), das Log bleibt.
+          "::group::Dienst-Diagnose und Netzwerk-Ereignisse (nur lesen)"
+          Get-Content -LiteralPath $datei -Tail 400
+          Get-WinEvent -FilterHashtable @{ LogName = 'System', 'Application', 'Microsoft-Windows-NetworkProfile/Operational', 'Microsoft-Windows-Dhcp-Client/Admin' ; StartTime = (Get-Date).AddHours(-3) } -ErrorAction SilentlyContinue |
+              Where-Object { $_.ProviderName -match 'NetworkProfile|Dhcp|Tcpip|DNS|NlaSvc|Netwtw|e1|vioser|netkvm|Kernel-Power|Kernel-General|EventLog' -or $_.LevelDisplayName -in 'Error', 'Critical' } |
+              Sort-Object TimeCreated | Select-Object -Last 80 | ForEach-Object { '{0:o} {1} {2}: {3}' -f $_.TimeCreated, $_.ProviderName, $_.Id, (($_.Message -replace '\s+', ' ') -replace '^(.{240}).*$', '$1') }
+          "::endgroup::"
+      # Beendet das Relay auf dem Orchestrator, auch nach einem Fehlschlag.
+      - name: Ende melden
+        if: always()
+        run: |
+          $rv = Join-Path $env:HAELPMI_E2E_DIR 'rv'
+          New-Item -ItemType Directory -Force -Path $rv | Out-Null
+          $tmp = Join-Path $rv ".ende.$([guid]::NewGuid().ToString('N')).tmp"
+          Set-Content -LiteralPath $tmp -Value '' -NoNewline
+          Move-Item -LiteralPath $tmp -Destination (Join-Path $rv "$($env:GERAET.ToLower())-ende") -Force
+      # upload-artifact nimmt hier nur Pfade unterhalb des Workspace an.
+      - name: Ergebnisse einsammeln
+        if: always()
+        run: |
+          $ziel = Join-Path $env:GITHUB_WORKSPACE 'e2e-out'
+          New-Item -ItemType Directory -Force -Path (Join-Path $ziel 'programdata') | Out-Null
+          if (Test-Path "$env:HAELPMI_E2E_DIR\out") { Copy-Item "$env:HAELPMI_E2E_DIR\out\*" $ziel -Recurse -Force }
+          # Teilprüfungen, die auf dem Altstand mangels Feature übersprungen wurden (tests/HaelpMi.E2E.Tests/Altstand.cs).
+          $uebersprungen = Join-Path $ziel 'uebersprungen.txt'
+          if (Test-Path $uebersprungen) {
+              $zeilen = @(Get-Content -LiteralPath $uebersprungen | Where-Object { $_.Trim() })
+              "### Übersprungene Prüfungen auf VM $env:GERAET (Feature fehlt im Altstand)`n" >> $env:GITHUB_STEP_SUMMARY
+              foreach ($z in $zeilen) { "- $z" >> $env:GITHUB_STEP_SUMMARY }
+              "::notice::VM $env:GERAET`: $($zeilen.Count) Prüfung(en) übersprungen, Feature fehlt im Altstand (Summary)."
+          }
+          Copy-Item "$env:ProgramData\HaelpMi\*.log" (Join-Path $ziel 'programdata') -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-${{ matrix.geraet }}
+          path: e2e-out/
+          if-no-files-found: warn
+
+  # Nur Negativtest: grün genau dann, wenn jedes Kürzel aus erwartet_rot fehlschlägt und sonst alles besteht.
+  # Läuft auch nach einem fehlgeschlagenen oder abgebrochenen Test-Job, damit das Urteil immer in der Summary steht.
+  auswertung:
+    name: Negativtest auswerten
+    needs: [plan, build, test]
+    if: always() && (github.event_name == 'workflow_dispatch' || (github.event.label.name == 'e2e' && github.event.pull_request.head.repo.full_name == github.repository)) && needs.build.result == 'success' && needs.build.outputs.erwartung == 'negativ'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      # Gerätenamen sind einzelne Buchstaben (geraete.sh), e2e-? trifft deshalb nicht das Artefakt e2e-tests.
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e2e-?
+          path: ergebnisse
+      - name: Urteil
+        env:
+          VMS: ${{ needs.plan.outputs.vms }}
+          ERWARTET_ROT: ${{ needs.build.outputs.erwartet_rot }}
+          PRODUKT_REF: ${{ needs.build.outputs.produkt_ref }}
+          TEST_ERGEBNIS: ${{ needs.test.result }}
+        run: |
+          code=0
+          python3 ci/e2e/erwartung-auswerten.py ergebnisse "$VMS" "$ERWARTET_ROT" "$PRODUKT_REF" > bericht.md || code=$?
+          if [[ "$TEST_ERGEBNIS" != success ]]; then
+              printf '\n**Test-Jobs: %s** (nicht durch Testfehler, die zählen im Negativtest nicht als Job-Fehler) – Urteil ungültig.\n' "$TEST_ERGEBNIS" >> bericht.md
+              code=1
+          fi
+          cat bericht.md >> "$GITHUB_STEP_SUMMARY"
+          cat bericht.md
+          if (( code != 0 )); then echo "::error::Negativtest nicht bestanden: erwarteter Fehler nicht nachgewiesen oder unerwartetes Ergebnis, siehe Summary."; fi
+          exit "$code"
+
+  # Spiegelt die Rendezvous-Marken zwischen den Geräten, bis jedes "<gerät>-ende" gemeldet hat.
+  # Wartet auch auf build: scheitert der Build, starten keine Tests und das Relay liefe ins Zeitlimit.
+  koordination:
+    name: Rendezvous-Relay
+    needs: [plan, reset, build]
+    if: (github.event_name == 'workflow_dispatch' || (github.event.label.name == 'e2e' && github.event.pull_request.head.repo.full_name == github.repository)) && needs.plan.outputs.relay == 'true'
+    runs-on: [self-hosted, pve-orchestrator]
+    timeout-minutes: 255
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      # Läuft ab Start der Test-Jobs, also auch während deren Artefakt-Downloads (im ersten Lauf ~22 min).
+      - name: Relay
+        env:
+          VMS: ${{ needs.plan.outputs.vms }}
+        run: |
+          relay="$(ci/e2e/geraete.sh relay "$VMS")"
+          read -ra seiten <<< "$relay"
+          ci/e2e/rendezvous-relay.sh --timeout 230 "${seiten[@]}"
+
+  stop:
+    name: VMs herunterfahren
+    needs: [plan, reset, test, koordination]
+    if: always() && (github.event_name == 'workflow_dispatch' || (github.event.label.name == 'e2e' && github.event.pull_request.head.repo.full_name == github.repository)) && needs.reset.result != 'skipped'
+    runs-on: [self-hosted, pve-orchestrator]
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Herunterfahren
+        env:
+          VMS: ${{ needs.plan.outputs.vms }}
+        run: |
+          vmids="$(ci/e2e/geraete.sh vmids "$VMS")"
+          read -ra ids <<< "$vmids"
+          ci/e2e/pve-stop.sh "${ids[@]}"

@@ -36,10 +36,12 @@ public sealed class ConfigHistoryEntry
     public int ResultingConfigVersion { get; set; }
 
     /// <summary>
-    /// Full <see cref="SharedConfig"/> as it was *before* this change, serialized. Undo
-    /// restores this wholesale rather than trying to reverse-apply <see cref="FieldPath"/>
-    /// generically - simpler and correct regardless of how deep or structural a given
-    /// change was (e.g. a whole Empfängerkreis-Zuordnung, not just one scalar field).
+    /// Full <see cref="SharedConfig"/> as it was *before* this change, serialized. Undo takes
+    /// only the Gruppe or Alarm-Profil named by <see cref="ScopeId"/> out of it, as a whole, so
+    /// every other record keeps its current state.
     /// </summary>
     public required string PreviousConfigSnapshotJson { get; set; }
+
+    /// <summary>Set on an undo entry: the <see cref="Id"/> of the change it took back.</summary>
+    public Guid? RevertsEntryId { get; set; }
 }

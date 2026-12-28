@@ -35,8 +35,35 @@ public static class AppConstants
     /// <summary>TCP port for post-trigger alarm feedback ("bin unterwegs" + status relay, Teil 2, Abschnitt 7/8).</summary>
     public const int AlarmFeedbackTcpPort = 51505;
 
-    /// <summary>Name of the local named-pipe used for Config/Admin-Dashboard &lt;-&gt; Agent IPC on the same machine.</summary>
+    /// <summary>
+    /// Basisname des lokalen Named Pipe für Config/Admin-Dashboard &lt;-&gt; Agent IPC auf
+    /// demselben Rechner. Der tatsächlich verwendete Name hängt zusätzlich von der
+    /// Windows-Sitzungs-ID ab (siehe <see cref="Ipc.IpcPipeNaming"/>) - bei Fast User
+    /// Switching läuft pro Sitzung ein eigener Agent, ein fest verdrahteter Name ohne
+    /// Sitzungsbezug würde Config in Sitzung B nicht-deterministisch mit dem Agent in
+    /// Sitzung A statt dem eigenen verbinden (Issue #9).
+    /// </summary>
     public const string IpcPipeName = "HaelpMi.Agent.Ipc";
+
+    /// <summary>
+    /// Name des lokalen, sitzungsübergreifenden Named Pipe, über den die Primary-Agent-
+    /// Instanz (siehe <see cref="Networking.AlarmChannel"/>) empfangene Alarme an
+    /// Satellite-Instanzen in anderen angemeldeten Sitzungen weiterreicht (Issue #9,
+    /// Fast User Switching ohne Logout/Reboot) - bewusst OHNE Sitzungs-ID im Namen,
+    /// anders als <see cref="IpcPipeName"/>: muss von jeder Sitzung aus erreichbar sein.
+    /// </summary>
+    public const string AlarmRelayPipeName = "HaelpMi.Agent.AlarmRelay";
+
+    /// <summary>
+    /// Dieselbe Idee wie <see cref="AlarmRelayPipeName"/>, aber für den separaten
+    /// Feedback-Kanal (Port <see cref="AlarmFeedbackTcpPort"/>): "bin unterwegs" und der
+    /// Status-Relay wurden bei Einführung von <see cref="AlarmRelayPipeName"/> (Issue #9)
+    /// zunächst übersehen - je nachdem, welche Sitzung des SENDERS diesen zweiten Port
+    /// hält, verpuffte die Empfänger-Antwort sonst in einer Sitzung ohne die wartende
+    /// <c>RepeatingAlarmSession</c> (Issue #9-Nachtrag 2: Empfänger pingt endlos weiter,
+    /// obwohl längst geantwortet wurde).
+    /// </summary>
+    public const string AlarmFeedbackRelayPipeName = "HaelpMi.Agent.AlarmFeedbackRelay";
 
     /// <summary>Name of the local named-pipe used for Agent &lt;-&gt; Update-Dienst IPC on the same machine (Teil 2, Abschnitt 11).</summary>
     public const string UpdateServiceIpcPipeName = "HaelpMi.UpdateService.Ipc";
@@ -50,6 +77,26 @@ public static class AppConstants
     /// <summary>How long a sender waits for a single target's ack before giving up on it (FR-14 count).</summary>
     public static readonly TimeSpan AlarmAckTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// Wie lange der Empfangsthread in <c>AlarmFlowCoordinator</c> auf den UI-Thread wartet. Ein Alarmfenster
+    /// bleibt danach eingereiht und erscheint später, ein Status-Relay wird verworfen (Issue #92): direkt nach Windows-Logon läuft
+    /// <c>StartBackgroundServices()</c> noch synchron innerhalb von <c>OnStartup</c> - der
+    /// Dispatcher pumpt zu diesem Zeitpunkt noch keine Nachrichten. Ein ungebremstes
+    /// <c>Dispatcher.Invoke</c> würde den Empfangsthread bis zum Ende von <c>OnStartup</c>
+    /// blockieren, oft länger als <see cref="AlarmAckTimeout"/> - Ack bzw. Status-Relay
+    /// kämen beim Sender nie rechtzeitig an, obwohl das Popup selbst später trotzdem
+    /// erscheint. Kleiner als <see cref="AlarmAckTimeout"/>, damit nach dem Timeout noch
+    /// Zeit für den eigentlichen Ack-Schreibvorgang bleibt.
+    /// </summary>
+    public static readonly TimeSpan AlarmDispatcherReadyTimeout = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Wie lange die Primary-Instanz auf die Anzeige-Rückmeldung ihrer Satellites wartet, bevor sie
+    /// „nicht angezeigt“ annimmt. Größer als <see cref="AlarmDispatcherReadyTimeout"/> (so lange wartet
+    /// ein Satellite auf seinen UI-Thread), kleiner als <see cref="AlarmAckTimeout"/> (der Sender wartet nicht länger).
+    /// </summary>
+    public static readonly TimeSpan AlarmRelayDisplayReplyTimeout = TimeSpan.FromSeconds(3);
+
     /// <summary>Hotkey-triggered alarm repeat interval (Teil 2, Abschnitt 7: "wiederholtes Senden im 5-Sekunden-Takt").</summary>
     public static readonly TimeSpan AlarmRepeatInterval = TimeSpan.FromSeconds(5);
 
@@ -60,16 +107,43 @@ public static class AppConstants
     public static readonly TimeSpan AlarmAutoCloseAfterLastSignal = TimeSpan.FromMinutes(1);
 
     /// <summary>
+    /// Issue #136 Fixvorschlag 5: das abschließende "Sender pingt nicht mehr"-Relay
+    /// (<see cref="Networking.Protocol.AlarmStatusRelayMessage.SenderStillSending"/>=false,
+    /// ausgelöst durch Abbrechen, Schwellwert-Erreichen oder Zeitablauf) ist das Signal,
+    /// das einem Empfänger das "Schließen" garantiert freigibt - geht genau dieses eine
+    /// Paket verloren (Best-Effort-Versand, siehe <c>AlarmFeedbackChannel.SendEnvelopeAsync</c>),
+    /// bleibt der Button ohne eigenen weiteren Grund gesperrt. Es wird deshalb statt
+    /// einmal <see cref="AlarmFinalRelayBurstCount"/>-mal verschickt, im Abstand
+    /// <see cref="AlarmFinalRelayBurstSpacing"/>, fire-and-forget nach dem ersten (sofort
+    /// gesendeten) Exemplar - verzögert weder <c>Finished</c> noch die
+    /// Sender-Statusanzeige (Nutzerwunsch 09.08.2026: bei Abbrechen sofort verschwinden).
+    /// </summary>
+    public const int AlarmFinalRelayBurstCount = 5;
+
+    /// <summary>Abstand zwischen den zusätzlichen Exemplaren aus <see cref="AlarmFinalRelayBurstCount"/>.</summary>
+    public static readonly TimeSpan AlarmFinalRelayBurstSpacing = TimeSpan.FromMilliseconds(150);
+
+    /// <summary>
     /// Sender-side status banner (SenderStatusWindow): how long it stays visible after
     /// the alarm ends via threshold or the 5-minute timeout, before closing itself
-    /// (Nutzerwunsch 09.08.2026 - genug Zeit, kurz die "Auf dem Weg"-Liste zu lesen, ohne
-    /// dauerhaft manuell weggeklickt werden zu müssen). Gilt NICHT für ein manuelles
-    /// Abbrechen - das schließt das Banner sofort, siehe SenderStatusWindow.
+    /// (Nutzerwunsch 09.08.2026, Frist auf 3 Min. angehoben Issue #100 - genug Zeit, kurz
+    /// die "Auf dem Weg"-Liste zu lesen, ohne dauerhaft manuell weggeklickt werden zu
+    /// müssen). Gilt NICHT für ein manuelles Abbrechen - das schließt das Banner sofort,
+    /// siehe SenderStatusWindow.
     /// </summary>
-    public static readonly TimeSpan SenderStatusBannerAutoCloseAfterFinish = TimeSpan.FromMinutes(2);
+    public static readonly TimeSpan SenderStatusBannerAutoCloseAfterFinish = TimeSpan.FromMinutes(3);
+
+    /// <summary>Sender-Popup "Kein Empfänger eingestellt!": blendet sich nach dieser Zeit selbst aus.</summary>
+    public static readonly TimeSpan SenderStatusNoRecipientsAutoClose = TimeSpan.FromSeconds(6);
+
+    /// <summary>Verzögerung des neutralen Wartungshinweises nach einem Alarm ohne erreichbare Empfänger.</summary>
+    public static readonly TimeSpan NoRecipientsMaintenanceHintDelay = TimeSpan.FromSeconds(30);
 
     /// <summary>Exclusive edit-lock auto-release after this much inactivity (Teil 2, Abschnitt 5).</summary>
     public static readonly TimeSpan EditLockInactivityTimeout = TimeSpan.FromMinutes(10);
+
+    /// <summary>Abstand zwischen Versuchen, einen belegten Alarmport erneut zu binden: wächst vom Start bis zur Obergrenze (nur im Fehlerfall, kein Heartbeat).</summary>
+    public static readonly (TimeSpan Start, TimeSpan Obergrenze) PortBindBackoff = (TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(60));
 
     /// <summary>Random backoff range on an edit-lock request collision (Teil 2, Abschnitt 5).</summary>
     public static readonly (int MinMs, int MaxMs) EditLockCollisionBackoff = (200, 800);

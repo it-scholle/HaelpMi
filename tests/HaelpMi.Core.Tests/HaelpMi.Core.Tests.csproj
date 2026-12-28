@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\HaelpMi.Core\HaelpMi.Core.csproj" />
+    <ProjectReference Include="..\..\src\HaelpMi.UI\HaelpMi.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

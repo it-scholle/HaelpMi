@@ -1,3 +1,5 @@
+using HaelpMi.Core.Vertrauen;
+
 namespace HaelpMi.Core.Models;
 
 /// <summary>
@@ -15,6 +17,14 @@ public sealed class DeploymentInfo
 {
     public required Guid CustomerGroupId { get; set; }
 
+    /// <summary>
+    /// Menschenlesbares Pendant zu <see cref="CustomerGroupId"/> für die Anzeige gegenüber
+    /// dem Kunden (z. B. im "Über mich"-Popup) - die UUID selbst soll ein Kunde nie sehen.
+    /// Vom Install-Creator pro Installation fortlaufend vergeben, beginnend bei 10001
+    /// (siehe Issue #39).
+    /// </summary>
+    public required int CustomerNumber { get; set; }
+
     public required Role Role { get; set; }
 
     /// <summary>
@@ -25,4 +35,29 @@ public sealed class DeploymentInfo
     /// branches on it at runtime beyond that.
     /// </summary>
     public bool IsTestInstaller { get; set; }
+
+    /// <summary>
+    /// Issue #56: Ed25519-Prüfschlüssel (hex, 64 Zeichen) für die Lizenzsignatur - EIN
+    /// eigenes Schlüsselpaar pro <see cref="CustomerGroupId"/>, nicht global (Blast-Radius:
+    /// ein kompromittierter Schlüssel betrifft dann nur diese eine Kundengruppe, nicht alle
+    /// Kunden). Vom Install-Creator zusammen mit der CustomerGroupId erzeugt, der private
+    /// Gegenpart verlässt den Anbieter nie (liegt nur in Vaultwarden, siehe HaelpMi.InstallCreator.Kundendaten.KundenSpeicher).
+    /// Ersetzt den früheren fest einkompilierten Platzhalter (siehe #55).
+    /// </summary>
+    public required string LicensePublicKeyHex { get; set; }
+
+    /// <summary>
+    /// Öffentliche Wegwerf-Anbieterschlüssel (Ed25519, Base64) nur für E2E-Läufe. Wirksam ausschließlich bei
+    /// <see cref="IsTestInstaller"/>; ein Kunden-Installer trägt sie nie ein, und selbst dann ignoriert das Programm sie.
+    /// </summary>
+    public string[]? TestAnbieterSchluessel { get; set; }
+
+    /// <summary>Wurzelzertifikat der Kundengruppe (DER, hex). Leer bei Installern ohne Schlüssel und vor 1.0.</summary>
+    public string? KundenwurzelHex { get; set; }
+
+    /// <returns><c>null</c>, wenn diese Installation keine Kundenwurzel hat.</returns>
+    /// <exception cref="FormatException">Die Angabe ist kein Hex-Text.</exception>
+    /// <exception cref="System.Security.Cryptography.CryptographicException">Das Zertifikat taugt nicht als Kundenwurzel.</exception>
+    public Vertrauensanker? LadeVertrauensanker() =>
+        string.IsNullOrEmpty(KundenwurzelHex) ? null : Vertrauensanker.Lade(CustomerGroupId, Convert.FromHexString(KundenwurzelHex));
 }

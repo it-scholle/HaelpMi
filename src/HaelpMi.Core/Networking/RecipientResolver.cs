@@ -17,12 +17,30 @@ namespace HaelpMi.Core.Networking;
 /// </summary>
 public static class RecipientResolver
 {
+    /// <summary>
+    /// Geräte, die ein Alarm erreicht: weder gesperrt (manuell deaktiviert, über dem Lizenzkontingent, ohne Lizenz) noch
+    /// als deinstalliert markiert noch von einem Admin gesperrt. Versand und Auswahl im Dashboard nutzen dieselbe Regel; Zuordnungen in gespeicherten
+    /// Profilen und Gruppen bleiben davon unberührt und gelten nach dem Aktivieren wieder.
+    /// </summary>
+    /// <param name="disabledDeviceIds">Siehe LicenseLimitGuard.GetDisabledDeviceIds.</param>
+    public static List<DeviceEntry> OnlyActive(IEnumerable<DeviceEntry> devices, IReadOnlySet<Guid> disabledDeviceIds) =>
+        devices.Where(d => !d.Removed && !d.Blocked && !disabledDeviceIds.Contains(d.DeviceId)).ToList();
+
+    /// <param name="excludeSender">
+    /// Beim tatsächlichen Alarmversand (<c>true</c>) darf der Sender nie zu seinen eigenen
+    /// Empfängern zählen, auch wenn sein Gerät explizit oder über eine Gruppe/einen Raum im
+    /// aufgelösten Empfängerkreis steckt (Fixes #5, war bisher nur für "Alle" ein
+    /// zufälliger Nebeneffekt einer nie das eigene Gerät enthaltenden Geräteliste). Bei
+    /// reiner Anzeige (z. B. "Meine Alarme" in <c>ConfigWindow</c>) bleibt der Standard
+    /// <c>false</c>, dort soll das eigene Gerät als Empfänger sichtbar bleiben.
+    /// </param>
     public static IReadOnlyList<DeviceEntry> ResolveRecipientsForSender(
         AlarmProfile profile,
         Guid senderDeviceId,
         string senderRoomNumber,
         IReadOnlyList<DeviceEntry> allDevices,
-        IReadOnlyList<DeviceGroup> groups)
+        IReadOnlyList<DeviceGroup> groups,
+        bool excludeSender = false)
     {
         var recipientDeviceIds = new HashSet<Guid>();
 
@@ -42,8 +60,20 @@ public static class RecipientResolver
             }
         }
 
+        if (excludeSender)
+        {
+            recipientDeviceIds.Remove(senderDeviceId);
+        }
+
         return allDevices.Where(d => recipientDeviceIds.Contains(d.DeviceId)).ToList();
     }
+
+    /// <summary>
+    /// Ob das Gerät in mindestens einer Zeile des Profils als Sender eingetragen ist (direkt, über eine
+    /// Gruppe oder seinen Raum). Eine Sender-Zeile ohne Empfänger zählt mit.
+    /// </summary>
+    public static bool IsSender(AlarmProfile profile, Guid deviceId, string roomNumber, IReadOnlyList<DeviceGroup> groups) =>
+        profile.RecipientAssignments.Any(row => SenderMatches(row.Sender, deviceId, roomNumber, groups));
 
     /// <summary>
     /// Distinct-Geräte-Anzahl für eine Empfänger-Liste (Admin-Dashboard-Anzeige, z. B. der
@@ -51,7 +81,7 @@ public static class RecipientResolver
     /// 1 gezählt sondern als die Anzahl der hinterliegenden Empfänger, nicht doppelt
     /// gezählt, falls diese als Raum oder individuell auch angeklickt sind"). Nutzt
     /// dieselbe Auflösung wie beim tatsächlichen Alarmversand, daher deckungsgleich mit dem,
-    /// was am Ende wirklich benachrichtigt wird.
+    /// was am Ende wirklich benachrichtigt wird: Geräte, die in <paramref name="allDevices"/> fehlen, zählen nicht.
     /// </summary>
     public static int CountDistinctRecipientDevices(IReadOnlyList<EntityRef> recipients, IReadOnlyList<DeviceEntry> allDevices, IReadOnlyList<DeviceGroup> groups)
     {
@@ -63,7 +93,7 @@ public static class RecipientResolver
                 deviceIds.Add(deviceId);
             }
         }
-        return deviceIds.Count;
+        return allDevices.Count(d => deviceIds.Contains(d.DeviceId));
     }
 
     private static bool SenderMatches(EntityRef senderRef, Guid myDeviceId, string myRoomNumber, IReadOnlyList<DeviceGroup> groups)

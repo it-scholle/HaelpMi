@@ -21,6 +21,12 @@ internal static class MessageValidation
     // die zusätzliche Plausibilitätsprüfung auf bereits erfolgreich geparste Daten.
     private const int MaxKnownDevicesCount = 1000;
 
+    // Issue #59/#60-Nachtrag: eine echte Lizenz-Textkodierung liegt praktisch immer deutlich
+    // darunter (Base64Url eines festen Signatur-/Feldsatzes) - großzügige, aber endliche
+    // Grenze, analog zu MaxKnownDevicesCount oben.
+    private const int MaxLicenseKeyTextLength = 2000;
+    private const int MaxSignierteAbmeldungLength = 6000;
+
     public static bool IsPlausible(this BootCallMessage message) =>
         message.CustomerGroupId != Guid.Empty &&
         message.DeviceId != Guid.Empty &&
@@ -32,7 +38,12 @@ internal static class MessageValidation
         message.ProgramVersion.Length <= MaxVersionStringLength &&
         Enum.IsDefined(message.Role) &&
         Enum.IsDefined(message.Kind) &&
-        (message.KnownDevices is null || IsPlausible(message.KnownDevices));
+        (message.KnownDevices is null || IsPlausible(message.KnownDevices)) &&
+        (message.PermanentlyRemovedDevices is null || IsPlausible(message.PermanentlyRemovedDevices)) &&
+        (message.LicenseKeyText is null || message.LicenseKeyText.Length <= MaxLicenseKeyTextLength) &&
+        (message.PendingLicenseKeyText is null || message.PendingLicenseKeyText.Length <= MaxLicenseKeyTextLength) &&
+        (message.SignierteAbmeldung is null || message.SignierteAbmeldung.Length <= MaxSignierteAbmeldungLength) &&
+        (message.Update is null || message.Update is { ApprovalEpoch: >= 0, ApprovalNumber: >= 0, TrustListNumber: >= 0 });
 
     private static bool IsPlausible(IReadOnlyList<KnownDeviceSummary> knownDevices) =>
         knownDevices.Count <= MaxKnownDevicesCount &&
@@ -43,8 +54,17 @@ internal static class MessageValidation
             d.RoomName.Length <= MaxTextFieldLength &&
             d.RoomNumber.Length <= MaxTextFieldLength &&
             d.IpAddress.Length <= MaxTextFieldLength &&
-            d.TcpPort is > 0 and <= 65535 &&
+            // Ein Removed=true-Eintrag ohne echten Port kommt von
+            // DiscoveryService.AnnounceSelfRemovedAsync (eigene Deinstallations-Meldung,
+            // der Prozess beendet sich gleich danach) - deshalb hier von der sonst für
+            // jedes Gerät geltenden Port-Prüfung ausgenommen. Ein "Endgültig gelöscht"-
+            // Tombstone läuft seit Bugfix 10.09.2026 nicht mehr über dieses Feld, siehe
+            // PermanentlyRemovedDeviceSummary.
+            (d.Removed || d.TcpPort is > 0 and <= 65535) &&
             Enum.IsDefined(d.Role));
+
+    private static bool IsPlausible(IReadOnlyList<PermanentlyRemovedDeviceSummary> tombstones) =>
+        tombstones.Count <= MaxKnownDevicesCount && tombstones.All(t => t.DeviceId != Guid.Empty);
 
     public static bool IsPlausible(this AlarmRequestMessage message) =>
         message.CustomerGroupId != Guid.Empty &&

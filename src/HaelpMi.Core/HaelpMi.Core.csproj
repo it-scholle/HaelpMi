@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Only for System.Windows.Forms.NativeWindow, used as a lightweight message-only
@@ -14,12 +14,32 @@
 
   <ItemGroup>
     <PackageReference Include="NAudio" Version="2.2.1" />
-    <!-- .NET 8 hat kein eingebautes Ed25519 (System.Security.Cryptography deckt es nicht
+    <!-- .NET (auch .NET 10) hat kein eingebautes Ed25519 (System.Security.Cryptography deckt es nicht
          ab) - für die Update-Signatur-Prüfung (Abschnitt 11, separater Schlüssel von der
          Lizenzsignatur) reicht die reine Verify-Operation gegen den eingebetteten
          öffentlichen Schlüssel; BouncyCastle ist die gängige, aktiv gepflegte Wahl dafür
          statt einer riskanten Eigenimplementierung von Signaturprüfung. -->
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.4.0" />
   </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Vertrauen\Pruefwoerter.v1.txt" LogicalName="HaelpMi.Core.Vertrauen.Pruefwoerter.v1.txt" />
+  </ItemGroup>
+
+  <!-- Release-Gate (Ticket #123): Mit -p:HaelpMiRelease=true bricht der Build ab, solange die eingebauten Anbieterschlüssel
+       Platzhalter sind. Der Install-Creator setzt das für jeden Kunden-Installer. Liest die Zeile als Text; ein Test
+       (UpdateManifestTests.ReleaseGate_LiestDieZeileDerEingebautenSchluessel) hält ihre Schreibweise fest.
+       Gate-Zeile im Quelltext: public const bool IstPlatzhalter = true;
+       HaelpMiSchluesselDatei: Prüfdatei, nur für CI-Proben des Gates mit Vorlagen aus ci/release-gate/; der Standard ist die echte Datei. -->
+  <Target Name="HaelpMiPlatzhalterPruefen" BeforeTargets="CoreCompile" Condition="'$(HaelpMiRelease)' == 'true'">
+    <PropertyGroup>
+      <HaelpMiSchluesselDatei Condition="'$(HaelpMiSchluesselDatei)' == ''">$(MSBuildProjectDirectory)/Updates/EingebauteAnbieterSchluessel.cs</HaelpMiSchluesselDatei>
+      <HaelpMiSchluesseltext>$([System.IO.File]::ReadAllText('$(HaelpMiSchluesselDatei)'))</HaelpMiSchluesseltext>
+    </PropertyGroup>
+    <Error Condition="!$(HaelpMiSchluesseltext.Contains('public const bool IstPlatzhalter = false;'))"
+           Text="Release-Build mit Platzhalter-Anbieterschluesseln (Updates/EingebauteAnbieterSchluessel.cs, IstPlatzhalter). Bitte zuerst die echten oeffentlichen Schluessel eintragen: docs/wissen/anbieter-schluessel.md." />
+    <Error Condition="$(HaelpMiSchluesseltext.Contains('Eo0g8n1C4kQY1K0d4FCn3oQR1+0VOLLsoyhIhs9xdnY=')) Or $(HaelpMiSchluesseltext.Contains('xkirybVtkiaAbfjWr19AMDz0m69I2oxF+u76pY6MidI='))"
+           Text="Release-Build mit Platzhalter-Anbieterschluesseln (Updates/EingebauteAnbieterSchluessel.cs): Die Platzhalterwerte stehen noch im Quelltext. Bitte die echten oeffentlichen Schluessel eintragen: docs/wissen/anbieter-schluessel.md." />
+  </Target>
 
 </Project>

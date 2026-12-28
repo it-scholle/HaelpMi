@@ -1,0 +1,50 @@
+name: Handtest Creator-Paket
+
+on:
+  push:
+    branches: ['handtest/**']
+
+permissions:
+  contents: read
+
+jobs:
+  paket:
+    name: Creator-Paket (Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DOTNET_NOLOGO: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install-Creator veröffentlichen
+        run: |
+          dotnet publish src/HaelpMi.InstallCreator/HaelpMi.InstallCreator.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true -p:PublishReadyToRun=true -o tools/InstallCreator
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Paket packen
+        run: |
+          [xml]$props = Get-Content Directory.Build.props
+          $version = ($props.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+          $ziel = Join-Path $env:RUNNER_TEMP "paket"
+          $name = "HaelpMi-InstallCreator-$version"
+          $ordner = Join-Path $ziel $name
+          New-Item -ItemType Directory -Path $ordner -Force | Out-Null
+          foreach ($e in 'installer', 'src', 'design', 'tools') { if (Test-Path $e) { Copy-Item $e (Join-Path $ordner $e) -Recurse } }
+          Get-ChildItem -File -Force | Where-Object { $_.Name -notmatch '^\.(git|gitignore|gitattributes)' } | Copy-Item -Destination $ordner
+          Get-ChildItem $ordner -Recurse -Directory -Include bin, obj | Remove-Item -Recurse -Force
+          $zip = Join-Path $ziel "$name.zip"
+          Compress-Archive -Path $ordner -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.zip" | Out-File (Join-Path $ziel "$name.zip.sha256") -Encoding ascii
+          "Version $version, SHA-256 $hash" | Out-File $env:GITHUB_STEP_SUMMARY
+          "PAKET_DIR=$ziel" | Out-File $env:GITHUB_ENV -Append
+      - uses: actions/upload-artifact@v4
+        with:
+          name: creator-paket
+          path: ${{ env.PAKET_DIR }}/*.zip*
+          retention-days: 14

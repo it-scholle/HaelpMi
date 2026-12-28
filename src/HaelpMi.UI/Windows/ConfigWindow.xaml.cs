@@ -1,7 +1,7 @@
-using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using HaelpMi.Core.Ipc;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Networking;
 using HaelpMi.Core.Runtime;
@@ -15,14 +15,14 @@ namespace HaelpMi.UI.Windows;
 /// The local settings window (FR-16/FR-18), reworked for Teil 2, Abschnitt 2: Raum,
 /// Computername, Kreis und Rolle sind jetzt reine Admin-Dashboard-Daten und werden hier
 /// nur noch angezeigt, nicht mehr editiert - siehe <see cref="OwnSettings"/>. Der einzige
-/// verbliebene lokal editierbare Wert ist der eingehende Signalton; "Individuell"
-/// (bekannte Geräte, FR-18) bleibt unverändert.
+/// verbliebene lokal editierbare Wert ist der eingehende Signalton; die frühere
+/// "Individuell"-Geräteliste (FR-18) ist mit Issue #61 in den Geräte-Tab des
+/// Admin-Dashboards umgezogen (dort mit echter Verwaltungsmöglichkeit statt reiner Anzeige).
 /// </summary>
 public partial class ConfigWindow : Window
 {
     private readonly ConfigWindowContext _context;
     private OwnSettings _settings = null!;
-    private ObservableCollection<DeviceEntry> _devices = new();
     private bool _isLoadingGeneral;
 
     private sealed record MyAlarmChoice(string Name, string HotkeyText, string RecipientsText);
@@ -39,7 +39,7 @@ public partial class ConfigWindow : Window
         InitializeComponent();
         _context = context;
 
-        VersionText.Text = $"v{LiveIdentityFactory.CurrentProgramVersion}";
+        VersionText.Text = $"v {LiveIdentityFactory.CurrentProgramVersion}";
 
         foreach (var option in IncomingSoundCatalog.Options)
         {
@@ -47,11 +47,10 @@ public partial class ConfigWindow : Window
         }
 
         LoadGeneralFromDisk();
-        ReloadDevicesFromDisk();
         RebuildMyAlarms();
 
-        Activated += (_, _) => { ReloadDevicesFromDisk(); RebuildMyAlarms(); };
-        _deviceFileWatcher.Changed += (_, _) => { ReloadDevicesFromDisk(); RebuildMyAlarms(); };
+        Activated += (_, _) => RebuildMyAlarms();
+        _deviceFileWatcher.Changed += (_, _) => RebuildMyAlarms();
         _configFileWatcher.Changed += (_, _) => RebuildMyAlarms();
         Closed += (_, _) =>
         {
@@ -76,6 +75,8 @@ public partial class ConfigWindow : Window
         var ownDevice = _context.LoadOwnDevice();
         var devices = _context.LoadDevices().Append(ownDevice).ToList();
 
+        var disabledDeviceIds = _context.GetDisabledDeviceIds();
+
         var choices = new List<MyAlarmChoice>();
         foreach (var profile in config.AlarmProfiles)
         {
@@ -85,7 +86,9 @@ public partial class ConfigWindow : Window
                 continue;
             }
 
-            var recipientsText = string.Join(", ", recipients
+            // Das Profil bleibt auch ohne aktiven Empfänger sichtbar: Das Tastenkürzel ist weiter belegt.
+            var activeRecipients = RecipientResolver.OnlyActive(recipients, disabledDeviceIds);
+            var recipientsText = activeRecipients.Count == 0 ? "Zurzeit kein aktiver Empfänger" : string.Join(", ", activeRecipients
                 .OrderBy(d => d.RoomName, StringComparer.CurrentCultureIgnoreCase)
                 .Select(d => string.IsNullOrWhiteSpace(d.RoomNumber) ? d.RoomName : $"{d.RoomName} ({d.RoomNumber})"));
 
@@ -117,7 +120,7 @@ public partial class ConfigWindow : Window
             ComputerNameText.Text = _settings.ComputerName;
             RoomNameBox.Text = _settings.RoomName;
             RoomNumberBox.Text = _settings.RoomNumber;
-            RoleText.Text = _settings.Role == Role.Admin ? "Admin" : "User";
+            RoleText.Text = _context.LoadOwnDevice().Role == Role.Admin ? "Admin" : "User";
 
             var current = IncomingSoundCatalog.Resolve(_settings.IncomingSoundId);
             IncomingSoundCombo.SelectedItem = IncomingSoundCatalog.Options.FirstOrDefault(o => o.Id == current.Id);
@@ -203,10 +206,19 @@ public partial class ConfigWindow : Window
     // Nutzerwunsch 04.08.2026 (schon im Admin-Dashboard umgesetzt, jetzt auch hier): "blur
     // soll auch funktionieren, wenn ich nur aus dem Feld klicke, nicht gezwungen aktiv in
     // ein anderes Feld" - siehe AdminDashboardWindow.Window_PreviewMouseDown für die
-    // ausführliche Begründung, identisches Vorgehen hier.
-    private void Window_PreviewMouseDown(object sender, MouseButtonEventArgs e) => Keyboard.Focus(this);
+    // ausführliche Begründung (inkl. ComboBox-Ausnahme), identisches Vorgehen hier.
+    private void Window_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source && WindowFocusHelper.IsWithinComboBox(source))
+        {
+            return;
+        }
+        Keyboard.Focus(this);
+    }
 
-    private async void OpenAdminDashboardButton_Click(object sender, RoutedEventArgs e)
+    private async void OpenAdminDashboardButton_Click(object sender, RoutedEventArgs e) => await OpenAdminDashboardAsync();
+
+    private async Task OpenAdminDashboardAsync()
     {
         if (_context.OpenAdminDashboard is null)
         {
@@ -228,62 +240,6 @@ public partial class ConfigWindow : Window
         }
     }
 
-    private void ReloadDevicesFromDisk()
-    {
-        // Commit any in-progress Notiz edit first, so a manual/activation-triggered
-        // refresh never silently discards a keystroke the user just made.
-        DevicesGrid.CommitEdit(DataGridEditingUnit.Row, true);
-
-        var devices = _context.LoadDevices();
-        var ordered = DeviceStore.OrderForDisplay(devices).ToList();
-        _devices = new ObservableCollection<DeviceEntry>(ordered);
-        DevicesGrid.ItemsSource = _devices;
-    }
-
-    private void PersistDevicesAndReload()
-    {
-        try
-        {
-            _context.SaveDevices(_devices.ToList());
-            ReloadDevicesFromDisk();
-        }
-        catch (Exception ex)
-        {
-            ActionErrorHandler.Show(this, "Geräteliste speichern", ex);
-        }
-    }
-
-    // Nutzerwunsch 05.08.2026: "Benachrichtigen"-Checkbox entfernt (siehe XAML-Kommentar) -
-    // die quittierte "NEU" bisher nebenbei mit (FR-25: "consciously set or left"). Ersatz:
-    // eine Zeile anzuklicken zählt jetzt als "gesehen". Dispatcher.BeginInvoke statt einem
-    // direkten PersistDevicesAndReload()-Aufruf, aus demselben Grund wie beim Notiz-Feld
-    // unten - ein sofortiges ItemsSource-Neuzuweisen mitten aus der DataGrid-eigenen
-    // SelectionChanged-Verarbeitung heraus ist derselbe WPF-Reentrancy-Risikofall.
-    private void DevicesGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (DevicesGrid.SelectedItem is DeviceEntry { IsNew: true } entry)
-        {
-            entry.IsNew = false;
-            Dispatcher.BeginInvoke(new Action(PersistDevicesAndReload));
-        }
-    }
-
-    private void DevicesGrid_CellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
-    {
-        if (e.EditAction != DataGridEditAction.Commit)
-        {
-            return;
-        }
-
-        if (e.Row.Item is not DeviceEntry entry || e.EditingElement is not TextBox textBox)
-        {
-            return;
-        }
-
-        entry.Note = textBox.Text;
-        Dispatcher.BeginInvoke(new Action(PersistDevicesAndReload));
-    }
-
     private async void SearchAgainButton_Click(object sender, RoutedEventArgs e)
     {
         SearchAgainButton.IsEnabled = false;
@@ -291,7 +247,7 @@ public partial class ConfigWindow : Window
         {
             await _context.RequestSearchAgain();
             await Task.Delay(500); // brief grace period for replies to arrive before reloading (FR-20)
-            ReloadDevicesFromDisk();
+            RebuildMyAlarms();
         }
         catch (Exception ex)
         {
@@ -308,9 +264,12 @@ public partial class ConfigWindow : Window
         SelfTestButton.IsEnabled = false;
         try
         {
-            // The Agent performs the actual loopback send/receive and shows its own
-            // popup + receipt banner (FR-27) - nothing further to display here.
-            await _context.RequestSelfTest();
+            // Bei Erfolg zeigt der Agent selbst Alarmfenster und Sender-Banner (FR-27), hier nur die Ablehnung.
+            var response = await _context.RequestSelfTest();
+            if (SelfTestFeedback.Evaluate(response, _context.OpenAdminDashboard is not null) is { } failure)
+            {
+                await ShowSelfTestFailureAsync(failure);
+            }
         }
         catch (Exception ex)
         {
@@ -319,6 +278,22 @@ public partial class ConfigWindow : Window
         finally
         {
             SelfTestButton.IsEnabled = true;
+        }
+    }
+
+    private async Task ShowSelfTestFailureAsync(SelfTestFailure failure)
+    {
+        if (!failure.OfferDashboard)
+        {
+            MessageBox.Show(this, failure.Message, "HälpMi - Selbsttest", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var answer = MessageBox.Show(this, $"{failure.Message}{Environment.NewLine}{Environment.NewLine}{SelfTestFeedback.OfferDashboardQuestion}",
+            "HälpMi - Selbsttest", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer == MessageBoxResult.Yes)
+        {
+            await OpenAdminDashboardAsync();
         }
     }
 }

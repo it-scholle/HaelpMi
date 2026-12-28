@@ -2,13 +2,20 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
 using HaelpMi.Core.Diagnostics;
 using HaelpMi.Core.Interop;
+using HaelpMi.Core.Konfiguration;
 using HaelpMi.Core.Ipc;
+using HaelpMi.Core.UpdateArea;
+using HaelpMi.Core.Vertrauen;
+using HaelpMi.Core.Licensing;
 using HaelpMi.Core.Models;
 using HaelpMi.Core.Networking;
 using HaelpMi.Core.Runtime;
 using HaelpMi.Core.Storage;
+using HaelpMi.Core.UpdateDistribution;
 using HaelpMi.UI.ViewModels;
 using HaelpMi.UI.Windows;
 
@@ -60,13 +67,27 @@ public partial class App : System.Windows.Application
     private DeploymentInfo? _deployment;
     private DeviceStore? _deviceStore;
 
+    /// <summary>Wie beim Agent (siehe dortiger Feldkommentar) - Grundlage für Issue #20.</summary>
+    private LicenseCheckResult? _license;
+
     // async void statt async Task: OnStartup ist ein void-Override (Application-Basisklasse),
     // dasselbe etablierte WPF-Muster wie bei einem async Button_Click-Handler.
     protected override async void OnStartup(StartupEventArgs e)
     {
+        // Nutzer-Repro 25.08.2026 (Issue #1): Auswahl selbst funktioniert, aber die
+        // Hover-Vorschau (welcher Eintrag beim Überfahren markiert würde) bleibt in VM/
+        // RDP-Sitzungen ohne echtes Monitor-/Vsync-Signal aus - WPFs Compositor-Thread
+        // bekommt dort keinen Takt für die vielen kleinen Repaints beim Mausbewegen,
+        // größere Repaints (z. B. beim Schließen des Popups) laufen dagegen normal durch.
+        // SoftwareOnly nutzt einen eigenen Rasterizer-Pfad ohne diese Abhängigkeit vom
+        // fehlenden Vsync-Signal - muss vor jeder Fenstererzeugung gesetzt werden.
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+
         base.OnStartup(e);
 
         CrashLogger.InstallProcessWideHooks(nameof(HaelpMi.Config));
+        BetriebsLog.StarteFuerProzess("config");
+        BetriebsLog.Info("Start", $"Konfiguration {typeof(App).Assembly.GetName().Version?.ToString(3)} gestartet, Parameter: [{string.Join(' ', e.Args)}]");
         DispatcherUnhandledException += (_, args) =>
         {
             CrashLogger.Log(nameof(HaelpMi.Config), "DispatcherUnhandledException", args.Exception);
@@ -75,6 +96,28 @@ public partial class App : System.Windows.Application
             args.Handled = true;
         };
 
+        try
+        {
+            await RunStartupAsync(e);
+        }
+        catch (Exception ex)
+        {
+            // Issue #99: dieser Prozess wird immer über einen Shortcut/Tray-Klick gestartet -
+            // ein Fehler VOR dem ersten Fenster (z. B. Mutex-/IPC-Aufbau) lief bisher nur in
+            // die AppDomain.UnhandledException-Hooks von CrashLogger (nur Log-Datei, keine
+            // sichtbare Meldung). Alle bereits bekannten Fehlerfälle haben unten weiterhin
+            // ihre eigene, spezifischere Meldung - das hier ist nur das Netz für alles
+            // Unerwartete, damit ein Shortcut-Start nie stillschweigend nichts tut.
+            CrashLogger.Log(nameof(HaelpMi.Config), "OnStartup (unerwarteter Fehler)", ex);
+            MessageBox.Show(
+                $"HälpMi konnte nicht gestartet werden:{Environment.NewLine}{ex.Message}",
+                "HälpMi - Start fehlgeschlagen", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown();
+        }
+    }
+
+    private async Task RunStartupAsync(StartupEventArgs e)
+    {
         _singleInstanceMutex = new Mutex(initiallyOwned: true, name: SingleInstanceMutexName, out var createdNew);
         _ownsSingleInstanceMutex = createdNew;
         if (!createdNew)
@@ -82,14 +125,14 @@ public partial class App : System.Windows.Application
             // Schon eine laufende Instanz da: statt blind irgendein schon offenes Fenster
             // nach vorne zu holen, erst feststellen, OB dieser Aufruf explizit das Dashboard
             // will (--open-dashboard, Admin-Rolle) - siehe ActivateDashboardEventName oben.
-            // Best-effort/try-catch: das Laden von settings.json darf diesen ohnehin schon
+            // Best-effort/try-catch: das Laden von deployment.json darf diesen ohnehin schon
             // kurzen Beende-Pfad nicht zum Absturz bringen, dann eben normal aktivieren.
             var wantsDashboard = false;
             if (e.Args.Contains("--open-dashboard"))
             {
                 try
                 {
-                    wantsDashboard = new SettingsStore().Load().Role == Role.Admin;
+                    wantsDashboard = DashboardAccessGuard.CurrentUserMayOpenDashboard(DeploymentInfoStore.Load());
                 }
                 catch (Exception)
                 {
@@ -112,6 +155,7 @@ public partial class App : System.Windows.Application
                 // startet ohnehin eine frische Instanz.
             }
 
+            BetriebsLog.Info("Start", "Konfiguration läuft schon, vorhandenes Fenster aktiviert, diese Instanz beendet sich.");
             Shutdown();
             return;
         }
@@ -121,21 +165,25 @@ public partial class App : System.Windows.Application
         new Thread(WaitForActivationRequests) { IsBackground = true }.Start();
 
         var settingsStore = new SettingsStore();
-        OwnSettings settings;
         DeploymentInfo deployment;
 
         try
         {
-            settings = settingsStore.Load();
+            // Nur prüfen, ob settings.json lesbar ist; die Fenster laden sie selbst.
+            settingsStore.Load();
             deployment = DeploymentInfoStore.Load();
+            _license = LicenseRuntime.LoadCurrent(deployment.CustomerGroupId, Convert.FromHexString(deployment.LicensePublicKeyHex));
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Text.Json.JsonException or IOException)
+        // FormatException: LicensePublicKeyHex (Issue #56) ist kein gültiger Hex-String -
+        // dieselbe Fehlerklasse wie ein beschädigtes deployment.json, nicht separat zu werten.
+        catch (Exception ex) when (ex is InvalidOperationException or System.Text.Json.JsonException or IOException or FormatException)
         {
             // Vorher nur InvalidOperationException (fehlende Datei) abgefangen - eine
             // BESCHÄDIGTE settings.json/deployment.json (z. B. JsonException) flog bis zum
             // DispatcherUnhandledException-Handler durch, der zwar loggt und den Prozess am
             // Leben hält, aber OnStartup an dieser Stelle abbricht - ohne Meldung, ohne
             // Fenster (genau das war "Dashboard öffnet nicht" ohne jede Rückmeldung).
+            BetriebsLog.Fehler("Start", "settings.json, deployment.json oder Lizenzschlüssel fehlt oder ist ungültig, Konfiguration beendet sich.", ex);
             MessageBox.Show(
                 $"Die Konfigurationsdatei ist beschädigt oder unvollständig:{Environment.NewLine}{ex.Message}{Environment.NewLine}{Environment.NewLine}Bitte HälpMi neu installieren/reparieren.",
                 "HälpMi - Installation unvollständig", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -158,7 +206,7 @@ public partial class App : System.Windows.Application
         // normale Fenster, falls das Dashboard z. B. wegen eines belegten Edit-Locks nicht
         // geöffnet werden kann - sonst liefe der Prozess sonst fensterlos weiter (kein
         // "letztes Fenster geschlossen"-Ereignis, das den Shutdown auslösen würde).
-        if (e.Args.Contains("--open-dashboard") && settings.Role == Role.Admin)
+        if (e.Args.Contains("--open-dashboard") && DashboardAccessGuard.CurrentUserMayOpenDashboard(deployment))
         {
             bool opened;
             try
@@ -180,14 +228,22 @@ public partial class App : System.Windows.Application
 
             if (opened)
             {
+                if (e.Args.Contains(UpdateFollowUp.TabArgument))
+                {
+                    _dashboardWindow?.ShowDevicesUpdatesTab();
+                }
+
                 return;
             }
         }
 
-        var context = BuildContext(settingsStore, settings, deployment);
+        var context = BuildContext(settingsStore, deployment);
         var configWindow = new ConfigWindow(context);
         MainWindow = configWindow;
         configWindow.Show();
+        // Issue #99: manuell getriggerter Start (Shortcut/Tray) - einmalig in den
+        // Vordergrund, damit das Fenster nicht z. B. hinter dem Explorer aufgeht.
+        ActivateWindow(configWindow);
     }
 
     // Läuft auf einem eigenen Hintergrund-Thread für die gesamte Prozesslaufzeit (kein
@@ -303,7 +359,7 @@ public partial class App : System.Windows.Application
         }
     }
 
-    private ConfigWindowContext BuildContext(SettingsStore settingsStore, OwnSettings settings, DeploymentInfo deployment)
+    private ConfigWindowContext BuildContext(SettingsStore settingsStore, DeploymentInfo deployment)
     {
         var deviceStore = new DeviceStore();
         var ipcClient = new IpcClient();
@@ -314,7 +370,6 @@ public partial class App : System.Windows.Application
             LoadSettings = settingsStore.Load,
             SaveSettings = settingsStore.Save,
             LoadDevices = deviceStore.Load,
-            SaveDevices = deviceStore.Save,
             // Bugfix 08.08.2026 (Fehlerbericht "ich komme gar nicht in die Auswahl" -
             // "Meine Alarme" blieb leer, obwohl im Dashboard ein passendes Profil samt
             // Sender-/Empfänger-Zuordnung für genau dieses Gerät existierte): LoadDevices
@@ -341,10 +396,16 @@ public partial class App : System.Windows.Application
                 };
             },
             LoadConfig = sharedConfigStore.LoadOrCreate,
+            GetDisabledDeviceIds = new LicenseLimitGuard(
+                () => LiveIdentityFactory.Create(settingsStore.Load(), deployment),
+                () => LicenseRuntime.LoadCurrent(deployment.CustomerGroupId, Convert.FromHexString(deployment.LicensePublicKeyHex)),
+                deviceStore.Load).GetDisabledDeviceIds,
             RequestRebroadcast = async () => (await ipcClient.SendAsync(IpcCommandType.Rebroadcast, TimeSpan.FromSeconds(10))).Success,
             RequestSearchAgain = async () => (await ipcClient.SendAsync(IpcCommandType.SearchAgain, TimeSpan.FromSeconds(10))).Success,
-            RequestSelfTest = async () => (await ipcClient.SendAsync(IpcCommandType.SelfTest, TimeSpan.FromSeconds(10))).Success,
-            OpenAdminDashboard = settings.Role == Role.Admin
+            RequestSelfTest = () => ipcClient.SendAsync(IpcCommandType.SelfTest, TimeSpan.FromSeconds(10)),
+            // Issue #10: nur beim installierenden Windows-Nutzer, nicht bei jedem, der auf
+            // diesem Admin-Gerät angemeldet ist (Fast User Switching).
+            OpenAdminDashboard = DashboardAccessGuard.CurrentUserMayOpenDashboard(deployment)
                 ? () => OpenAdminDashboardAsync(settingsStore, deployment, deviceStore)
                 : null,
         };
@@ -392,7 +453,59 @@ public partial class App : System.Windows.Application
         // neue Version dadurch vom Admin-Gerät, statt auf dessen nächsten Boot-Call zu
         // warten. Fire-and-forget, damit das sofortige Speichern bei Feld-Blur nicht auf
         // einen zusätzlichen Netzwerk-Roundtrip wartet.
+        var updateAreaClient = new UpdateAreaClient(ipcClient);
         void NotifyLocalAgentOfConfigChange() => _ = ipcClient.SendAsync(IpcCommandType.Rebroadcast, TimeSpan.FromSeconds(10));
+
+        // AP 4 (#321): Auf Installationen mit Kundenwurzel gelten Deaktivierung und „deinstalliert“ nur in der signierten
+        // Konfiguration. Der bisherige Weg (Geräteliste und Gossip) läuft für 0.46.1 zusätzlich weiter.
+        void VeroeffentlicheGeraetedaten(Func<SharedConfig, SharedConfig> aendere) => _ = VeroeffentlicheGeraetedatenAsync(aendere);
+
+        // Wie jede Zulassungsaktion: Das Löschen steht mit Protokolleintrag in derselben Signatur (GeraeteZulassung).
+        async Task VeroeffentlicheLoeschungAsync(Guid geraeteId, string geraetename)
+        {
+            if (KonfigurationsVertrauen.Aktuell is null)
+            {
+                return;
+            }
+
+            try
+            {
+                await _configSync!.PublishDeviceApprovalAsync(new GeraeteZulassungAnfrage(
+                    DeviceApprovalAction.Delete, geraeteId, geraetename, default, false, Guid.Empty, string.Empty, string.Empty));
+                NotifyLocalAgentOfConfigChange();
+            }
+            catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or GeraeteZulassungException)
+            {
+                BetriebsLog.Warnung("Konfiguration", "Endgültiges Löschen ließ sich nicht signieren oder protokollieren.", ex, geraeteId.ToString());
+                _ = Dispatcher.InvokeAsync(() => MessageBox.Show(
+                    "Die Änderung gilt nur auf diesem PC, weil sie nicht signiert werden konnte: " + ex.Message,
+                    "HälpMi - Signatur nicht möglich", MessageBoxButton.OK, MessageBoxImage.Warning));
+            }
+        }
+
+        async Task VeroeffentlicheGeraetedatenAsync(Func<SharedConfig, SharedConfig> aendere)
+        {
+            if (KonfigurationsVertrauen.Aktuell is null)
+            {
+                return;
+            }
+
+            try
+            {
+                await _configSync!.PublishDeviceDataAsync(aendere);
+                NotifyLocalAgentOfConfigChange();
+            }
+            catch (System.Security.Cryptography.CryptographicException ex)
+            {
+                BetriebsLog.Warnung("Konfiguration", "Gerätestatus ließ sich nicht signieren.", ex);
+                _ = Dispatcher.InvokeAsync(() => MessageBox.Show(
+                    "Die Änderung gilt nur auf diesem PC, weil sie nicht signiert werden konnte: " + ex.Message,
+                    "HälpMi - Signatur nicht möglich", MessageBoxButton.OK, MessageBoxImage.Warning));
+            }
+        }
+
+        LicenseCheckResult LoadLicense() => _license = LicenseRuntime.LoadCurrent(deployment.CustomerGroupId, Convert.FromHexString(deployment.LicensePublicKeyHex), _license);
+        var licenseLimitGuard = new LicenseLimitGuard(IdentityProvider, LoadLicense, deviceStore.Load);
 
         var context = new AdminDashboardContext
         {
@@ -409,14 +522,33 @@ public partial class App : System.Windows.Application
                     RoomName = identity.RoomName,
                     RoomNumber = identity.RoomNumber,
                     Role = identity.Role,
+                    // Issue #113: sonst zeigt der Geräte-Tab "Lizenzkontingent ausgeschöpft"
+                    // statt "manuell deaktiviert" für das eigene, bewusst per ForceDisabled
+                    // abgemeldete Admin-Gerät (siehe AdminDashboardWindow.RefreshDevicesTab,
+                    // IsLicenseExceeded).
+                    LicenseOverride = identity.LicenseOverride,
+                    LicenseOverrideSetAtUtc = identity.LicenseOverrideSetAtUtc,
                 };
             },
             Publish = async (mutate, scopeKind, scopeId, field, oldValue, newValue) =>
             {
-                var updated = await _configSync.PublishAsync(mutate, scopeKind, scopeId, field, oldValue, newValue);
-                _editLock.TouchActivity(scopeKind, scopeId); // Abschnitt 5: Auto-Freigabe erst nach 10 Min. OHNE Edit-Aktivität
-                NotifyLocalAgentOfConfigChange();
-                return updated;
+                try
+                {
+                    var updated = await _configSync.PublishAsync(mutate, scopeKind, scopeId, field, oldValue, newValue);
+                    _editLock.TouchActivity(scopeKind, scopeId); // Abschnitt 5: Auto-Freigabe erst nach 10 Min. OHNE Edit-Aktivität
+                    NotifyLocalAgentOfConfigChange();
+                    return updated;
+                }
+                catch (System.Security.Cryptography.CryptographicException ex)
+                {
+                    // Ohne Admin-Schlüssel gibt es keine gültige Konfiguration; die Änderung wird nicht gespeichert.
+                    BetriebsLog.Warnung("Konfiguration", "Die Änderung ließ sich nicht signieren.", ex);
+                    MessageBox.Show(
+                        FreigabeTexte.KannNichtSpeichern(kontakt: null) + "\n\n" + FreigabeTexte.TechnischeDetails + ":\n"
+                        + FreigabeTexte.KannNichtSpeichernTechnik(erwartetesKonto: null) + "\n" + ex.Message,
+                        "HälpMi - Speichern nicht möglich", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return sharedConfigStore.LoadOrCreate();
+                }
             },
             Undo = async (scopeKind, scopeId) =>
             {
@@ -437,8 +569,134 @@ public partial class App : System.Windows.Application
                 return _editLock.TryAcquireAsync(scopeKind, scopeId, peers);
             },
             ReleaseLock = (scopeKind, scopeId) => _editLock.Release(scopeKind, scopeId),
+            SuspendAlarmHotkeys = () => ipcClient.HoldAsync(IpcCommandType.HotkeyCapture, TimeSpan.FromSeconds(5)),
             ExportUserInstaller = ExportUserInstallerAsync,
-            ListAvailableUpdateVersions = () => new UpdatePackageCacheStore().ListAvailableVersions(),
+            SendUpdateArea = request => updateAreaClient.SendAsync(request),
+            GetSupportContact = () => null,
+            GetLicenseStatus = LoadLicense,
+            GetPendingLicense = () => LicenseReader.LoadPending(deployment.CustomerGroupId, Convert.FromHexString(deployment.LicensePublicKeyHex)).License,
+            ImportLicenseKeyText = keyText => LicenseImporter.ImportFromKeyText(keyText, deployment.CustomerGroupId, Convert.FromHexString(deployment.LicensePublicKeyHex)),
+            NotifyLicenseRenewed = () => _ = ipcClient.SendAsync(IpcCommandType.LicenseRenewed, TimeSpan.FromSeconds(10)),
+            GetDisabledDeviceIds = licenseLimitGuard.GetDisabledDeviceIds,
+            GetBlockReasons = licenseLimitGuard.GetBlockReasons,
+            GetLicenseSeatLimit = licenseLimitGuard.GetEffectiveUserLimit,
+            AcknowledgeLicenseLimitWarning = deviceId =>
+            {
+                var devices = deviceStore.Load();
+                DeviceStore.AcknowledgeLicenseLimitWarning(devices, deviceId);
+                deviceStore.Save(devices);
+            },
+            // Issue #61: lokal setzen und sofort weiter ausstrahlen (SearchAgain löst
+            // ohnehin schon einen vollen Discovery-Announce inkl. KnownDevices-Gossip aus,
+            // siehe DiscoveryService.AnnounceAsync/HandleSearchAgainRequestAsync).
+            SetDeviceLicenseOverride = (deviceId, value) =>
+            {
+                var devices = deviceStore.Load();
+                var jetzt = DateTimeOffset.UtcNow;
+                DeviceStore.SetLicenseOverride(devices, deviceId, value, jetzt);
+                deviceStore.Save(devices);
+                VeroeffentlicheGeraetedaten(c => GeraeteDaten.SetzeOverride(c, deviceId, value, jetzt));
+                _ = ipcClient.SendAsync(IpcCommandType.SearchAgain, TimeSpan.FromSeconds(10));
+            },
+            // Issue #113 ("Admin kann sich selbst im Geräte-Tab deaktivieren"): anders als
+            // SetDeviceLicenseOverride oben nicht über die (fremde Geräte enthaltende)
+            // Geräteliste - das eigene Gerät steht dort nicht drin -, sondern direkt in
+            // OwnSettings geschrieben ("ein bewusster Klick des hiesigen Admins gewinnt immer
+            // lokal", derselbe Grundsatz wie bei DeviceStore.SetLicenseOverride). Danach
+            // IpcCommandType.OwnLicenseOverrideChanged statt SearchAgain: der Agent lädt die
+            // frisch geschriebenen Settings neu (sonst erst beim nächsten Programmstart
+            // wirksam) UND meldet die Entscheidung selbst per
+            // DiscoveryService.AnnounceSelfLicenseOverrideAsync ans Netz.
+            SetOwnLicenseOverride = value =>
+            {
+                var settings = settingsStore.Load();
+                var jetzt = DateTimeOffset.UtcNow;
+                settings.LicenseOverride = value;
+                settings.LicenseOverrideSetAtUtc = jetzt;
+                settingsStore.Save(settings);
+                VeroeffentlicheGeraetedaten(c => GeraeteDaten.SetzeOverride(c, settings.DeviceId, value, jetzt));
+                _ = ipcClient.SendAsync(IpcCommandType.OwnLicenseOverrideChanged, TimeSpan.FromSeconds(10));
+            },
+            // Issue #61-Nachtrag ("der Admin sollte im besten Fall auch gar nicht händisch
+            // deaktivieren müssen"): manuelle Rückfallebene, falls die automatische
+            // Deinstallations-Meldung (DiscoveryService.AnnounceSelfRemovedAsync, vom
+            // Uninstaller ausgelöst) niemanden erreicht hat - gleiches Sofort-
+            // Ausstrahlen-Muster wie SetDeviceLicenseOverride oben. Bleibt (anders als
+            // DeleteDevice unten) sichtbar in der Übersicht, nur als "Deinstalliert"
+            // markiert - eine spätere Neuinstallation hebt das automatisch wieder auf.
+            SetDeviceRemoved = (deviceId, removed) =>
+            {
+                var devices = deviceStore.Load();
+                var jetzt = DateTimeOffset.UtcNow;
+                DeviceStore.SetRemoved(devices, deviceId, removed, jetzt);
+                deviceStore.Save(devices);
+                VeroeffentlicheGeraetedaten(c => GeraeteDaten.SetzeDeinstalliert(c, deviceId, removed, jetzt));
+                _ = ipcClient.SendAsync(IpcCommandType.SearchAgain, TimeSpan.FromSeconds(10));
+            },
+            // "Endgültig löschen" (Issue #61-Nachtrag 08.09.2026 - vor der "Deinstalliert"-
+            // Neufassung schlicht "Löschen"): bewusst unumkehrbare, admin-only Aktion, die
+            // das Gerät komplett aus der Übersicht entfernt UND per Tombstone (siehe
+            // RemovedDeviceStore) im ganzen Kreis dauerhaft sperrt - anders als
+            // SetDeviceRemoved oben hebt eine spätere Neuinstallation das NICHT automatisch
+            // wieder auf. Gleiches Sofort-Ausstrahlen-Muster wie SetDeviceLicenseOverride.
+            DeleteDevice = deviceId =>
+            {
+                var devices = deviceStore.Load();
+                // Issue #61-Nachtrag (Nutzerbericht "Löschen ist ein Freischein"): letzte
+                // bekannte IP VOR dem Entfernen sichern - sie ist die einzige Grundlage,
+                // über die DiscoveryService.NotifyKnownPeersDirectlyAsync das gelöschte
+                // Gerät gleich direkt (statt nur per Broadcast, siehe dortiger Kommentar)
+                // erreichen kann.
+                var bekannt = devices.FirstOrDefault(d => d.DeviceId == deviceId);
+                var lastKnownIp = bekannt?.IpAddress;
+                DeviceStore.Remove(devices, deviceId);
+                deviceStore.Save(devices);
+
+                var removedDeviceStore = new RemovedDeviceStore();
+                var removedDevices = removedDeviceStore.Load();
+                var geloeschtAm = DateTimeOffset.UtcNow;
+                RemovedDeviceStore.Add(removedDevices, deviceId, geloeschtAm, lastKnownIp);
+                removedDeviceStore.Save(removedDevices);
+                _ = VeroeffentlicheLoeschungAsync(deviceId, bekannt?.ComputerName ?? string.Empty);
+
+                _ = ipcClient.SendAsync(IpcCommandType.SearchAgain, TimeSpan.FromSeconds(10));
+            },
+            RequestSearchAgain = async () => (await ipcClient.SendAsync(IpcCommandType.SearchAgain, TimeSpan.FromSeconds(10))).Success,
+            KannZulassen = () => KonfigurationsVertrauen.Aktuell?.EigenerFingerabdruck(Schluesselzweck.Admin) is not null,
+            HoleGeraeteschluessel = geraet => _configSync.HoleGeraeteschluesselAsync(geraet),
+            FuehreZulassungAus = async anfrage =>
+            {
+                await _configSync.PublishDeviceApprovalAsync(anfrage);
+                NotifyLocalAgentOfConfigChange();
+            },
+            LadeAnsicht = () => settingsStore.Load().PruefAnsicht,
+            SpeichereAnsicht = ansicht =>
+            {
+                var settings = settingsStore.Load();
+                settings.PruefAnsicht = ansicht;
+                settingsStore.Save(settings);
+            },
+            LadeVerlauf = () => new ConfigHistoryStore().Load(),
+            LadeGesperrtenUnterzeichner = () =>
+            {
+                if (sharedConfigStore.LadeSigniert() is not { UnterzeichnerGesperrt: true } signiert)
+                {
+                    return null;
+                }
+
+                var pc = deviceStore.Load().FirstOrDefault(d => d.DeviceId == signiert.Stand.GeraeteId)?.ComputerName ?? signiert.Stand.GeraeteId.ToString("D")[..8];
+                return new GesperrterUnterzeichner(pc, signiert.Stand.Zeitpunkt);
+            },
+            SetDeviceNote = (deviceId, note) =>
+            {
+                var devices = deviceStore.Load();
+                var entry = devices.FirstOrDefault(d => d.DeviceId == deviceId);
+                if (entry is not null)
+                {
+                    entry.Note = note;
+                    deviceStore.Save(devices);
+                }
+            },
         };
 
         var window = new AdminDashboardWindow(context);
@@ -446,6 +704,9 @@ public partial class App : System.Windows.Application
         window.Closed += (_, _) => _dashboardWindow = null;
         MainWindow = window;
         window.Show();
+        // Issue #99: gilt hier ebenso - Start-Menü-Eintrag "HälpMi Dashboard" bzw.
+        // Tray-Menüpunkt "Dashboard öffnen" sind manuelle Trigger.
+        ActivateWindow(window);
         return Task.FromResult(true);
     }
 
@@ -501,6 +762,7 @@ public partial class App : System.Windows.Application
         }
         _singleInstanceMutex?.Dispose();
 
+        BetriebsLog.Info("Ende", $"Konfiguration beendet, Exit-Code {e.ApplicationExitCode}.");
         base.OnExit(e);
     }
 }

@@ -1,0 +1,39 @@
+# Erlaubnisliste für NuGet-Pakete: Paketname, danach die Lizenz laut Paket (SPDX-Ausdruck bzw. "Datei:<Name>" bei Lizenzdatei).
+# Nur Lizenzen, die kommerzielle Nutzung und Weitergabe erlauben. Neue Einträge nur nach Prüfung und mit Zeile in
+# docs/wissen/drittsoftware-lizenzen.md (AGENTS.md Teil B, "Drittsoftware und -inhalte"). Geprüft wird per ci/drittsoftware-lizenzen-pruefen.py.
+BouncyCastle.Cryptography MIT
+NAudio Datei:license.txt
+NAudio.Asio MIT
+NAudio.Core MIT
+NAudio.Midi MIT
+NAudio.Wasapi MIT
+NAudio.WinForms MIT
+NAudio.WinMM MIT
+System.Diagnostics.EventLog MIT
+System.ServiceProcess.ServiceController MIT
+# nur Tests und Entwicklung (nicht ausgeliefert)
+FlaUI.Core Datei:LICENSE.txt
+FlaUI.UIA3 Datei:LICENSE.txt
+Interop.UIAutomationClient Datei:LICENSE.txt
+Microsoft.CodeCoverage MIT
+Microsoft.NET.Test.Sdk MIT
+Microsoft.TestPlatform.ObjectModel MIT
+Microsoft.TestPlatform.TestHost MIT
+Microsoft.Win32.SystemEvents MIT
+Newtonsoft.Json MIT
+System.CodeDom MIT
+System.Configuration.ConfigurationManager MIT
+System.Diagnostics.PerformanceCounter MIT
+System.Drawing.Common MIT
+System.Management MIT
+System.Security.Cryptography.ProtectedData MIT
+System.Security.Permissions MIT
+System.Windows.Extensions MIT
+xunit Apache-2.0
+xunit.abstractions keine
+xunit.analyzers Apache-2.0
+xunit.assert Apache-2.0
+xunit.core Apache-2.0
+xunit.extensibility.core Apache-2.0
+xunit.extensibility.execution Apache-2.0
+xunit.runner.visualstudio Apache-2.0

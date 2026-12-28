@@ -8,7 +8,7 @@ using Xunit.Abstractions;
 namespace HaelpMi.Installer.Tests;
 
 /// <summary>
-/// Deckt A1-A10 aus TEST-STRATEGY.md ab: der komplette Installer-Lebenszyklus, gegen die
+/// Deckt A1-A10 aus docs/wissen/test-strategie.md ab: der komplette Installer-Lebenszyklus, gegen die
 /// TATSÄCHLICH gebauten Installer-Dateien (installer\Output\*.exe), nicht gegen den
 /// Quellcode. Siehe README.md in diesem Ordner für die Voraussetzungen (Admin-Rechte,
 /// Wegwerf-VM) - dieses Projekt installiert/deinstalliert wirklich auf dem Rechner, auf
@@ -16,7 +16,7 @@ namespace HaelpMi.Installer.Tests;
 ///
 /// Die Tests bauen bewusst sequenziell aufeinander auf (siehe <see cref="TestPriorityAttribute"/>)
 /// statt unabhängig zu sein - ein Update/eine Reparatur ist ohne vorherige Installation
-/// gar nicht sinnvoll testbar, genau wie in ALPHA-TESTPLAN.md.
+/// gar nicht sinnvoll testbar, genau wie in docs/handbuch/entwickler-alpha-testplan.md.
 /// </summary>
 [Collection("InstallerLifecycle")]
 [TestCaseOrderer("HaelpMi.Installer.Tests.PriorityOrderer", "HaelpMi.Installer.Tests")]
@@ -25,6 +25,10 @@ public class LifecycleTests
     private const string TestRoomName = "QA-Testraum";
     private const string TestRoomNumber = "9001";
     private static readonly TimeSpan InstallerTimeout = TimeSpan.FromMinutes(3);
+
+    // Wie AgentFirewallRule/ConfigFirewallRule in installer/HaelpMiCommon.iss.inc.
+    private const string AgentFirewallRule = "HälpMi Agent";
+    private const string ConfigFirewallRule = "HälpMi Konfiguration";
 
     private readonly ITestOutputHelper _output;
 
@@ -54,9 +58,23 @@ public class LifecycleTests
         Assert.Equal(Role.User, deployment!.Role);
 
         AssertAgentIsRunning();
-        AssertServiceExists("HaelpMiUpdateService");
+        // Der Installer registriert HaelpMiUpdateService absichtlich nicht mehr (siehe [Run] in
+        // HaelpMiCommon.iss.inc); ein vorhandener Dienst wäre ein Rückfall auf die alte Update-Pipeline.
+        AssertServiceDoesNotExist("HaelpMiUpdateService");
         AssertScheduledTaskExists("HaelpMi Agent");
+
+        // Ohne Programmregel zeigt Windows beim ersten Lauschen des Agents den Firewall-Dialog.
+        AssertFirewallRuleExists(AgentFirewallRule);
+        AssertFirewallRuleDoesNotExist(ConfigFirewallRule);
+
+        // Ohne diesen Eintrag überschreibt ein Installer 0.46.1 die neuere Version ohne Warnung.
+        using var altstand = Registry.LocalMachine.OpenSubKey(AltstandSchluessel(installerPath));
+        Assert.False(string.IsNullOrEmpty((string?)altstand?.GetValue("DisplayVersion")));
     }
+
+    /// <summary>Installer bis 0.46.1 suchen die installierte Version unter der AppId mit doppelter Klammer.</summary>
+    private static string AltstandSchluessel(string installerPath) =>
+        $@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{{{ReadAppId(installerPath)}_is1";
 
     [Fact, TestPriority(20)]
     public async Task Step20_ReRunSameVersion_TreatsAsRepair_KeepsDeviceId()
@@ -184,10 +202,15 @@ public class LifecycleTests
         AssertServiceDoesNotExist("HaelpMiUpdateService");
         AssertScheduledTaskDoesNotExist("HaelpMi Agent");
         AssertNoHaelpMiProcessesRunning();
+        AssertFirewallRuleDoesNotExist(AgentFirewallRule);
+
+        // Bliebe er stehen, ließe sich 0.46.1 auf diesem Gerät nicht mehr installieren.
+        var installerPath = RequireInstaller(InstallerPaths.FindUserInstaller(), "User-Installer");
+        Assert.Null(Registry.LocalMachine.OpenSubKey(AltstandSchluessel(installerPath)));
     }
 
     [Fact, TestPriority(80)]
-    public async Task Step80_AdminInstaller_CreatesFirewallRules_UserInstallerDoesNot()
+    public async Task Step80_AdminInstaller_CreatesFirewallRulesForAgentAndConfig_UninstallRemovesThem()
     {
         var adminInstallerPath = RequireInstaller(InstallerPaths.FindAdminInstaller(), "Admin-Installer");
         Assert.False(Directory.Exists(InstallerPaths.ProgramFilesInstallDir), "Voraussetzung: Step70 muss vollständig aufgeräumt haben.");
@@ -198,14 +221,16 @@ public class LifecycleTests
 
         var deployment = JsonFileStore.Load<DeploymentInfo>(InstallerPaths.DeploymentJsonPath);
         Assert.Equal(Role.Admin, deployment!.Role);
-        AssertFirewallRuleExists("HälpMi Discovery");
-        AssertFirewallRuleExists("HälpMi Alarm");
+        AssertFirewallRuleExists(AgentFirewallRule);
+        AssertFirewallRuleExists(ConfigFirewallRule);
+        AssertFirewallRuleDoesNotExist("HälpMi Discovery");
+        AssertFirewallRuleDoesNotExist("HälpMi Alarm");
 
         // Aufräumen für Step90+: Admin-Installation wieder silent entfernen, inkl. Firewall-Regeln.
         var uninstallerPath = RequireInstaller(InstallerPaths.FindUninstaller(), "Uninstaller (unins000.exe)");
         await ProcessRunner.RunAsync(uninstallerPath, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART", InstallerTimeout);
-        AssertFirewallRuleDoesNotExist("HälpMi Discovery");
-        AssertFirewallRuleDoesNotExist("HälpMi Alarm");
+        AssertFirewallRuleDoesNotExist(AgentFirewallRule);
+        AssertFirewallRuleDoesNotExist(ConfigFirewallRule);
     }
 
     [Fact, TestPriority(90)]
@@ -236,8 +261,56 @@ public class LifecycleTests
         var deploymentAfterSwitch = JsonFileStore.Load<DeploymentInfo>(InstallerPaths.DeploymentJsonPath)!;
         Assert.Equal(Role.User, deploymentAfterSwitch.Role);
         Assert.Equal(customerGroupIdAsAdmin, deploymentAfterSwitch.CustomerGroupId);
+        AssertFirewallRuleExists(AgentFirewallRule);
+        AssertFirewallRuleDoesNotExist(ConfigFirewallRule);
 
         // Endgültiges Aufräumen der gesamten Testreihe.
+        var uninstallerPath = RequireInstaller(InstallerPaths.FindUninstaller(), "Uninstaller (unins000.exe)");
+        await ProcessRunner.RunAsync(uninstallerPath, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART", InstallerTimeout);
+    }
+
+    /// <summary>
+    /// Simuliert einen Firewall-Stack, in dem netsh nie antwortet (Fehlerbild AP8): Über Image File Execution Options startet
+    /// Windows statt netsh.exe einen Prozess, der minutenlang wartet. Der Installer muss nach der ersten Frist alle weiteren
+    /// Firewall-Aufrufe überspringen, mit Code 0 enden und die Regeln beim nächsten Lauf (Reparatur) anlegen.
+    /// </summary>
+    [Fact, TestPriority(95)]
+    public async Task Step95_HangingNetsh_InstallerSkipsFirewallAfterFirstTimeout_RepairCreatesRules()
+    {
+        var installerPath = RequireInstaller(InstallerPaths.FindUserInstaller(), "User-Installer");
+        Assert.False(Directory.Exists(InstallerPaths.ProgramFilesInstallDir), "Voraussetzung: Step90 muss vollständig aufgeräumt haben.");
+        const string ifeo = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\netsh.exe";
+        var hangLog = LogPathFor("hanging-netsh");
+        var started = DateTime.UtcNow;
+
+        using (var key = Registry.LocalMachine.CreateSubKey(ifeo))
+            key.SetValue("Debugger", Environment.SystemDirectory + @"\cmd.exe /c ping -n 300 127.0.0.1 >nul & rem", RegistryValueKind.String);
+        try
+        {
+            var process = ProcessRunner.StartInteractive(installerPath, "/LOG=" + hangLog);
+            await WizardAutomation.RunFirstInstallWizardAsync(process, TestRoomName, TestRoomNumber, InstallerPaths.DeploymentJsonPath);
+            await WaitForExitAsync(process);
+            Assert.Equal(0, process.ExitCode);
+        }
+        finally
+        {
+            Registry.LocalMachine.DeleteSubKeyTree(ifeo, throwOnMissingSubKey: false);
+            foreach (var ping in Process.GetProcessesByName("ping"))
+                try { ping.Kill(); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        }
+
+        var log = File.ReadAllText(hangLog);
+        Assert.Contains("Windows-Firewall antwortet nicht", log);
+        Assert.Contains("übersprungen (Firewall antwortet nicht)", log);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(log, @"netsh .*: gestartet \(Frist").Count);
+        Assert.True(DateTime.UtcNow - started < TimeSpan.FromMinutes(3), "Installer hat zu lange gewartet.");
+        AssertFirewallRuleDoesNotExist(AgentFirewallRule);
+
+        // Reparatur ohne Hänger legt die Regel an.
+        var repair = await ProcessRunner.RunAsync(installerPath, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=" + LogPathFor("repair-after-hang"), InstallerTimeout);
+        Assert.Equal(0, repair.ExitCode);
+        AssertFirewallRuleExists(AgentFirewallRule);
+
         var uninstallerPath = RequireInstaller(InstallerPaths.FindUninstaller(), "Uninstaller (unins000.exe)");
         await ProcessRunner.RunAsync(uninstallerPath, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART", InstallerTimeout);
     }
@@ -246,7 +319,7 @@ public class LifecycleTests
 
     private static string RequireInstaller(string? path, string label) =>
         path ?? throw new InvalidOperationException(
-            $"{label} nicht gefunden unter {InstallerPaths.InstallerOutputDir} - erst `dotnet publish` (siehe BUILD-UND-INSTALLATION.md) + ISCC-Kompilierung laufen lassen, bevor dieses Testprojekt gestartet wird.");
+            $"{label} nicht gefunden unter {InstallerPaths.InstallerOutputDir} - erst `dotnet publish` (siehe docs/handbuch/entwickler-bauen-und-installieren.md) + ISCC-Kompilierung laufen lassen, bevor dieses Testprojekt gestartet wird.");
 
     private static string LogPathFor(string step) =>
         Path.Combine(Path.GetTempPath(), $"HaelpMi-InstallerTest-{step}-{DateTime.UtcNow:yyyyMMdd-HHmmss}.log");
@@ -269,8 +342,9 @@ public class LifecycleTests
     private static string ReadAppId(string installerPath)
     {
         var incPath = Path.Combine(InstallerPaths.RepoRoot, "installer", "HaelpMiCommon.iss.inc");
-        var line = File.ReadAllLines(incPath).First(l => l.TrimStart().StartsWith("#define MyAppId", StringComparison.Ordinal));
-        // Zeile hat die Form: #define MyAppId "{{4B6C0A6E-...}}" - äußere Anführungszeichen entfernen.
+        // MyAppGuid, nicht MyAppId: dort steht die Klammer für AppId= als Inno-Escape doppelt ("{{"), der
+        // Registry-Schlüssel hat sie einfach. Zeile hat die Form: #define MyAppGuid "{4B6C0A6E-...}".
+        var line = File.ReadAllLines(incPath).First(l => l.TrimStart().StartsWith("#define MyAppGuid ", StringComparison.Ordinal));
         var start = line.IndexOf('"') + 1;
         var end = line.LastIndexOf('"');
         return line[start..end];
@@ -316,9 +390,6 @@ public class LifecycleTests
             }
         }
     }
-
-    private static void AssertServiceExists(string serviceName) =>
-        Assert.Equal(0, RunSync("sc.exe", $"query {serviceName}").ExitCode);
 
     private static void AssertServiceDoesNotExist(string serviceName) =>
         Assert.NotEqual(0, RunSync("sc.exe", $"query {serviceName}").ExitCode);

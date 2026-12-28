@@ -1,6 +1,6 @@
 # HaelpMi.Installer.Tests
 
-Coded End-to-End-Tests für den Installer-Lebenszyklus (siehe `TEST-STRATEGY.md` im
+Coded End-to-End-Tests für den Installer-Lebenszyklus (siehe `docs/wissen/test-strategie.md` im
 Projekt-Root, Abschnitt A). Anders als `HaelpMi.Core.Tests` **verändert dieses Projekt den
 Rechner, auf dem es läuft, wirklich**: es installiert/deinstalliert HälpMi mehrfach,
 legt/löscht Windows-Dienste, Firewall-Regeln und einen Autostart-Task an.
@@ -24,12 +24,13 @@ zurücksetzen.
    ```
    dotnet publish src\HaelpMi.Agent\HaelpMi.Agent.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true -p:PublishReadyToRun=true -o installer\payload
    dotnet publish src\HaelpMi.Config\HaelpMi.Config.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true -p:PublishReadyToRun=true -o installer\payload
+   dotnet publish src\HaelpMi.Notify\HaelpMi.Notify.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true -p:PublishReadyToRun=true -o installer\payload
    dotnet publish src\HaelpMi.UpdateService\HaelpMi.UpdateService.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true -p:PublishReadyToRun=true -o installer\payload
    installer\inno-compiler\ISCC.exe installer\HaelpMi.iss
-   installer\inno-compiler\ISCC.exe installer\HaelpMi-Admin.iss
+   installer\inno-compiler\ISCC.exe /DTestOhnePasswort installer\HaelpMi-Admin.iss
    ```
-   (Test-Installer, kein `/DCustomerGroupId`/`/DInstallerPassword` nötig - siehe
-   Standardwerte in `HaelpMiCommon.iss.inc`.) Dieses Projekt baut die Installer bewusst
+   (Test-Installer ohne Schlüssel und Passwort, kein `/DCustomerGroupId` nötig - beide Installer
+   bekommen dieselbe zufällige Test-Kundengruppe, siehe `HaelpMiKundengruppe.iss.inc`.) Dieses Projekt baut die Installer bewusst
    NICHT selbst - das ist ein separater, langsamer Schritt und gehört in die Build-Pipeline
    davor, nicht in jeden einzelnen Testlauf.
 3. Bildschirm nicht gesperrt/im Hintergrund - `WizardAutomation.cs` steuert Inno Setups
@@ -45,7 +46,7 @@ dotnet test tests\HaelpMi.Installer.Tests\HaelpMi.Installer.Tests.csproj -c Rele
 
 Die neun Tests (`Step10` … `Step90`) laufen **garantiert sequenziell in dieser Reihenfolge**
 (`TestPriorityAttribute`/`PriorityOrderer`, `DisableParallelization` in der
-`xunit.runner.json`) - sie bauen bewusst aufeinander auf, ähnlich `ALPHA-TESTPLAN.md`.
+`xunit.runner.json`) - sie bauen bewusst aufeinander auf, ähnlich `docs/handbuch/entwickler-alpha-testplan.md`.
 Bricht ein Schritt ab, bleibt der Rechner in einem Zwischenzustand stehen (siehe
 Kommentar am Ende von `LifecycleTests.cs`) - das ist auf einer Wegwerf-VM in Ordnung.
 

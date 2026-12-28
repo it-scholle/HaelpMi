@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Windows;
 using System.Windows.Threading;
 using HaelpMi.Core.Models;
@@ -37,15 +38,42 @@ public partial class SenderStatusWindow : Window
             StillSending = true,
         });
 
+        // Ohne Empfänger gibt es nichts zu verfolgen: Das Popup meldet nur kurz, dass niemand eingestellt ist.
+        if (session.Targets.Count == 0)
+        {
+            StartAutoClose(AppConstants.SenderStatusNoRecipientsAutoClose);
+        }
+
         Loaded += (_, _) => PositionInCorner();
+        // Issue #7: die "Auf dem Weg"-Liste wächst per SizeToContent nach jeder Antwort -
+        // ohne Neupositionierung hier bliebe die einmalig in Loaded gesetzte Top-Kante stehen
+        // und das Fenster würde nach unten in die Taskleiste hineinwachsen.
+        SizeChanged += (_, _) => PositionInCorner();
         Closed += (_, _) =>
         {
             OpenWindows.Remove(this);
             _session.StatusChanged -= Session_StatusChanged;
             _session.Finished -= Session_Finished;
             _autoCloseTimer?.Stop(); // sonst tickt ein schon laufender Timer noch gegen ein per X geschlossenes Fenster
+            RepositionAll();
         };
-        OpenWindows.Add(this);
+
+        // Issue #100: höchstens ein Toast pro Benachrichtigungskreis (AlarmProfile)
+        // gleichzeitig - ein erneuter Alarm für dasselbe Profil ersetzt den alten Toast
+        // statt sich daneben zu stapeln und übernimmt dessen Bottom-Right-Slot (Index 0).
+        // Ein Alarm eines ANDEREN Profils bleibt unberührt und bekommt weiterhin einen
+        // eigenen, oberhalb gestapelten Platz (Add ans Ende, wie bisher).
+        var existingForSameProfile = OpenWindows.FirstOrDefault(w => w._session.Profile.Id == session.Profile.Id);
+        if (existingForSameProfile != null)
+        {
+            existingForSameProfile.Close();
+            OpenWindows.Insert(0, this);
+        }
+        else
+        {
+            OpenWindows.Add(this);
+        }
+        RepositionAll();
     }
 
     private void Session_StatusChanged(object? sender, AlarmSessionStatus status) =>
@@ -54,13 +82,13 @@ public partial class SenderStatusWindow : Window
     // Nutzerwunsch 09.08.2026: das Banner soll nicht wie bisher unbegrenzt stehen bleiben.
     // Bei manuellem Abbrechen sofort weg (der Sender hat gerade selbst aktiv gehandelt,
     // braucht keine Bestätigungsanzeige mehr) - bei Schwellwert/Zeitablauf noch
-    // SenderStatusBannerAutoCloseAfterFinish (2 Min.) sichtbar, genug Zeit für einen Blick
-    // auf die "Auf dem Weg"-Liste, aber nicht dauerhaft manuell wegzuklicken.
+    // SenderStatusBannerAutoCloseAfterFinish (3 Min., Issue #100) sichtbar, genug Zeit für
+    // einen Blick auf die "Auf dem Weg"-Liste, aber nicht dauerhaft manuell wegzuklicken.
     private void Session_Finished(object? sender, EventArgs e) =>
         Dispatcher.BeginInvoke(() =>
         {
             CancelButton.IsEnabled = false;
-            StatusText.Text = "Alarm beendet";
+            StatusText.Text = SenderStatusTexts.Headline(stillSending: false, _session.Targets.Count);
 
             if (_session.StopReason == AlarmStopReason.Cancelled)
             {
@@ -68,19 +96,33 @@ public partial class SenderStatusWindow : Window
                 return;
             }
 
-            _autoCloseTimer = new DispatcherTimer { Interval = AppConstants.SenderStatusBannerAutoCloseAfterFinish };
-            _autoCloseTimer.Tick += (_, _) =>
+            if (_autoCloseTimer is null)
             {
-                _autoCloseTimer!.Stop();
-                Close();
-            };
-            _autoCloseTimer.Start();
+                StartAutoClose(AppConstants.SenderStatusBannerAutoCloseAfterFinish);
+            }
         });
+
+    private void StartAutoClose(TimeSpan after)
+    {
+        _autoCloseTimer = new DispatcherTimer { Interval = after };
+        _autoCloseTimer.Tick += (_, _) =>
+        {
+            _autoCloseTimer!.Stop();
+            Close();
+        };
+        _autoCloseTimer.Start();
+    }
 
     private void ApplyStatus(AlarmSessionStatus status)
     {
-        StatusText.Text = status.StillSending ? "Alarm wird gesendet..." : "Alarm beendet";
+        StatusText.Text = SenderStatusTexts.Headline(status.StillSending, status.TargetCount);
         AckedText.Text = $"Empfangen: {status.AckedCount} von {status.TargetCount}";
+        var noRecipientsHint = SenderStatusTexts.NoRecipientsHint(status.TargetCount);
+        var hasRecipients = noRecipientsHint is null;
+        NoRecipientsText.Text = noRecipientsHint ?? string.Empty;
+        NoRecipientsText.Visibility = hasRecipients ? Visibility.Collapsed : Visibility.Visible;
+        AckedText.Visibility = hasRecipients ? Visibility.Visible : Visibility.Collapsed;
+        CancelButton.Visibility = hasRecipients ? Visibility.Visible : Visibility.Collapsed;
         CancelButton.IsEnabled = status.StillSending;
 
         OnTheWayList.ItemsSource = status.OnTheWayNames;
@@ -96,6 +138,17 @@ public partial class SenderStatusWindow : Window
 
         Left = workArea.Right - Width - margin;
         Top = workArea.Bottom - ActualHeight - margin - verticalOffset;
+    }
+
+    // Issue #100: nach jeder Änderung an OpenWindows (Ersetzen/Schließen) müssen alle noch
+    // offenen Toasts neu positioniert werden, sonst bleibt ein Toast auf der zuvor
+    // berechneten Position eines inzwischen entfernten/eingefügten Nachbarn stehen.
+    private static void RepositionAll()
+    {
+        foreach (var window in OpenWindows)
+        {
+            window.PositionInCorner();
+        }
     }
 
     private void CancelButton_Click(object sender, RoutedEventArgs e) => _session.Cancel();
