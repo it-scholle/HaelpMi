@@ -154,6 +154,9 @@ Alle neuen Platzhaltertexte dieses Stands (Handtest 1.0.6-d) in einer Liste; Wor
 - #326 (Doku): Die Wortliste der Prüfwörter ist Entwurf (`docs/wissen/pruefwoerter-liste.md`); das Handbuch nennt sie nicht als final.
 - #324 (PR #349): Der Kontakt des Installationspartners ist ein Pflicht-Platzhalter `[Kontakt Installationspartner]`. Die Optik des Bereichs ist nur im Quelltext geprüft, nicht unter Windows (E2E T48 und Handtest).
 
+- #249 (PR #250, `ci/manual/handtest-fern.sh`): Stille Installation über SSH (Sitzung ohne Desktop)
+  läuft durch, und `schtasks /Run "HaelpMi Agent"` startet den Agent danach in der angemeldeten
+  Sitzung. Beides noch nicht auf den Handtest-VMs geprüft; das Skript meldet die Agent-Sitzung.
 - #73 (PR #220): Ursache des Original-Vorfalls (v0.34.1) nicht per Log belegt, Logs gibt es nicht
   mehr. Der Fix behebt die im Code belegten Wege (veraltete Adresse in der laufenden Session,
   Gossip überschreibt direkt gemeldete Adresse, Boot-Call vor Alarm-Port). Andere Ursachen aus dem
