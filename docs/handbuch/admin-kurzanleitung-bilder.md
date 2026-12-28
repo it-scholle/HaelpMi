@@ -165,7 +165,7 @@ Unter **„Geräte / Updates“** zeigt eine Zeile Paket, freie Plätze und Abla
 
 ![Verifizieren am Admin-PC](bilder/admin/pdf/08b-verifizieren.png)
 
-Beim Verifizieren prüfen Sie, ob es wirklich Ihr PC ist. Der Alarm geht auch ohne.
+Seit Version 1.0 prüft HälpMi eine Gerätesignatur: Jeder PC muss einmalig bestätigt werden, damit sich später kein Fremdgerät im Netz als Mitglied ausgeben kann. Dazu prüfen Sie, ob es wirklich Ihr PC ist. Der Alarm geht auch ohne.
 
 1. Klicken Sie beim PC auf **„Verifizieren …“**.
 2. Wählen Sie an diesem PC beim HälpMi-Symbol **„Gerät verifizieren“**.

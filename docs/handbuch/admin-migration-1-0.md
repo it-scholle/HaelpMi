@@ -5,7 +5,7 @@ kapitel: Installation
 reihenfolge: 10
 zielgruppe: admin
 ab_version: 1.0.0
-schlagworte: [migration, umstellen, 0.46.1, update von hand, reihenfolge, rückweg]
+schlagworte: [migration, umstellen, 0.46.1, update von hand, reihenfolge]
 siehe_auch: [admin-installer-passwort, admin-pcs-zulassen, admin-updates]
 ---
 
@@ -53,8 +53,3 @@ Programm-Updates sind davon unabhängig durch den Schlüssel des Anbieters und d
 | Updates | an jedem PC von Hand | ab dem ersten 1.0-Stand über das Dashboard |
 | Neues Hintergrundprogramm | – | Windows-Dienst „HaelpMiUpdateService“ (läuft als SYSTEM, spricht nie ins Netz) |
 | Alarme, Rückmeldungen | ungeprüft | **unverändert ungeprüft**, siehe „Bekannte Einschränkungen“ in den Versionshinweisen |
-
-## Rückweg auf 0.46.1
-
-Es gibt keinen direkten Weg zurück: Deinstallieren (Frage nach dem Entfernen der Einstellungen mit „Nein“ beantworten), den alten Installer
-ausführen und die vorher gesicherte Einstellungsdatei `shared-config.json` aus der Zeit vor 1.0 zurückspielen. Die signierte Datei `shared-config.signiert` kennt 0.46.1 nicht. Bei einer stillen Deinstallation gehen die Einstellungen immer verloren.

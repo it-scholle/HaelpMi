@@ -136,7 +136,7 @@ Im Reiter **„Geräte / Updates“** steht oben eine Zeile mit der Lizenz: Pake
 
 Die neue Lizenz gilt in der Regel sofort. Ist sie kleiner als die laufende, merkt HälpMi sie vor: Ihre Werte stehen dann in Klammern daneben, mit dem Datum, ab dem sie gilt.
 
-**Geräte verifizieren:** Bei jedem PC steht in der Spalte **„Verifiziert“**, ob Sie ihn schon geprüft haben. Der Alarm funktioniert auch auf PCs, die noch nicht verifiziert sind. Bei einem offenen PC klicken Sie auf **„Verifizieren …“** und vergleichen die Prüfwörter mit der Anzeige am PC (dort: HälpMi-Symbol, **„Gerät verifizieren“**). Stimmen sie genau überein, wählen Sie **„Bestätigen“**. Bis zu 5 PCs gehen mit **„Alle angezeigten verifizieren“** auf einmal. Alle Einzelheiten, auch zu „Gerät hat sich verändert“ und „Sperren“, stehen unter [PCs verifizieren und sperren](admin-pcs-zulassen.md).
+**Geräte verifizieren:** Bei jedem PC steht in der Spalte **„Verifiziert“**, ob Sie ihn schon geprüft haben. Seit Version 1.0 prüft HälpMi eine Gerätesignatur: Jeder PC muss einmalig bestätigt werden, damit sich später kein Fremdgerät im Netz als Mitglied ausgeben kann. Dazu prüfen Sie, ob es wirklich Ihr PC ist. Der Alarm funktioniert auch auf PCs, die noch nicht verifiziert sind. Bei einem offenen PC klicken Sie auf **„Verifizieren …“** und vergleichen die Prüfwörter mit der Anzeige am PC (dort: HälpMi-Symbol, **„Gerät verifizieren“**). Stimmen sie genau überein, wählen Sie **„Bestätigen“**. Bis zu 5 PCs gehen mit **„Alle angezeigten verifizieren“** auf einmal. Alle Einzelheiten, auch zu „Gerät hat sich verändert“ und „Sperren“, stehen unter [PCs verifizieren und sperren](admin-pcs-zulassen.md).
 
 **Weitere Knöpfe in der Liste:**
 
