@@ -52,7 +52,7 @@ Handtest; die Generalprobe läuft mit dem Test-Anbieterschlüssel (V1), der nur 
 ## Ablauf
 
 Zeiten (Uhr) und Ergebnis je Schritt in die Protokollvorlage eintragen. „Handgriff“ ist jede Bedienung an B oder C außer dem Schließen
-von Alarm-Fenstern und dem Bestätigen des Update-Hinweises („Später“ darf einmal gewählt werden, um den Hinweis zu prüfen).
+von Alarm-Fenstern. Beim Update gibt es an B und C nichts anzuklicken.
 
 | # | Schritt | Gerät | Erwartung |
 |---|---|---|---|
@@ -61,14 +61,14 @@ von Alarm-Fenstern und dem Bestätigen des Update-Hinweises („Später“ darf 
 | 3 | A: „Alle angezeigten verifizieren“ nur für B und C (die Prüfwörter am Gerät und im Dashboard müssen übereinstimmen, wenn das Dashboard sie zur Bestätigung anzeigt) | A | B und C stehen als verifiziert im Reiter „Geräte / Updates“ |
 | 4 | User-Installer 1.0.0 auf B und C ausführen (das ist die letzte Handlung an B und C) | B, C | keine Raum-Abfrage, keine Firewall-Abfrage; Agent und Dienst `HaelpMiUpdateService` vorhanden |
 | 5 | Alarm A → B, C in jedem Zwischenstand (nach Schritt 2, nach B, nach C) | A, B, C | geht |
-| 6 | **Ab hier keine Bedienung mehr an B und C, außer dem Hinweis „HälpMi wird aktualisiert“ (Schritt 8).** A: Update 1.0.1 einlesen, „Nur diesen PC aktualisieren“ | A | A aktualisiert, Selbsttest ok, Dashboard öffnet |
-| 7 | A: „Für alle PCs freigeben“ | A | Erste Welle ein PC, danach weitere; Reiter „Geräte / Updates“ zeigt Stand je PC |
-| 8 | Warten, bis B und C 1.0.1 melden (Zeit notieren). Auf B und C erscheint vorher der Hinweis „HälpMi wird aktualisiert“; „Jetzt aktualisieren“ ist die einzige erlaubte Bedienung (ohne Klick wartet der PC; erst nach dreimal „In 1 Stunde erinnern“ beginnt das Update von selbst) | A, B, C | beide „aktuell“, keine Fehlermeldung |
+| 6 | **Ab hier keine Bedienung mehr an B und C.** A: Update 1.0.1 einlesen, dann in der Zeile von A „Aktualisieren“ | A | A aktualisiert, Selbsttest ok, Dashboard öffnet |
+| 7 | A: „Alle aktualisieren“ | A | Erste Welle ein PC, danach weitere; Reiter „Geräte / Updates“ zeigt Stand je PC |
+| 8 | Warten, bis B und C 1.0.1 melden (Zeit notieren). Auf B und C ist keine Bedienung nötig; unten rechts erscheinen nur „Neue Version wird eingespielt“ und „Aktualisiert“ | A, B, C | beide „aktuell“, keine Fehlermeldung |
 | 9 | Alarm A → B, C, B → A (Profil P4), C → A | A, B, C | alle Richtungen gehen, Konfiguration unverändert (Version, Raum, Lizenz, Geräte-ID) |
 | 10 | Dateiversion `HaelpMi.Agent.exe` und `HaelpMi.UpdateService.exe` auf allen drei prüfen; genau ein Agent je Sitzung | A, B, C | 1.0.1 |
 | 11 | Audit-Log und Betriebs-Log auf A, B, C sichten (Ablageort: `docs/betrieb.md`, Abschnitt „Logs“) | A, B, C | keine FEHLER-Einträge außer erwarteten; Ergebnis des Selbsttests steht |
 
-Erfolg: Schritte 6 bis 10 ohne Handgriff an B und C außer dem Klick auf den Hinweis. Jeder andere Handgriff macht den Handtest ungültig (ausgenommen sind die Zusatzläufe unten, die den Hinweis oder die VM gezielt anfassen und getrennt protokolliert werden); Ursache beheben und von Schritt 1
+Erfolg: Schritte 6 bis 10 ohne Handgriff an B und C. Jeder andere Handgriff macht den Handtest ungültig (ausgenommen sind die Zusatzläufe unten, die die VM gezielt anfassen und getrennt protokolliert werden); Ursache beheben und von Schritt 1
 neu beginnen (VM zurücksetzen).
 
 ## Probe für Mitarbeiter
@@ -77,7 +77,7 @@ Für Mitarbeiter, die an B oder C sitzen. Das ist eine Übung, **kein echter Not
 
 1. Der Tester sagt Ihnen vorher, ob Sie **auslösen** oder **warten**. Zum Auslösen nutzen Sie Ihr Tastenkürzel (nachsehen: `nutzer-kurzanleitung`, „Vorab: Ihr Tastenkürzel nachsehen“).
 2. Kommt ein Alarm, sehen Sie ein rotes Fenster mit Raum und hören einen Signalton. Klicken Sie **„Bin unterwegs“**, danach bei Bedarf **„Schließen“**.
-3. Erscheint **„HälpMi wird aktualisiert“**, klicken Sie **„Jetzt aktualisieren“** und warten Sie; das dauert einige Minuten und der PC bleibt dabei bedienbar. Nichts anderes anfassen, den PC nicht neu starten.
+3. Erscheint unten rechts **„Neue Version wird eingespielt“**, müssen Sie nichts tun; am Ende steht dort **„Aktualisiert“**. Den PC nicht neu starten.
 4. Sperren oder Neustarten Sie den PC nur, wenn der Tester es ausdrücklich verlangt (z. B. Win+L zum Sperren, Win+L und Anmelden zum Entsperren); schreiben Sie dann auf, ob Ton und Fenster kamen.
 5. Kommt nichts oder erscheint eine Meldung: Wortlaut abschreiben oder Foto machen und dem Tester sagen. Weitere Hilfe: Tabelle „Sie sehen / Das tun Sie“ in der Kurzanleitung.
 
@@ -112,13 +112,10 @@ Die Zwei-Sitzungen-Prüfung bleibt Handtest (V3).
 - **Alarm auf gesperrtem PC (Win+L), ungetestet:** Auf B mit Win+L sperren, auf A einen Alarm auslösen. Erwartung: Alarmton und Popup kommen an, sobald
   der PC entsperrt wird oder, soweit Windows es zulässt, schon auf dem Sperrbildschirm; Befund im Protokoll festhalten (nicht automatisiert, bisher nie geprüft).
 - **Zwei Windows-Sitzungen, eine getrennt:** siehe „Zwei Sitzungen“ oben; zusätzlich Alarm auslösen, während die zweite Sitzung getrennt ist.
-- **Neustart oder Stromausfall während des Updates:** Auf B während der Installation von 1.0.1 (Fortschritt im Update-Fenster sichtbar) den PC neu starten
+- **Neustart oder Stromausfall während des Updates:** Auf B während der Installation von 1.0.1 (nach der Meldung „Neue Version wird eingespielt“) den PC neu starten
   bzw. per PVE „Stop“ hart ausschalten. Erwartung: nach dem Start entweder 1.0.0 vollständig oder 1.0.1 vollständig, nie ein Mischstand; der Dienst setzt das
   unterbrochene Update fort oder macht es rückgängig.
-- **Hinweis „Jetzt aktualisieren“ ignorieren (#382, offene Frage):** Auf B den Update-Hinweis weder bedienen noch schließen, in einem zweiten Durchgang mit X schließen.
-  Beobachten und im Protokoll festhalten: Bleibt B unbegrenzt auf dem alten Stand? Erscheint der Hinweis nach dem Schließen wieder? Zeigt das Dashboard „wartet auf Nutzer“?
-  Der Soll-Zustand ist in #382 noch nicht entschieden; der Alarmbetrieb darf in keinem Fall gestört sein.
-- **Admin-Update mitten im Alarm (#393, bekannte Lücke):** Auf A einen Alarm auslösen und währenddessen „Nur diesen PC aktualisieren“ freigeben. Bekannt: Der Update-Helfer beendet
+- **Admin-Update mitten im Alarm (#393, bekannte Lücke):** Auf A einen Alarm auslösen und währenddessen in der Zeile von A „Aktualisieren“ wählen. Bekannt: Der Update-Helfer beendet
   alle Agents des PCs, auch mitten im Alarm (der PC kann 10 bis 40 Sekunden keinen Alarm auslösen, laufende Alarme enden). Im Protokoll festhalten, ob Dialog bzw. Handbuch davor warnen; kein Fehler der Generalprobe, solange #393 offen ist.
 - **Deinstallation nach Auto-Update** (automatisiert in T64): auf B über das Startmenü „HälpMi entfernen“ mit „Daten entfernen“. Erwartung: Programmordner,
   `%ProgramData%\HaelpMi`, Autostart-Aufgabe, Dienst `HaelpMiUpdateService`, `Programme\HaelpMi-Update` und
@@ -146,7 +143,7 @@ Durchgeführt von: …    Ergebnis: ✅ / ❌    Handgriffe an B und C ab Schrit
 | 1 | | | | |
 | … | | | | |
 
-Zusatzläufe: C aus ☐ · Zwei Sitzungen ☐ · Rückweg ☐ · Stromausfall ☐ · Gesperrter Admin ☐ · Update-Dateien einlesen ☐ · Win+L ☐ · Neustart im Update ☐ · Hinweis ignorieren ☐ · Admin-Update im Alarm ☐ · Deinstallation ☐
+Zusatzläufe: C aus ☐ · Zwei Sitzungen ☐ · Rückweg ☐ · Stromausfall ☐ · Gesperrter Admin ☐ · Update-Dateien einlesen ☐ · Win+L ☐ · Neustart im Update ☐ · Admin-Update im Alarm ☐ · Deinstallation ☐
 
 Funde (Issue-Nummer oder „Vorschlag“): …
 Anhänge: agent.log, audit.log, Betriebs-Log des Update-Dienstes je Gerät.
