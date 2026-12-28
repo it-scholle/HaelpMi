@@ -192,6 +192,34 @@ internal static class Dashboardwege
         BeendeKonfiguration();
     }
 
+    public static async Task RueckgaengigNachNeuanlageAsync()
+    {
+        using var app = new HaelpMiApp();
+        await app.SchliesseSenderBannerAsync();
+        var seite = DashboardSeite.Oeffne(app);
+
+        seite.WaehleTab("Gruppen");
+        var gruppe = await seite.NeueGruppeAsync();
+        seite.Element("UndoGroupButton").AsButton().Invoke();
+        await WarteBisAsync(() => LiesConfig()?.DeviceGroups.Any(g => g.Id == gruppe) == false, SpeicherTimeout,
+            () => $"„Rückgängig“ entfernt die neue Gruppe nicht (Status: „{seite.Statustext("GroupStatusText")}“).");
+        await WarteBisAsync(() => !seite.Element("GroupNameBox").IsEnabled, TimeSpan.FromSeconds(10),
+            "Nach dem Rückgängig bleibt das Formular der entfernten Gruppe bearbeitbar.");
+
+        seite.WaehleTab("Alarm-Profile");
+        var profil = await seite.NeuesProfilAsync();
+        seite.Element("UndoProfileButton").AsButton().Invoke();
+        await WarteBisAsync(() => LiesConfig()?.AlarmProfiles.Any(p => p.Id == profil) == false, SpeicherTimeout,
+            () => $"„Rückgängig“ entfernt das neue Profil nicht (Status: „{seite.Statustext()}“).");
+        // Ohne verbliebenes Profil bleibt das Formular gesperrt, sonst wird der Nachrücker nach seiner eigenen Sperre bearbeitbar.
+        var nachruecker = LiesConfig()!.AlarmProfiles.Count > 0;
+        await WarteBisAsync(() => seite.Element("ProfileNameBox").IsEnabled == nachruecker
+                && DashboardSeite.Wert(seite.Element("ProfileNameBox")) != "Neues Profil", TimeSpan.FromSeconds(30),
+            () => $"Das Formular passt nach dem Rückgängig nicht zum Stand (Status: „{seite.Statustext()}“).");
+
+        BeendeKonfiguration();
+    }
+
     /// <summary>Das Feld zeigt den zurückgesetzten Stand, und Betreten und Verlassen speichert nichts Altes.</summary>
     private static async Task PruefeFeldNachRueckgaengigAsync(DashboardSeite seite, string feldId, string erwartet, Func<string?> gespeichert)
     {

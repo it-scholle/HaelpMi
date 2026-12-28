@@ -4,6 +4,13 @@ Alle relevanten Änderungen, für Menschen lesbar. Versionen nach SemVer.
 Einträge vor v0.47.4 sind aus den Git-Tags dieser Versionslinie erzeugt (Titel des getaggten Commits);
 Details stehen in der Git-Historie. Ab 0.48.0 nennt jeder Abschnitt nur Änderungen, die Anwender und Administratoren betreffen. Der eingefrorene Stand `legacy/main-0.39.x` ist hier nicht aufgeführt.
 
+## [Unveröffentlicht]
+### Verbessert
+- Die Lizenzbanner im Dashboard sind besser lesbar; der Löschen-Knopf in den Rückfragen steht in der Warnfarbe (#505, #507)
+### Behoben
+- „Aktualisieren“ am Admin-PC zeigt jetzt an, dass das Update läuft bzw. auf das Ende eines Alarms wartet (#504)
+- „Rückgängig“ direkt nach dem Anlegen gibt die Bearbeitungssperre des entfernten Eintrags frei (#508)
+
 ## [1.0.0] – 2026-12-28
 Erste freigegebene Version. Aufgeführt ist, was sich gegenüber 0.48.21 für Anwender und Administratoren ändert; die Änderungen seit 0.46.x stehen zusätzlich im Abschnitt 0.48.21. Versionshinweise mit den bekannten Einschränkungen: `docs/release-notes/1.0.0.md`.
 ### Neu

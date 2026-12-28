@@ -127,6 +127,10 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
     private int _rechecks;
     private string? _recheckFor;
     private volatile bool _waiting;
+    private volatile bool _waitingForAlarmEnd;
+
+    /// <summary>Ein Update steht für diesen PC an und beginnt erst nach dem Alarm bzw. der Sperrzeit danach.</summary>
+    public bool WaitingForAlarmEnd => _waitingForAlarmEnd;
 
     /// <summary>Vom Boot-Call eines Peers: Gibt es eine neuere Freigabe oder Vertrauensliste, wird sie geholt und geprüft.</summary>
     public async Task OnAnnouncementAsync(UpdateAnnouncement announcement, CancellationToken ct)
@@ -180,6 +184,7 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
                 d.ScheduleRecheck(ResultRecheckAfter);
             }
 
+            _waitingForAlarmEnd = result.Step == RunStep.WaitingForAlarmEnd;
             _waiting = result.Step is RunStep.WaitingForWave or RunStep.WaitingForAlarmEnd
                 or RunStep.NoSource or RunStep.ServiceRefused;
             return result;

@@ -42,6 +42,42 @@ public class DesignSystemTests
             + string.Join("\n", offenders));
     }
 
+    [Theory]
+    [InlineData("DangerStrongColor")]
+    [InlineData("DangerPressedColor")]
+    [InlineData("WarningStrongColor")]
+    public void FlaechenMitWeisserSchrift_ErreichenKontrastAA(string schluessel)
+    {
+        var design = File.ReadAllText(Path.Combine(RepoRoot, "design", "xaml", "Design.xaml"));
+        var hex = Regex.Match(design, "x:Key=\"" + schluessel + "\">#([0-9A-Fa-f]{6})<").Groups[1].Value;
+
+        var kontrast = 1.05 / (Leuchtdichte(hex) + 0.05);
+
+        Assert.True(kontrast >= 4.5, $"{schluessel} #{hex}: weiße Schrift nur {kontrast:0.00} zu 1.");
+    }
+
+    [Fact]
+    public void Lizenzbanner_NutzenNurFlaechenfarbenMitKontrast()
+    {
+        var fenster = Path.Combine(RepoRoot, "src", "HaelpMi.UI", "Windows", "AdminDashboardWindow.xaml");
+        var code = File.ReadAllText(fenster + ".cs");
+
+        Assert.DoesNotContain("Background=\"{StaticResource DangerBrush}\"", File.ReadAllText(fenster));
+        Assert.Contains("FindResource(\"WarningStrongBrush\")", code);
+        Assert.Contains("FindResource(\"DangerStrongBrush\")", code);
+    }
+
+    private static double Leuchtdichte(string hex)
+    {
+        double Kanal(int start)
+        {
+            var c = Convert.ToInt32(hex.Substring(start, 2), 16) / 255.0;
+            return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        return 0.2126 * Kanal(0) + 0.7152 * Kanal(2) + 0.0722 * Kanal(4);
+    }
+
     [Fact]
     public void JederReferenzierteRessourcenschluessel_IstDefiniert()
     {

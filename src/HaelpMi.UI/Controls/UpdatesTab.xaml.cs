@@ -210,7 +210,6 @@ public partial class UpdatesTab : UserControl
         _snapshot = snapshot;
         var view = UpdateAreaView.Build(snapshot);
         _view = view;
-        TaskButton.IsEnabled = !(snapshot.OwnUpdateRunning && view.ButtonId == "this-pc");
 
         SetOptional(BannerBorder, BannerText, view.Banner);
         TaskText.Text = view.TaskText;
@@ -398,7 +397,7 @@ public partial class UpdatesTab : UserControl
     {
         // „wird installiert“ läuft ohne Ereignis in „keine Rückmeldung“ über; auch das sieht nur ein erneutes Lesen.
         // Der erste Abgleich endet ohne Ereignis für das Dashboard.
-        var active = IsVisible && (snapshot.OwnUpdateRunning || snapshot.Task is UpdateTask.Running or UpdateTask.Syncing
+        var active = IsVisible && (snapshot.OwnUpdateRunning || snapshot.OwnUpdateWaiting || snapshot.Task is UpdateTask.Running or UpdateTask.Syncing
             || snapshot.Rows.Any(r => r.State == PcState.Running)
             || (snapshot.Release is { AllDevices: true, Stopped: false } && snapshot.Rows.Any(r => r.State is PcState.Pending or PcState.Running or PcState.AwaitingReport)));
         if (!active)

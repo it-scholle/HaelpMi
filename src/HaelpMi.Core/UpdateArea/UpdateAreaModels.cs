@@ -100,6 +100,9 @@ public sealed record UpdateAreaSnapshot
 
     /// <summary>Update, für das dieser PC gerade die Installation vorbereitet oder durchführt (der Agent wird dabei beendet).</summary>
     public bool OwnUpdateRunning { get; init; }
+
+    /// <summary>Das Update für diesen PC ist freigegeben und beginnt erst nach dem Alarm bzw. der Sperrzeit danach.</summary>
+    public bool OwnUpdateWaiting { get; init; }
     public required IReadOnlyList<string> TechnicalLines { get; init; }
     public string? SupportContact { get; init; }
 }

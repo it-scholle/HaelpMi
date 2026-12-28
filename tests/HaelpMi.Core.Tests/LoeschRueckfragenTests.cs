@@ -25,6 +25,8 @@ public class LoeschRueckfragenTests
         var standard = Assert.Single(dialog.Buttons, b => b.IsDefault);
         Assert.Equal("cancel", standard.Id);
         Assert.False(standard.IsAction);
+        Assert.False(standard.IsDestructive);
+        Assert.True(dialog.Buttons.Single(b => b.IsAction).IsDestructive);
         Assert.Equal(LoeschRueckfragen.LoeschenId, Assert.Single(dialog.Buttons, b => b.IsAction).Id);
         Assert.Contains("PC-0815", dialog.Title, StringComparison.Ordinal);
         Assert.Contains("nicht rückgängig", dialog.Warning, StringComparison.Ordinal);

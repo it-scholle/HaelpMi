@@ -24,6 +24,10 @@
     <Color x:Key="SuccessColor">#34C759</Color>
     <Color x:Key="SuccessLightColor">#D6F5DD</Color>
     <Color x:Key="WarningColor">#FF9500</Color>
+    <!-- Flächen mit weißer Schrift (mindestens 4,5:1). -->
+    <Color x:Key="DangerStrongColor">#C4261D</Color>
+    <Color x:Key="DangerPressedColor">#9F1F17</Color>
+    <Color x:Key="WarningStrongColor">#9C5700</Color>
 
     <!-- Alarm-Popup und Alarm-Aktionen -->
     <Color x:Key="AlarmColor">#C0392B</Color>
@@ -65,6 +69,8 @@
     <SolidColorBrush x:Key="SuccessLightBrush" Color="{StaticResource SuccessLightColor}" />
     <!-- "Läuft bald ab": bewusst weniger dringlich als DangerBrush. -->
     <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
+    <SolidColorBrush x:Key="DangerStrongBrush" Color="{StaticResource DangerStrongColor}" />
+    <SolidColorBrush x:Key="WarningStrongBrush" Color="{StaticResource WarningStrongColor}" />
 
     <SolidColorBrush x:Key="AlarmBrush" Color="{StaticResource AlarmColor}" />
     <SolidColorBrush x:Key="AlarmHeaderSubtextBrush" Color="{StaticResource AlarmHeaderSubtextColor}" />

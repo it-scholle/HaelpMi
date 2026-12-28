@@ -265,6 +265,8 @@ public partial class AdminDashboardWindow : Window
             .OrderBy(d => d.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
+        VerwerfeEntfernteAuswahl();
+
         var groupSelectionId = _selectedGroup?.Id;
         var profileSelectionId = _selectedProfile?.Id;
 
@@ -304,6 +306,29 @@ public partial class AdminDashboardWindow : Window
         if (_selectedGroup is not null)
         {
             UpdateGroupSummaries();
+        }
+    }
+
+    // Danach gilt die Auswahl als neu: Der Nachrücker läuft durch den normalen Auswahlweg und holt sich seine eigene Sperre.
+    private void VerwerfeEntfernteAuswahl()
+    {
+        if (EntfernteAuswahl.Verwerfen(_selectedGroup?.Id, ref _heldGroupLockId, _config.DeviceGroups.Select(g => g.Id),
+                id => _context.ReleaseLock(EditScopeKind.Group, id)))
+        {
+            _selectedGroup = null;
+            GroupDetailPanel.IsEnabled = false;
+            LoadGroupDetail();
+        }
+
+        if (EntfernteAuswahl.Verwerfen(_selectedProfile?.Id, ref _heldProfileLockId, _config.AlarmProfiles.Select(p => p.Id),
+                id => _context.ReleaseLock(EditScopeKind.Profile, id)))
+        {
+            _selectedProfile = null;
+            _selectedSenderRef = null;
+            ExitTransferModeSilently();
+            ProfileFieldsPanel.IsEnabled = false;
+            SenderRecipientPanel.IsEnabled = false;
+            LoadProfileDetail();
         }
     }
 
@@ -375,8 +400,8 @@ public partial class AdminDashboardWindow : Window
         }
 
         LicenseWarningBanner.Background = warning.Level == LicenseWarningLevel.ExpiringSoon
-            ? (Brush)FindResource("WarningBrush")
-            : (Brush)FindResource("DangerBrush");
+            ? (Brush)FindResource("WarningStrongBrush")
+            : (Brush)FindResource("DangerStrongBrush");
         LicenseWarningText.Text = LicenseWarningTextFormatter.Format(warning);
         LicenseWarningBanner.Visibility = Visibility.Visible;
     }

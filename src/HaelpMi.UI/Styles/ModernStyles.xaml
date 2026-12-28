@@ -116,6 +116,9 @@
 
     <!-- Für Primäraktionen: Style="{StaticResource AccentButtonStyle}" statt eigener Hex-Farbe. -->
     <Style x:Key="AccentButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Style.Resources>
+            <SolidColorBrush x:Key="ButtonHoverBrush" Color="{StaticResource AccentPressedColor}" />
+        </Style.Resources>
         <Setter Property="Background" Value="{StaticResource AccentBrush}" />
         <Setter Property="Foreground" Value="White" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -136,10 +139,10 @@
                             <Setter TargetName="FocusRing" Property="BorderBrush" Value="{StaticResource TextPrimaryBrush}" />
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentPressedBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ButtonHoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentPressedBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ButtonHoverBrush}" />
                             <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -149,6 +152,14 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- Bestätigen einer Aktion, die sich nicht rückgängig machen lässt. -->
+    <Style x:Key="DangerButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+        <Style.Resources>
+            <SolidColorBrush x:Key="ButtonHoverBrush" Color="{StaticResource DangerPressedColor}" />
+        </Style.Resources>
+        <Setter Property="Background" Value="{StaticResource DangerStrongBrush}" />
     </Style>
 
     <Style TargetType="TextBox">

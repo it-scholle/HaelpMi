@@ -28,6 +28,12 @@ public static class UpdateAreaView
     public static UpdateAreaViewModel Build(UpdateAreaSnapshot s)
     {
         var (taskText, buttonId, buttonText) = Task(s);
+        // Nach „Aktualisieren“ ändert sich die Freigabe für diesen PC nicht sichtbar; ohne eigenen Text bliebe der Klick ohne Antwort.
+        if (s.Task is UpdateTask.UpdateThisPc && (s.OwnUpdateRunning || s.OwnUpdateWaiting))
+        {
+            (taskText, buttonId, buttonText) = (T(s.OwnUpdateRunning ? "Task.Running.Text" : "Task.ThisPcWaiting.Text"), null, null);
+        }
+
         var readMore = CanReadMore(s);
         // Ist kein PC veraltet, gibt es nichts auszurollen: kein Knopf „Alle aktualisieren“, nur das Einlesen neuer Dateien.
         if (s.CanAdminister && s.Task is UpdateTask.ApproveAll && !DeviceUpdateOffer.ShowAllButton(s))
@@ -75,6 +81,10 @@ public static class UpdateAreaView
         if (row.IsThisPc && s.OwnUpdateRunning)
         {
             row = row with { State = PcState.Running };
+        }
+        else if (row.IsThisPc && s.OwnUpdateWaiting && row.State != PcState.Current)
+        {
+            row = row with { State = PcState.Pending };
         }
         else if (row.IsThisPc && ownFailed && row.State != PcState.Current)
         {

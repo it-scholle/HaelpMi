@@ -42,6 +42,9 @@ public sealed class UpdateAreaDeps
     /// <summary>Beginnt das Update auf diesem PC (ohne Hinweisfenster: Der Admin hat es gerade selbst ausgelöst).</summary>
     public required Func<string, CancellationToken, Task<RunResult>> StartOwnUpdate { get; init; }
 
+    /// <summary>Wartet das eigene Update auf das Ende eines Alarms?</summary>
+    public Func<bool> OwnUpdateWaiting { get; init; } = () => false;
+
     /// <summary>Gibt den neuen Stand den anderen PCs bekannt (Boot-Call).</summary>
     public required Action Announce { get; init; }
 
@@ -526,6 +529,7 @@ public sealed class UpdateAreaService
             TrustListNumber = _d.TrustList.CurrentList()?.Nummer ?? 0,
             ServiceReachable = status is not null,
             OwnUpdateRunning = status?.UpdatePhase is { Length: > 0 },
+            OwnUpdateWaiting = _d.OwnUpdateWaiting(),
             TechnicalLines = TechnicalLines(current, status),
             SupportContact = _d.SupportContact(),
         };

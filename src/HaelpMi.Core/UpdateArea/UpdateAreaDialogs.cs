@@ -5,7 +5,8 @@ namespace HaelpMi.Core.UpdateArea;
 
 /// <param name="Id">Kennung, die das Fenster beim Klick zurückgibt.</param>
 /// <param name="IsAction">Rechts stehender Knopf mit Folgen; sonst links der Knopf, der nichts ändert.</param>
-public sealed record DialogButton(string Id, string Text, bool IsAction, bool IsDefault);
+/// <param name="IsDestructive">Löscht etwas unwiderruflich; der Knopf steht in der Warnfarbe.</param>
+public sealed record DialogButton(string Id, string Text, bool IsAction, bool IsDefault, bool IsDestructive = false);
 
 /// <param name="Expanded">Beim Öffnen aufgeklappt.</param>
 public sealed record DialogSection(string Title, IReadOnlyList<string> Lines, bool Expanded = false);

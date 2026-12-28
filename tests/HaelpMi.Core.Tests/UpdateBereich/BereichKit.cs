@@ -41,6 +41,7 @@ internal sealed class BereichKit : IDisposable
                 Started.Add(version);
                 return Task.FromResult(new RunResult(RunStep.HandedToService, version));
             },
+            OwnUpdateWaiting = () => Waiting,
             Announce = () => Announced++,
             AdminPcCount = () => 1,
             Synced = () => Synced,
@@ -62,6 +63,8 @@ internal sealed class BereichKit : IDisposable
     public bool IsAdminPc { get; set; }
 
     public bool Synced { get; set; } = true;
+
+    public bool Waiting { get; set; }
 
     public string? Contact { get; set; }
 
