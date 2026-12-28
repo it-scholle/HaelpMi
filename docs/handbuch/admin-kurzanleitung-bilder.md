@@ -165,7 +165,7 @@ Unter **„Geräte / Updates“** zeigt eine Zeile Paket, freie Plätze und Abla
 
 ![Verifizieren am Admin-PC](bilder/admin/pdf/08b-verifizieren.png)
 
-Beim Verifizieren prüfen Sie, ob es wirklich Ihr PC ist. Der Alarm geht auch ohne, ein nicht verifizierter PC bekommt Updates aber erst zuletzt.
+Beim Verifizieren prüfen Sie, ob es wirklich Ihr PC ist. Der Alarm geht auch ohne.
 
 1. Klicken Sie beim PC auf **„Verifizieren …“**.
 2. Wählen Sie an diesem PC beim HälpMi-Symbol **„Gerät verifizieren“**.
@@ -214,8 +214,6 @@ Bei Fehlschlägen nennt der Kasten über der Liste die Zahl, zum Beispiel **„1
 ### 7.4 Update hat nicht geklappt
 
 ![Fenster Update hat nicht geklappt](bilder/admin/pdf/05c-fehler.png)
-
-Der alte Zustand ist dann wieder da.
 
 1. Klicken Sie auf das rote Warnzeichen.
 2. Folgen Sie dem Hinweis im Fenster oder wenden Sie sich an Ihre IT.
