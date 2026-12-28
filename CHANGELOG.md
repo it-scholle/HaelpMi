@@ -4,7 +4,7 @@ Alle relevanten Änderungen, für Menschen lesbar. Versionen nach SemVer.
 Einträge vor v0.47.4 sind aus den Git-Tags dieser Versionslinie erzeugt (Titel des getaggten Commits);
 Details stehen in der Git-Historie. Ab 0.48.0 nennt jeder Abschnitt nur Änderungen, die Anwender und Administratoren betreffen. Der eingefrorene Stand `legacy/main-0.39.x` ist hier nicht aufgeführt.
 
-## [1.0.0] – Entwurf, noch nicht freigegeben (vorläufig 2026-12-28)
+## [1.0.0] – 2026-12-28
 Erste freigegebene Version. Aufgeführt ist, was sich gegenüber 0.48.21 für Anwender und Administratoren ändert; die Änderungen seit 0.46.x stehen zusätzlich im Abschnitt 0.48.21. Versionshinweise mit den bekannten Einschränkungen: `docs/release-notes/1.0.0.md`.
 ### Neu
 - Updates über das Dashboard: Der Admin liest ein Update ein, aktualisiert zuerst seinen PC und gibt es dann für alle frei; die PCs holen es sich selbst, nacheinander. Ein neuer Update-Dienst installiert mit Selbsttest und stellt bei einem Fehler den alten Zustand wieder her (#322, #323, #324, #346)
@@ -27,7 +27,7 @@ Erste freigegebene Version. Aufgeführt ist, was sich gegenüber 0.48.21 für An
 - Der Installer hängt am Ende nicht mehr gelegentlich bei „Installation wird beendet“ (#384)
 - Das Ablaufdatum der Lizenz ist der letzte gültige Tag (#444)
 ### Bekannte Einschränkungen
-- Alarme, Quittungen und Rückmeldungen sind noch nicht signiert (1.1); Sperren verlorener Admin-PCs sind noch nicht möglich (1.1); ein Teil der Bildschirmtexte ist noch nicht abgenommen
+- Alarme, Quittungen und Rückmeldungen sind noch nicht signiert (1.1); Sperren verlorener Admin-PCs sind noch nicht möglich (1.1)
 
 ## [0.48.21] – Release-Kandidat
 Release-Kandidat für die erste freigegebene Version; wird nach Freigabe als 1.0.0 veröffentlicht. Aufgeführt ist, was sich gegenüber den Vorversionen 0.46.x für Anwender und Administratoren ändert. Änderungen an Entwicklungswerkzeugen, automatischen Tests und Arbeitsabläufen stehen nur in der Git-Historie.
