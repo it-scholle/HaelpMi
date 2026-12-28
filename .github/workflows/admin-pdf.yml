@@ -1,0 +1,39 @@
+# Baut die Einrichtungsinfo als PDF; Skript, Vorlage, Text, Version und Farben kommen vom Branch.
+name: Admin-Einrichtungsinfo als PDF
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [docs/einrichtungsinfo]
+
+permissions:
+  contents: read
+
+jobs:
+  pdf:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ci/admin-pdf
+            docs/handbuch
+            design/xaml
+      - name: PDF erzeugen
+        shell: pwsh
+        run: >
+          ./ci/admin-pdf/bauen.ps1 -Quelle . -Ziel ausgabe
+          -Dokument docs/handbuch/admin-einrichtungsinfo.md -Name admin-einrichtungsinfo
+          -Vorlage vorlage-info.html -Abschnitte
+          -Kopf 'HälpMi – Einrichtung für Administratoren'
+          -Hinweis 'Nach dem Einrichten: Probealarm auslösen. HälpMi ist kein Notrufsystem.'
+      - name: Seiten als Bild rendern (Sichtprüfung)
+        # Windows PowerShell 5.1: nur dort sind die WinRT-Typen für PDF ohne Zusatzpaket ladbar.
+        shell: powershell
+        run: ./ci/admin-pdf/seiten.ps1 -Pdf ausgabe\admin-einrichtungsinfo.pdf -Ziel ausgabe -Breite 1754
+      - uses: actions/upload-artifact@v4
+        with:
+          name: admin-einrichtungsinfo-pdf
+          path: ausgabe
+          if-no-files-found: error
