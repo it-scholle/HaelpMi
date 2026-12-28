@@ -12,12 +12,16 @@ public enum DeviceUpdateState
 
     Failed,
 
+    /// <summary>Das Gerät nennt die Zielversion (unsigniert), aber der signierte Erfolgsbericht fehlt noch; „aktuell“ gilt erst mit ihm.</summary>
+    AwaitingReport,
+
     /// <summary>Es gibt keine Freigabe für alle Geräte.</summary>
     NoRelease,
 }
 
 /// <param name="ProgramVersion">Zuletzt gemeldeter Stand der Software, falls bekannt.</param>
-public sealed record DeviceView(Guid Id, string Name, string Room, string? ProgramVersion, bool Confirmed, bool Online);
+/// <param name="VersionTrusted">Die Version stammt nicht aus einer unsignierten Ankündigung, sondern vom eigenen PC.</param>
+public sealed record DeviceView(Guid Id, string Name, string Room, string? ProgramVersion, bool Confirmed, bool Online, bool VersionTrusted = false);
 
 public sealed record DeviceUpdateRow(DeviceView Device, DeviceUpdateState State, string? FailureCode, FailureAdvice? Advice);
 
@@ -69,13 +73,17 @@ public static class UpdateOverview
 
         var report = reports.FirstOrDefault(r => r.Report.DeviceId == device.Id)?.Report;
         var hasVersion = device.ProgramVersion is { } v && VersionComparer.Instance.Compare(v, target) >= 0;
-        if (hasVersion || report is { Success: true } && report.Version == target)
+        if (report is { Success: true } && report.Version == target || hasVersion && device.VersionTrusted)
         {
             return new DeviceUpdateRow(device, DeviceUpdateState.Current, null, null);
         }
 
-        return report is { Success: false } && report.Version == target
-            ? new DeviceUpdateRow(device, DeviceUpdateState.Failed, report.Code, UpdateFailureAdvice.For(report.Code))
-            : new DeviceUpdateRow(device, DeviceUpdateState.Pending, null, null);
+        if (report is { Success: false } && report.Version == target)
+        {
+            return new DeviceUpdateRow(device, DeviceUpdateState.Failed, report.Code, UpdateFailureAdvice.For(report.Code));
+        }
+
+        // Die Ankündigung ist unsigniert: Sie zeigt die Versionsnummer, begründet aber kein „aktuell“.
+        return new DeviceUpdateRow(device, hasVersion ? DeviceUpdateState.AwaitingReport : DeviceUpdateState.Pending, null, null);
     }
 }

@@ -93,6 +93,20 @@ public class BereichUiXamlTests
     }
 
     [Fact]
+    public void ReiterUpdates_HatKeinenAktualisierenKnopf_UndBeobachtetDieBerichte()
+    {
+        var xaml = File.ReadAllText(Path.Combine(Root, "src/HaelpMi.UI/Controls/UpdatesTab.xaml"));
+        var code = File.ReadAllText(Path.Combine(Root, "src/HaelpMi.UI/Controls/UpdatesTab.xaml.cs"));
+        Assert.DoesNotContain("RefreshButton", xaml);
+        Assert.DoesNotContain("RefreshButton", code);
+        Assert.Contains("new FileChangeWatcher(ReportsFilePath)", code);
+        Assert.Contains("\"reports.json\"", code);
+        // Änderung während des Ladens wird vorgemerkt statt verworfen.
+        Assert.Contains("_reloadRequested = true;", code);
+        Assert.Contains("_reportsWatcher?.Dispose();", code);
+    }
+
+    [Fact]
     public void VersionsSpalte_HeisstVersion()
     {
         Assert.Equal("Version", UpdateTexts.Get("Overview.ColUpdate"));

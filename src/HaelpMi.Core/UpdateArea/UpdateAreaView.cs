@@ -71,6 +71,7 @@ public static class UpdateAreaView
             PcState.Offline => ("⏻", T("State.Offline"), T("State.OfflineName")),
             PcState.AlarmRunning => ("🔔", T("State.AlarmRunning"), T("State.AlarmRunningName")),
             PcState.Failed => ("!", T("State.Failed"), T("State.FailedName")),
+            PcState.AwaitingReport => ("◔", T("State.AwaitingReport"), T("State.AwaitingReportName")),
             PcState.Halted => ("■", T("State.Halted"), T("State.HaltedName")),
             PcState.NotConfirmed => ("◌", T("State.NotConfirmed"), T("State.NotConfirmedName")),
             _ => ("", "", ""),
@@ -89,6 +90,7 @@ public static class UpdateAreaView
         PcState.AlarmRunning => T("State.AlarmHelp"),
         PcState.NotConfirmed => T("State.NotConfirmedHelp"),
         PcState.Halted => T("State.HaltedHelp"),
+        PcState.AwaitingReport => T("State.AwaitingReportHelp"),
         _ => "",
     };
 }

@@ -70,7 +70,6 @@
   <data name="Overview.AutoHaltedBanner" xml:space="preserve"><value>■ Die Verteilung wurde von selbst angehalten.</value></data>
   <data name="Overview.SyncingAdmin" xml:space="preserve"><value>Dieser PC gleicht gerade seinen Stand ab. Der Alarm funktioniert unverändert. Schalten Sie einen weiteren Admin-PC ein.</value></data>
   <data name="Overview.Loading" xml:space="preserve"><value>Wird geladen …</value></data>
-  <data name="Overview.Refresh" xml:space="preserve"><value>Liste neu laden</value></data>
   <data name="Feedback.Done" xml:space="preserve"><value>Fertig: alle PCs auf Version {0}.</value></data>
   <data name="Feedback.DoneThisPc" xml:space="preserve"><value>Fertig: dieser PC auf Version {0}.</value></data>
   <data name="Feedback.Failed" xml:space="preserve"><value>Update fehlgeschlagen. Lösung in der Liste.</value></data>
@@ -90,6 +89,9 @@
   <data name="State.Offline" xml:space="preserve"><value>⏻ ausgeschaltet</value></data>
   <data name="State.AlarmRunning" xml:space="preserve"><value>🔔 Alarm läuft, später</value></data>
   <data name="State.Failed" xml:space="preserve"><value>! fehlgeschlagen</value></data>
+  <data name="State.AwaitingReport" xml:space="preserve"><value>◔ Bestätigung steht aus</value></data>
+  <data name="State.AwaitingReportName" xml:space="preserve"><value>Bestätigung steht aus: Der PC nennt die neue Version, seine signierte Meldung ist noch nicht da.</value></data>
+  <data name="State.AwaitingReportHelp" xml:space="preserve"><value>Der PC nennt die neue Version, aber seine bestätigte Erfolgsmeldung ist noch nicht angekommen. Sie kommt von selbst, sobald der PC und ein Admin-PC erreichbar sind. Hier ist nichts zu tun.</value></data>
   <data name="State.Halted" xml:space="preserve"><value>■ angehalten</value></data>
   <data name="State.NotConfirmed" xml:space="preserve"><value>◌ nicht verifiziert</value></data>
   <data name="State.CurrentName" xml:space="preserve"><value>aktuell: Der PC hat das freigegebene Update.</value></data>

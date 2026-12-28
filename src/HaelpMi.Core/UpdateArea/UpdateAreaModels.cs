@@ -30,6 +30,9 @@ public enum PcState
     /// <summary>Im Modell, aber ohne Datenquelle: Ein PC meldet nicht, dass gerade ein Alarm läuft (L3, nicht in 1.0).</summary>
     AlarmRunning,
     Failed,
+
+    /// <summary>Der PC nennt die neue Version, der signierte Erfolgsbericht ist noch nicht da.</summary>
+    AwaitingReport,
     Halted,
     NotConfirmed,
 
