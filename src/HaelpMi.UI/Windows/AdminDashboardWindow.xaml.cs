@@ -112,6 +112,9 @@ public partial class AdminDashboardWindow : Window
     private Guid? _heldGroupLockId;
     private Guid? _heldProfileLockId;
 
+    // Die Sperre des Nachrückers kommt erst später; ohne das Merken überschriebe sie die Rückmeldung der Aktion davor.
+    private string _profileStatusAfterLock = string.Empty;
+
     // Unterdrückt die Auto-Speichern-Handler unten, während LoadGroupDetail/
     // LoadProfileDetail selbst Felder befüllen (z. B. GroupNameBox.Text setzen löst sonst
     // GroupNameBox_LostFocus aus, obwohl der Nutzer nichts geändert hat). GroupDevicesList
@@ -1288,7 +1291,8 @@ public partial class AdminDashboardWindow : Window
             }
 
             _heldProfileLockId = profileId;
-            ProfileStatusText.Text = string.Empty;
+            ProfileStatusText.Text = _profileStatusAfterLock;
+            _profileStatusAfterLock = string.Empty;
             LoadProfileDetail();
             ProfileFieldsPanel.IsEnabled = true;
             SenderRecipientPanel.IsEnabled = true;
@@ -1567,8 +1571,10 @@ public partial class AdminDashboardWindow : Window
 
         try
         {
-            var ok = await _context.Undo(EditScopeKind.Profile, _selectedProfile.Id);
+            var profileId = _selectedProfile.Id;
+            var ok = await _context.Undo(EditScopeKind.Profile, profileId);
             ProfileStatusText.Text = ok ? "Letzte Änderung rückgängig gemacht." : "Keine Änderung zum Rückgängigmachen vorhanden.";
+            _profileStatusAfterLock = ok && _context.LoadConfig().AlarmProfiles.All(p => p.Id != profileId) ? ProfileStatusText.Text : string.Empty;
             ReloadAll();
             LoadProfileDetail();
         }

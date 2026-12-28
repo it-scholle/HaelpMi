@@ -130,7 +130,7 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
     private volatile bool _waitingForAlarmEnd;
 
     /// <summary>Ein Update steht für diesen PC an und beginnt erst nach dem Alarm bzw. der Sperrzeit danach.</summary>
-    public bool WaitingForAlarmEnd => _waitingForAlarmEnd;
+    public bool WaitingForAlarmEnd => _waitingForAlarmEnd && d.Approvals.Current() is { Approval.Stopped: false };
 
     /// <summary>Vom Boot-Call eines Peers: Gibt es eine neuere Freigabe oder Vertrauensliste, wird sie geholt und geprüft.</summary>
     public async Task OnAnnouncementAsync(UpdateAnnouncement announcement, CancellationToken ct)
@@ -188,6 +188,11 @@ public sealed class UpdateCoordinator(UpdateCoordinatorDeps d)
             _waiting = result.Step is RunStep.WaitingForWave or RunStep.WaitingForAlarmEnd
                 or RunStep.NoSource or RunStep.ServiceRefused;
             return result;
+        }
+        catch
+        {
+            _waitingForAlarmEnd = false;
+            throw;
         }
         finally
         {

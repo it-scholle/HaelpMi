@@ -82,7 +82,7 @@ public static class UpdateAreaView
         {
             row = row with { State = PcState.Running };
         }
-        else if (row.IsThisPc && s.OwnUpdateWaiting && row.State != PcState.Current)
+        else if (row.IsThisPc && s is { OwnUpdateWaiting: true, Task: UpdateTask.UpdateThisPc })
         {
             row = row with { State = PcState.Pending };
         }
