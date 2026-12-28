@@ -4,6 +4,7 @@ Stand: 2026-12-10
 
 ## Aktueller Stand
 
+- Zwischenschritt (#458, vor dem Update-Container aus #443): „Update einlesen“ verlangt nur eine Datei (`.exe` oder `.manifest`) und findet die Schwesterdatei im selben Ordner selbst; der Agent prüft unverändert beide Dateien. Fehlt die Schwesterdatei, nennt die Meldung ihren Namen. Entfällt mit #443.
 - Release-Kandidat **0.48.21** (Owner-Entscheidung 32 in #204: zuerst 0.48.0, nach Handtest und
   Freigabe des Repo-Owners Umstellung auf 1.0.0, seit dem Beschluss vom 2026-12-07 erst nach #331; seit 0.48.0 kamen die Änderungen #254, #263, #267,
   #270, #275, die Kundenweg-Tests #259 und das 1.0-Paket mit #210, #269, #283, #285, #290, #295, #296,

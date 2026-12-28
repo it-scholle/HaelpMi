@@ -31,6 +31,9 @@ public partial class UpdateImportWindow : Window
         public required string Filter { get; init; }
         public string? Path { get; set; }
         public required TextBlock PathText { get; init; }
+
+        /// <summary>Zweite, nicht sichtbare Zeile: Ihr Pfad ergibt sich aus der gewählten Datei dieser Zeile.</summary>
+        public FileRow? Sibling { get; init; }
     }
 
     private readonly UpdateImportKind _kind;
@@ -77,8 +80,7 @@ public partial class UpdateImportWindow : Window
 
         if (update)
         {
-            _main1 = AddRow(FilePanel, "Import.File1", null, "*.exe|*.exe");
-            _main2 = AddRow(FilePanel, "Import.File2", null, "*.manifest|*.manifest");
+            (_main1, _main2) = AddPairRow(FilePanel);
         }
         else
         {
@@ -86,11 +88,19 @@ public partial class UpdateImportWindow : Window
         }
     }
 
-    private FileRow AddRow(Panel parent, string labelKey, string? exampleKey, string filter)
+    /// <summary>Eine sichtbare Zeile für Programm- oder Echtheitsdatei; die Schwesterdatei wird beim Wählen selbst gefunden.</summary>
+    private (FileRow Exe, FileRow Manifest) AddPairRow(Panel parent)
+    {
+        var manifest = new FileRow { Label = "", Filter = "", PathText = new TextBlock() };
+        var exe = AddRow(parent, "Import.File1", "Import.File1Example", UpdateTexts.Get("Import.FileFilter"), manifest);
+        return (exe, manifest);
+    }
+
+    private FileRow AddRow(Panel parent, string labelKey, string? exampleKey, string filter, FileRow? sibling = null)
     {
         var label = UpdateTexts.Get(labelKey);
         var pathText = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
-        var row = new FileRow { Label = label, Example = exampleKey is null ? null : UpdateTexts.Get(exampleKey), Filter = filter, PathText = pathText };
+        var row = new FileRow { Label = label, Example = exampleKey is null ? null : UpdateTexts.Get(exampleKey), Filter = filter, PathText = pathText, Sibling = sibling };
         var button = new Button { Content = new TextBlock { Text = UpdateTexts.Get("Btn.Choose") }, Padding = new Thickness(12, 4, 12, 4) };
         AutomationProperties.SetName(button, UpdateTexts.Get("Btn.Choose") + ": " + label);
         AutomationProperties.SetAutomationId(button, $"{(parent as FrameworkElement)?.Name}_{labelKey}");
@@ -120,8 +130,34 @@ public partial class UpdateImportWindow : Window
             return;
         }
 
-        row.Path = dialog.FileName;
-        row.PathText.Text = dialog.FileName;
+        var chosen = dialog.FileName;
+        if (row.Sibling is not null)
+        {
+            if (UpdateSiblingFile.Pair(chosen) is not { } pair)
+            {
+                ShowFailure(UpdateTexts.Get("Import.SiblingMissing", System.IO.Path.GetFileName(chosen)), null);
+                return;
+            }
+
+            var other = pair.Exe.Equals(chosen, StringComparison.OrdinalIgnoreCase) ? pair.Manifest : pair.Exe;
+            if (!System.IO.File.Exists(other))
+            {
+                _checkRun++;
+                _checked = false;
+                PrimaryButton.IsEnabled = false;
+                ShowFailure(UpdateTexts.Get("Import.SiblingMissing", System.IO.Path.GetFileName(other)), null);
+                return;
+            }
+
+            row.Path = pair.Exe;
+            row.Sibling.Path = pair.Manifest;
+            row.PathText.Text = pair.Exe + Environment.NewLine + pair.Manifest;
+            await CheckAsync();
+            return;
+        }
+
+        row.Path = chosen;
+        row.PathText.Text = chosen;
         await CheckAsync();
     }
 
@@ -232,8 +268,7 @@ public partial class UpdateImportWindow : Window
             BridgeTitle.Text = UpdateTexts.Get("Import.Bridge.Title");
             BridgeExplain.Text = UpdateTexts.Get("Import.Bridge.Explain", version);
             BridgeMissing.Visibility = Visibility.Collapsed;
-            _bridge1 = AddRow(BridgeFilePanel, "Import.File1", null, "*.exe|*.exe");
-            _bridge2 = AddRow(BridgeFilePanel, "Import.File2", null, "*.manifest|*.manifest");
+            (_bridge1, _bridge2) = AddPairRow(BridgeFilePanel);
         }
 
         BridgePanel.Visibility = Visibility.Visible;
