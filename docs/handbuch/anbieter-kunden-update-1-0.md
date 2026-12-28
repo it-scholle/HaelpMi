@@ -15,12 +15,10 @@ Für Sie als Anbieter. Sie arbeiten die Punkte der Reihe nach ab. Die Umstellung
 
 HälpMi ist kein Notrufsystem. Es ersetzt weder 110 oder 112 noch vorgeschriebene Melde- und Alarmwege.
 
-## Stopp: erst prüfen, ob es schon losgehen darf
+## Stand, mit dem Sie zum Kunden gehen
 
-Stand beim Schreiben (27.12.2026): 1.0.0 gibt es noch nicht. Der Entwicklungsstand ist 0.48.78. Die wichtige Korrektur 0.48.80 ist noch nicht übernommen.
-
-1. Nicht mit 0.48.78 zum Kunden gehen. Damit kann ein einzelner Admin-PC bei „Stand wird abgeglichen“ hängen und keine späteren Updates einspielen. Außerdem springt kein zweiter Admin-PC ein.
-2. Erst bauen, wenn die Projektleitung bestätigt: Die Korrektur ist übernommen, die Version ist 1.0.0 (mindestens 0.48.80), der Testlauf auf genau diesem Stand ist grün.
+1. Release 1.0.0, Marke (Tag) `v1.0.0`. Sie wird erst mit der Freigabe des Releases gesetzt. Fehlt sie, ist 1.0.0 noch nicht freigegeben: dann nicht bauen.
+2. Nachweis: voller automatischer Test auf drei Test-PCs, 111 von 111 bestanden, Code-Stand `23eb82d`: https://github.com/it-scholle/HaelpMi/actions/runs/52181697271
 3. Das Ausliefern an den Kunden geben Sie selbst frei.
 
 ## 0) Vorher, noch ohne etwas zu ändern
@@ -47,10 +45,10 @@ Wer: Sie mit der Person, die beim Kunden das Dashboard öffnet.
 2. In Vaultwarden muss eine aktuelle Sicherung da sein, Datenbank und Ordner attachments.
 3. Für den Rückweg: das alte Admin-Setup 0.46.1 dieses Kunden und sein Passwort heraussuchen. Das Passwort haben Sie damals beim Bauen vergeben. Fehlt eines davon, gibt es für Admin-PCs keinen Rückweg. Dann nur umstellen, wenn der Kunde das weiß und zustimmt.
 4. Den Stand holen. PowerShell im Repo-Ordner. Jede Zeile einzeln eingeben, bei einer Fehlermeldung von git stoppen:
-   `git checkout develop`
-   `git pull`
-   `git rev-parse --short HEAD`
-   Die letzte Ausgabe muss zu dem Stand passen, den die Projektleitung mit der Freigabe nennt. Nennt sie einen anderen Zweig oder eine Marke, nehmen Sie diese.
+   `git fetch origin --tags`
+   `git checkout v1.0.0`
+   `git describe --tags --exact-match`
+   Die letzte Ausgabe muss `v1.0.0` sein. Git meldet beim Checkout „detached HEAD“, das ist hier richtig. Kein `git pull`.
 5. Den Creator starten: tools\InstallCreator\Start.cmd doppelklicken, bei Vaultwarden anmelden.
 6. Reiter „Lizenzen“: Steht der Kunde mit seiner Kundennummer in der Liste? Notieren Sie den Kundennamen genau so. Wenn er fehlt: nicht bauen. Zuerst Reiter „Kundendaten“, „Alte Daten übernehmen …“ (Anleitung: docs\handbuch\entwickler-kundendaten-vaultwarden.md). Sonst entsteht unbemerkt ein neuer Kunde, und die neuen Setups passen nicht zu den PCs.
 7. Nur falls nötig und erst jetzt: Reiter „Lizenzen“, für diesen Kunden die neue Lizenz erstellen und den Schlüssel kopieren. Beim Termin im Dashboard über „Lizenz einspielen“ einfügen.
