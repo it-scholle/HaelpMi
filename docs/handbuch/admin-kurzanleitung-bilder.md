@@ -213,16 +213,12 @@ Bei Fehlschlägen nennt der Kasten über der Liste die Zahl, zum Beispiel **„1
 
 ### 7.4 Update hat nicht geklappt
 
-![Fenster Update hat nicht geklappt](bilder/admin/pdf/05c-fehler.png)
-
 1. Klicken Sie auf das rote Warnzeichen.
 2. Folgen Sie dem Hinweis im Fenster oder wenden Sie sich an Ihre IT.
 
 Der PC bekommt erst das **nächste** Update. Ein Neustart ändert daran nichts.
 
 Bei **„keine Rückmeldung“** prüfen Sie, ob der PC eingeschaltet und im Netz ist. Vielleicht ist er schon fertig.
-
-*Zum Bild: Es stammt aus einer früheren Version. Das Fenster ist jetzt kürzer; ein Neustart ist nicht nötig.*
 
 ## 8 Alarm auslösen und erhalten
 

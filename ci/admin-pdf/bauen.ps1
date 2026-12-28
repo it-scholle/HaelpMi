@@ -10,6 +10,8 @@ param(
     [switch]$Abschnitte,
     [string]$Kopf = 'HälpMi – Kurzanleitung für Administratoren',
     [string]$Hinweis = 'Weitere im Text genannte Anleitungen sind nicht Teil dieser PDF. Fragen Sie dazu Ihren Installationspartner.',
+    # Version in der Fußzeile; ohne Angabe die aus Directory.Build.props.
+    [string]$Version,
     [string]$Edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
 )
 $ErrorActionPreference = 'Stop'
@@ -34,7 +36,7 @@ if ($Abschnitte) {
     $inhalt = $teile[0] + (($teile | Select-Object -Skip 1 | ForEach-Object { "<section>$_</section>" }) -join "`n")
 }
 
-$version = ([xml](git -C $Quelle show HEAD:Directory.Build.props | Out-String)).SelectSingleNode('//Version').InnerText
+if (-not $Version) { $Version = ([xml](git -C $Quelle show HEAD:Directory.Build.props | Out-String)).SelectSingleNode('//Version').InnerText }
 $design = Get-Content -Raw -Encoding utf8 (Join-Path $Quelle 'design/xaml/Design.xaml')
 function Farbe([string]$Schluessel) {
     if ($design -notmatch "<Color x:Key=`"$Schluessel`">(#[0-9A-Fa-f]{6})</Color>") { throw "Farbe $Schluessel fehlt in Design.xaml." }
@@ -45,7 +47,7 @@ $datum = [TimeZoneInfo]::ConvertTimeFromUtc([DateTime]::UtcNow, $zone).ToString(
 
 $werte = @{
     BASIS = ([Uri]($ordnerDesDokuments + [IO.Path]::DirectorySeparatorChar)).AbsoluteUri
-    KOPF = $Kopf; STAND = "Stand: Version $version vom $datum"; INHALT = $inhalt; HINWEIS = $Hinweis
+    KOPF = $Kopf; STAND = "Stand: Version $Version vom $datum"; INHALT = $inhalt; HINWEIS = $Hinweis
     AKZENT = Farbe 'AccentColor'; AKZENT_HELL = Farbe 'AccentLightColor'; TEXT = Farbe 'TextPrimaryColor'
     TEXT_LEISE = Farbe 'TextSecondaryColor'; LINIE = Farbe 'HairlineColor'; FLAECHE = Farbe 'SubtleBackgroundColor'
 }
@@ -63,4 +65,4 @@ $lauf = Start-Process -PassThru -FilePath $Edge -ArgumentList @(
     "--print-to-pdf=`"$pdfDatei`"", "`"$(([Uri]$htmlDatei).AbsoluteUri)`"")
 if (-not $lauf.WaitForExit(120000)) { $lauf.Kill(); throw 'Edge hat die PDF nicht innerhalb von 2 Minuten erzeugt.' }
 if (-not (Test-Path $pdfDatei)) { throw "Edge (Exit $($lauf.ExitCode)) hat keine PDF geschrieben." }
-"Version $version, $((Get-Item $pdfDatei).Length) Byte: $pdfDatei"
+"Version $Version, $((Get-Item $pdfDatei).Length) Byte: $pdfDatei"
